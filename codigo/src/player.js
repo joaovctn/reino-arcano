@@ -1,6 +1,6 @@
 // Jogador: controles (teclado, mouse, toque), movimento, dano e mana.
 // @imports-begin
-import { SPELL, SPELLS, castRoots, castRune, dash, pressSpell, releaseSpell, selectSpell, selected, styleBreak } from './magic/spells.js';
+import { SPELL, SPELLS, castRune, dash, pressSpell, releaseSpell, selectSpell, selected, styleBreak } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
 import { mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
 import { dungeon } from './world/dungeon.js';
@@ -38,8 +38,7 @@ import { sound } from './core/audio.js';
 import { EDGE } from './world/mapdata.js';
 import { groundY } from './world/buildings.js';
 import { pushOut } from './world/things.js';
-import { aimPoint, assist } from './aim.js';
-import { castMeteor, castWave, castQuake, castTornado, castBlink, strokeDown, strokeMove, strokeUp } from './magic/spells.js';
+import { strokeDown, strokeMove, strokeUp } from './magic/spells.js';
 import { gameOver, togglePause } from './ui/hud.js';
 import { exitPhotoMode, orbitCamera, photoMode } from './ui/photo.js';
 import { orbitBy, zoomBy } from './ui/photomath.js';
@@ -60,16 +59,10 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'Escape' && S.playing && performance.now() - lockLostAt > 400) togglePause(); // o Esc que soltou o mouse já pausou
   if (!S.playing || S.paused) return;
-  const c = center();
   // magias por tecla: o mapa vive nas settings (Configurações → Teclas das magias)
+  // a tecla só SELECIONA a magia (destaque na barra): o lançamento é no clique no mundo
   const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code);
-  if (dn) selectSpell(dn); // a tecla também seleciona: clique e rodinha continuam da mesma magia
-  if (dn === 'meteor') castMeteor(assist(aimPoint(c)));
-  if (dn === 'wave') castWave();
-  if (dn === 'quake') castQuake();
-  if (dn === 'tornado') castTornado(Math.random() < .5 ? 1 : -1);
-  if (dn === 'blink') castBlink(c);
-  if (dn === 'roots') castRoots(assist(aimPoint(c)));
+  if (dn) { selectSpell(dn); const s = SPELL[dn]; banner(`${s.icon} ${s.name} selecionada — clique no mundo para lançar`, 1.4); }
   if (e.code === 'KeyF') toggleMount();
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');

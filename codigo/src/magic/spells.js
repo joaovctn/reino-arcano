@@ -305,10 +305,10 @@ function runQueue() {
 }
 // ---------- seleção de magia: o jeito direto de lançar sem câmera ----------
 // Sem a mão, decorar 9 teclas e desenhar runa com o botão direito era o caminho complicado.
-// Agora há UMA magia "selecionada" (aparece destacada na barra): as teclas 1–9 e os cliques
-// na barra selecionam ao lançar, a rodinha do mouse troca a seleção e o CLIQUE ESQUERDO
-// (com o mouse travado no jogo) lança a selecionada no centro da tela. As de segurar
-// (Nevasca, Escudo) e a Tempestade ficam ativas enquanto o botão estiver apertado.
+// Agora há UMA magia "selecionada" (aparece destacada na barra): as teclas 1–9, a rodinha
+// do mouse e os cliques na barra só SELECIONAM. O lançamento é no CLIQUE ESQUERDO dentro
+// do mundo (com o mouse travado no jogo), no ponto mirado. As de segurar (Nevasca, Escudo)
+// e a Tempestade ficam ativas enquanto o botão estiver apertado.
 export const selected = { id: 'meteor' };
 export function selectSpell(id) { if (SPELL[id]) selected.id = id; }
 export function pressSpell(id, pt) {

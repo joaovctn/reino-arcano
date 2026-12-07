@@ -2,7 +2,7 @@
 // @imports-begin
 import { tracking } from '../hand/tracking.js';
 import { D, cycleDifficulty } from '../config.js';
-import { RUNES, SPELL, castRoots, cd, dash, pressSpell, queued, releaseSpell, rune, selected, style } from '../magic/spells.js';
+import { RUNES, SPELL, castRoots, cd, dash, queued, releaseSpell, rune, selectSpell, selected, style } from '../magic/spells.js';
 import { BUFFS, buff } from '../world/extras.js';
 import { enterPhotoMode, exitPhotoMode, requestPhoto } from './photo.js';
 import { renderAchievements } from '../meta/achievements.js';
@@ -187,14 +187,17 @@ export function initMenus(actions) {
     '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro do Buraco negro: a explosão causa o dobro de dano.</span></div>' +
     Object.keys(ALTS).map(id => { const a = ALTS[id], h = altHow(id); return `<div class="card alt"><b>${a.icon} Variante: ${a.name}</b><span>${h.gesture} — mesmo gesto de ${h.base.icon} ${h.base.name}. ${h.effect}</span><small>Ative no 📖 Grimório · teclado: ${h.key}</small></div>`; }).join('') + SPELLS.map(s => `<div class="card"><b>${s.icon} ${s.name}</b><span>${s.how}</span><small>Mana ${s.cost}${s.hold ? '/s' : ''} · teclado: ${s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : s.key}</small></div>`).join('') +
     '<div class="card"><b>☝️ Andar</b><span>Só o indicador levantado anda para frente; mova a mão para os lados para virar.</span><small>teclado: WASD</small></div>';
-  // barra de magias: tocar/clicar no ícone lança a magia (e a deixa selecionada);
-  // o número no canto é a tecla dela no teclado — sem câmera, dá para jogar só por aqui
+  // barra de magias: tocar/clicar no ícone só SELECIONA a magia (destaque na barra);
+  // o lançamento é no clique seguinte dentro do mundo — a barra nunca lança sozinha
   $('spells').innerHTML = SPELLS.map(s => { const kh = s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : (s.key.match(/\d|R/) || [''])[0]; return `<div class="sp" id="sp-${s.id}" title="${s.name}">${s.icon}<b></b><small></small>${kh ? `<i>${kh}</i>` : ''}</div>`; }).join('');
   for (const s of SPELLS) {
     const el = $('sp-' + s.id);
     el.onpointerdown = e => {
       e.stopPropagation(); if (!S.playing || S.paused) return;
-      if (!pressSpell(s.id)) banner(s.id === 'slash' ? 'Corte: arraste com a pinça (ou botão direito)' : 'Telecinese: pinça parada sobre o alvo', 2.5);
+      selectSpell(s.id); // só seleciona: lançar é no clique no mundo
+      if (s.id === 'slash') banner('Corte: arraste com a pinça (ou botão direito)', 2.5);
+      else if (s.id === 'grab') banner('Telecinese: pinça parada sobre o alvo', 2.5);
+      else banner(`${s.icon} ${s.name} selecionada — clique no mundo para lançar`, 1.4);
     };
     el.onpointerup = el.onpointerleave = () => releaseSpell(s.id);
   }
