@@ -152,6 +152,10 @@ async function ensureCamera(force = false) {
 // controles de toque e, no celular, deita a tela. Ligar: abre a câmera de novo e endireita a tela.
 const handCamLabel = () => { $('handcambtn').textContent = S.landmarker ? '📵 Jogar sem câmera' : '✋ Jogar com câmera'; $('cambtn').hidden = !S.landmarker; };
 pauseHooks.push(handCamLabel);
+// terceira pessoa no modo sem câmera: mesma preferência da tecla E (player.js)
+const tpLabel = () => { $('tpbtn').textContent = settings.thirdPerson === false ? '📷 Primeira pessoa' : '📷 Terceira pessoa'; };
+pauseHooks.push(tpLabel);
+$('tpbtn').onclick = () => { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); tpLabel(); };
 $('handcambtn').onclick = async () => {
   if (S.landmarker) {
     stopTracking(); S.noCamera = true; settings.noCam = true; saveSettings(); enterLandscape();

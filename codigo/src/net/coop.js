@@ -188,7 +188,12 @@ function handleData(d) {
   }
 }
 function buildAvatar() {
-  // o mago do amigo: mesmo esqueleto articulado dos inimigos, com túnica, chapéu de aba, barba e cajado
+  const g = buildWizard();
+  scene.add(g); coop.avatar = g;
+}
+export function buildWizard() {
+  // o mago: mesmo esqueleto articulado dos inimigos, com túnica, chapéu de aba, barba e cajado.
+  // Usado para o amigo no coop e para o PRÓPRIO jogador na câmera em terceira pessoa (player.js).
   const g = new THREE.Group(), robe = new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: .8 }), trim = new THREE.MeshStandardMaterial({ color: '#e0a93b', metalness: 1, roughness: .3 });
   const skin = new THREE.MeshStandardMaterial({ color: '#d6a27a', roughness: .6 }), beard = new THREE.MeshStandardMaterial({ color: '#e5e2da', roughness: .9 });
   const part = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
@@ -201,7 +206,7 @@ function buildAvatar() {
   rig.arms[1].rotation.x = -.35;
   skinRig(g, rig, [orb]);
   g.userData = { rig, orb, robe, ph: 0, lastX: null, lastZ: null };
-  scene.add(g); coop.avatar = g;
+  return g;
 }
 // ===== interpolação com atraso (v24.6) =====
 // Pela rede as posições chegam "aos trancos": às vezes 3 juntas, às vezes nenhuma por 300 ms

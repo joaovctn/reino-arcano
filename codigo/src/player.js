@@ -5,9 +5,9 @@ import { D, MOBILE } from './config.js';
 import { toggleMount, toggleWolf, wolfSpeed } from './world/mount.js';
 import { touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
 import { pad } from './ui/access.js';
-import { duelRound } from './net/coop.js';
+import { buildWizard, duelRound } from './net/coop.js';
 import { banner } from './ui/hud.js';
-import { settings } from './core/settings.js';
+import { saveSettings, settings } from './core/settings.js';
 import { match } from './meta/matchstats.js';
 import { weather } from './core/weather.js';
 import { tryAwaken } from './magic/power.js';
@@ -19,6 +19,9 @@ import { perfectDodge } from './magic/combat2.js';
 import { openPotions, speedBuff } from './world/village2.js';
 import { togglePet } from './meta/pet.js';
 import { closeDialog, dialogOpen } from './world/npc.js';
+import { meta } from './meta/talents.js';
+import { scene } from './core/engine.js';
+import { animateRig } from './enemies/rig.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, clamp, rv } from './core/util.js';
@@ -56,6 +59,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit8') castBlink(c);
   if (e.code === 'Digit9') castRoots(assist(aimPoint(c)));
   if (e.code === 'KeyF') toggleMount();
+  if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
   if (e.code === 'KeyX') tryAwaken(); // Q já é o dash
   if (e.code === 'KeyK') toggleWolf(); // lobo espectral
@@ -141,6 +145,31 @@ world.onpointerup = world.onpointercancel = e => {
   if (e.pointerType === 'mouse' && e.button === 2) strokeUp();
 };
 
+// ---------- terceira pessoa (modo sem câmera): você VÊ o seu mago ----------
+// Com a mão, a graça é ser o mago; sem câmera, ver o personagem ajuda a mirar, a se
+// localizar e a fugir. O boneco é o mesmo mago do cooperativo (net/coop buildWizard),
+// com a cor da capa equipada. Padrão LIGADO sem câmera; tecla E (ou o botão na pausa)
+// volta para a primeira pessoa. A câmera fica 6 m atrás, sobre o ombro, e nunca entra
+// debaixo do chão.
+let myAvatar = null;
+export const thirdPersonOn = () => S.noCamera && !S.landmarker && settings.thirdPerson !== false;
+function updateAvatar(dt) {
+  if (!myAvatar) {
+    myAvatar = buildWizard();
+    try { myAvatar.userData.robe.color.set(meta.eq?.cloak?.color || '#7c2d12'); } catch { /* sem capa equipada: cor padrão */ }
+    scene.add(myAvatar);
+  }
+  myAvatar.visible = true;
+  const gy = groundY(player.x, player.z);
+  myAvatar.position.set(player.x, gy + player.jump + (player.fly || 0) + (player.ride || 0), player.z);
+  myAvatar.rotation.y = player.yaw + Math.PI; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
+  const sp = Math.hypot(player.vx, player.vz), mv = Math.min(1, sp / 6), u = myAvatar.userData;
+  u.ph += dt * 7 * Math.min(1.5, mv * 1.5);
+  const sw = Math.sin(u.ph) * .7 * mv;
+  u.rig.legs[0].rotation.x = sw; u.rig.legs[1].rotation.x = -sw; u.rig.arms[0].rotation.x = -sw * .7;
+  animateRig({ rig: u.rig, swing: 0, phase: 0 }, sw, mv, dt);
+}
+
 export function updatePlayer(dt) {
   if (locked() && (!S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus precisam da seta
   let f = 0, s = 0, speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * wolfSpeed() * (speedBuff.t > 0 ? 1.6 : 1); // lobo: 2,6x · poção de velocidade: 1,6x
@@ -180,7 +209,18 @@ export function updatePlayer(dt) {
   const sk = 1 - Math.pow(.005, dt);
   player.roll = (player.roll || 0) + ((settings.calm ? 0 : -s * .022) - (player.roll || 0)) * sk;
   player.sprintK = (player.sprintK || 0) + ((speed > 15 && f > 0 && !settings.calm ? 1 : 0) - (player.sprintK || 0)) * sk;
-  camera.position.set(player.x + rv(S.shake) * .3, groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob + rv(S.shake) * .3, player.z);
+  const tp = thirdPersonOn() && S.playing;
+  if (tp) {
+    updateAvatar(dt);
+    // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
+    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), dist = 6;
+    const cx = player.x - fx * dist, cz = player.z - fz * dist;
+    const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, groundY(cx, cz) + .5);
+    camera.position.set(cx + rv(S.shake) * .3, cy + rv(S.shake) * .3, cz);
+  } else {
+    if (myAvatar) myAvatar.visible = false;
+    camera.position.set(player.x + rv(S.shake) * .3, groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob + rv(S.shake) * .3, player.z);
+  }
   camera.rotation.set(player.pitch + rv(S.shake) * .01, yaw, player.roll);
   camera.updateMatrixWorld();
   S.shake *= Math.pow(.03, dt);
