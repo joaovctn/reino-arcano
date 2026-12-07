@@ -308,7 +308,7 @@ export function togglePause() {
   if (!S.playing) return;
   S.paused = !S.paused; $('pause').hidden = !S.paused;
   if (S.paused) pauseHooks.forEach(f => f()); // ex.: rótulo do botão da câmera (main.js)
-  if (!S.paused && !MOBILE) { try { $('world').requestPointerLock()?.catch?.(() => { /* sem clique de verdade: trava no próximo clique */ }); } catch { /* sem suporte */ } } // o clique em Continuar já trava o mouse de novo
+  if (!S.paused && !MOBILE && !S.noCamera) { try { $('world').requestPointerLock()?.catch?.(() => { /* sem clique de verdade: trava no próximo clique */ }); } catch { /* sem suporte */ } } // o clique em Continuar já trava o mouse de novo — no modo sem câmera o mouse fica livre
 }
 let quitAction = null;
 export const onGameOver = fn => quitAction = fn;

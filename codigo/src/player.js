@@ -87,7 +87,15 @@ world.addEventListener('contextmenu', e => e.preventDefault());
 // O navegador exige um clique para travar (segurança: um site não pode sequestrar seu mouse
 // sozinho) e o Esc sempre destrava. Por isso: clicou no jogo → trava; Esc → destrava e pausa.
 const locked = () => document.pointerLockElement === world;
-let lockLostAt = -1e9, vc = null, lockHint = false, castHeld = false, photoLook = null; // vc: "seta virtual" para desenhar magia com o botão direito · castHeld: clique esquerdo segurando magia de segurar · photoLook: arrastar no modo foto
+// Mouse livre (modo sem câmera, desktop): sem pointer lock — a seta fica visível e os
+// cliques chegam à barra de magias e aos botões. Sem isso, o navegador esconde a seta e
+// manda todo clique para o canvas, e a barra só funcionava pelo teclado (teclas 1-9).
+export const freeMouse = () => S.noCamera && !S.landmarker && !MOBILE;
+// Clique × arrastar: até 8 px de movimento (e soltar) é clique (lança a magia); mais que
+// isso é arrastar para girar a câmera. Função pura, testável.
+export const CLICK_DRAG_PX = 8;
+export const isClick = (x0, y0, x1, y1, px = CLICK_DRAG_PX) => Math.hypot(x1 - x0, y1 - y0) < px;
+let lockLostAt = -1e9, vc = null, lockHint = false, freeHint = false, castHeld = false, photoLook = null; // vc: "seta virtual" para desenhar magia com o botão direito · castHeld: clique esquerdo segurando magia de segurar · photoLook: arrastar no modo foto
 const MOUSE_SENS = .0022;
 // rodinha do mouse troca a magia selecionada (só sem câmera: com a mão, quem manda é o gesto)
 let wheelMsgAt = 0;
@@ -100,6 +108,7 @@ addEventListener('wheel', e => {
   if (now - wheelMsgAt > 700) { wheelMsgAt = now; const s = SPELL[selected.id]; banner(`${s.icon} ${s.name} selecionada — clique para lançar (tecla ${s.key})`, 1.4); }
 }, { passive: true });
 function tryLock() {
+  if (freeMouse()) return; // modo sem câmera: mouse livre, nunca trava o ponteiro
   if (MOBILE || locked() || !S.playing || S.paused || S.tutorial || !world.requestPointerLock) return;
   try { world.requestPointerLock()?.catch?.(() => { /* recusado: segue no modo arrastar */ }); } catch { /* sem suporte */ }
 }
@@ -108,13 +117,24 @@ document.addEventListener('pointerlockchange', () => {
   $('world').classList.remove('locked'); lockLostAt = performance.now();
   if (vc) { strokeUp(); vc = null; }
   if (castHeld) { releaseSpell(selected.id); castHeld = false; }
-  if (S.playing && !S.paused && !S.tutorial) togglePause(); // soltou o mouse no meio do jogo = pausa (igual jogo de PC)
+  if (S.playing && !S.paused && !S.tutorial && !freeMouse()) togglePause(); // soltou o mouse no meio do jogo = pausa (igual jogo de PC) — no mouse livre não há o que soltar
 });
 world.onpointerdown = e => {
   if (photoMode.on) { photoLook = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } // modo foto: arrastar gira a câmera
   if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir do centro; esquerdo lança a selecionada
     if (e.button === 2) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
     else if (e.button === 0 && !S.landmarker) { castHeld = true; if (!pressSpell(selected.id, center())) banner('Essa magia é de traço: segure o botão direito e arraste', 2); }
+    return;
+  }
+  if (e.pointerType === 'mouse' && freeMouse() && S.playing && !S.paused) { // mouse livre (sem câmera): a seta fica visível, a barra é clicável e o clique no mundo lança
+    if (!freeHint) { freeHint = true; banner('🖱️ Mouse livre: clique esquerdo lança · arraste para girar a câmera · botão direito desenha magia', 4); }
+    try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
+    if (e.button === 2) { strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); return; } // traço (corte/telecinese) como antes, na posição do cursor
+    if (e.button === 0) {
+      look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; // arrastar gira a câmera; soltar sem arrastar lança
+      if (!S.tutorial && (SPELL[selected.id]?.hold || selected.id === 'storm')) { castHeld = true; pressSpell(selected.id, { x: e.clientX, y: e.clientY }); } // segurar: canaliza enquanto apertado
+      return;
+    }
     return;
   }
   if (e.pointerType === 'mouse' && !MOBILE && S.playing && !S.paused) tryLock();
@@ -149,6 +169,12 @@ world.onpointermove = e => {
 world.onpointerup = world.onpointercancel = e => {
   if (photoLook?.id === e.pointerId) photoLook = null;
   if (e.pointerType === 'mouse' && locked()) { if (e.button === 2 && vc) { strokeUp(); vc = null; } if (e.button === 0 && castHeld) { releaseSpell(selected.id); castHeld = false; } return; }
+  if (e.pointerType === 'mouse' && freeMouse() && e.button === 0) { // mouse livre: soltar sem arrastar lança a selecionada no ponto do cursor
+    if (castHeld) { releaseSpell(selected.id); castHeld = false; }
+    else if (e.type === 'pointerup' && S.playing && !S.paused && !S.tutorial && look?.id === e.pointerId && isClick(look.x0, look.y0, e.clientX, e.clientY)) {
+      if (!pressSpell(selected.id, { x: e.clientX, y: e.clientY })) banner('Essa magia é de traço: segure o botão direito e arraste', 2);
+    }
+  }
   touchUp(e);
   if (move?.id === e.pointerId) move = null;
   if (look?.id === e.pointerId) look = null;
@@ -184,7 +210,9 @@ function updateAvatar(dt) {
 }
 
 export function updatePlayer(dt) {
-  if (locked() && (!S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus precisam da seta
+  if (locked() && (freeMouse() || !S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus e o mouse livre precisam da seta
+  const cur = freeMouse() && S.playing && !S.paused ? 'crosshair' : ''; // mouse livre: mira em cruz no canvas; nos menus, a seta normal
+  if (world.style.cursor !== cur) world.style.cursor = cur;
   const stepper = updatePlayer.stepper || (updatePlayer.stepper = createStepper()); // passos (item 23)
   let f = 0, s = 0, speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * wolfSpeed() * (speedBuff.t > 0 ? 1.6 : 1); // lobo: 2,6x · poção de velocidade: 1,6x
   if (S.playing && !S.paused) {
