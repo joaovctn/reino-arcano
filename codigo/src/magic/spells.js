@@ -51,6 +51,7 @@ import { SUPERNOVA_CARVE_DEPTH, SUPERNOVA_CARVE_R, SUPERNOVA_MARK_R, SUPERNOVA_R
 import { debrisForCut, impactFlash } from './cutline.js';
 import { chargeBonus, createCharge } from './charge.js';
 import { HEAL_AMOUNT, healAfter, inHealRange } from './heal.js';
+import { coopHooks } from './coophooks.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -353,8 +354,9 @@ function runQueue() {
 // Tempestade ficam ativas enquanto a tecla/botão estiver apertado; o Corte e a
 // Telecinese são de traço e só são armados pela tecla/barra.
 export const selected = { id: 'meteor' };
-// gancho para o coop anotar lançamentos sem ciclo de imports (coop.js importa spells.js)
-export const coopHooks = { onCast: (kind, p) => {} };
+// O gancho do coop vive em ./coophooks.js (módulo-folha sem imports): spells.js
+// importa net/coop.js e coop.js importa spells.js, então definir o objeto aqui
+// criava um ciclo em que o nível superior de coop.js rodava antes dele existir.
 export function selectSpell(id) { if (SPELL[id]) selected.id = id; }
 // Texto de seleção: o Corte não lança no clique — ele corta arrastando o botão esquerdo;
 // as outras lançam direto pela tecla (remapeável) ou pela barra.

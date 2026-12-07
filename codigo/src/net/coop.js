@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { $, V, distXZ } from '../core/util.js';
 import { savedName } from '../meta/leaderboard.js';
 import { banner, popNumber } from '../ui/hud.js';
-import { coopHooks, freezeEnemy, healFromAlly, launchMeteorAt, rockfallAt, rootBurst, steamBurst, strike } from '../magic/spells.js';
+import { freezeEnemy, healFromAlly, launchMeteorAt, rockfallAt, rootBurst, steamBurst, strike } from '../magic/spells.js';
 import { igniteArea } from '../world/extras.js';
 import { sound } from '../core/audio.js';
 import { COOP_COMBOS, COOP_COMBO_COOLDOWN_MS, COOP_COMBO_IDS, matchCoopCombo, pruneCasts } from './coopcombo.js';
@@ -31,6 +31,7 @@ import { MOUNT_DRAGON, MOUNT_NONE, MOUNT_WOLF, applyMountCode, bankFor, mountCod
 import { buildWolf, mount, wolf } from '../world/mount.js';
 import { applySeatedPose } from '../enemies/pose.js';
 import { createRemoteTarget } from './remotetarget.js';
+import { coopHooks } from '../magic/coophooks.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
