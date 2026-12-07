@@ -32,9 +32,20 @@ import { settings } from '../core/settings.js';
 const CDN_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const CDN_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 let BASE = './mediapipe', MODEL = './mediapipe/hand_landmarker.task';
+// Um Worker criado a partir de Blob tem base blob:... — caminho relativo como
+// "./mediapipe" não resolve contra a pasta do site dentro dele, e o import do
+// vision_bundle.mjs falha (ou resolve errado) no celular. Por isso a base é
+// resolvida para URL absoluta ANTES de qualquer import no worker; o "?v=" da
+// URL da página não atrapalha (new URL descarta a query da base). O CDN já é
+// absoluto e passa direto. Pura e testável.
+export function resolveMediaPipeUrl(base, href) { return new URL(base, href).href; }
 let assetsReady = null;
 function resolveAssets() {
-  if (!assetsReady) assetsReady = fetch(BASE + '/vision_bundle.mjs', { method: 'HEAD' }).then(r => { if (!r.ok) throw new Error('sem bundle local'); }).catch(() => { BASE = CDN_BASE; MODEL = CDN_MODEL; });
+  if (!assetsReady) assetsReady = fetch(BASE + '/vision_bundle.mjs', { method: 'HEAD' }).then(r => {
+    if (!r.ok) throw new Error('sem bundle local');
+    BASE = resolveMediaPipeUrl(BASE, location.href);
+    MODEL = resolveMediaPipeUrl(MODEL, location.href);
+  }).catch(() => { BASE = CDN_BASE; MODEL = CDN_MODEL; });
   return assetsReady;
 }
 const video = document.getElementById('cam');

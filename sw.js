@@ -3,7 +3,7 @@
 // - Bibliotecas da CDN (three.js, MediaPipe): cache primeiro, porque a versão é fixa na URL e nunca muda.
 // Dois caches: o do JOGO muda a cada versão; o das BIBLIOTECAS (versão fixa na URL) fica para sempre.
 // Antes era um cache só, e cada versão nova apagava também as bibliotecas e o modelo da mão (~8 MB).
-const CACHE = 'reino-v47', LIBS = 'reino-libs-2';
+const CACHE = 'reino-v48', LIBS = 'reino-libs-2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // pré-baixadas em segundo plano: assim o jogo abre e reconhece a mão mesmo offline,
 // mesmo que a pessoa nunca tenha aberto a câmera com internet
@@ -29,9 +29,20 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.includes('/api/')) return; // placar online nunca vem do cache
-  if (req.mode === 'navigate' || url.origin === location.origin) {
-    e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })
+  if (req.mode === 'navigate') {
+    // navegação (a página): rede primeiro, e sem rede serve o index.html guardado.
+    // Só aqui o fallback para index.html é permitido.
+    e.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
       .catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
+    return;
+  }
+  if (url.origin === location.origin) {
+    // arquivos do jogo (.js/.mjs/.wasm/.task/...): NUNCA devolva index.html no lugar
+    // deles e NUNCA guarde resposta com erro — uma página 404 em HTML guardada sob
+    // a URL de um .mjs quebra o import com "Unexpected token '<'" e fica persistindo
+    // no cache do aparelho. Sem rede e sem cache: erro de rede honesto, não HTML.
+    e.respondWith(fetch(req).then(res => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
+      .catch(() => caches.match(req).then(r => r || Response.error())));
     return;
   }
   if (/cdn\.jsdelivr\.net|storage\.googleapis\.com|unpkg\.com/.test(url.host)) {
