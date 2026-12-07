@@ -112,7 +112,7 @@ import * as THREE from 'three';
 import { Q } from './config.js';
 import { S, player, stats, resetMods } from './state.js';
 import { $, V } from './core/util.js';
-import { renderer, scene, camera, handScene, handCam, render, resize, onResize, getRatio, setRatio } from './core/engine.js';
+import { renderer, rendererError, scene, camera, handScene, handCam, render, resize, onResize, getRatio, setRatio } from './core/engine.js';
 import { updateDayNight } from './core/daynight.js';
 import { audioInit } from './core/audio.js';
 import { M } from './core/materials.js';
@@ -485,15 +485,17 @@ function frame(now) {
 // "tirar" o WebGL do jogo. O three.js sabe recriar texturas e shaders quando o contexto volta;
 // o que faltava era: não desenhar nesse meio-tempo, pausar a partida e avisar.
 const gl = { lost: false };
-renderer.domElement.addEventListener('webglcontextlost', e => {
-  e.preventDefault(); gl.lost = true; // preventDefault = "eu quero o contexto de volta"
-  if (S.playing && !S.paused) togglePause();
-  banner('🖥️ A placa de vídeo reiniciou — restaurando os gráficos...', 4);
-});
-renderer.domElement.addEventListener('webglcontextrestored', () => {
-  gl.lost = false; rebuildBatches(); warmUp();
-  banner('✅ Gráficos restaurados. Toque em Continuar.', 3);
-});
+if (renderer) { // sem WebGL não há contexto para observar (o boot já abortou com erro)
+  renderer.domElement.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); gl.lost = true; // preventDefault = "eu quero o contexto de volta"
+    if (S.playing && !S.paused) togglePause();
+    banner('🖥️ A placa de vídeo reiniciou — restaurando os gráficos...', 4);
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    gl.lost = false; rebuildBatches(); warmUp();
+    banner('✅ Gráficos restaurados. Toque em Continuar.', 3);
+  });
+}
 
 // ===== pausa ao trocar de aba/app =====
 // O visibilitychange dispara quando a aba some (outra aba, outro app, tela bloqueada).
@@ -515,6 +517,15 @@ function watchMemory(now) {
 
 // ---------- inicialização ----------
 async function boot() {
+  if (rendererError) {
+    // WebGL não abriu (muitas abas do jogo abertas, driver reiniciando, navegador
+    // sem GPU): sem renderizador não há jogo — mas mostra o erro em vez de ficar
+    // parado em "Gerando o reino..." para sempre, sem nenhuma explicação.
+    const msg = 'Não consegui abrir o WebGL (a placa de vídeo não liberou o desenho 3D). Feche outras abas do jogo e recarregue a página.';
+    showError('inicialização', new Error(msg));
+    $('status').textContent = 'WebGL indisponível — feche outras abas do jogo e recarregue.';
+    return;
+  }
   initI18n(); $('ver').textContent = VERSION;
   initMenus({ start, quit, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), dungeon: async () => { await start('free'); enterDungeon(); }, endless: async () => { await start('free'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
     audioInit(); await ensureCamera();
@@ -535,6 +546,7 @@ async function boot() {
   warmUp(); setTimeout(warmEnemies, 1200); // depois que o menu aparece
   console.log('mundo gerado em', Math.round(performance.now() - t0), 'ms');
   setProgress(1, ''); $('loading').classList.add('done');
+  window.__reinoBooted = true; // a vigia de carga no index.html sabe que o jogo arrancou
   if (!meta.introSeen && !window.__fakeLandmarks && !navigator.webdriver) playIntro(() => showMenu('Reino Arcano')); // primeira visita: abertura (testes automáticos pulam)
   for (const id of ['battle', 'free', 'story', 'survival']) $(id).disabled = false;
   // gancho para depuração e testes automáticos — SÓ com ?debug=1 na URL: sem a flag, nada é

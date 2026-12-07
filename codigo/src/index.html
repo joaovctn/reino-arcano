@@ -295,6 +295,24 @@
 </div>
 <pre id="err" hidden></pre>
 <div id="loading"><div id="loadbar"></div></div>
+<script>
+// Vigia de carga: se o módulo do jogo falhar antes de arrancar (CDN fora, WebGL
+// bloqueado, erro no código), mostra o erro na caixa vermelha em vez de deixar a
+// tela parada em "Gerando o reino..." para sempre, sem nenhuma explicação. O jogo
+// marca window.__reinoBooted quando termina de carregar; sem essa marca em 40 s,
+// a mensagem abaixo explica o que fazer.
+(function () {
+  var box = document.getElementById('err');
+  function show(where, msg) { if (!box) return; box.hidden = false; box.textContent = 'Erro (' + where + '): ' + msg; }
+  window.addEventListener('error', function (e) { show('página', (e.error && e.error.message) || e.message || 'falha ao carregar o jogo'); });
+  window.addEventListener('unhandledrejection', function (e) { show('carregamento', (e.reason && e.reason.message) || e.reason || 'falha ao carregar o jogo'); });
+  setTimeout(function () {
+    if (window.__reinoBooted) return;
+    var st = document.getElementById('status');
+    if (st) st.textContent = 'Ainda carregando... se travar aqui, recarregue a página; se continuar, feche outras abas do jogo e tente de novo.';
+  }, 40000);
+})();
+</script>
 <script type="module" src="./main.js"></script>
 <div id="ver" style="position:fixed;left:6px;bottom:4px;font-size:10px;opacity:.45;pointer-events:none;z-index:1"></div>
 </body>

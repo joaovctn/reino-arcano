@@ -47,16 +47,34 @@ export async function generateTerrain(progress) {
   } catch (err) {
     // plano B: calcula na thread principal (mais lento, mas funciona em qualquer lugar)
     console.warn('workers indisponíveis, gerando na thread principal:', err.message);
-    progress(.1, 'Gerando o reino (modo compatível)...');
-    await new Promise(r => setTimeout(r, 30));
-    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) heights[j * G1 + i] = heightFn(-HALF + i * STEP, -HALF + j * STEP);
-    for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) {
+    await generateTerrainCompat(progress);
+  }
+  pool.forEach(w => { try { w.terminate(); } catch { /* já parado */ } });
+}
+
+// ---------- modo compatível: gera na thread principal, em fatias ----------
+// Cada fatia cede a vez para a tela respirar e a barra de progresso avançar.
+// Antes, os três loops rodavam de uma vez na thread principal: no celular fraco
+// a tela congelava por dezenas de segundos com o texto parado em "Gerando o
+// reino..." — parecia travado para sempre, sem nenhum erro na tela.
+const tick = () => new Promise(r => setTimeout(r, 0));
+export async function generateTerrainCompat(progress) {
+  const SLICE = 32; // linhas por fatia
+  for (let j = 0; j <= G; j++) {
+    for (let i = 0; i <= G; i++) heights[j * G1 + i] = heightFn(-HALF + i * STEP, -HALF + j * STEP);
+    if (j % SLICE === 0) { progress(.1 + .3 * j / G, 'Gerando o reino (modo compatível)...'); await tick(); }
+  }
+  for (let j = 0; j <= G; j++) {
+    for (let i = 0; i <= G; i++) {
       const k = j * G1 + i, c = terrainColor(-HALF + i * STEP, -HALF + j * STEP, heights[k], normalAt(i, j, tmpN).y);
       colors[k * 3] = c[0]; colors[k * 3 + 1] = c[1]; colors[k * 3 + 2] = c[2]; rockW[k] = c[3];
     }
-    for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const x = -HALF + (i + .5) * GF, z = -HALF + (j + .5) * GF; flags[j * GN + i] = groundFlag(x, z, heightFn(x, z)); }
+    if (j % SLICE === 0) { progress(.4 + .25 * j / G, 'Gerando o reino (modo compatível)...'); await tick(); }
   }
-  pool.forEach(w => { try { w.terminate(); } catch { /* já parado */ } });
+  for (let j = 0; j < GN; j++) {
+    for (let i = 0; i < GN; i++) { const x = -HALF + (i + .5) * GF, z = -HALF + (j + .5) * GF; flags[j * GN + i] = groundFlag(x, z, heightFn(x, z)); }
+    if (j % SLICE === 0) { progress(.65 + .1 * j / GN, 'Gerando o reino (modo compatível)...'); await tick(); }
+  }
 }
 
 export function heightAt(x, z) {

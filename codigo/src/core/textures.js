@@ -17,7 +17,7 @@ const texStore = await openTexStore(VERSION);
 const texImgs = texStore && typeof createImageBitmap === 'function' ? await texPrime(texStore, TEX_NAMES, b => createImageBitmap(b)) : new Map();
 export const texStats = { hit: texImgs.size, saved: 0 }; // diagnóstico (?debug=1 → __reino.texStats)
 // @exported
-export const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+export const ANISO = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 1; // sem WebGL não há anisotropia (o boot já abortou com erro)
 export function canvasTex(S, draw, srgb = true, name = '') {
   const c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d');

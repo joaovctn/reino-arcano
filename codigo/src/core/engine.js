@@ -13,18 +13,27 @@ import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { Q, level } from '../config.js';
 import { $, V } from './util.js';
 
-export const renderer = new THREE.WebGLRenderer({ canvas: $('world'), antialias: !Q.bloom, powerPreference: 'high-performance' });
+// O WebGL pode falhar ao abrir (muitas abas do jogo abertas, driver da placa
+// reiniciando, navegador sem GPU). Antes, essa falha derrubava o módulo inteiro
+// sem nenhuma mensagem na tela: o jogo ficava parado em "Gerando o reino..."
+// para sempre. Agora a falha fica registrada e o boot mostra o erro em vez
+// de travar — e o resto do módulo não tenta usar um renderizador que não existe.
+export let rendererError = null;
+export let renderer = null;
 let ratio = Math.min(devicePixelRatio, Q.ratio);
-renderer.setPixelRatio(ratio);
-renderer.toneMapping = THREE.ACESFilmicToneMapping; // comprime luz forte como uma câmera de cinema
-renderer.toneMappingExposure = .62;
-renderer.shadowMap.enabled = Q.shadow > 0;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// sombras redesenhadas a cada 2 quadros: o mapa de sombra desenha a cena inteira de novo (vista do sol),
-// então isso corta quase metade desse custo. A 30 vezes por segundo a diferença não aparece.
-renderer.shadowMap.autoUpdate = false;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas: $('world'), antialias: !Q.bloom, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(ratio);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; // comprime luz forte como uma câmera de cinema
+  renderer.toneMappingExposure = .62;
+  renderer.shadowMap.enabled = Q.shadow > 0;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // sombras redesenhadas a cada 2 quadros: o mapa de sombra desenha a cena inteira de novo (vista do sol),
+  // então isso corta quase metade desse custo. A 30 vezes por segundo a diferença não aparece.
+  renderer.shadowMap.autoUpdate = false;
+  renderer.localClippingEnabled = true; // necessário para o corte dimensional
+} catch (err) { rendererError = err; }
 let shadowTick = 0;
-renderer.localClippingEnabled = true; // necessário para o corte dimensional
 
 export const scene = new THREE.Scene();
 export const camera = new THREE.PerspectiveCamera(70, 1, .1, 3200);
@@ -74,10 +83,11 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 #endif`;
 
 // o céu vira "ambiente": ilumina e reflete nos materiais. É refeito de tempos em tempos (dia/noite).
-const pmrem = new THREE.PMREMGenerator(renderer);
+const pmrem = renderer ? new THREE.PMREMGenerator(renderer) : null;
 const envScene = new THREE.Scene(); envScene.add(sky.clone());
 let envRT = null;
 export function updateEnvironment() {
+  if (!pmrem) return; // sem WebGL não há ambiente para atualizar (o boot já abortou com erro)
   const old = envRT;
   envScene.children[0].material = sky.material;
   envRT = pmrem.fromScene(envScene);
@@ -135,7 +145,7 @@ export let composer = null, bloom = null;
 let handPass = null; // declarada antes do compositor (que é montado aqui mesmo, ao carregar o módulo)
 let fxaa = null;
 export const grade = new ShaderPass(GradeShader);
-if (Q.bloom) {
+if (Q.bloom && renderer) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: level === 2 ? 4 : 0 });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
@@ -162,8 +172,9 @@ if (Q.bloom) {
 const resizeHooks = [];
 export const onResize = fn => resizeHooks.push(fn);
 export function getRatio() { return ratio; }
-export function setRatio(r) { ratio = r; renderer.setPixelRatio(r); resize(); }
+export function setRatio(r) { if (!renderer) return; ratio = r; renderer.setPixelRatio(r); resize(); }
 export function resize() {
+  if (!renderer) return; // sem WebGL não há nada para redimensionar (o boot já abortou com erro)
   renderer.setSize(innerWidth, innerHeight, false);
   composer?.setPixelRatio(ratio); composer?.setSize(innerWidth, innerHeight);
   fxaa?.material.uniforms.resolution.value.set(1 / (innerWidth * ratio), 1 / (innerHeight * ratio));
@@ -173,6 +184,7 @@ export function resize() {
 addEventListener('resize', resize);
 export const shadowCalm = { on: false, last: new THREE.Vector3(), lastY: 0 };
 export function render() {
+  if (!renderer) return; // sem WebGL não há quadro para desenhar (o boot já abortou com erro)
   // sombra: redesenhada a cada 2 quadros; com a câmera parada e nada se mexendo perto, a cada 6
   // (shadowCalm é ligado pelo laço principal). A sombra é um segundo desenho da cena inteira.
   if (renderer.shadowMap.enabled && shadowTick++ % (shadowCalm.on ? 6 : 2) === 0) renderer.shadowMap.needsUpdate = true;
