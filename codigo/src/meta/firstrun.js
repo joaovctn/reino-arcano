@@ -1,6 +1,6 @@
 // Primeira aventura (v25): um tutorial JOGÁVEL de ~2 minutos com o Mestre Aldric.
 // @imports-begin
-import { S, player } from '../state.js';
+import { S, player, stats } from '../state.js';
 import { touchOn } from '../ui/touch.js';
 import { V, distXZ } from '../core/util.js';
 import { mission } from './missions.js';
@@ -24,7 +24,7 @@ import { toast } from './achievements.js';
 const inputMode = () => S.landmarker ? 'hand' : touchOn() ? 'touch' : 'pc';
 const STEPS = [
   { id: 'hello', title: 'Bem-vindo, jovem mago! 👋',
-    how: { hand: 'Eu sou o Aldric. São 5 passos rápidos e nada aqui machuca. Pode pular quando quiser.', pc: 'Eu sou o Aldric. São 5 passos rápidos e nada aqui machuca. Pode pular quando quiser.', touch: 'Eu sou o Aldric. São 5 passos rápidos e nada aqui machuca. Pode pular quando quiser.' },
+    how: { hand: 'Eu sou o Aldric. São alguns passos rápidos e nada aqui machuca. Pode pular quando quiser.', pc: 'Eu sou o Aldric. São alguns passos rápidos e nada aqui machuca. Pode pular quando quiser.', touch: 'Eu sou o Aldric. São alguns passos rápidos e nada aqui machuca. Pode pular quando quiser.' },
     start(st) { st.t0 = performance.now(); }, tick: st => performance.now() - st.t0 > 4500 },
   { id: 'walk', title: 'Ande até a luz ✨',
     how: { hand: 'Levante só o indicador para andar. Vire a câmera apontando para o lado.', pc: 'WASD para andar, mouse para olhar (clique no jogo para travar o mouse).', touch: 'Arraste o dedo na metade esquerda da tela.' },
@@ -36,6 +36,13 @@ const STEPS = [
   { id: 'wave', title: 'Três esqueletos! Use a Onda de choque 💥',
     how: { hand: 'Mão aberta: empurre rápido em direção à câmera.', pc: 'Aperte 2 (ou clique no 💥 da barra).', touch: 'Toque no 💥 da barra.' },
     start(st) { st.mobs = dummies(3, 6); }, tick: st => st.mobs.every(e => !e.alive) },
+  { id: 'storm', title: 'Longe demais? Tempestade! ⚡',
+    how: { hand: 'Dois dedos (✌️) apontando para os esqueletos: os raios caem onde você mira.', pc: 'Segure 5 (ou segure o ⚡ da barra): os raios caem no meio da tela.', touch: 'Segure o ⚡ da barra com os esqueletos no meio da tela.' },
+    start(st) { st.mobs = dummies(3, 17); }, tick: st => st.mobs.every(e => !e.alive) },
+  { id: 'shield', title: 'O arqueiro atira! Levante o Escudo 🛡️',
+    how: { hand: 'Joinha (👍) segurado: o escudo bloqueia e devolve as flechas.', pc: 'Segure 7 (ou segure o 🛡️ da barra) até bloquear as flechas.', touch: 'Segure o 🛡️ da barra até bloquear as flechas.' },
+    start(st) { st.held = 0; st.last = performance.now(); st.blocked = false; st.mobs = [archer()].filter(Boolean); },
+    tick(st) { const t = performance.now(); if (stats.shield) st.held += (t - st.last) / 1000; st.last = t; if (stats.blockT > 0) st.blocked = true; return st.blocked || st.held > 1.5; } },
   { id: 'dodge', title: 'Esquive! 🌀',
     how: { hand: 'No teclado é Q; no celular, o botão de esquiva no canto da tela.', pc: 'Aperte Q (com WASD escolhe a direção).', touch: 'Toque no botão de esquiva no canto da tela.' },
     start(st) { st.t0 = performance.now(); }, tick: st => (player.dashAt || 0) > st.t0 },
@@ -53,6 +60,12 @@ function dummies(n, dist) {
   }
   return out;
 }
+function archer() { // arqueiro de treino do passo do escudo: atira de longe, mas a flecha não machuca
+  const s = Math.sin(player.yaw), c = Math.cos(player.yaw);
+  const e = spawnEnemy('archer', { x: player.x - s * 14, z: player.z - c * 14 });
+  if (e) { e.speed = 0; e.dmg = 0; e.dodge = 0; e.training = true; }
+  return e;
+}
 function panel() {
   if (!firstRun.el) {
     const el = firstRun.el = document.createElement('div'); el.id = 'firstrun';
@@ -67,6 +80,7 @@ function panel() {
   const bc = document.getElementById('bookcard'); if (bc) bc.style.visibility = 'hidden'; // o cartão do Livro espera o fim da aventura
 }
 function begin(i) {
+  for (const e of firstRun.st.mobs || []) if (e?.alive) killEnemy(e, e.pos.clone(), 0); // sobras do passo anterior (ex.: o arqueiro do escudo) não ficam no mundo
   firstRun.i = i; firstRun.st = {}; firstRun.started = true; STEPS[i].start(firstRun.st); panel(); speak(STEPS[i].title);
 }
 // Sem caixa de diálogo: a caixa pausava o jogo e cobria a tela (inclusive o botão Pular).
