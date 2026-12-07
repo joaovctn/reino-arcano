@@ -68,7 +68,7 @@ addEventListener('keydown', e => {
   if (!S.playing || S.paused) return;
   // magias por tecla: o mapa vive nas settings (Configurações → Teclas das magias)
   // a tecla LANÇA a magia na hora (e a deixa selecionada). Exceções: o Corte só é
-  // armado (corta arrastando o botão direito) e as de segurar (Nevasca, Escudo,
+  // armado (corta arrastando o botão esquerdo) e as de segurar (Nevasca, Escudo,
   // Tempestade) canalizam enquanto a tecla fica apertada — o loop lê keys[spellKey(...)].
   const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code);
   if (dn) {
@@ -100,7 +100,7 @@ world.addEventListener('contextmenu', e => e.preventDefault());
 // O navegador exige um clique para travar (segurança: um site não pode sequestrar seu mouse
 // sozinho) e o Esc sempre destrava. Por isso: clicou no jogo → trava; Esc → destrava e pausa.
 const locked = () => document.pointerLockElement === world;
-let lockLostAt = -1e9, vc = null, lockHint = false, photoLook = null; // vc: "seta virtual" para desenhar magia com o botão direito · photoLook: arrastar no modo foto
+let lockLostAt = -1e9, vc = null, lockHint = false, photoLook = null; // vc: "seta virtual" para desenhar o traço com o botão esquerdo · photoLook: arrastar no modo foto
 // Q-101: cursor solto de propósito (Tab) — o jogador quer clicar na barra de magias sem
 // pausar o jogo. Não é "soltou sem querer": destravar por Tab NÃO pausa (ver shouldPauseOnUnlock).
 let cursorFree = false;
@@ -121,7 +121,7 @@ function tryLock() {
   try { world.requestPointerLock()?.catch?.(() => { /* recusado: segue no modo arrastar */ }); } catch { /* sem suporte */ }
 }
 document.addEventListener('pointerlockchange', () => {
-  if (locked()) { cursorFree = false; $('world').classList.add('locked'); if (!lockHint) { lockHint = true; banner('🖱️ Mouse no jogo · botão direito desenha magia · Tab solta o cursor · Esc pausa', 3); } return; }
+  if (locked()) { cursorFree = false; $('world').classList.add('locked'); if (!lockHint) { lockHint = true; banner('🖱️ Mouse no jogo · botão esquerdo desenha o traço · Tab solta o cursor · Esc pausa', 3); } return; }
   $('world').classList.remove('locked'); lockLostAt = performance.now();
   if (vc) { strokeUp(); vc = null; }
   look = null; // soltar o mouse no meio de um arraste não pode continuar girando a câmera
@@ -129,8 +129,8 @@ document.addEventListener('pointerlockchange', () => {
 });
 world.onpointerdown = e => {
   if (photoMode.on) { photoLook = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } // modo foto: arrastar gira a câmera
-  if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir da seta virtual; o esquerdo não lança nada
-    if (e.button === 2) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
+  if (e.pointerType === 'mouse' && locked()) { // já travado: botão esquerdo desenha o traço a partir da seta virtual; o direito não faz nada
+    if (e.button === 0) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
     return;
   }
   if (e.pointerType === 'mouse' && worldClickRelocks({ locked: locked(), cursorFree })) { cursorFree = false; tryLock(); return; } // cursor solto (Tab): o clique só trava de novo — não lança, não desenha, não gira a câmera (Q-101)
@@ -138,7 +138,7 @@ world.onpointerdown = e => {
   try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
   if (touchOn() && e.pointerType !== 'mouse' && e.clientX >= innerWidth / 2) { touchDown(e); return; } // modo toque: lado direito desenha magias
   const t = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
-  if (e.pointerType === 'mouse') { if (e.button === 2) strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); else look = t; }
+  if (e.pointerType === 'mouse') { if (e.button === 0) strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); } // destravado: esquerdo desenha o traço; o direito não faz nada
   else if (e.clientX < innerWidth / 2) move = t; else look = t;
 };
 world.onpointermove = e => {
@@ -161,15 +161,15 @@ world.onpointermove = e => {
     player.pitch = clamp(player.pitch - yInv(settings.invertY) * (e.clientY - look.y) * sens * .7, -1.2, 1.1); // Y invertido (item 27)
     look.x = e.clientX; look.y = e.clientY;
   }
-  if (e.pointerType === 'mouse' && (e.buttons & 2)) strokeMove({ x: e.clientX, y: e.clientY }, performance.now());
+  if (e.pointerType === 'mouse' && (e.buttons & 1)) strokeMove({ x: e.clientX, y: e.clientY }, performance.now());
 };
 world.onpointerup = world.onpointercancel = e => {
   if (photoLook?.id === e.pointerId) photoLook = null;
-  if (e.pointerType === 'mouse' && locked()) { if (e.button === 2 && vc) { strokeUp(); vc = null; } return; }
+  if (e.pointerType === 'mouse' && locked()) { if (e.button === 0 && vc) { strokeUp(); vc = null; } return; }
   touchUp(e);
   if (move?.id === e.pointerId) move = null;
   if (look?.id === e.pointerId) look = null;
-  if (e.pointerType === 'mouse' && e.button === 2) strokeUp();
+  if (e.pointerType === 'mouse' && e.button === 0) strokeUp();
 };
 
 // ---------- terceira pessoa (modo sem câmera): você VÊ o seu mago ----------

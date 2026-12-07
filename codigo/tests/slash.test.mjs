@@ -50,7 +50,7 @@ test('power.js: o golpe perfeito usa a regra pura', () => {
 });
 
 // Corte como magia selecionável (pedido do João): tecla I ou ícone da barra
-// seleciona o Corte; com ele selecionado, arrastar com o botão direito corta.
+// seleciona o Corte; com ele selecionado, arrastar com o botão ESQUERDO corta.
 // Com outra magia selecionada, o arraste não corta — e o traço curto demais,
 // sem mana ou em recarga avisa em vez de falhar em silêncio.
 test('slashStroke: veredicto do traço (mínimo 70 px)', () => {
@@ -103,7 +103,27 @@ test('hud.js: clicar no ícone do Corte só o arma (pressSpell devolve false e m
 });
 
 test('spells.js: selectHint explica o Corte (arrastar) e as outras (tecla lança)', () => {
-  assert.ok(spellsSrc.includes("'✂️ Corte selecionado — arraste com o botão direito para cortar'"), 'falta o texto de seleção do Corte');
+  assert.ok(spellsSrc.includes("'✂️ Corte selecionado — arraste com o botão esquerdo para cortar'"), 'falta o texto de seleção do Corte');
   assert.ok(spellsSrc.includes('selecionada — tecla ${'), 'falta o texto de seleção das outras magias');
   assert.ok(spellsSrc.includes('keyLabel(spellKey(id))'), 'o texto devia usar a tecla remapeada');
+});
+
+// Traço no botão ESQUERDO (pedido do João): apertar e arrastar com o esquerdo
+// desenha a linha e soltar corta; o botão direito não corta mais — nem inicia,
+// nem arrasta, nem fecha o traço.
+test('player.js: o traço é do botão ESQUERDO — o direito não corta mais', () => {
+  const down = playerSrc.slice(playerSrc.indexOf('world.onpointerdown'), playerSrc.indexOf('world.onpointermove'));
+  const move = playerSrc.slice(playerSrc.indexOf('world.onpointermove'), playerSrc.indexOf('world.onpointerup'));
+  const up = playerSrc.slice(playerSrc.indexOf('world.onpointerup'), playerSrc.indexOf('// ---------- terceira pessoa'));
+  assert.ok(down.includes("if (e.button === 0) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }"), 'o esquerdo travado devia iniciar o traço na seta virtual');
+  assert.ok(!down.includes('e.button === 2'), 'nenhum botão direito pode iniciar o traço no pointerdown');
+  assert.ok(move.includes('(e.buttons & 1)'), 'o arraste do traço devia seguir o botão esquerdo segurado');
+  assert.ok(!move.includes('(e.buttons & 2)'), 'o arraste não pode seguir o botão direito');
+  assert.ok(up.includes('if (e.button === 0 && vc) { strokeUp(); vc = null; }'), 'soltar o esquerdo travado devia fechar o traço');
+  assert.ok(!up.includes('e.button === 2'), 'nenhum botão direito pode fechar o traço no pointerup');
+});
+
+test('spells.js: clique simples com o Corte armado mostra a dica de arrastar (não corta)', () => {
+  assert.ok(spellsSrc.includes("strokeHint('✂️ Corte: arraste com o botão esquerdo para cortar')"), 'falta a dica do clique simples com o Corte armado');
+  assert.ok(spellsSrc.includes("ptr.still && ptr.src === 'mouse' && slashArmed()"), 'a dica devia valer só para o clique do mouse com o Corte armado');
 });

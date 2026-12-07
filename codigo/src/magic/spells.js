@@ -228,8 +228,8 @@ export function chainLightning(from) {
 export const storm = { on: 0, center: V(), next: 0 };
 // ======================= registro das magias =======================
 export const SPELLS = [
-  { id: 'slash', icon: '🤏', name: 'Corte dimensional', how: 'Tecla I (ou pinça): arraste com o botão direito e solte para cortar. Corta construções e inimigos ao meio.', cost: 12, cd: 350, key: 'I' },
-  { id: 'grab', icon: '🫴', name: 'Telecinese', how: 'Pinça parada sobre algo por meio segundo, mova a mão e solte para arremessar.', cost: 15, key: 'Botão direito parado sobre o alvo' },
+  { id: 'slash', icon: '🤏', name: 'Corte dimensional', how: 'Tecla I (ou pinça): arraste com o botão esquerdo e solte para cortar. Corta construções e inimigos ao meio.', cost: 12, cd: 350, key: 'I' },
+  { id: 'grab', icon: '🫴', name: 'Telecinese', how: 'Pinça parada sobre algo por meio segundo, mova a mão e solte para arremessar.', cost: 15, key: 'Botão esquerdo parado sobre o alvo' },
   { id: 'meteor', icon: '☄️', name: 'Meteoro', how: 'Feche o punho e segure até o anel encher.', cost: 35, cd: 2200, key: '1' },
   { id: 'wave', icon: '💥', name: 'Onda de choque', how: 'Mão aberta empurrando rápido para a câmera.', cost: 28, cd: 2200, key: '2' },
   { id: 'quake', icon: '🌋', name: 'Terremoto', how: 'Mão aberta batendo rápido para baixo. Abre uma fenda à sua frente.', cost: 35, cd: 5000, key: '3' },
@@ -306,7 +306,7 @@ function runQueue() {
   if (ready(queued.id)) { const f = queued.fn; queued.id = null; f(); }
 }
 // ---------- seleção de magia: o jeito direto de lançar sem câmera ----------
-// Sem a mão, decorar 9 teclas e desenhar runa com o botão direito era o caminho complicado.
+// Sem a mão, decorar 9 teclas e desenhar runa com o botão esquerdo era o caminho complicado.
 // Há UMA magia "selecionada" (aparece destacada na barra): as teclas remapeáveis, a
 // rodinha do mouse e os cliques na barra selecionam E lançam na hora — o clique esquerdo
 // no mundo não lança nada (só trava o ponteiro). As de segurar (Nevasca, Escudo) e a
@@ -314,9 +314,9 @@ function runQueue() {
 // Telecinese são de traço e só são armados pela tecla/barra.
 export const selected = { id: 'meteor' };
 export function selectSpell(id) { if (SPELL[id]) selected.id = id; }
-// Texto de seleção: o Corte não lança no clique — ele corta arrastando o botão direito;
+// Texto de seleção: o Corte não lança no clique — ele corta arrastando o botão esquerdo;
 // as outras lançam direto pela tecla (remapeável) ou pela barra.
-export function selectHint(id) { const s = SPELL[id]; return id === 'slash' ? '✂️ Corte selecionado — arraste com o botão direito para cortar' : `${s.icon} ${s.name} selecionada — tecla ${id in DEFAULT_KEYS ? keyLabel(spellKey(id)) : s.key} lança`; }
+export function selectHint(id) { const s = SPELL[id]; return id === 'slash' ? '✂️ Corte selecionado — arraste com o botão esquerdo para cortar' : `${s.icon} ${s.name} selecionada — tecla ${id in DEFAULT_KEYS ? keyLabel(spellKey(id)) : s.key} lança`; }
 // Corte por traço: no modo sem câmera ele só corta quando está selecionado (tecla I
 // ou ícone da barra) — com outra magia selecionada, o arraste não corta (evita corte
 // acidental). Com a mão, a pinça É a seleção: corta sempre, como antes.
@@ -338,7 +338,7 @@ export function pressSpell(id, pt) {
   else if (id === 'tornado') castTornado(Math.random() < .5 ? 1 : -1);
   else if (id === 'blink') castBlink(c);
   else if (id === 'roots') castRoots(assist(aimPoint(c)));
-  else return false; // corte e telecinese são de traço (botão direito arrastando)
+  else return false; // corte e telecinese são de traço (botão esquerdo arrastando)
   return true;
 }
 export function releaseSpell(id) { forced[id] = false; }
@@ -500,6 +500,7 @@ export function strokeUp() {
   chargeStop();
   if (!ptr.active) return;
   if (ptr.held) throwHeld();
+  else if (ptr.still && ptr.src === 'mouse' && slashArmed()) strokeHint('✂️ Corte: arraste com o botão esquerdo para cortar'); // clique simples com o Corte armado: não corta, só lembra de arrastar
   else if (!ptr.still && ptr.pts.length > 1) {
     const d = d2(ptr.pts[0], ptr.pts[ptr.pts.length - 1]), verdict = slashStroke(d, slashArmed());
     if (verdict === 'cut') {

@@ -2,8 +2,9 @@
 // Esquema final decidido pelo João: sem câmera no desktop o mouse TRAVA no jogo
 // como antes — clicou no mundo, trava; a câmera vira com o movimento normal do
 // mouse (movementX/Y, estilo CS); a seta some durante o jogo; Esc destrava e pausa.
-// O clique esquerdo no mundo só trava o ponteiro; o botão direito desenha o traço
-// (Corte/telecinese) a partir da seta virtual, e a mira volta ao centro da tela.
+// O clique esquerdo no mundo trava o ponteiro quando destravado; travado, o botão
+// ESQUERDO desenha o traço (Corte/telecinese) a partir da seta virtual, e a mira
+// volta ao centro da tela. O botão direito não faz nada.
 // Q-101: o Tab solta o cursor SEM pausar, para clicar na magia na barra no meio da
 // partida — com a seta visível a barra lança; clicar no mundo trava de novo.
 // Roda no Node puro, sem navegador: node --test
@@ -64,9 +65,13 @@ test('primeiro clique no mundo trava o ponteiro (não lança nada)', () => {
   assert.ok(!downBlock.includes('pressSpell(selected.id'), 'o clique no mundo não pode lançar');
 });
 
-test('travado: botão direito desenha o traço a partir da seta virtual (centro)', () => {
-  assert.ok(downBlock.includes("vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse')"), 'o botão direito devia iniciar o traço na seta virtual');
-  assert.ok(upBlock.includes("if (e.button === 2 && vc) { strokeUp(); vc = null; }"), 'soltar o direito devia fechar o traço');
+test('travado: botão ESQUERDO desenha o traço a partir da seta virtual (centro) — o direito não faz nada', () => {
+  assert.ok(downBlock.includes("if (e.button === 0) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }"), 'o botão esquerdo devia iniciar o traço na seta virtual');
+  assert.ok(!downBlock.includes('e.button === 2'), 'nenhum botão direito pode iniciar o traço');
+  assert.ok(upBlock.includes("if (e.button === 0 && vc) { strokeUp(); vc = null; }"), 'soltar o esquerdo devia fechar o traço');
+  assert.ok(!upBlock.includes('e.button === 2'), 'nenhum botão direito pode fechar o traço');
+  assert.ok(moveBlock.includes('(e.buttons & 1)'), 'o arraste do traço devia seguir o botão esquerdo segurado');
+  assert.ok(!moveBlock.includes('(e.buttons & 2)'), 'o arraste não pode seguir o botão direito');
 });
 
 test('travado: a câmera vira com movementX/Y e a seta virtual anda com o mouse', () => {
