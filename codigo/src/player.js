@@ -157,7 +157,7 @@ export function updatePlayer(dt) {
   const k = 1 - Math.pow(.01, dt);
   player.vx += ((player.x - ox) / Math.max(dt, .001) - player.vx) * k;
   player.vz += ((player.z - oz) / Math.max(dt, .001) - player.vz) * k;
-  if (keys.Space && player.jump === 0 && S.playing) player.vy = 7.5;
+  if (keys.Space && player.jump === 0 && S.playing && !S.paused) player.vy = 7.5;
   player.jump = Math.max(0, player.jump + player.vy * dt); player.vy = player.jump > 0 ? player.vy - 22 * dt : 0;
   player.invuln = Math.max(0, player.invuln - dt);
   // câmera com "peso": balança de leve ao andar (head bob), inclina ao andar de lado e abre o

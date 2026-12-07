@@ -52,7 +52,8 @@ function nextWave() {
   battle.toSpawn = Math.round((bossWave ? 4 + battle.wave : 3 + battle.wave * 2) * dailyFx.horde * (theme?.count || 1));
   if (bossWave) {
     const type = battle.wave % 15 === 0 ? 'lich' : battle.wave % 10 === 0 ? 'dragon' : 'boss';
-    battle.boss = spawnEnemy(type); banner({ lich: 'O Lich se ergue dos mortos!', dragon: 'Um dragão surge no céu!', boss: 'O Colosso despertou!' }[type], 3.5); sound.roar();
+    battle.boss = spawnEnemy(type);
+    if (battle.boss) { banner({ lich: 'O Lich se ergue dos mortos!', dragon: 'Um dragão surge no céu!', boss: 'O Colosso despertou!' }[type], 3.5); sound.roar(); } // spawnEnemy hoje tem posição garantida, mas o chefe é conferido antes de anunciar
   }
   else banner(theme ? `Onda ${battle.wave} · ${theme.name}` : `Onda ${battle.wave}`, theme ? 3 : 2);
 }

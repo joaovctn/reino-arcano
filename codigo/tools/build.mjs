@@ -17,5 +17,6 @@ fs.mkdirSync('dist', { recursive: true });
 fs.writeFileSync('dist/index.html', html);
 console.log(`dist/index.html: ${(html.length / 1024).toFixed(0)} KB`);
 // arquivos do PWA vão do jeito que estão (o service worker precisa ser um arquivo próprio)
-for (const f of fs.readdirSync('public')) fs.copyFileSync(`public/${f}`, `dist/${f}`);
+// cpSync recursivo: a pasta public/ ganhou subpastas (mediapipe/ com o WASM e o modelo da mão)
+for (const f of fs.readdirSync('public')) fs.cpSync(`public/${f}`, `dist/${f}`, { recursive: true });
 console.log('public/ copiado:', fs.readdirSync('public').join(', '));

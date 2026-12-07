@@ -4,6 +4,10 @@ import { API_URL } from '../config.js';
 import { $ } from '../core/util.js';
 // @imports-end
 // O token fica no localStorage e vai no cabeçalho "Authorization: Bearer ..." de cada pedido.
+// RISCO LATENTE (review 2026-12-07): token em localStorage é legível por qualquer XSS futuro.
+// A defesa hoje é disciplina: TODO dado externo (nome de outro jogador etc.) entra no innerHTML
+// só depois de esc() (ui/hud.js) — manter isso em código novo. Se um dia a API emitir cookie
+// HttpOnly de sessão, preferir ele e aposentar o token no localStorage.
 const KEYS = ['reino-meta', 'reino-stats', 'reino-conq', 'reino-baus'];
 export const account = { user: null, token: null };
 try { Object.assign(account, JSON.parse(localStorage.getItem('reino-conta') || '{}')); } catch { /* sem conta */ }

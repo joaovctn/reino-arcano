@@ -14,7 +14,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(res);
 }).listen(0);
-const url = `http://127.0.0.1:${server.address().port}/`;
+const url = `http://127.0.0.1:${server.address().port}/?debug=1`; // ?debug=1: sem ela o jogo não expõe mais o window.__reino
 
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH || undefined,

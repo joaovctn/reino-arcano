@@ -13,7 +13,7 @@ import { XP, addXp } from '../meta/progress.js';
 import { puppetHit, puppetTick, remoteTarget } from '../net/coop.js';
 import { recKill } from '../meta/replay.js';
 import { implode, shockRing } from '../fx/spellfx.js';
-import { style } from '../magic/spells.js';
+import { style, withKind } from '../magic/spells.js';
 import { banner } from '../ui/hud.js';
 import { match } from '../meta/matchstats.js';
 import { animateRig, ball, capsule, humanoid, lathe, skinRig } from './rig.js';
@@ -93,7 +93,7 @@ function chooseTarget(e) {
   return player;
 }
 function hitTarget(e, dmg) {
-  if (e.blindT > 0 && Math.random() < .7) { popNumber(e.pos.clone().add(V(0, e.height + .4, 0)), 'errou', '#cbd5e1'); return; } // cego na névoa
+  if (e.blindT > 0 && Math.random() < .7) { popAt(e, e.height + .4, 'errou', '#cbd5e1'); return; } // cego na névoa
   const t = e.tg || player; if (t === player) { damagePlayer(dmg, e); if (e.type === 'eice') player.slowT = 2; if (e.elite === 'vampira') e.hp = Math.min(e.maxHp, e.hp + dmg * .3); } else t.hit(dmg, e);
 }
 export const sphereG = new THREE.SphereGeometry(1, 20, 14);
@@ -300,6 +300,11 @@ export function model(type) {
 }
 
 export const hitKind = { k: '' };
+// popNumber já clona o ponto por dentro (ui/hud.js), então dá para passar um vetor temporário
+// reutilizável: antes cada número de dano criava 2 vetores (clone + add) — e número de dano é
+// o evento mais frequente do combate.
+const tmpPop = V();
+export function popAt(e, dy, value, color) { tmpPop.copy(e.pos); tmpPop.y += dy; popNumber(tmpPop, value, color); }
 // ELITE: de vez em quando um inimigo comum nasce maior, com aura dourada e um poder extra.
 // Não vale mais pontos (o placar é conferido pelo servidor), mas deixa cristais e item garantido.
 const AFFIX = { rapida: 'Rápida', vampira: 'Vampira', explosiva: 'Explosiva', blindada: 'Blindada' };
@@ -323,10 +328,13 @@ function eliteBlast(e) {
 } // qual magia está batendo agora ('bolt' quebra a bolha do guardião)
 export function spawnEnemy(type, at) {
   seeEnemy(type); // diário de criaturas: primeira vez que o tipo aparece (meta/bestiary.js)
-  for (let tries = 0; tries < 25; tries++) {
+  for (let tries = 0; tries < 26; tries++) {
     const a = rand(0, 7), d = type === 'boss' ? 90 : rand(110, 170);
-    const x = at ? at.x : clamp(player.x + Math.cos(a) * d, -EDGE, EDGE), z = at ? at.z : clamp(player.z + Math.sin(a) * d, -EDGE, EDGE);
-    if (!at && flagAt(x, z) & (F_WATER | F_BUILD)) continue;
+    // última tentativa: posição garantida (perto, sem checar água/construção) — antes a função
+    // desistia e devolvia undefined, e chamadores como battle.boss ficavam sem chefe sem avisar
+    const forced = !at && tries === 25;
+    const x = at ? at.x : clamp(player.x + Math.cos(a) * (forced ? 60 : d), -EDGE, EDGE), z = at ? at.z : clamp(player.z + Math.sin(a) * (forced ? 60 : d), -EDGE, EDGE);
+    if (!at && !forced && flagAt(x, z) & (F_WATER | F_BUILD)) continue;
     const T = TYPES[type] || BOSS_TYPES[type]; // chefes com fases ficam em bosses.js
     const e = { type, ...T, ...model(type), alive: true, maxHp: T.hp, vel: V(), knock: V(), mv: V(), goal: V(x, 0, z), state: 'approach',
       stun: 0, frozen: 0, chill: 0, air: false, held: false, phase: rand(0, 7), cdT: rand(.5, 1.5), swing: 0, hit: false, flash: 0,
@@ -353,30 +361,30 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (timeStop.t > 0 && !e.puppet) { storeHit(e, dmg, from, knock, area); return; } // aplicado quando o tempo voltar
   dmg *= combatMul(e); noteElement(e, hitKind.k); // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
   addFury(Math.min(dmg, e.hp)); // barra do Despertar (magic/power.js)
-  if (e.puppet) { puppetHit(e, dmg, knock); if (dmg >= .5) popNumber(e.pos.clone().add(V(0, e.height + .3, 0)), Math.round(dmg * 10) / 10, '#ffd36b'); return; } // dano vai para o servidor
-  if (bossImmune(e)) { if (Math.random() < .25) popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'IMUNE', '#c4b5fd'); sparks(from?.clone?.() || e.pos.clone(), 6, [2, 1, 4], 4); return; }
+  if (e.puppet) { puppetHit(e, dmg, knock); if (dmg >= .5) popAt(e, e.height + .3, Math.round(dmg * 10) / 10, '#ffd36b'); return; } // dano vai para o servidor
+  if (bossImmune(e)) { if (Math.random() < .25) popAt(e, e.height + .5, 'IMUNE', '#c4b5fd'); sparks(from?.clone?.() || e.pos.clone(), 6, [2, 1, 4], 4); return; }
   // cavaleiro com escudo: bloqueia parte do dano que vem de frente (menos de área)
   if (e.type === 'knight' && !area && e.swing <= 0) {
     const toSrc = Math.atan2(from.x - e.pos.x, from.z - e.pos.z), diff = Math.abs(((toSrc - e.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (diff < 1) { dmg *= e.state === 'guard' ? .2 : .4; e.blockT = .5; sparks(e.pos.clone().add(V(0, 1.4, 0)), 6, [5, 4, 2], 4); } // levanta o escudo
   }
   if (e.ward > 0) {
-    if (hitKind.k === 'bolt') { e.ward = 0; e.g.userData.bubble.visible = false; sparks(e.pos.clone().add(V(0, 1.2, 0)), 30, [1, 3, 8], 9); shockRing(e.pos, [1, 3, 7], 1, 6, .4, .5); popNumber(e.pos.clone().add(V(0, e.height + .6, 0)), 'BOLHA QUEBRADA', '#7dd3fc'); sound.freeze(e.pos); }
-    else { dmg *= .1; if (Math.random() < .3) popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'use o RAIO ⚡', '#7dd3fc'); sparks(e.pos.clone().add(V(0, 1.2, 0)), 5, [1, 2.5, 6], 4); }
+    if (hitKind.k === 'bolt') { e.ward = 0; e.g.userData.bubble.visible = false; sparks(e.pos.clone().add(V(0, 1.2, 0)), 30, [1, 3, 8], 9); shockRing(e.pos, [1, 3, 7], 1, 6, .4, .5); popAt(e, e.height + .6, 'BOLHA QUEBRADA', '#7dd3fc'); sound.freeze(e.pos); }
+    else { dmg *= .1; if (Math.random() < .3) popAt(e, e.height + .5, 'use o RAIO ⚡', '#7dd3fc'); sparks(e.pos.clone().add(V(0, 1.2, 0)), 5, [1, 2.5, 6], 4); }
   }
   if (e.ghost && !(e.vulnT > 0)) { // espectral: só leva dano logo depois de golpear
-    if (Math.random() < .25) popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'intocável — espere o golpe dele', '#9ec5ff');
+    if (Math.random() < .25) popAt(e, e.height + .5, 'intocável — espere o golpe dele', '#9ec5ff');
     return;
   }
   if (e.element) { // elemental: imune ao próprio elemento, fraco ao oposto
     const weak = { fire: 'ice', ice: 'fire', bolt: 'earth' }[e.element];
-    if (hitKind.k === e.element) { if (Math.random() < .4) popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'IMUNE', '#94a3b8'); return; }
-    if (hitKind.k === weak) { dmg *= 2; popNumber(e.pos.clone().add(V(0, e.height + .8, 0)), 'FRAQUEZA!', '#fde047'); }
+    if (hitKind.k === e.element) { if (Math.random() < .4) popAt(e, e.height + .5, 'IMUNE', '#94a3b8'); return; }
+    if (hitKind.k === weak) { dmg *= 2; popAt(e, e.height + .8, 'FRAQUEZA!', '#fde047'); }
   }
   if (e.frozen > 0) dmg *= 2; // congelado quebra fácil
   if (e.exposed > 0) dmg *= 2; // chefe com núcleo exposto
   e.hp -= dmg; e.flash = 1; hitFeel(e, dmg); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js) match.dmg += Math.min(dmg, Math.max(0, e.hp + dmg));
-  if (dmg >= .5) popNumber(e.pos.clone().add(V(0, e.height + .3, 0)), Math.round(dmg * 10) / 10, e.frozen > 0 ? '#9be7ff' : '#ffd36b');
+  if (dmg >= .5) popAt(e, e.height + .3, Math.round(dmg * 10) / 10, e.frozen > 0 ? '#9be7ff' : '#ffd36b');
   const dir = V(e.pos.x - from.x, 0, e.pos.z - from.z).normalize();
   e.knock.addScaledVector(dir, knock / (e.type === 'golem' ? 3 : e.type === 'boss' ? 10 : 1));
   if (knock) e.stun = Math.max(e.stun, .3);
@@ -388,13 +396,13 @@ export function killEnemy(e, from, force, silentBody = false) {
   e.alive = false; e.held = false;
   const combo = S.comboT > 0 ? S.combo + 1 : 1; S.combo = combo; S.comboT = 3; match.kills++; match.maxCombo = Math.max(match.maxCombo, combo);
   S.score += Math.round(e.points * (1 + (combo - 1) * .25) * style.mult * (S.eventScore || 1) * (blood.on ? 2 : 1)); recKill(e.type, combo, style.mult); S.kills++; battle.kills++; stat('kills', 1); if (e.huge && e.type !== 'tentacle') stat('bosses', 1); if (e.type === 'dragon') stat('dragons', 1); addXp(XP.kill(e));
-  if (mods.shatter && e.frozen > 0) { hurtArea(e.pos, 6, 5 * mods.dmg, 12); for (let i = 0; i < 30; i++) glow.add(e.pos.x, e.pos.y + 1, e.pos.z, rv(12), rand(2, 9), rv(12), .8, .4, .1, [3, 5, 7], [.8, 1.4, 2], 1, .3, 12); } // evolução: estilhaços statMax('combo', combo);
+  if (mods.shatter && e.frozen > 0) { withKind('ice', () => hurtArea(e.pos, 6, 5 * mods.dmg, 12)); for (let i = 0; i < 30; i++) glow.add(e.pos.x, e.pos.y + 1, e.pos.z, rv(12), rand(2, 9), rv(12), .8, .4, .1, [3, 5, 7], [.8, 1.4, 2], 1, .3, 12); } // evolução: estilhaços de GELO — withKind fixa o elemento (antes herdava o da magia que matou, ex.: 'bolt' dentro de um strike)
   if (mods.vamp) stats.hp = Math.min(stats.maxHp, stats.hp + mods.vamp);
   tokens.delete(e);
   if (!e.huge && !e.fly && e.type !== 'skeleton') { graves.push({ x: e.pos.x, z: e.pos.z, t: performance.now() }); if (graves.length > 20) graves.shift(); }
   sound.die(e.pos); regionKill(e); villageKill(e); gearDrop(e); stat('kill_' + e.type, 1);
-  if (e.elite) { meta.crystals += 5; saveMeta(); stat('elites', 1); popNumber(e.pos.clone().add(V(0, e.height + 1, 0)), '+5 💎', '#fde047'); if (e.elite === 'explosiva') eliteBlast(e); }
-  if (e.type === 'mimic') { const got = earn(0, 8); popNumber(e.pos.clone().add(V(0, 2, 0)), `+${got} 💎`, '#fde047'); }
+  if (e.elite) { meta.crystals += 5; saveMeta(); stat('elites', 1); popAt(e, e.height + 1, '+5 💎', '#fde047'); if (e.elite === 'explosiva') eliteBlast(e); }
+  if (e.type === 'mimic') { const got = earn(0, 8); popAt(e, 2, `+${got} 💎`, '#fde047'); }
   if (e.type === 'slime' && !e.puppet) for (const s of [-1, 1]) { const c = spawnEnemy('slimelet', { x: e.pos.x + s * 1.2, z: e.pos.z + rv(1) }); if (c) { c.knock.set(s * 6, 5, 0); c.cdT = 1; } }
   if (e.type === 'boss') { S.hitStop = .6; S.screenFlash = .8; for (let i = 0; i < 6; i++) dropOrb(e.pos.clone().add(V(rv(4), 2, rv(4))), i % 2 ? 'hp' : 'mp'); }
   else if (Math.random() < .55) dropOrb(e.pos.clone().add(V(0, 1, 0)), Math.random() < .3 ? 'hp' : 'mp');
@@ -463,19 +471,22 @@ function shoot(e, kind) {
   shots.push({ mesh, vel, kind, dmg: e.dmg, src: e, friendly: false, life: 6 });
   sound.shoot(kind, e.pos);
 }
+// vetores temporários dos projéteis: updateShots roda todo quadro e criava um V() novo por
+// projétil teleguiado e um clone() por flecha só para o lookAt
+const tmpWant = V(), tmpLook = V();
 function updateShots(dt) {
   if (timeStop.t > 0) return; // flechas e bolas de fogo param no ar
   for (const s of shots) {
     s.life -= dt;
     if ((s.kind === 'fire' || s.kind === 'soul') && !s.friendly) { // bola de fogo e alma perseguem um pouco
-      const want = V(player.x, camera.position.y - .5, player.z).sub(s.mesh.position).normalize().multiplyScalar(s.vel.length());
+      const want = tmpWant.set(player.x, camera.position.y - .5, player.z).sub(s.mesh.position).normalize().multiplyScalar(s.vel.length());
       s.vel.lerp(want, dt * .8);
       if (s.kind === 'soul') glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(.5), rv(.5), rv(.5), .5, .4, .1, [1.5, 3, 6], [.3, .6, 1.2], 1, 0, 0); else fire(s.mesh.position, 1, .2, .5, 1.2, .4);
     } else if (s.kind === 'spark') { if (Math.random() < .6) glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(2), rv(2), rv(2), .25, .4, .05, [2, 2, 6], [.4, .3, 1.5], 1, 0, 0); }
     else s.vel.y -= (s.kind === 'rock' ? 9.8 * 1.6 : 9.8 * .35) * dt;
     if (s.kind === 'arrow') { s.vel.x += weather.wind.x * .35 * dt; s.vel.z += weather.wind.z * .35 * dt; } // o vento desvia flechas
     s.mesh.position.addScaledVector(s.vel, dt);
-    if (s.kind === 'arrow') s.mesh.lookAt(s.mesh.position.clone().add(s.vel));
+    if (s.kind === 'arrow') { tmpLook.copy(s.mesh.position).add(s.vel); s.mesh.lookAt(tmpLook); }
     else s.mesh.rotation.x += dt * 6;
     const p = s.mesh.position;
     if (!s.friendly) {
@@ -586,7 +597,23 @@ function steer(e, dir) {
   return dir;
 }
 
+// Grade espacial da separação entre inimigos: era um laço O(n²) por quadro (cada inimigo contra
+// todos). Com invocações empilhando (portal, necromante, chefe, gosma), o custo explodia nas
+// ondas finais. Agora cada inimigo só olha as células vizinhas (célula 6 m ≥ maior soma de
+// raios); a grade é montada uma vez por quadro, antes do laço, com listas reaproveitadas.
+const SEP_CELL = 6, sepGrid = new Map(), sepPool = [];
+function buildSepGrid() {
+  for (const list of sepGrid.values()) { list.length = 0; sepPool.push(list); }
+  sepGrid.clear();
+  for (const o of enemies) {
+    if (!o.alive || o.held) continue;
+    const k = Math.floor(o.pos.x / SEP_CELL) + ':' + Math.floor(o.pos.z / SEP_CELL);
+    let list = sepGrid.get(k); if (!list) { list = sepPool.pop() || []; sepGrid.set(k, list); }
+    list.push(o);
+  }
+}
 export function updateEnemies(dt, now) {
+  buildSepGrid();
   for (const e of enemies) {
     if (!e.alive) continue;
     if (timeStop.t > 0 && !e.puppet) continue; // tempo parado: congela no meio do movimento
@@ -641,9 +668,14 @@ export function updateEnemies(dt, now) {
     }
     e.mv.lerp(want.multiplyScalar(speed), 1 - Math.pow(.02, dt)); // aceleração suave
     e.pos.x += (e.mv.x + e.knock.x) * dt; e.pos.z += (e.mv.z + e.knock.z) * dt;
-    for (const o of enemies) if (o !== e && o.alive && !o.held) { // não se amontoam
-      const ox = e.pos.x - o.pos.x, oz = e.pos.z - o.pos.z, od = Math.hypot(ox, oz), min = e.radius + o.radius;
-      if (od < min && od > 0) { e.pos.x += ox / od * (min - od) * .5; e.pos.z += oz / od * (min - od) * .5; }
+    // não se amontoam: só os vizinhos da grade espacial (célula atual + 8 em volta)
+    const ecx = Math.floor(e.pos.x / SEP_CELL), ecz = Math.floor(e.pos.z / SEP_CELL);
+    for (let gx = ecx - 1; gx <= ecx + 1; gx++) for (let gz = ecz - 1; gz <= ecz + 1; gz++) {
+      const list = sepGrid.get(gx + ':' + gz); if (!list) continue;
+      for (const o of list) if (o !== e && o.alive) {
+        const ox = e.pos.x - o.pos.x, oz = e.pos.z - o.pos.z, od = Math.hypot(ox, oz), min = e.radius + o.radius;
+        if (od < min && od > 0) { e.pos.x += ox / od * (min - od) * .5; e.pos.z += oz / od * (min - od) * .5; }
+      }
     }
     if (!e.fly) pushOut(e.pos, e.radius);
     e.pos.x = clamp(e.pos.x, -EDGE, EDGE); e.pos.z = clamp(e.pos.z, -EDGE, EDGE);
@@ -767,7 +799,7 @@ function bossThink(e, dt, d) {
 }
 function bossSlam(e) {
   const p = e.slamAt || e.pos;
-  if ((e.ph || 1) >= 2) { e.exposed = 2.5; popNumber(e.pos.clone().add(V(0, e.height + 1, 0)), 'NÚCLEO EXPOSTO!', '#fde047'); }
+  if ((e.ph || 1) >= 2) { e.exposed = 2.5; popAt(e, e.height + 1, 'NÚCLEO EXPOSTO!', '#fde047'); }
   S.shake = 2.5; dust(V(p.x, groundY(p.x, p.z), p.z), 25, 6, 5); sound.boom(p);
   if (Math.hypot(player.x - p.x, player.z - p.z) < 10) { damagePlayer(e.dmg, e); player.pushX = (player.x - p.x) * 2.5; player.pushZ = (player.z - p.z) * 2.5; }
   for (const t of near(p.x, p.z, 10)) if (!t.dead && distXZ(t.pos, p) < 10 && t.kind !== 'building') t.hp = 0;
@@ -777,6 +809,10 @@ export function clearEnemies() {
   for (const e of enemies) { e.alive = false; scene.remove(e.g); varietyDeath(e); disposeEnemy(e); } // alive=false: quem guardou a referência (chefe da missão, alvo do golem) vê que acabou
   for (const c of corpses) if (!c.e.gone) { scene.remove(c.e.g); disposeEnemy(c.e); } corpses.length = 0;
   for (const s of shots) scene.remove(s.mesh);
+  // orbes de vida/mana também saem: antes ficavam parados na cena no menu e reapareciam na
+  // partida seguinte até a vida útil vencer (a atualização deles mora em updateEnemies)
+  for (const o of orbs) { scene.remove(o.m, o.beam); o.m.material.dispose(); o.beam.material.dispose(); }
+  orbs.length = 0;
   enemies.length = shots.length = 0; tokens.clear(); slamRing.visible = false; clearBossFx();
 }
 

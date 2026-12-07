@@ -61,7 +61,12 @@ export class Particles {
       i++;
     }
     this.n = n; this.geo.setDrawRange(0, n);
-    for (const k of ['position', 'pcolor', 'size']) this.geo.attributes[k].needsUpdate = true;
+    // envia para a GPU só até a última partícula viva (addUpdateRange, three r159+):
+    // sem isso o buffer INTEIRO subia todo quadro, mesmo com poucas partículas na tela
+    for (const k of ['position', 'pcolor', 'size']) {
+      const at = this.geo.attributes[k]; at.needsUpdate = true;
+      if (at.clearUpdateRanges && at.addUpdateRange) { at.clearUpdateRanges(); at.addUpdateRange(0, n * at.itemSize); }
+    }
   }
 }
 export const glow = new Particles(Q.parts, true, scene, TEX.dot);

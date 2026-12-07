@@ -77,7 +77,9 @@ export async function makePeer(id, onOpen, onFatal) {
 }
 export async function hostRoom() {
   closeCoop();
-  coop.code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join('');
+  // código de 6 letras (24^6 ≈ 191 milhões): com 4 eram só ~330 mil e o prefixo do PeerJS é
+  // público — varrer códigos até achar uma sala aberta era viável
+  coop.code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join('');
   // 1ª opção: a sua API como sinalização (mais estável). Se não der, cai para o PeerJS.
   if (API_URL) {
     status('Criando sala no servidor do jogo... (se ele estava dormindo, leva até 1 min)');
@@ -94,7 +96,7 @@ export async function hostRoom() {
   coop.peer.on('connection', c => { coop.host = true; setup(c); });
 }
 export async function joinRoom(code) {
-  code = (code || '').trim().toUpperCase(); if (code.length !== 4) { status('O código tem 4 letras'); return; }
+  code = (code || '').trim().toUpperCase(); if (code.length !== 6) { status('O código tem 6 letras'); return; }
   closeCoop();
   if (API_URL) {
     status('Conectando pelo servidor do jogo... (se ele estava dormindo, leva até 1 min)');
@@ -150,17 +152,32 @@ const send = o => { if (coop.conn?.open) try { coop.conn.send(o); } catch { /* o
 export const coopSend = send;
 // toda magia "compartilhável" passa por aqui; ao repetir a magia do amigo, não reenvia (evita eco infinito)
 export function shareCast(kind, p) { if (coop.on && !replaying) send({ c: kind, t: [p.x, p.y, p.z] }); }
+// ===== validação das mensagens do outro jogador =====
+// Tudo que chega pelo WebRTC é tratado como NÃO confiável: um cliente modificado (ou com bug)
+// podia mandar {hurt: 99999} e matar o outro na hora, {lost: 1} repetido para inflar o placar
+// do duelo, ou um snapshot malformado que lançava exceção dentro de applySnapshot. Agora cada
+// campo é conferido (formato e faixa) antes de usar, e o handler roda em try/catch — o setup()
+// liga este onData nos dois transportes (PeerJS e hub próprio).
+const num = (v, min, max) => typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : null;
+const CASTS = ['meteor', 'strike', 'roots', 'wave', 'nova'], COOP_MODES = ['free', 'battle', 'duel'];
+let lastLostAt = 0;
 export function onData(d) {
-  if (d.start && !coop.host) { coop.mode = d.start; $('coopov').hidden = true; startCoop?.(d.start); }
+  if (!d || typeof d !== 'object') return;
+  try { handleData(d); } catch { /* mensagem malformada do outro lado: ignora */ }
+}
+function handleData(d) {
+  if (COOP_MODES.includes(d.start) && !coop.host) { coop.mode = d.start; $('coopov').hidden = true; startCoop?.(d.start); }
   if (d.e && !coop.host) applySnapshot(d);
-  if (d.hit && coop.host) { const e = enemies.find(o => o.netId === d.hit[0] && o.alive); if (e) damageEnemy(e, d.hit[1], coop.avatar?.position || e.pos, d.hit[2] || 0, true); }
-  if (d.hurt) damagePlayer(d.hurt);
-  if (d.lost) duelRound(true);
-  if (d.hello) { coop.name = String(d.hello).slice(0, 16); banner(`👥 ${coop.name} entrou no seu mundo!`, 3); }
-  if (d.gear && coop.avatar) coop.avatar.userData.robe.color.set(d.gear); // cor da capa equipada pelo amigo
-  if (d.p) { const s = { x: d.p[0], z: d.p[1], yaw: d.p[2], fly: d.p[3] || 0, t: performance.now() }; coop.remote = s; push(coop.buf ||= [], s); if (!coop.avatar) buildAvatar(); }
-  if (d.c) {
-    const t = V(d.t[0], d.t[1], d.t[2]); replaying = true;
+  if (Array.isArray(d.hit) && coop.host) { const dmg = num(d.hit[1], 0, 1000), knock = num(d.hit[2] ?? 0, -60, 60), e = enemies.find(o => o.netId === d.hit[0] && o.alive); if (e && dmg !== null && knock !== null) damageEnemy(e, dmg, coop.avatar?.position || e.pos, knock, true); }
+  const hurt = num(d.hurt, 0, 100); if (hurt) damagePlayer(hurt); // dano vindo do amigo: número, com teto por mensagem
+  if (d.lost) { const n = performance.now(); if (n - lastLostAt > 2000) { lastLostAt = n; duelRound(true); } } // derrota aceita no máximo 1× a cada 2 s (o teleporte da rodada leva 2,5 s)
+  if (typeof d.hello === 'string' || typeof d.hello === 'number') { coop.name = String(d.hello).slice(0, 16); banner(`👥 ${coop.name} entrou no seu mundo!`, 3); }
+  if (typeof d.gear === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.gear) && coop.avatar) coop.avatar.userData.robe.color.set(d.gear); // cor da capa do amigo: só hex #RRGGBB
+  if (Array.isArray(d.p)) { const x = num(d.p[0], -1000, 1000), z = num(d.p[1], -1000, 1000), yaw = num(d.p[2], -100, 100), fly = num(d.p[3] ?? 0, 0, 500); if (x !== null && z !== null && yaw !== null && fly !== null) { const s = { x, z, yaw, fly, t: performance.now() }; coop.remote = s; push(coop.buf ||= [], s); if (!coop.avatar) buildAvatar(); } }
+  if (CASTS.includes(d.c) && Array.isArray(d.t)) {
+    const tx = num(d.t[0], -1000, 1000), ty = num(d.t[1], -100, 1000), tz = num(d.t[2], -1000, 1000);
+    if (tx === null || ty === null || tz === null) return;
+    const t = V(tx, ty, tz); replaying = true;
     if (coop.mode === 'duel') duelHit(d.c, t);
     try {
       if (d.c === 'meteor') launchMeteorAt(t);
@@ -183,7 +200,7 @@ function buildAvatar() {
   const orb = part(new THREE.SphereGeometry(.12, 18, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2, .6) }), 0, 1.25, .1, rig.hands[1]);
   rig.arms[1].rotation.x = -.35;
   skinRig(g, rig, [orb]);
-  g.userData = { rig, orb, robe, ph: 0, last: null };
+  g.userData = { rig, orb, robe, ph: 0, lastX: null, lastZ: null };
   scene.add(g); coop.avatar = g;
 }
 // ===== interpolação com atraso (v24.6) =====
@@ -204,6 +221,7 @@ function sampleAt(buf, t) {
   return buf[buf.length - 1];
 }
 function removeAvatar() { if (coop.avatar) { scene.remove(coop.avatar); coop.avatar = null; } coop.remote = null; coop.buf = []; }
+const tmpOrb = V(); // reutilizável: a posição do orbe do avatar era um V() novo por quadro
 export function updateCoop(dt) {
   if (!coop.on) return;
   if ((coop.sendT -= dt) <= 0) { coop.sendT = .1; send({ p: [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(3), +(player.fly || 0).toFixed(1)] }); } // 10x por segundo
@@ -213,11 +231,12 @@ export function updateCoop(dt) {
   a.position.y = groundY(a.position.x, a.position.z) + r.fly;
   a.rotation.y = r.yaw + Math.PI;
   { // anda com as pernas de verdade: a velocidade sai de quanto o boneco se moveu neste quadro
-    const u = a.userData, last = u.last || a.position.clone(), sp = Math.hypot(a.position.x - last.x, a.position.z - last.z) / Math.max(dt, 1e-3);
-    u.last = a.position.clone(); const mv = Math.min(1, sp / 6); u.ph += dt * 7 * Math.min(1.5, mv * 1.5);
+    // (a posição anterior fica em dois números — antes eram dois clone() por quadro, 60/s)
+    const u = a.userData, lx = u.lastX ?? a.position.x, lz = u.lastZ ?? a.position.z, sp = Math.hypot(a.position.x - lx, a.position.z - lz) / Math.max(dt, 1e-3);
+    u.lastX = a.position.x; u.lastZ = a.position.z; const mv = Math.min(1, sp / 6); u.ph += dt * 7 * Math.min(1.5, mv * 1.5);
     const sw = Math.sin(u.ph) * .7 * mv; u.rig.legs[0].rotation.x = sw; u.rig.legs[1].rotation.x = -sw; u.rig.arms[0].rotation.x = -sw * .7;
     animateRig({ rig: u.rig, swing: 0, phase: 0 }, sw, mv, dt);
-    const o = u.orb.getWorldPosition(V());
+    const o = u.orb.getWorldPosition(tmpOrb);
     if (Math.random() < .3) glow.add(o.x, o.y, o.z, rv(.3), rand(0, 1), rv(.3), .5, .3, .05, [4, 2, .6], [1, .3, 0], 1, 0, 0);
   }
 }
@@ -247,15 +266,22 @@ function snapshot() {
   return { e: enemies.filter(e => e.alive).map(e => [netIdFor(e), e.type, +e.pos.x.toFixed(1), +e.pos.y.toFixed(1), +e.pos.z.toFixed(1), +(e.g.rotation.y).toFixed(2), +(e.hp / e.maxHp).toFixed(2), e.frozen > 0 ? 1 : 0]), w: battle.wave, s: S.score };
 }
 function applySnapshot(d) {
+  if (!Array.isArray(d.e)) return;
   const seen = new Set();
-  for (const [id, type, x, y, z, ry, hp, fr] of d.e) {
-    seen.add(id);
-    let e = enemies.find(o => o.netId === id && o.alive);
-    if (!e) { e = spawnEnemy(type, { x, z }); if (!e) continue; e.netId = id; e.puppet = true; e.pos.set(x, y, z); }
-    e.net = { x, y, z, ry }; push(e.netBuf ||= [], { x, y, z, ry, t: performance.now() }); e.hp = hp * e.maxHp; e.frozen = fr ? .2 : 0;
+  for (const row of d.e.slice(0, 300)) { // teto de linhas: snapshot gigante não trava o quadro
+    if (!Array.isArray(row) || row.length < 8) continue;
+    const [id, type, x, y, z, ry, hp, fr] = row;
+    if (!Number.isFinite(id) || typeof type !== 'string' || ![x, y, z, ry, hp].every(Number.isFinite)) continue; // linha malformada: pula só ela
+    try {
+      seen.add(id);
+      let e = enemies.find(o => o.netId === id && o.alive);
+      if (!e) { e = spawnEnemy(type, { x, z }); if (!e) continue; e.netId = id; e.puppet = true; e.pos.set(x, y, z); }
+      e.net = { x, y, z, ry }; push(e.netBuf ||= [], { x, y, z, ry, t: performance.now() }); e.hp = Math.min(1, Math.max(0, hp)) * e.maxHp; e.frozen = fr ? .2 : 0;
+    } catch { /* tipo desconhecido etc.: ignora a linha */ }
   }
   for (const e of enemies) if (e.puppet && e.alive && !seen.has(e.netId)) killEnemy(e, e.pos, 4); // morreu no servidor
-  battle.wave = d.w; S.score = d.s;
+  if (Number.isFinite(d.w)) battle.wave = d.w;
+  if (Number.isFinite(d.s)) S.score = d.s;
 }
 export function puppetTick(e, dt) { // marionete anda suave até a posição que chegou pela rede
   const n = sampleAt(e.netBuf, performance.now() - netDelay()) || e.net; if (!n) return; const k = 1 - Math.pow(.00001, dt);

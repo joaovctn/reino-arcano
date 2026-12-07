@@ -6,6 +6,7 @@ import { S, player } from '../state.js';
 import { clamp } from '../core/math.js';
 import { SPELL, castRune, cd, notifyCast, now0, ready, slash, spend } from '../magic/spells.js';
 import { tryAwaken } from '../magic/power.js';
+import { qrcode } from './qrcode.js';
 // @imports-end
 // Conexão: a mesma do cooperativo (WebRTC direto, apresentado pelo servidor gratuito do PeerJS).
 // O PC cria a "sala" reino-arcano-wand-CÓDIGO e mostra um QR com o endereço ?wand=CÓDIGO.
@@ -22,10 +23,14 @@ export async function openWandHost() {
   if (!el) { el = document.createElement('div'); el.id = 'wandov'; document.body.appendChild(el); }
   el.style.cssText = 'position:fixed;inset:8vh 50% auto auto;transform:translateX(50%);z-index:77;width:min(420px,94vw);padding:18px;border-radius:16px;background:rgba(14,10,30,.96);border:1px solid #6d5bd0;color:#fff;font:14px/1.45 system-ui;text-align:center';
   el.hidden = false;
-  if (!W.code) W.code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join('');
+  if (!W.code) W.code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); // 6 letras, como o coop (4 era espaço varrível)
   const url = `${location.origin}${location.pathname}?wand=${W.code}`;
+  // QR gerado LOCALMENTE: antes a imagem vinha da api.qrserver.com com a URL completa (com o
+  // código da sala, que é a única "senha" da varinha) na query — vazava para um terceiro toda
+  // vez que a janela abria. Agora o código nunca sai do aparelho.
+  const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
   el.innerHTML = `<b style="font-size:19px">📱 Celular como varinha</b><div style="opacity:.8;margin:6px 0 10px">Aponte a câmera do celular para o código (ou abra o endereço). Gire o celular para mirar, arraste para cortar e toque nas magias.</div>
-    <img alt="QR code" width="220" height="220" style="background:#fff;border-radius:10px;padding:8px" src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(url)}">
+    <img alt="QR code" width="220" height="220" style="background:#fff;border-radius:10px;padding:8px" src="${qr.createDataURL(5, 10)}">
     <div style="margin:8px 0;font:700 26px monospace;letter-spacing:.2em">${W.code}</div><div style="font-size:12px;opacity:.6;word-break:break-all">${url}</div>
     <div id="wandst" style="margin:10px 0;color:#fde68a">${W.conn?.open ? '✅ Celular conectado' : 'Preparando…'}</div><button id="wandclose" style="width:100%">Fechar</button>`;
   el.querySelector('#wandclose').onclick = () => { el.hidden = true; };
@@ -36,7 +41,7 @@ export async function openWandHost() {
   W.peer.on('connection', c => {
     W.conn?.close(); W.conn = c;
     c.on('open', () => { st('✅ Celular conectado! Pode fechar esta janela.'); toast('📱 Varinha conectada', 'Gire o celular para mirar'); });
-    c.on('data', onWand); c.on('close', () => { st('Celular desconectou.'); toast('📱 Varinha desconectada', ''); releaseKeys(); });
+    c.on('data', m => { try { onWand(m); } catch { /* mensagem malformada da varinha: ignora */ } }); c.on('close', () => { st('Celular desconectou.'); toast('📱 Varinha desconectada', ''); releaseKeys(); });
   });
 }
 const held = new Set();
@@ -45,16 +50,26 @@ function key(code, down) {
   dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code, key: code }));
 }
 function releaseKeys() { for (const c of [...held]) key(c, false); }
+// A varinha é um aparelho remoto: as mensagens dela passam pela MESMA desconfiança do coop.
+// Listas fechadas de teclas e ações (as que a própria tela da varinha manda), números conferidos
+// e com teto — antes, qualquer string virava KeyboardEvent sintético ou castRune(m.a) direto.
+const WAND_KEYS = new Set(['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9']);
+const WAND_ACTS = new Set(['hourglass', 'golem']);
+const fin = (v, max) => typeof v === 'number' && Number.isFinite(v) ? Math.max(-max, Math.min(max, v)) : null;
+const pt01 = a => Array.isArray(a) && a.length >= 2 && Number.isFinite(a[0]) && Number.isFinite(a[1]) ? [Math.min(1, Math.max(0, a[0])), Math.min(1, Math.max(0, a[1]))] : null;
 function onWand(m) {
-  if (!m || !S.playing || S.paused) { if (m?.t === 'key' && !m.down) key(m.code, false); return; }
+  if (!m || typeof m !== 'object') return;
+  if (!S.playing || S.paused) { if (m.t === 'key' && !m.down && WAND_KEYS.has(m.code)) key(m.code, false); return; }
   if (m.t === 'look') { // graus → radianos; sensibilidade 1:1 com folga para a tela
-    player.yaw += m.dy * Math.PI / 180 * 1.1; player.pitch = clamp(player.pitch + m.dp * Math.PI / 180 * 1.1, -1.4, 1.4);
-  } else if (m.t === 'key') key(m.code, m.down);
+    const dy = fin(m.dy, 180), dp = fin(m.dp, 180); if (dy === null || dp === null) return;
+    player.yaw += dy * Math.PI / 180 * 1.1; player.pitch = clamp(player.pitch + dp * Math.PI / 180 * 1.1, -1.4, 1.4);
+  } else if (m.t === 'key') { if (WAND_KEYS.has(m.code)) key(m.code, !!m.down); }
   else if (m.t === 'swipe') {
+    const a0 = pt01(m.a), b0 = pt01(m.b); if (!a0 || !b0) return;
     // a área do celular vira os 60% centrais da tela (um deslize de ponta a ponta não corta o mapa inteiro)
-    const P = q => ({ x: innerWidth * (.5 + (q[0] - .5) * .6), y: innerHeight * (.5 + (q[1] - .5) * .6) }), a = P(m.a), b = P(m.b);
+    const P = q => ({ x: innerWidth * (.5 + (q[0] - .5) * .6), y: innerHeight * (.5 + (q[1] - .5) * .6) }), a = P(a0), b = P(b0);
     if (Math.hypot(b.x - a.x, b.y - a.y) > 50 && ready('slash') && spend('slash')) { notifyCast('slash'); slash(a, b, 12); cd.slash = now0() + SPELL.slash.cd; }
-  } else if (m.t === 'act') { if (m.a === 'awaken') tryAwaken(); else castRune(m.a); }
+  } else if (m.t === 'act') { if (m.a === 'awaken') tryAwaken(); else if (WAND_ACTS.has(m.a)) castRune(m.a); }
 }
 // ---------- celular ----------
 export async function startWandPhone(code) {

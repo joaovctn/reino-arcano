@@ -141,7 +141,7 @@ export function strike(target) {
   sparks(target.clone().add(V(0, .5, 0)), 30, ELEC, 14); smoke(target, 3, 1, 3, 2.5, .2);
   carve([{ x: target.x, z: target.z, r: 2.8, depth: .7, burn: 1 }]);
   for (const e of enemies) if (e.alive && distXZ(e.pos, target) < 6 + e.radius) react(e, 'bolt', target);
-  hitThings(target, 6, 1, 'bolt'); hitKind.k = 'bolt'; hurtArea(target, 6, 3 * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); hitKind.k = '';
+  hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { hurtArea(target, 6, 3 * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); }); // withKind: antes strike() ligava/desligava hitKind.k na mão — dano aninhado no meio (ex.: estilhaços de uma morte) herdava 'bolt' por engano
   sound.thunder(target);
   mark(target, 2.2, 4); if (Math.random() < .3) ignite(target.x, target.z); shareCast('strike', target);
   shockRing(target, [3, 4, 9], 1, 10, .35, .3); beam(target, [3, 4, 9], 60, 1.8, .22); punch(.004, .12);
@@ -736,7 +736,7 @@ export function updateRoots(dt) {
     if (e.burnT > 0) { // combo Raízes em chamas: dano contínuo
       e.burnT -= dt; e.burnTick -= dt;
       if (Math.random() < .5) fire(e.pos.clone().add(V(rv(.5), e.height * .5, rv(.5))), 2, .6, 2, 1.5, .5);
-      if (e.burnTick <= 0) { e.burnTick = .5; damageEnemy(e, 2 * mods.dmg * elemMul('fire'), e.pos, 0); }
+      if (e.burnTick <= 0) { e.burnTick = .5; withKind('fire', () => damageEnemy(e, 2 * mods.dmg * elemMul('fire'), e.pos, 0)); } // queimadura é FOGO: withKind fixa o elemento (antes lia o hitKind que estivesse valendo no quadro)
     }
   }
 }

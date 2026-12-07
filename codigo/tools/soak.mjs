@@ -25,7 +25,7 @@ if (process.env.THREE_LOCAL) await page.route('**/three@0.160.0/**', r => r.fulf
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.addInitScript(() => { localStorage.setItem('reino-calib', '{}'); localStorage.setItem('reino-q2', '0'); window.__noAdapt = true; });
-await page.goto(`http://127.0.0.1:${server.address().port}/`);
+await page.goto(`http://127.0.0.1:${server.address().port}/?debug=1`); // ?debug=1: expõe o window.__reino para o teste
 await page.waitForFunction(() => !document.getElementById('free').disabled, null, { timeout: 120_000 });
 await page.evaluate(() => document.getElementById('battle').click());
 await page.waitForTimeout(2500);

@@ -24,8 +24,19 @@ import { settings } from '../core/settings.js';
 // Robustez: em alguns celulares o MediaPipe trava com erro interno (ex.: "ROI width and
 // height must be > 0"). Quando isso acontece, recriamos o rastreador; se falhar de novo,
 // trocamos a placa de vídeo (GPU) pelo processador (CPU), que é mais compatível.
-const BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+// MediaPipe hospedado JUNTO do jogo (public/mediapipe/, copiado para a raiz na build): antes
+// o bundle, o WASM e o modelo vinham de CDN sem verificação nenhuma — se o CDN fosse
+// comprometido, o código dele rodava com acesso total à página (inclusive ao token da conta).
+// Hospedar elimina o terceiro e acelera a primeira abertura. Se os arquivos locais não
+// existirem (modo dev servindo só o src/), resolveAssets() cai para o CDN de antes.
+const CDN_BASE = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const CDN_MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+let BASE = './mediapipe', MODEL = './mediapipe/hand_landmarker.task';
+let assetsReady = null;
+function resolveAssets() {
+  if (!assetsReady) assetsReady = fetch(BASE + '/vision_bundle.mjs', { method: 'HEAD' }).then(r => { if (!r.ok) throw new Error('sem bundle local'); }).catch(() => { BASE = CDN_BASE; MODEL = CDN_MODEL; });
+  return assetsReady;
+}
 const video = document.getElementById('cam');
 const GAP = MOBILE ? 30 : 0; // ms mínimos entre leituras (PC: toda imagem nova da câmera)
 let primaryX = null;
@@ -111,6 +122,7 @@ function sendFrame(now) {
 // ---------- jeito antigo (thread principal) ----------
 async function loadMain() {
   if (landmarker) return;
+  await resolveAssets();
   if (!HL) { const vision = await import(/* @vite-ignore */ `${BASE}/vision_bundle.mjs`); HL = vision.HandLandmarker; files = await vision.FilesetResolver.forVisionTasks(`${BASE}/wasm`); }
   try { await create(); } catch { delegate = 'CPU'; await create(); } // sem GPU: usa CPU
 }
@@ -133,6 +145,7 @@ let modelReady = false;
 export async function setupTracking() {
   if (window.__fakeLandmarks) { S.landmarker = true; return; }
   if (!modelReady) {
+    await resolveAssets(); // decide local × CDN antes de o worker/main lerem BASE/MODEL
     let prefMain = false; try { prefMain = localStorage.getItem('reino-track') === 'main'; } catch { /* sem armazenamento */ }
     try { if (prefMain) throw new Error('aparelho prefere o modo antigo'); await startWorker(); tracking.mode = 'worker'; } // preferido: segunda thread
     catch (err) { console.warn('worker da mão indisponível:', err.message); tracking.mode = 'main'; await loadMain(); }
@@ -185,6 +198,7 @@ export function prefetchTracking() {
   if (navigator.mediaDevices?.enumerateDevices) { navigator.mediaDevices.enumerateDevices().then(d => { if (d.some(x => x.kind === 'videoinput')) doPrefetch(); }).catch(doPrefetch); return; }
   doPrefetch();
 }
-function doPrefetch() {
+async function doPrefetch() {
+  await resolveAssets(); // baixa os endereços certos (locais, se existirem)
   setTimeout(() => { fetch(MODEL, { priority: 'low' }).catch(() => {}); fetch(`${BASE}/vision_bundle.mjs`, { priority: 'low' }).catch(() => {}); fetch(`${BASE}/wasm/vision_wasm_internal.wasm`, { priority: 'low' }).catch(() => {}); }, 2500);
 }

@@ -153,12 +153,14 @@ function rebuild(c, which) {
 // Se a câmera estiver embaixo dele, a face de trás não é desenhada e aparece o céu: o "buraco".
 // Por isso o bloco onde você está (e os vizinhos) é refeito na hora, sem esperar a fila.
 export function updateTerrain() {
-  let built = 0;
+  let built = 0, builtLo = 0;
   const near = c => Math.max(Math.abs(player.x - c.x), Math.abs(player.z - c.z)) < CH * 1.05;
   for (const c of chunks) {
     const d = Math.max(Math.abs(player.x - c.x), Math.abs(player.z - c.z)) - CH / 2, wantHi = d < Q.hiDist;
     if (wantHi && (!c.hi || c.hiDirty) && (built < 1 || near(c))) { rebuild(c, 'hi'); built++; }
-    if (c.loDirty) rebuild(c, 'lo');
+    // o "lo" segue a mesma fila do "hi": sem limite, uma cratera grande reconstruía todos os
+    // blocos tocados no mesmo quadro (travada bem no impacto). Perto do jogador, refaz na hora.
+    if (c.loDirty && (builtLo < 2 || near(c))) { rebuild(c, 'lo'); builtLo++; }
     const showHi = wantHi && !!c.hi;
     if (c.hi) c.hi.visible = showHi;
     c.lo.visible = !showHi;
