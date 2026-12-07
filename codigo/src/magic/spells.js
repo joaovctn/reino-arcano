@@ -295,6 +295,29 @@ function runQueue() {
   if (now0() > queued.until) { queued.id = null; return; }
   if (ready(queued.id)) { const f = queued.fn; queued.id = null; f(); }
 }
+// ---------- seleção de magia: o jeito direto de lançar sem câmera ----------
+// Sem a mão, decorar 9 teclas e desenhar runa com o botão direito era o caminho complicado.
+// Agora há UMA magia "selecionada" (aparece destacada na barra): as teclas 1–9 e os cliques
+// na barra selecionam ao lançar, a rodinha do mouse troca a seleção e o CLIQUE ESQUERDO
+// (com o mouse travado no jogo) lança a selecionada no centro da tela. As de segurar
+// (Nevasca, Escudo) e a Tempestade ficam ativas enquanto o botão estiver apertado.
+export const selected = { id: 'meteor' };
+export function selectSpell(id) { if (SPELL[id]) selected.id = id; }
+export function pressSpell(id, pt) {
+  const s = SPELL[id]; if (!s) return false;
+  selected.id = id;
+  if (s.hold || id === 'storm') { forced[id] = true; return true; } // solta no releaseSpell
+  const c = pt || center();
+  if (id === 'meteor') castMeteor(assist(aimPoint(c)));
+  else if (id === 'wave') castWave();
+  else if (id === 'quake') castQuake();
+  else if (id === 'tornado') castTornado(Math.random() < .5 ? 1 : -1);
+  else if (id === 'blink') castBlink(c);
+  else if (id === 'roots') castRoots(assist(aimPoint(c)));
+  else return false; // corte e telecinese são de traço (botão direito arrastando)
+  return true;
+}
+export function releaseSpell(id) { forced[id] = false; }
 export function cdFrac(id, now) { const s = SPELL[id]; return s.cd ? clamp(((cd[id] || 0) - now) / s.cd, 0, 1) : 0; }
 export const costOf = (id, amount) => (amount ?? SPELL[id].cost) * mods.cost * masteryCost(id); // maestria e Despertar (magic/power.js)
 export function spend(id, amount) {

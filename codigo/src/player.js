@@ -1,6 +1,6 @@
 // Jogador: controles (teclado, mouse, toque), movimento, dano e mana.
 // @imports-begin
-import { castRoots, castRune, dash, styleBreak } from './magic/spells.js';
+import { SPELL, SPELLS, castRoots, castRune, dash, pressSpell, releaseSpell, selectSpell, selected, styleBreak } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
 import { toggleMount, toggleWolf, wolfSpeed } from './world/mount.js';
 import { touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
@@ -47,6 +47,8 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && S.playing && performance.now() - lockLostAt > 400) togglePause(); // o Esc que soltou o mouse já pausou
   if (!S.playing || S.paused) return;
   const c = center();
+  const dn = { Digit1: 'meteor', Digit2: 'wave', Digit3: 'quake', Digit4: 'tornado', Digit5: 'storm', Digit6: 'ice', Digit7: 'shield', Digit8: 'blink', Digit9: 'roots' }[e.code];
+  if (dn) selectSpell(dn); // a tecla também seleciona: clique e rodinha continuam da mesma magia
   if (e.code === 'Digit1') castMeteor(assist(aimPoint(c)));
   if (e.code === 'Digit2') castWave();
   if (e.code === 'Digit3') castQuake();
@@ -75,8 +77,17 @@ world.addEventListener('contextmenu', e => e.preventDefault());
 // O navegador exige um clique para travar (segurança: um site não pode sequestrar seu mouse
 // sozinho) e o Esc sempre destrava. Por isso: clicou no jogo → trava; Esc → destrava e pausa.
 const locked = () => document.pointerLockElement === world;
-let lockLostAt = -1e9, vc = null, lockHint = false; // vc: "seta virtual" para desenhar magia com o botão direito
+let lockLostAt = -1e9, vc = null, lockHint = false, castHeld = false; // vc: "seta virtual" para desenhar magia com o botão direito · castHeld: clique esquerdo segurando magia de segurar
 const MOUSE_SENS = .0022;
+// rodinha do mouse troca a magia selecionada (só sem câmera: com a mão, quem manda é o gesto)
+let wheelMsgAt = 0;
+addEventListener('wheel', e => {
+  if (!S.playing || S.paused || S.landmarker) return;
+  const ids = SPELLS.map(s => s.id);
+  selectSpell(ids[(ids.indexOf(selected.id) + (e.deltaY > 0 ? 1 : -1) + ids.length) % ids.length]);
+  const now = performance.now();
+  if (now - wheelMsgAt > 700) { wheelMsgAt = now; const s = SPELL[selected.id]; banner(`${s.icon} ${s.name} selecionada — clique para lançar (tecla ${s.key})`, 1.4); }
+}, { passive: true });
 function tryLock() {
   if (MOBILE || locked() || !S.playing || S.paused || S.tutorial || !world.requestPointerLock) return;
   try { world.requestPointerLock()?.catch?.(() => { /* recusado: segue no modo arrastar */ }); } catch { /* sem suporte */ }
@@ -85,11 +96,13 @@ document.addEventListener('pointerlockchange', () => {
   if (locked()) { $('world').classList.add('locked'); if (!lockHint) { lockHint = true; banner('🖱️ Mouse no jogo · botão direito desenha magia · Esc pausa', 3); } return; }
   $('world').classList.remove('locked'); lockLostAt = performance.now();
   if (vc) { strokeUp(); vc = null; }
+  if (castHeld) { releaseSpell(selected.id); castHeld = false; }
   if (S.playing && !S.paused && !S.tutorial) togglePause(); // soltou o mouse no meio do jogo = pausa (igual jogo de PC)
 });
 world.onpointerdown = e => {
-  if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir do centro
+  if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir do centro; esquerdo lança a selecionada
     if (e.button === 2) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
+    else if (e.button === 0 && !S.landmarker) { castHeld = true; if (!pressSpell(selected.id, center())) banner('Essa magia é de traço: segure o botão direito e arraste', 2); }
     return;
   }
   if (e.pointerType === 'mouse' && !MOBILE && S.playing && !S.paused) tryLock();
@@ -121,7 +134,7 @@ world.onpointermove = e => {
   if (e.pointerType === 'mouse' && (e.buttons & 2)) strokeMove({ x: e.clientX, y: e.clientY }, performance.now());
 };
 world.onpointerup = world.onpointercancel = e => {
-  if (e.pointerType === 'mouse' && locked()) { if (e.button === 2 && vc) { strokeUp(); vc = null; } return; }
+  if (e.pointerType === 'mouse' && locked()) { if (e.button === 2 && vc) { strokeUp(); vc = null; } if (e.button === 0 && castHeld) { releaseSpell(selected.id); castHeld = false; } return; }
   touchUp(e);
   if (move?.id === e.pointerId) move = null;
   if (look?.id === e.pointerId) look = null;

@@ -2,7 +2,7 @@
 // @imports-begin
 import { tracking } from '../hand/tracking.js';
 import { D, cycleDifficulty } from '../config.js';
-import { RUNES, SPELL, castRoots, cd, dash, queued, rune, style } from '../magic/spells.js';
+import { RUNES, SPELL, castRoots, cd, dash, pressSpell, queued, releaseSpell, rune, selected, style } from '../magic/spells.js';
 import { BUFFS, buff } from '../world/extras.js';
 import { requestPhoto } from './photo.js';
 import { renderAchievements } from '../meta/achievements.js';
@@ -166,23 +166,16 @@ export function initMenus(actions) {
     '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro do Buraco negro: a explosão causa o dobro de dano.</span></div>' +
     Object.keys(ALTS).map(id => { const a = ALTS[id], h = altHow(id); return `<div class="card alt"><b>${a.icon} Variante: ${a.name}</b><span>${h.gesture} — mesmo gesto de ${h.base.icon} ${h.base.name}. ${h.effect}</span><small>Ative no 📖 Grimório · teclado: ${h.key}</small></div>`; }).join('') + SPELLS.map(s => `<div class="card"><b>${s.icon} ${s.name}</b><span>${s.how}</span><small>Mana ${s.cost}${s.hold ? '/s' : ''} · teclado: ${s.key}</small></div>`).join('') +
     '<div class="card"><b>☝️ Andar</b><span>Só o indicador levantado anda para frente; mova a mão para os lados para virar.</span><small>teclado: WASD</small></div>';
-  // barra de magias: no celular sem câmera, tocar no ícone lança a magia
-  $('spells').innerHTML = SPELLS.map(s => `<div class="sp" id="sp-${s.id}" title="${s.name}">${s.icon}<b></b><small></small></div>`).join('');
+  // barra de magias: tocar/clicar no ícone lança a magia (e a deixa selecionada);
+  // o número no canto é a tecla dela no teclado — sem câmera, dá para jogar só por aqui
+  $('spells').innerHTML = SPELLS.map(s => { const kh = (s.key.match(/\d|R/) || [''])[0]; return `<div class="sp" id="sp-${s.id}" title="${s.name}">${s.icon}<b></b><small></small>${kh ? `<i>${kh}</i>` : ''}</div>`; }).join('');
   for (const s of SPELLS) {
     const el = $('sp-' + s.id);
     el.onpointerdown = e => {
       e.stopPropagation(); if (!S.playing || S.paused) return;
-      const c = { x: innerWidth / 2, y: innerHeight / 2 };
-      if (s.hold || s.id === 'storm') forced[s.id] = true;
-      else if (s.id === 'meteor') castMeteor(assist(aimPoint(c)));
-      else if (s.id === 'wave') castWave();
-      else if (s.id === 'quake') castQuake();
-      else if (s.id === 'tornado') castTornado(Math.random() < .5 ? 1 : -1);
-      else if (s.id === 'blink') castBlink(c);
-      else if (s.id === 'roots') castRoots(assist(aimPoint(c)));
-      else banner(s.id === 'slash' ? 'Corte: arraste com a pinça (ou botão direito)' : 'Telecinese: pinça parada sobre o alvo', 2.5);
+      if (!pressSpell(s.id)) banner(s.id === 'slash' ? 'Corte: arraste com a pinça (ou botão direito)' : 'Telecinese: pinça parada sobre o alvo', 2.5);
     };
-    el.onpointerup = el.onpointerleave = () => { forced[s.id] = false; };
+    el.onpointerup = el.onpointerleave = () => releaseSpell(s.id);
   }
 }
 export function updateCrystals() { $('talents').textContent = `🌳 Talentos (💎 ${meta.crystals})`; }
@@ -403,6 +396,7 @@ export function updateHud(dt, now) {
     { const lv = masteryLvl(s.id); el.querySelector('small').textContent = S.ar ? '' : (lv ? '★'.repeat(lv) + ' ' : '') + Math.round(cost); } // custo de mana + estrelas de maestria
     el.classList.toggle('off', !S.ar && stats.mp < cost);
     el.classList.toggle('on', !!(act === s.id || forced[s.id]));
+    el.classList.toggle('sel', !S.landmarker && selected.id === s.id); // sem câmera: a selecionada (clique/rodinha lançam ela)
     el.classList.toggle('locked', isLocked(s.id));
     el.classList.toggle('queued', queued.id === s.id); // na fila: sai quando a recarga acabar
     { const alt = altOf(s.id), want = alt ? ALTS[alt].icon : s.icon; if (el.dataset.ic !== want) { el.dataset.ic = want; el.firstChild.textContent = want; el.title = alt ? ALTS[alt].name : s.name; } } // variante ativa
