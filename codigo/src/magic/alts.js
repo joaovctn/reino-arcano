@@ -17,6 +17,7 @@ import { popNumber } from '../ui/hud.js';
 import { bolts } from '../fx/destruction.js';
 import { fire, glow, smk, sparks } from '../fx/particles.js';
 import { stat } from '../meta/stats.js';
+import { SUPERNOVA_CARVE_DEPTH, SUPERNOVA_CARVE_R, SUPERNOVA_MARK_R, SUPERNOVA_RADIUS, SUPERNOVA_TOPPLE_RADIUS, supernovaLabel, supernovaTrigger } from './supernova.js';
 import { toast } from '../meta/achievements.js';
 import { bigHit, inkFrame, runeBurst } from '../fx/impact.js';
 import { aimPoint, assist } from '../aim.js';
@@ -249,13 +250,26 @@ export function updateAlts(dt, now) {
 
 // ---------- combos entre estilos ----------
 // chamado a cada explosão de fogo (meteoro): parede de gelo perto vira névoa; dentro do buraco negro = supernova
+// A supernova tem recarga própria de 2 min (magic/supernova.js): em recarga o meteoro
+// explode normal e o jogo avisa — as magias separadas mantêm os cooldowns delas.
+export const supernovaState = { lastAt: -Infinity, fired: null, hintAt: 0 };
+export const supernovaLabelNow = () => supernovaLabel(supernovaState.lastAt, performance.now());
 export function fireCombos(p) {
   let mult = 1;
   for (const w of live.walls) if (distXZ(w.c, p) < 9) {
     w.life = 0; live.fogs.push({ p: w.c.clone().setY(groundY(w.c.x, w.c.z)), r: 12, life: 6 });
     popNumber(w.c.clone().add(V(0, 4, 0)), 'NÉVOA CEGANTE!', '#e2e8f0'); stat('combos', 1); steamBurst(w.c);
   }
-  for (const h of live.holes) if (h.p.distanceTo(p) < 9) { mult = 2; popNumber(h.p.clone().add(V(0, 3, 0)), 'SUPERNOVA!', '#f0abfc'); S.screenFlash = .7; stat('combos', 1); sound.supernova(); inkFrame(.18, '#000000', '#ffffff'); S.slowmo = Math.max(S.slowmo || 0, .8); }
+  for (const h of live.holes) if (h.p.distanceTo(p) < 9) {
+    const t = supernovaTrigger(supernovaState.lastAt, performance.now());
+    if (t.fire) {
+      supernovaState.lastAt = performance.now(); supernovaState.fired = p.clone(); mult = t.mult;
+      popNumber(h.p.clone().add(V(0, 3, 0)), 'SUPERNOVA!', '#f0abfc'); S.screenFlash = .7; stat('combos', 1); sound.supernova(); inkFrame(.18, '#000000', '#ffffff'); S.slowmo = Math.max(S.slowmo || 0, .8);
+    } else if (performance.now() - supernovaState.hintAt > 5000) { // em recarga: avisa 1× a cada 5 s, sem spam
+      supernovaState.hintAt = performance.now();
+      popNumber(h.p.clone().add(V(0, 3, 0)), 'SUPERNOVA RECARREGANDO…', '#fca5a5');
+    }
+  }
   return mult;
 }
 export function resetAlts() {

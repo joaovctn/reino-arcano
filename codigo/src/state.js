@@ -13,7 +13,7 @@ export const S = {
   daily: false, duel: false, eventScore: 1, slowmo: 0, intro: false, cine: false,
   noMana: 0, hurtFrom: null, firstRun: false, twoFistT: 0, twoFistDone: false
 };
-export const player = { x: 0, z: 45, yaw: 0, pitch: -.04, jump: 0, vy: 0, vx: 0, vz: 0, invuln: 0, lastX: 0, lastZ: 45 };
+export const player = { x: 0, z: 45, yaw: 0, pitch: -.04, jump: 0, vy: 0, jumps: 0, vx: 0, vz: 0, invuln: 0, lastX: 0, lastZ: 45 };
 export const stats = { hp: 100, maxHp: 100, mp: 100, hurtT: 0, lastHurt: 0 };
 // modificadores ganhos com as melhorias entre ondas.
 // O objeto inicial nasce de resetMods(): os campos das evoluções (craterBurn, boltDmg, shatter…)

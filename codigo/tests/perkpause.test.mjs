@@ -39,7 +39,7 @@ test('o lançamento de magias por tecla retorna cedo quando pausado', () => {
   const kdBody = player.slice(kdStart, player.indexOf("addEventListener('keyup'"));
   assert.ok(kdBody.includes('if (!S.playing || S.paused) return;'), 'o keydown devia voltar cedo quando pausado');
   const guard = kdBody.indexOf('if (!S.playing || S.paused) return;');
-  const spell = kdBody.indexOf('pressSpell(dn, center())');
+  const spell = kdBody.indexOf('beginCharge(dn)'); // tecla inicia a carga (o lançamento sai no keyup); antes era pressSpell direto
   assert.ok(guard >= 0 && spell > guard, 'a guarda de pausa devia vir antes do lançamento');
 });
 

@@ -16,10 +16,16 @@ import { mission } from '../meta/missions.js';
 import { V, distXZ } from '../core/util.js';
 import { heightAt } from './terrain.js';
 import { launchMeteorAt } from '../magic/spells.js';
-import { glow } from '../fx/particles.js';
+import { flashLight, glow } from '../fx/particles.js';
 import { Kit, M, boxGeo } from '../core/materials.js';
 import { ROAD_SEGS } from './mapdata.js';
 import { toast } from '../meta/achievements.js';
+import { coop, peers } from '../net/coop.js';
+import { connectedPeers } from '../net/peers.js';
+import { WORLD_BOSS_TIMEOUT_S, bossSpawnPoint, bossStats, worldBossSpec } from './worldboss.js';
+import { addXp } from '../meta/progress.js';
+import { battle } from '../enemies/battle.js';
+import { beam, shockRing } from '../fx/spellfx.js';
 // @imports-end
 export const EVENTS = {
   invasion: { icon: '⚔️', name: 'Invasão na vila', desc: 'Inimigos atacam a vila! Derrote todos.' },
@@ -27,7 +33,8 @@ export const EVENTS = {
   eclipse: { icon: '🌑', name: 'Eclipse', desc: 'O sol sumiu e os espectros saíram. Pontos em dobro!' },
   golden: { icon: '✨', name: 'Espírito dourado', desc: 'Um espírito dourado foge com tesouros. Pegue-o em 40 s!' },
   caravan: { icon: '🛒', name: 'Caravana atacada', desc: 'Bandidos cercam uma caravana na estrada. Salve-a!' },
-  rift: { icon: '🌀', name: 'Fenda aberta', desc: 'Um portal abriu perto de você. Feche-o antes que vire uma invasão!' }
+  rift: { icon: '🌀', name: 'Fenda aberta', desc: 'Um portal abriu perto de você. Feche-o antes que vire uma invasão!' },
+  worldboss: { icon: '👑', name: 'Chefe de mundo', desc: 'Um colosso apareceu no reino! Derrote-o para ganhar cristais e XP.' }
 };
 // carrocinha simples da caravana (some no fim do evento)
 function caravanModel() {
@@ -56,6 +63,16 @@ function start(id) {
     if (e) { e.minions = ['bat', 'skeleton']; e.special = 4; ev.mobs.push(e); }
   }
   if (id === 'golden') { const e = spawnEnemy('wisp', { x: player.x + rv(30), z: player.z + rv(30) }); if (e) { e.golden = true; e.speed *= 1.6; e.hp = e.maxHp = 3; e.mats.forEach(m => m.emissive?.setRGB(2, 1.6, .3)); e.g.scale.setScalar(1.3); ev.mobs.push(e); } }
+  if (id === 'worldboss') { // chefe de mundo: no coop, o Colosso Ancião (maior, mais difícil, mais forte)
+    const players = coop.on ? connectedPeers(peers).length + 1 : 1, spec = worldBossSpec(players);
+    const at = bossSpawnPoint(player.x, player.z, rand(0, Math.PI * 2));
+    const b = spawnEnemy('boss', at);
+    if (b) { const s = bossStats(b.maxHp, b.dmg, spec); b.hp = b.maxHp = s.hp; b.dmg = s.dmg; b.g.scale.multiplyScalar(spec.scale); b.radius *= spec.scale; b.height *= spec.scale; b.worldBoss = true; b.bossLabel = spec.name; battle.boss = b; ev.boss = b; ev.spec = spec; ev.mobs.push(b); // a barra grande do chefe (HUD) mostra o chefe de mundo, com o nome certo (Colosso do Mundo / Ancião)
+      const bp = V(at.x, heightAt(at.x, at.z), at.z); beam(bp, [6, 5, 2], 130, 7, 1.4); shockRing(bp, [6, 5, 2], 2, 34, 1.2, .4); flashLight(bp.clone().add(V(0, 12, 0)), '#ffe9a8', 3000, 1.2); // coluna de luz dourada no surgimento
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1, .09, 8, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.2, .7), transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+      halo.scale.setScalar(2.6); scene.add(halo); ev.bossHalo = halo; ev.bossRingT = 0; // halo dourado flutuando sobre a cabeça (segue o chefe no updateEvents)
+    }
+  }
 }
 function end(win, reward = 0) {
   const E = EVENTS[ev.cur];
@@ -72,7 +89,11 @@ function end(win, reward = 0) {
       if (!meta.seasons[st.id]) { meta.seasons[st.id] = true; saveMeta(); banner(`🎉 ${st.festival}: nova cor de corte desbloqueada — ${st.cutLabel}!`, 4); sound.perk(); }
     }
   }
-  ev.cur = null; ev.next = rand(45, 75); // antes 90-180 s: o modo Livre ficava parado demais mission.text = ''; mission.marker = null; mission.bar = null;
+  if (ev.cur === 'worldboss' && ev.boss?.alive && !win) { ev.boss.alive = false; ev.boss.hp = 0; scene.remove(ev.boss.g); } // sem vitória o chefe some (não fica vagando pelo mapa)
+  if (ev.bossHalo) { scene.remove(ev.bossHalo); ev.bossHalo.geometry.dispose(); ev.bossHalo.material.dispose(); ev.bossHalo = null; } // halo dourado some com o chefe
+  if (ev.boss && battle.boss === ev.boss) battle.boss = null; // a barra grande do chefe some com ele
+  ev.cur = null; ev.next = rand(45, 75); mission.text = ''; mission.marker = null; mission.bar = null; // antes 90-180 s: o modo Livre ficava parado demais
+  ev.boss = null; ev.spec = null; // chefe de mundo: limpa a referência ao derrotar ou ao acabar
 }
 export function stopEvent() { if (ev.cur) end(false); }
 let festivalToasted = ''; // avisa a festa uma vez por sessão
@@ -120,6 +141,18 @@ export function updateEvents(dt) {
     mission.text = `✨ Pegue o espírito dourado (${Math.ceil(40 - ev.t)}s)`; mission.marker = g?.alive ? { x: g.pos.x, z: g.pos.z } : null;
     if (g?.alive && Math.random() < .6) glow.add(g.pos.x, g.pos.y + 1, g.pos.z, rv(1), rand(0, 2), rv(1), .8, .5, .1, [5, 4, 1], [1, .6, 0], 1, 0, 0);
     if (!g?.alive) end(true, 10); else if (ev.t > 40) { g.alive = false; scene.remove(g.g); end(false); }
+  } else if (ev.cur === 'worldboss') { // chefe de mundo: aviso + marcador na bússola/minimapa (mission.marker); recompensa em cristais e XP
+    const b = ev.boss, spec = ev.spec;
+    if (b?.alive) { // presença do colosso: halo flutuando, pulso dourado aos pés e brasas subindo
+      if (ev.bossHalo) { ev.bossHalo.position.set(b.pos.x, b.pos.y + b.height + 2 + Math.sin(ev.t * 2) * .5, b.pos.z); ev.bossHalo.scale.setScalar(2.6 + Math.sin(ev.t * 2) * .25); }
+      if ((ev.bossRingT -= dt) <= 0) { ev.bossRingT = 2.5; shockRing(V(b.pos.x, b.pos.y, b.pos.z), [2.4, 1.8, .6], 1, b.radius * 2.5, 1, .3); }
+      if (Math.random() < .5) glow.add(b.pos.x + rv(b.radius), b.pos.y + rand(0, b.height), b.pos.z + rv(b.radius), 0, rand(1, 3), 0, .8, .5, .1, [3, 2.2, .7], [.8, .4, .1], 1, 0, 0);
+    }
+    mission.text = b?.alive ? `${spec.name}: ${Math.ceil(Math.max(0, b.hp))} de vida` : '👑 Chefe de mundo derrotado!';
+    mission.marker = b?.alive ? { x: b.pos.x, z: b.pos.z } : null;
+    mission.bar = b?.alive ? { label: spec.name, frac: Math.max(0, b.hp / b.maxHp) } : null; // barra de vida do chefe (como a da caravana)
+    if (b && !b.alive) { end(true, spec.crystals); addXp(spec.xp); banner(`👑 ${spec.name} derrotado! +${spec.crystals} 💎 · +${spec.xp} XP`, 4); }
+    else if (ev.t > WORLD_BOSS_TIMEOUT_S) { banner('👑 O Colosso sumiu na névoa...', 2.5); end(false); }
   }
 }
 

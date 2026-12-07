@@ -1,9 +1,9 @@
 // Jogador: controles (teclado, mouse, toque), movimento, dano e mana.
 // @imports-begin
 import * as THREE from 'three';
-import { SPELL, SPELLS, castRune, dash, pressSpell, selectHint, selectSpell, selected, styleBreak } from './magic/spells.js';
+import { SPELL, SPELLS, beginCharge, cancelCharge, castRune, dash, pressSpell, releaseCharge, selectHint, selectSpell, selected, spellCharge, styleBreak } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
-import { mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
+import { castDragonBreath, mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
 import { dungeon } from './world/dungeon.js';
 import { clampInsideDungeon } from './world/dungeonrules.js';
 import { touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
@@ -27,6 +27,7 @@ import { meta } from './meta/talents.js';
 import { scene } from './core/engine.js';
 import { animateRig } from './enemies/rig.js';
 import { applySeatedPose } from './enemies/pose.js';
+import { GLIDE_FALL, glideVy, jumpPress } from './core/jump.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -46,6 +47,19 @@ import { exitPhotoMode, orbitCamera, photoMode } from './ui/photo.js';
 import { orbitBy, zoomBy } from './ui/photomath.js';
 
 export const keys = {};
+// posição do cursor/mão arcana na tela (rework do Corte): a lâmina segue este ponto
+// quando o Corte está armado — no pointer lock é o centro ou a seta virtual do traço.
+export const cursorPos = { x: innerWidth / 2, y: innerHeight / 2 };
+// toque no botão de pulo (celular): segurar plana com o manto, como o Espaço
+export const jumpTouch = { held: false };
+export function doJump() {
+  if (!S.playing || S.paused) return false;
+  const r = jumpPress({ jumps: player.jumps || 0, jump: player.jump });
+  if (!r) return false;
+  player.vy = r.vy; player.jumps = r.jumps;
+  if (r.jumps === 2) { dust(V(player.x, groundY(player.x, player.z) + player.jump, player.z), 6, 1.5, 2); sound.whoosh(); } // 2º pulo: poeira + sopro
+  return true;
+}
 let move = null, look = null, footSide = 1; // footSide: o pé do mago (alterna a cada passo)
 export const touch = { get move() { return move; } };
 const center = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
@@ -66,6 +80,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (!S.playing || S.paused) return;
+  if (e.code === 'Space') { e.preventDefault(); doJump(); return; } // pulo duplo: 1º no chão, 2º no ar
   // magias por tecla: o mapa vive nas settings (Configurações → Teclas das magias)
   // a tecla LANÇA a magia na hora (e a deixa selecionada). Exceções: o Corte só é
   // armado (corta arrastando o botão esquerdo) e as de segurar (Nevasca, Escudo,
@@ -74,9 +89,10 @@ addEventListener('keydown', e => {
   if (dn) {
     selectSpell(dn);
     if (dn === 'slash') banner(selectHint('slash'), 2.5);
-    else if (!SPELL[dn]?.hold && dn !== 'storm') pressSpell(dn, center());
+    else if (!SPELL[dn]?.hold && dn !== 'storm') beginCharge(dn); // instantânea: segurar carrega, soltar lança
   }
   if (e.code === 'KeyF') toggleMount();
+  if (e.code === 'KeyU') castDragonBreath(); // sopro de fogo montado no dragão
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
   if (e.code === 'KeyX') tryAwaken(); // Q já é o dash
@@ -89,8 +105,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') { const y = player.yaw, f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); dash(-Math.sin(y) * f + Math.cos(y) * s, -Math.cos(y) * f - Math.sin(y) * s); }
   if (e.code === 'KeyY') sendPing(); // coop: marca "aqui!" no mundo
 });
-addEventListener('keyup', e => keys[e.code] = false);
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+addEventListener('keyup', e => { keys[e.code] = false; const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code); if (dn && spellCharge.state.id === dn) releaseCharge(dn, center()); }); // soltar a tecla lança a magia (carregada, se segurou)
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; cancelCharge(); });
 
 const world = $('world');
 world.addEventListener('contextmenu', e => e.preventDefault());
@@ -146,13 +162,17 @@ world.onpointermove = e => {
   if (e.pointerType === 'mouse' && locked()) {
     if (vc) { // desenhando: a seta virtual anda pelo movimento do mouse e a câmera fica parada
       vc.x = clamp(vc.x + e.movementX, 0, innerWidth); vc.y = clamp(vc.y + e.movementY, 0, innerHeight);
+      cursorPos.x = vc.x; cursorPos.y = vc.y;
       strokeMove({ ...vc }, performance.now());
     } else {
+      cursorPos.x = innerWidth / 2; cursorPos.y = innerHeight / 2; // travado e sem traço: a mira é o centro
       player.yaw -= e.movementX * MOUSE_SENS * (settings.mouseSens || 1);
       player.pitch = clamp(player.pitch - yInv(settings.invertY) * e.movementY * MOUSE_SENS * (settings.mouseSens || 1), -1.2, 1.1); // Y invertido (item 27)
     }
     return;
   }
+  if (e.pointerType === 'mouse') { cursorPos.x = e.clientX; cursorPos.y = e.clientY; }
+  if (e.pointerType !== 'mouse' && e.clientX >= innerWidth / 2) { cursorPos.x = e.clientX; cursorPos.y = e.clientY; }
   if (move?.id === e.pointerId) { move.x = e.clientX; move.y = e.clientY; }
   if (touchMove(e)) return;
   if (look?.id === e.pointerId) {
@@ -234,10 +254,12 @@ export function updatePlayer(dt) {
   const k = 1 - Math.pow(.01, dt);
   player.vx += ((player.x - ox) / Math.max(dt, .001) - player.vx) * k;
   player.vz += ((player.z - oz) / Math.max(dt, .001) - player.vz) * k;
-  if (keys.Space && player.jump === 0 && S.playing && !S.paused) player.vy = 7.5;
   const wasAir = player.jump > 0; // item 23: pouso detectado aqui embaixo
   player.jump = Math.max(0, player.jump + player.vy * dt); player.vy = player.jump > 0 ? player.vy - 22 * dt : 0;
+  player.vy = glideVy(player.vy, keys.Space || jumpTouch.held, player.jumps || 0); // planar com o manto: segurar o pulo caindo desce devagar
+  if (player.jump > 0 && player.vy === GLIDE_FALL && Math.random() < .25) dust(V(player.x, groundY(player.x, player.z) + player.jump, player.z), 1, 1, 2); // poeira do manto planando
   if (wasAir && player.jump === 0) { // pousou: poeira + som de impacto na superfície
+    player.jumps = 0; // o pulo duplo volta a valer
     const s = surfaceAt(player.x, player.z, flagAt(player.x, player.z), heightAt(player.x, player.z), snowU.value);
     sound.step(s, true); dust(V(player.x, groundY(player.x, player.z) + .2, player.z), 10, 2, 4);
   }

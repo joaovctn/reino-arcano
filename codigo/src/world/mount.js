@@ -3,23 +3,25 @@
 import * as THREE from 'three';
 import { stat, stats2 } from '../meta/stats.js';
 import { hasAch } from '../meta/achievements.js';
-import { S, player } from '../state.js';
+import { S, mods, player } from '../state.js';
 import { banner } from '../ui/hud.js';
-import { dragonModel } from '../enemies/enemies.js';
+import { damageEnemy, dragonModel, enemies, hurtArea } from '../enemies/enemies.js';
 import { scene } from '../core/engine.js';
-import { dust, glow } from '../fx/particles.js';
+import { dust, fire, glow, smoke } from '../fx/particles.js';
 import { V } from '../core/util.js';
 import { groundY } from './buildings.js';
 import { sound } from '../core/audio.js';
-import { flatForward } from '../magic/spells.js';
-import { keys } from '../player.js';
-import { clamp, rv } from '../core/math.js';
+import { flatForward, withKind } from '../magic/spells.js';
+import { keys, touch } from '../player.js';
+import { clamp, rand, rv } from '../core/math.js';
 import { EDGE } from './mapdata.js';
 import { dungeon } from './dungeon.js';
+import { breathReady, inBreathCone, mountForwardInput, mountWantSpeed } from './mountlogic.js';
+import { igniteArea, mark } from './extras.js';
 // @imports-end
 // Olhar para baixo desce, olhar para cima sobe; andar para frente acelera.
 // O jogador continua lançando magias lá de cima.
-export const mount = { on: false, alt: 0, speed: 0, model: null, landing: false, flap: 0 };
+export const mount = { on: false, alt: 0, speed: 0, model: null, landing: false, flap: 0, breathAt: -Infinity };
 export const mountUnlocked = () => (stats2.dragons || 0) >= 1 || hasAch('d1');
 export function toggleMount() {
   if (!S.playing) return;
@@ -31,12 +33,42 @@ export function toggleMount() {
   dust(V(player.x, groundY(player.x, player.z), player.z), 30, 5, 6); sound.roar(); banner('🐉 Voe! Olhe para cima para subir e para baixo para descer', 3); stat('flights', 1);
 }
 export function dismount() { if (!mount.on) return; mount.on = false; mount.alt = 0; player.fly = 0; if (mount.model) mount.model.g.visible = false; }
+// Sopro de fogo montado (tecla U ou botão 🔥): jato de fogo da boca do dragão que
+// atinge o chão e os inimigos abaixo e à frente. Recarga de 4 s.
+export function castDragonBreath() {
+  if (!mount.on || !S.playing || S.paused) return false;
+  const now = performance.now();
+  if (!breathReady(mount.breathAt, now)) return false;
+  mount.breathAt = now;
+  const f = flatForward(), gy = groundY(player.x, player.z);
+  const mouth = V(player.x + f.x * 2, gy + mount.alt - 1, player.z + f.z * 2);
+  const ground = V(player.x + f.x * 18, 0, player.z + f.z * 18); ground.y = groundY(ground.x, ground.z);
+  const side = V(-f.z, 0, f.x); // perpendicular ao voo: o jato abre em cone para os lados
+  withKind('fire', () => hurtArea(ground, 10, 18 * mods.dmg, 12, true));
+  for (const e of enemies) if (e.alive && inBreathCone(mouth.x, mouth.y, mouth.z, f.x, f.z, e.pos.x, e.pos.y + e.height * .5, e.pos.z)) {
+    withKind('fire', () => damageEnemy(e, 12 * mods.dmg, mouth, 6)); e.burnT = Math.max(e.burnT || 0, 3);
+  }
+  for (let i = 0; i <= 20; i++) { // jato de fogo da boca até o chão, abrindo em cone
+    const t = i / 20, p = mouth.clone().lerp(ground, t), w = 1 + t * 5;
+    fire(p, 3, w, 2.5, 3, .9);
+    glow.add(p.x, p.y, p.z, rv(1), rv(1), rv(1), rand(.8, 1.4), .5, .1, [5, 2, .4], [1.2, .3, 0], 1, 0, 0);
+    if (i % 2 === 0) fire(p.clone().addScaledVector(side, rv(w)), 1, 1, 2, 2.5, .8); // brasas nas bordas do cone
+    if (i % 5 === 0) mark(p, 1.6, 2); // rastro de queimadura no caminho do jato
+  }
+  smoke(ground.clone().add(V(0, 2, 0)), 8, 4, 4, 5, .12); // fumaça onde o jato bate no chão
+  igniteArea(ground, 10, 8); sound.burn(ground); sound.roar?.(mouth); S.shake = Math.max(S.shake, .5);
+  return true;
+}
 export function updateMount(dt, now) {
   if (!mount.on) return;
   if (dungeon.on) { dismount(); return; } // Parte B, item 2: entrou na masmorra montado (portal, save...) — desce na hora, antes de voar para fora
   if (!S.playing) { dismount(); return; }
   const f = flatForward(), boost = keys.ShiftLeft || keys.ShiftRight;
-  const want = mount.landing ? 4 : boost ? 48 : 30;
+  // sem entrada para frente (W, seta, joystick, mão apontando), o dragão PAIRA parado no
+  // lugar — antes ele nunca parava. Com entrada, voa normal (mesma velocidade de antes).
+  const mv = touch.move, touchF = mv ? clamp((mv.y0 - mv.y) / 60, -1, 1) : 0;
+  const forward = mountForwardInput({ keyW: keys.KeyW, keyUp: keys.ArrowUp, touchF, handPoint: S.hand?.gesture === 'point' });
+  const want = mountWantSpeed({ forward, landing: mount.landing, boost });
   mount.speed += (want - mount.speed) * Math.min(1, dt * 1.2);
   const gy = groundY(player.x, player.z);
   if (mount.landing) { mount.alt = Math.max(0, mount.alt - 14 * dt); if (mount.alt <= 0) { dismount(); dust(V(player.x, gy, player.z), 30, 5, 6); return; } }

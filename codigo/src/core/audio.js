@@ -133,7 +133,9 @@ Object.assign(sound, {
   burn: p => { const v = vol(p); nz(1.4, { type: 'bandpass', f0: 400, f1: 1600, q: .8, gain: .4 * v, attack: .15, rev: .3 }); crackles(10, 1.2, { f: 3000, gain: .15 * v }); },
   whoosh: () => { tn(.9, { type: 'sawtooth', f0: 1500, f1: 600, gain: .07, attack: .05 }); nz(.8, { type: 'bandpass', f0: 800, f1: 3500, q: 1.5, gain: .5, attack: .1, rev: .4 }); bell([1760, 2640], .6, .05, .6, .1); },
   implode: p => { riser(.9, .4); tn(1, { f0: 30, f1: 140, gain: .4, attack: .8 }); setTimeout(() => epic(1.1 * vol(p)), 900); },
-  supernova: () => { epic(1.3); bell([523, 784, 1046, 1568, 2093], 3.5, .09, 1.6); },
+  // supernova: o maior ataque do jogo merece o maior som — estrondo grave em camadas
+  // (sub que cai 55→20 Hz + ronco longo), estalo agudo, sino dourado em eco e detritos.
+  supernova: p => { const v = p ? vol(p) : 1; epic(2.2 * v); bell([523, 784, 1046, 1568, 2093, 2637], 4.5, .12 * v, 1.8); tn(3.5, { f0: 55, f1: 20, gain: 1.1 * v, attack: .01, rev: .8 }); nz(3.5, { f0: 3000, f1: 40, gain: .7 * v, attack: .01, rev: .9 }); crackles(24, 2.5, { f: 2000, gain: .3 * v, delay: .3 }); riser(1.2, .5); },
   clone: () => { bell([880, 1320, 1760], .9, .06, 1); nz(.5, { type: 'bandpass', f0: 3000, f1: 1200, q: 3, gain: .15, rev: .5 }); },
   block: () => { tn(.15, { type: 'square', f0: 900, f1: 600, gain: .1 }); tn(.3, { f0: 1800, f1: 1700, gain: .08 }); },
   // teleporte: ar sugado ao contrário + estalo + brilho

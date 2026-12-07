@@ -30,8 +30,10 @@ test('barra: magias de traço (corte/telecinese) só são armadas — pressSpell
   assert.ok(bar.includes("'Telecinese: pinça parada sobre o alvo'"), 'falta a dica da Telecinese na barra');
 });
 
-test('barra: segurar o ícone canaliza a magia de segurar e soltar para (releaseSpell)', () => {
-  assert.ok(bar.includes('el.onpointerup = el.onpointerleave = () => releaseSpell(s.id)'), 'falta soltar a magia de segurar no pointerup');
+test('barra: segurar o ícone canaliza a magia de segurar e soltar para (releaseSpell); a instantânea carrega e solta lança', () => {
+  assert.ok(bar.includes('el.onpointerup = () => { if (spellCharge.state.id === s.id) releaseCharge(s.id); else releaseSpell(s.id); };'), 'falta soltar a magia de segurar no pointerup');
+  assert.ok(bar.includes('el.onpointerleave = () => { if (spellCharge.state.id === s.id) cancelCharge(); else releaseSpell(s.id); };'), 'sair do ícone com carga devia cancelar sem lançar');
+  assert.ok(bar.includes('beginCharge(s.id)'), 'o ícone da instantânea devia iniciar a carga');
 });
 
 // Trecho do keydown em player.js (do início do listener até o keyup)
@@ -39,9 +41,11 @@ const kdStart = player.indexOf("addEventListener('keydown'");
 const kdEnd = player.indexOf("addEventListener('keyup'");
 const keydown = player.slice(kdStart, kdEnd);
 
-test('teclado: a tecla remapeada lança direto (pressSpell), não só seleciona', () => {
+test('teclado: a tecla remapeada lança direto (pressSpell via carga), não só seleciona', () => {
   assert.ok(keydown.includes('selectSpell(dn)'), 'a tecla devia deixar a magia selecionada');
-  assert.ok(keydown.includes('pressSpell(dn, center())'), 'a tecla devia lançar com pressSpell');
+  assert.ok(keydown.includes('beginCharge(dn)'), 'a tecla devia iniciar a carga (o lançamento sai no keyup)');
+  assert.ok(player.includes('releaseCharge(dn, center())'), 'o keyup devia lançar com releaseCharge');
+  assert.ok(spells.includes('try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; }'), 'o releaseCharge devia lançar por pressSpell');
   for (const call of ['castMeteor(', 'castWave(', 'castQuake(', 'castTornado(', 'castBlink(', 'castRoots(']) {
     assert.ok(!keydown.includes(call), `o lançamento devia passar por pressSpell, não direto: ${call}`);
   }
@@ -85,8 +89,9 @@ test('spells.js: selectSpell é só seleção — não lança nada', () => {
   assert.ok(!body.includes('cast'), 'selectSpell não pode lançar magia');
 });
 
-test('spells.js: pressSpell é o caminho de lançamento da barra e do teclado', () => {
+test('spells.js: pressSpell é o caminho de lançamento da barra e do teclado (via carga)', () => {
   assert.ok(spells.includes('export function pressSpell(id, pt)'), 'pressSpell sumiu de spells.js');
-  assert.ok(player.includes('pressSpell(dn, center())'), 'o teclado devia usar pressSpell');
+  assert.ok(player.includes('releaseCharge(dn, center())'), 'o teclado devia lançar por releaseCharge');
+  assert.ok(spells.includes('try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; }'), 'o releaseCharge devia chamar pressSpell');
   assert.ok(hud.includes('pressSpell(s.id)'), 'a barra devia usar pressSpell');
 });

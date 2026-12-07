@@ -3,7 +3,7 @@
 import { meta, saveMeta } from '../meta/talents.js';
 import { SPELL, camRight, flatForward } from './spells.js';
 import { toast } from '../meta/achievements.js';
-import { S, mods, stats } from '../state.js';
+import { S, mods, player, stats } from '../state.js';
 import { banner, popNumber } from '../ui/hud.js';
 import { CUTCOL, bigHit, inkFrame } from '../fx/impact.js';
 import { camera } from '../core/engine.js';
@@ -18,6 +18,8 @@ import { stat } from '../meta/stats.js';
 import { groundY } from '../world/buildings.js';
 import { isPerfectCut } from './slashcalc.js';
 import { ignite, mark } from '../world/extras.js';
+import { createFury } from './fury.js';
+import { shockRing } from '../fx/spellfx.js';
 // @imports-end
 // DESPERTAR — a barra enche com o dano que você causa (1 ponto por 1 de dano, até 100). Cheia:
 //   X, voz "despertar" ou as duas mãos abertas paradas por 0,8 s. Por 8 s: magias sem custo,
@@ -28,6 +30,11 @@ import { ignite, mark } from '../world/extras.js';
 //   "PERFEITO!", +50% de cortes guardados para os melhores momentos).
 
 export const awaken = { meter: 0, t: 0, dur: 8, k: 0 };
+let awakenRingT = 0; // anel dourado aos pés do mago a cada 2 s durante o Despertar
+// ---------- Fúria Arcana: vida abaixo de 25% → +50% de dano por 10 s ----------
+export const fury = createFury();
+export const furyOn = () => fury.on;
+export const furyLeftS = () => Math.ceil(fury.leftMs(performance.now()) / 1000);
 const STEPS = [10, 30, 70, 150, 300];
 meta.mastery ??= {};
 export const masteryLvl = id => { const n = meta.mastery[id] || 0; let l = 0; while (l < 5 && n >= STEPS[l]) l++; return l; };
@@ -55,9 +62,17 @@ export function updatePower(dt) {
   if (awaken.t > 0) {
     awaken.t -= dt;
     if (Math.random() < .8) { const f = flatForward(), s = camRight(); for (let i = 0; i < 2; i++) { const a = rand(0, 7); glow.add(camera.position.x + f.x * 3 + s.x * Math.cos(a) * 2.2, camera.position.y - 1 + Math.sin(a) * 1.5, camera.position.z + f.z * 3 + s.z * Math.cos(a) * 2.2, 0, 2, 0, .5, .3, .06, [2.4, 1.8, .6], [.6, .3, .1], 1, 0, 0); } }
+    awakenRingT -= dt; if (awakenRingT <= 0) { // anel duplo aos pés do mago: dourado por fora, branco por dentro, + brasas douradas subindo (elegante, sem exagero)
+      awakenRingT = 2; const feet = V(player.x, groundY(player.x, player.z), player.z);
+      shockRing(feet, [2.4, 1.8, .6], 1, 8, 1, .3); shockRing(feet, [3, 2.8, 1.6], 1, 5, .8, .35);
+      for (let i = 0; i < 10; i++) { const a = rand(0, 7); glow.add(feet.x + Math.cos(a) * 2, feet.y + .5, feet.z + Math.sin(a) * 2, 0, rand(2, 4), 0, rand(.8, 1.4), .5, .1, [2.4, 1.8, .6], [.6, .3, .1], 1, 0, 0); }
+    } // anel dourado aos pés do mago (polimento visual da Forma Arcana)
     if (awaken.t <= 0) banner('O despertar passou', 1.5);
   }
   awaken.k += ((awaken.t > 0 ? 1 : 0) - awaken.k) * Math.min(1, dt * 4);
+  const fe = fury.update(stats.hp / (stats.maxHp || 100), performance.now()); // Fúria Arcana: vida baixa → +50% de dano
+  if (fe === 'activated') { banner('🔥 FÚRIA ARCANA! +50% de dano por 10 s', 3); rumble(1, 400); }
+  if (fury.on && Math.random() < .8) { const f = flatForward(), s = camRight(); for (let i = 0; i < 2; i++) { const a = rand(0, 7); glow.add(camera.position.x + f.x * 3 + s.x * Math.cos(a) * 2.2, camera.position.y - 1 + Math.sin(a) * 1.5, camera.position.z + f.z * 3 + s.z * Math.cos(a) * 2.2, 0, 2, 0, .5, .3, .06, [2.4, .8, .2], [.6, .1, 0], 1, 0, 0); } } // aura vermelha/laranja enquanto a fúria dura
   updateElementHand(dt);
   if (!S.playing) { awaken.t = 0; awaken.meter = 0; }
 }

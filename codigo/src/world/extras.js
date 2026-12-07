@@ -217,7 +217,7 @@ export function mark(p, r, ember = 0) {
     const m = new THREE.Mesh(decalGeo, mat.clone()); m.position.set(p.x, y, p.z); m.rotation.y = rand(0, 7); m.scale.set(size, 1, size); m.renderOrder = 2; scene.add(m);
     decals.push({ m, life, max: life }); if (decals.length > MAXD) { const o = decals.shift(); scene.remove(o.m); o.m.material.dispose(); }
   };
-  make(scorchMat, 70, r * 2);
+  make(scorchMat, 120, r * 2); // marca maior e mais duradoura (antes: 70)
   if (ember) make(emberMat, ember, r * 1.6);
 }
 function updateDecals(dt) {

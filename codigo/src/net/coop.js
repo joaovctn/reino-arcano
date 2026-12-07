@@ -1,10 +1,13 @@
 // Cooperativo básico com WebRTC (conexão direta entre os dois navegadores).
 // @imports-begin
 import * as THREE from 'three';
-import { $, V } from '../core/util.js';
+import { $, V, distXZ } from '../core/util.js';
 import { savedName } from '../meta/leaderboard.js';
-import { banner } from '../ui/hud.js';
-import { launchMeteorAt, rootBurst, strike } from '../magic/spells.js';
+import { banner, popNumber } from '../ui/hud.js';
+import { coopHooks, freezeEnemy, healFromAlly, launchMeteorAt, rockfallAt, rootBurst, steamBurst, strike } from '../magic/spells.js';
+import { igniteArea } from '../world/extras.js';
+import { sound } from '../core/audio.js';
+import { COOP_COMBOS, COOP_COMBO_COOLDOWN_MS, COOP_COMBO_IDS, matchCoopCombo, pruneCasts } from './coopcombo.js';
 import { groundY } from '../world/buildings.js';
 import { shockRing } from '../fx/spellfx.js';
 import { damageEnemy, dragonModel, enemies, hurtArea, killEnemy, spawnEnemy } from '../enemies/enemies.js';
@@ -216,7 +219,35 @@ const sendTo = (p, o) => { if (p.conn?.open) try { p.conn.send(o); } catch { /* 
 const send = o => { for (const p of peers.values()) sendTo(p, o); };
 export const coopSend = send;
 // toda magia "compartilhável" passa por aqui; ao repetir a magia do amigo, não reenvia (evita eco infinito)
-export function shareCast(kind, p) { if (coop.on && !replaying) send({ c: kind, t: [p.x, p.y, p.z] }); }
+export function shareCast(kind, p) { if (coop.on && !replaying) { send({ c: kind, t: [p.x, p.y, p.z] }); noteCoopCast({ kind, from: 'me', at: performance.now(), p }); } }
+// ---------- combo cooperativo: dois jogadores lançando juntos (2 s, 15 m) ----------
+// Anota cada lançamento (local ou remoto); só o local dispara o combo (o outro lado
+// dispara o dele com as mesmas regras). O combo sai uma vez por cliente por disparo.
+const recentCasts = [];
+let lastComboAt = 0;
+function noteCoopCast(c) {
+  if (!coop.on) return;
+  recentCasts.push(c); pruneCasts(recentCasts, performance.now());
+  if (c.from !== 'me') return;
+  const now = performance.now();
+  if (now - lastComboAt < COOP_COMBO_COOLDOWN_MS) return;
+  const combo = matchCoopCombo(recentCasts, now);
+  if (combo) { lastComboAt = now; fireCoopCombo(combo.id, combo.p, combo.name); }
+}
+coopHooks.onCast = (kind, p) => noteCoopCast({ kind, from: 'me', at: performance.now(), p }); // gelo: o canal não passa por shareCast
+function fireCoopCombo(id, p, name) {
+  const g = V(p.x, groundY(p.x, p.z), p.z);
+  if (coop.on && !replaying) send({ cc: id, t: [p.x, 0, p.z] }); // o outro lado dispara o mesmo combo
+  banner(`🤝 Combo cooperativo: ${name}!`, 3);
+  popNumber(V(p.x, 6, p.z), name, '#fde047');
+  if (id === 'fire+fire') { launchMeteorAt(V(p.x + 2, p.y, p.z)); launchMeteorAt(V(p.x - 2, p.y, p.z)); hurtArea(g, 18, 16 * mods.dmg, 14, true); }
+  else if (id === 'fire+ice') { steamBurst(g); hurtArea(g, 16, 12 * mods.dmg, 10, true); for (const e of enemies) if (e.alive && distXZ(e.pos, g) < 16) freezeEnemy(e); }
+  else if (id === 'bolt+ice') { strike(V(p.x, p.y, p.z)); strike(V(p.x + 4, p.y, p.z + 4)); strike(V(p.x - 4, p.y, p.z - 4)); for (const e of enemies) if (e.alive && distXZ(e.pos, g) < 18) freezeEnemy(e); }
+  else if (id === 'earth+fire') { rockfallAt(g, 10, 12); igniteArea(g, 12, 8); hurtArea(g, 14, 10 * mods.dmg, 10, true); }
+  else if (id === 'bolt+fire') { strike(V(p.x, p.y, p.z)); hurtArea(g, 14, 14 * mods.dmg, 12, true); }
+  else { hurtArea(g, 16, 10 * mods.dmg, 12, true); shockRing(g, [2.4, 1.8, .6], 2, 16, .6, .3); }
+  sound.boom(); sound.roar();
+}
 // ===== comunicação rápida (item 6) =====
 // Ping: marca um ponto no mundo ("aqui!") — anel dourado no chão + nome na tela por 3 s.
 // Emote: um ícone rápido acima da cabeça de quem mandou, também por 3 s.
@@ -302,7 +333,8 @@ function handleData(d, peer) {
   if (CASTS.includes(d.c) && Array.isArray(d.t)) {
     const tx = num(d.t[0], -1000, 1000), ty = num(d.t[1], -100, 1000), tz = num(d.t[2], -1000, 1000);
     if (tx === null || ty === null || tz === null) return;
-    const t = V(tx, ty, tz); replaying = true;
+    const t = V(tx, ty, tz); noteCoopCast({ kind: d.c, from: sender?.name || 'amigo', at: performance.now(), p: t }); // o lançamento do amigo conta para o combo
+    replaying = true;
     if (coop.mode === 'duel') duelHit(d.c, t);
     try {
       if (d.c === 'meteor') launchMeteorAt(t);
@@ -310,6 +342,14 @@ function handleData(d, peer) {
       else if (d.c === 'roots') rootBurst(t, 10, 4);
       else if (d.c === 'wave' || d.c === 'nova') { const g = V(t.x, groundY(t.x, t.z), t.z); shockRing(g, d.c === 'nova' ? [4, 2.4, 6.5] : [3, 5.5, 7], 3, d.c === 'nova' ? 40 : 70, .9, .35); hurtArea(g, d.c === 'nova' ? 18 : 25, 6 * mods.dmg, 18, true, true); }
     } finally { replaying = false; }
+  }
+  if (typeof d.cc === 'string' && COOP_COMBO_IDS.includes(d.cc) && Array.isArray(d.t)) { // combo do amigo: dispara o mesmo efeito aqui (sem reenviar)
+    const cx = num(d.t[0], -1000, 1000), cz = num(d.t[2], -1000, 1000);
+    if (cx !== null && cz !== null) { const now = performance.now(); if (now - lastComboAt > COOP_COMBO_COOLDOWN_MS) { lastComboAt = now; replaying = true; try { fireCoopCombo(d.cc, { x: cx, y: 0, z: cz }, (COOP_COMBOS[d.cc] || {}).name || '💥 Magia Combinada'); } finally { replaying = false; } } }
+  }
+  if (d.heal === 1 && Array.isArray(d.t)) { // cura em área do amigo: só entra se ele estiver perto
+    const hx = num(d.t[0], -1000, 1000), hz = num(d.t[2], -1000, 1000);
+    if (hx !== null && hz !== null) healFromAlly(V(hx, 0, hz));
   }
 }
 function buildAvatar(peer) {

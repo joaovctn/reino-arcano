@@ -36,10 +36,10 @@ export function shatter(t, from, force = 1, burning = false) {
 }
 // libera da placa de vídeo só as geometrias exclusivas (baked) de um grupo que saiu da cena
 export function freeGroup(g) { g.traverse(o => { if (o.geometry?.userData.baked) o.geometry.dispose(); }); }
-export function topple(t, from) {
+export function topple(t, from, life = 9) { // life: quanto tempo a árvore caída fica no chão (a supernova deixa 25 s, como destroço)
   const g = claim(t); if (!g) return;
   const dir = t.pos.clone().sub(from).setY(0); if (dir.lengthSq() < .01) dir.set(rv(1), 0, rv(1));
-  fallers.push({ g, axis: UP.clone().cross(dir.normalize()).normalize(), q0: g.quaternion.clone(), angle: 0, vel: rand(.3, .8), landed: false, life: 9, t });
+  fallers.push({ g, axis: UP.clone().cross(dir.normalize()).normalize(), q0: g.quaternion.clone(), angle: 0, vel: rand(.3, .8), landed: false, life, t });
   sound.wood(t.pos);
 }
 export function hitThings(p, radius, dmg, how) {

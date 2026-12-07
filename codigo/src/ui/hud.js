@@ -10,7 +10,8 @@ import { DEFAULT_KEYS, keyLabel, saveSettings, settings, spellKey } from '../cor
 import { dailyMods, dailyRecord } from '../meta/daily.js';
 import { VOICE_HELP, setVoice, voice } from '../magic/voice.js';
 import { copyDiag, toggleDiag } from './diag.js';
-import { mountUnlocked, toggleMount } from '../world/mount.js';
+import { castDragonBreath, mount, mountUnlocked, toggleMount } from '../world/mount.js';
+import { breathLabel, breathReady } from '../world/mountlogic.js';
 import { BOSS_NAMES } from '../enemies/bosses.js';
 import { weather } from '../core/weather.js';
 import { BUILDS, buildUi, placeBuild } from '../world/towers.js';
@@ -30,7 +31,7 @@ import { renderGear } from '../meta/gear.js';
 import { renderQuests } from '../meta/quests.js';
 import { deleteProfile, hasCalib, profileList, profileName, switchProfile } from '../magic/calib.js';
 import { wakeApi } from '../net/rtc.js';
-import { ALTS, altHow, altOf } from '../magic/alts.js';
+import { ALTS, altHow, altOf, supernovaLabelNow } from '../magic/alts.js';
 import { mods } from '../state.js';
 import { CUT, CUTCOL, impact } from '../fx/impact.js';
 import { composer } from '../core/engine.js';
@@ -38,7 +39,7 @@ import { ancientMarks } from '../world/ancient.js';
 import { startNgPlus } from '../meta/ngplus.js';
 import { wfx } from '../core/weatherfx.js';
 import { highlightCount, highlightsStop, shareHighlights } from './highlights.js';
-import { awaken, masteryLvl } from '../magic/power.js';
+import { awaken, furyLeftS, furyOn, masteryLvl } from '../magic/power.js';
 import { leaveLandscape } from './orient.js';
 import { renderCompass } from './compass.js';
 import { freeplayText, packMarker } from '../world/freeplay.js';
@@ -52,6 +53,7 @@ import { aimState } from '../aim.js';
 import { MAX_MUTATORS, MUTATORS } from '../enemies/mutators.js';
 import { gestureVisible } from './gesture.js';
 import { hideQuickbar } from './quickbar.js';
+import { streakLabel } from '../magic/streak.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -60,13 +62,14 @@ import { camera } from '../core/engine.js';
 import { SFX, setSound } from '../core/audio.js';
 import { day } from '../core/daynight.js';
 import { toScreen } from '../aim.js';
-import { SPELLS, cdFrac, costOf, forced, castMeteor, castWave, castQuake, castTornado, castBlink } from '../magic/spells.js';
+import { SPELLS, cdFrac, costOf, forced, castMeteor, castWave, castQuake, castTornado, castBlink, slashArmed, beginCharge, releaseCharge, cancelCharge, spellCharge } from '../magic/spells.js';
+import { bladeState, strokeWidthK } from '../magic/cutline.js';
 import { aimPoint, assist } from '../aim.js';
 import { enemies, orbs } from '../enemies/enemies.js';
 import { battle } from '../enemies/battle.js';
 import { colors, G, G1, heights } from '../world/terrain.js';
 import { HALF, SIZE, LAKE, RIVERS, ROAD_SEGS } from '../world/mapdata.js';
-import { touch } from '../player.js';
+import { touch, cursorPos, jumpTouch, doJump } from '../player.js';
 import { TALENTS, meta, buy, level as tLevel } from '../meta/talents.js';
 import { MISSIONS, mission } from '../meta/missions.js';
 import { rankIn, submitScore, savedName, topScores, topWeekly } from '../meta/leaderboard.js';
@@ -76,6 +79,8 @@ import { vibrationOn, setVibration } from './feedback.js';
 const fx = $('fx'), g2d = fx.getContext('2d');
 const NAMES = { pinch: '🤏 Pinça', fist: '✊ Meteoro', open: '✋ Pronto (empurre, bata ou varra)', bolt: '✌️ Tempestade', point: '☝️ Andando', thumb: '👍 Escudo', horns: '🤘 Nevasca', three: '✨ Teleporte', shaka: '🤙 Raízes', none: '✨' };
 let bannerT = 0;
+let breathBtn = null; // botão do sopro de fogo (só montado no dragão)
+let jumpBtn = null; // botão de pulo (só no celular: segurar plana com o manto)
 let compassT = 0; // bússola (item 20): ~4 atualizações por segundo, não a cada quadro
 const nums = []; // números de dano flutuando
 
@@ -120,6 +125,15 @@ export function initMenus(actions) {
   $('phototake').onclick = e => { e.stopPropagation(); requestPhoto(); };
   $('photoexit').onclick = e => { e.stopPropagation(); exitPhotoMode(); };
   $('mountbtn').onclick = e => { e.stopPropagation(); toggleMount(); };
+  breathBtn = document.createElement('button'); breathBtn.id = 'breathbtn'; breathBtn.title = 'Sopro de fogo (U)'; breathBtn.textContent = '🔥';
+  breathBtn.style.cssText = 'position:fixed;right:16px;bottom:170px;width:58px;height:58px;padding:0;border-radius:50%;background:#7c2d12cc;font-size:26px;box-shadow:0 0 0 2px #fdba7466;z-index:12;display:none';
+  breathBtn.onclick = e => { e.stopPropagation(); castDragonBreath(); };
+  document.body.appendChild(breathBtn);
+  jumpBtn = document.createElement('button'); jumpBtn.id = 'jumpbtn'; jumpBtn.title = 'Pular (Espaço)'; jumpBtn.textContent = '⬆️';
+  jumpBtn.style.cssText = 'position:fixed;right:88px;bottom:96px;width:58px;height:58px;padding:0;border-radius:50%;background:#1c1645cc;font-size:26px;box-shadow:0 0 0 2px #a5b4fc66;z-index:12;display:none';
+  jumpBtn.onpointerdown = e => { e.stopPropagation(); jumpTouch.held = true; doJump(); };
+  jumpBtn.onpointerup = jumpBtn.onpointerleave = () => { jumpTouch.held = false; };
+  document.body.appendChild(jumpBtn);
   $('dashbtn').onclick = e => { e.stopPropagation(); dash(); };
   $('clipbtn').onclick = e => { e.stopPropagation(); if (!clip.rec) clip.want = true; };
   $('arbtn').onclick = () => { togglePause(); if (S.mode === 'free') toggleAR(); else banner('A realidade aumentada funciona no modo livre', 2); };
@@ -185,7 +199,7 @@ export function initMenus(actions) {
     (voice.supported ? `<div class="card"><b>🎤 Comandos de voz</b><span>${VOICE_HELP}</span><small>Ligue em Configurações</small></div>` : '') +
     COMBOS.map(c => `<div class="card combo"><b>${c.icon} Combo: ${c.name}</b><span>${c.how}</span></div>`).join('') +
     '<div class="card combo"><b>🌫️ Combo: Névoa cegante</b><span>Lance fogo (meteoro, brasas ou fênix) na Parede de gelo: vira névoa e os inimigos dentro erram os golpes.</span></div>' +
-    '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro do Buraco negro: a explosão causa o dobro de dano.</span></div>' +
+    '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro do Buraco negro: explosão de 45 m com 6× de dano — o maior ataque do jogo. Só 1 vez a cada 2 minutos (o HUD mostra a recarga).</span></div>' +
     Object.keys(ALTS).map(id => { const a = ALTS[id], h = altHow(id); return `<div class="card alt"><b>${a.icon} Variante: ${a.name}</b><span>${h.gesture} — mesmo gesto de ${h.base.icon} ${h.base.name}. ${h.effect}</span><small>Ative no 📖 Grimório · teclado: ${h.key}</small></div>`; }).join('') + SPELLS.map(s => `<div class="card"><b>${s.icon} ${s.name}</b><span>${s.how}</span><small>Mana ${s.cost}${s.hold ? '/s' : ''} · teclado: ${s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : s.key}</small></div>`).join('') +
     '<div class="card"><b>☝️ Andar</b><span>Só o indicador levantado anda para frente; mova a mão para os lados para virar.</span><small>teclado: WASD</small></div>';
   // barra de magias: tocar/clicar no ícone lança a magia na hora (e a deixa selecionada);
@@ -195,9 +209,13 @@ export function initMenus(actions) {
     const el = $('sp-' + s.id);
     el.onpointerdown = e => {
       e.stopPropagation(); if (!S.playing || S.paused) return;
-      if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash') : 'Telecinese: pinça parada sobre o alvo', 2.5);
+      // instantânea: segurar o ícone carrega, soltar lança (mais forte se segurou);
+      // de segurar, Corte e Telecinese: comportamento de antes.
+      if (s.hold || s.id === 'storm' || s.id === 'slash' || s.id === 'grab') { if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash') : 'Telecinese: pinça parada sobre o alvo', 2.5); return; }
+      beginCharge(s.id);
     };
-    el.onpointerup = el.onpointerleave = () => releaseSpell(s.id);
+    el.onpointerup = () => { if (spellCharge.state.id === s.id) releaseCharge(s.id); else releaseSpell(s.id); };
+    el.onpointerleave = () => { if (spellCharge.state.id === s.id) cancelCharge(); else releaseSpell(s.id); };
   }
 }
 export function updateCrystals() { $('talents').textContent = `🌳 Talentos (💎 ${meta.crystals})`; }
@@ -422,12 +440,19 @@ export function updateHud(dt, now) {
   const h = Math.floor(day.t * 24), m = Math.floor((day.t * 24 - h) * 60);
   lines.push(`${day.night > .5 ? '🌙' : '☀️'} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
   $('mountbtn').hidden = !(S.playing && mountUnlocked());
+  if (breathBtn) { breathBtn.style.display = S.playing && mount.on ? '' : 'none'; breathBtn.style.opacity = breathReady(mount.breathAt ?? -Infinity, now) ? 1 : .45; }
+  if (jumpBtn) jumpBtn.style.display = S.playing && MOBILE ? '' : 'none';
+  if (S.playing && mount.on) lines.push(breathLabel(mount.breathAt ?? -Infinity, now)); // recarga do sopro
   const canBuild = S.playing && S.mode === 'battle'; $('buildbtn').hidden = !canBuild; if (!canBuild && !$('buildbar').hidden) { $('buildbar').hidden = true; buildUi.open = false; }
   $('map').style.visibility = S.dungeon ? 'hidden' : '';
   if (weather.k.rain > .45) lines.push('🌧️ Chuva: raio +50%, fogo −40%, inimigos molhados'); else if (weather.k.fog > .5) lines.push('🌫️ Neblina: arqueiros erram mais');
   if (settings.fps) lines.push(`${Math.round(S.fps || 0)} FPS`);
   { const ft = freeplayText(); if (ft) lines.push(ft); } // contrato do modo Livre
   if (S.playing && (awaken.meter > 0 || awaken.t > 0)) lines.push(awaken.t > 0 ? `✨ DESPERTAR ${Math.ceil(awaken.t)}s` : awaken.meter >= 100 ? (matchMedia('(pointer: coarse)').matches ? '⚡ Despertar: toque 🌟' : '⚡ DESPERTAR PRONTO (X)') : `⚡ Despertar ${Math.floor(awaken.meter)}%`);
+  if (S.playing) lines.push(supernovaLabelNow()); // recarga da supernova (2 min) sempre visível em jogo
+  if (S.playing && furyOn()) lines.push(`🔥 FÚRIA ARCANA ${furyLeftS()}s · +50% de dano`); // fúria ativa
+  if (S.playing && match.hitStreak >= 3) lines.push(streakLabel(match.hitStreak)); // sequência de acertos
+  if (S.playing && selected.id === 'slash' && !S.landmarker) lines.push('✂️ Corte: aponte para sacar a lâmina · arraste e solte para cortar');
   if (wfx.cur && S.playing) lines.push(wfx.cur.txt.split(':')[0]); // ícone e nome do clima que está mudando as magias
   if (voice.on) lines.push(voice.heardT > 0 ? `🎤 ${voice.heard}` : '🎤 ouvindo');
   // instrução de gesto (polimento final): sai do bolo de linhas do #hud e vai para a
@@ -439,6 +464,7 @@ export function updateHud(dt, now) {
     const a = S.hand.gesture, b = S.hand2.gesture;
     gLines.push(a === 'pinch' && b === 'pinch' ? '✋✋ Duas pinças → 🌅 Horizonte' : a === 'fist' && b === 'fist' ? '✋✋ Dois punhos → ⌛ Tempo' : `✋✋ Segunda mão: ${NAMES[b] || '…'}`);
   }
+  if (S.landmarker && slashArmed()) gLines.push('✂️ Aponte para sacar o corte · arraste e solte para cortar');
   $('gesture').textContent = gLines.filter(Boolean).join('\n');
   $('gesture').hidden = !gestureVisible(S.playing, S.landmarker, S.tutorial, gLines);
   $('hud').textContent = lines.join('\n');
@@ -459,7 +485,7 @@ export function updateHud(dt, now) {
   if (mission.bar) { $('objlabel').textContent = mission.bar.label; $('objfill').style.width = Math.max(0, mission.bar.frac) * 100 + '%'; }
   $('cam').classList.toggle('show', !!(S.showCam || S.camPref));
   const boss = battle.boss;
-  if (boss) $('bossname').textContent = BOSS_NAMES[boss.type] || 'Chefe';
+  if (boss) $('bossname').textContent = boss.bossLabel || BOSS_NAMES[boss.type] || 'Chefe'; // chefe de mundo traz o nome dele (Colosso do Mundo / Ancião)
   $('bossbar').classList.toggle('hide', !boss); if (boss) $('bosshp').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%';
   $('combo').textContent = S.combo >= 2 && S.comboT > 0 ? `Combo x${S.combo}` : '';
   // bússola (item 20): objetivo ★, chefe 👑, amigo no coop 👥
@@ -525,17 +551,41 @@ function drawOverlay(dt) {
   const line = (pts, width, color) => { g2d.lineWidth = width; g2d.strokeStyle = color; g2d.beginPath(); pts.forEach((p, i) => i ? g2d.lineTo(p.x, p.y) : g2d.moveTo(p.x, p.y)); g2d.stroke(); };
   const trail = S.stroke;
   if (trail && trail.length > 1) {
-    // traço dourado com brilho e uma estrela na ponta do dedo (como uma lâmina de luz sendo desenhada)
-    // polimento final: o miolo branco (antes comentado) volta — no vídeo a linha de corte é
-    // branco-dourada e brilha; o halo (shadowBlur) faz o traço ler sobre qualquer fundo.
-    g2d.save(); g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 18;
-    line(trail, 26, CUTCOL.css[0]); line(trail, 10, CUTCOL.css[1]); line(trail, 4, CUTCOL.css[2]); line(trail, 1.6, '#fff');
+    // traço violeta/dourado que ENGROSSA com o arraste (rework do Corte) + faíscas ao longo da linha
+    const wk = strokeWidthK(Math.hypot(trail[trail.length - 1].x - trail[0].x, trail[trail.length - 1].y - trail[0].y), Math.max(innerWidth, innerHeight));
+    g2d.save(); g2d.shadowColor = '#a78bfa'; g2d.shadowBlur = 22;
+    line(trail, 34 * wk, 'rgba(139,92,246,.35)'); // halo violeta (nossa paleta, não o dourado-branco do vídeo)
+    g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 18;
+    line(trail, 26 * wk, CUTCOL.css[0]); line(trail, 10 * wk, CUTCOL.css[1]); line(trail, 4 * wk, CUTCOL.css[2]); line(trail, 1.6, '#fff');
     g2d.restore();
+    // faíscas ao longo do traço
+    for (let i = 0; i < 6; i++) { const t = (i + .5) / 6, p = trail[Math.min(trail.length - 1, Math.floor(t * trail.length))], s = 5 + 3 * Math.sin(performance.now() / 90 + i * 2); g2d.fillStyle = i % 2 ? '#fde68a' : '#c4b5fd'; g2d.beginPath(); for (let j = 0; j < 8; j++) { const r = j % 2 ? s * .25 : s, a = j / 8 * Math.PI * 2 + performance.now() / 300; g2d.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); } g2d.fill(); }
     g2d.setLineDash([6, 8]); line([trail[0], trail[trail.length - 1]], 1.5, '#fde68a99'); g2d.setLineDash([]);
     const tip = trail[trail.length - 1], s = 16 + Math.sin(performance.now() / 60) * 4;
     g2d.fillStyle = '#fff8e1'; g2d.beginPath();
     for (let i = 0; i < 8; i++) { const r = i % 2 ? s * .18 : s, a = i / 8 * Math.PI * 2; g2d.lineTo(tip.x + Math.cos(a) * r, tip.y + Math.sin(a) * r); }
     g2d.fill();
+  }
+  // lâmina arcana do Corte: surge ao apontar (mão/cursor) e segue a ponta do traço
+  {
+    const drag = trail && trail.length > 1 ? { tipX: trail[trail.length - 1].x, tipY: trail[trail.length - 1].y, ang: Math.atan2(trail[trail.length - 1].y - trail[0].y, trail[trail.length - 1].x - trail[0].x) } : null;
+    const hand = S.hand?.pts ? { gesture: S.hand.gesture, tipX: S.hand.pts[8].x, tipY: S.hand.pts[8].y, ang: Math.atan2(S.hand.pts[8].y - S.hand.pts[5].y, S.hand.pts[8].x - S.hand.pts[5].x) } : null;
+    const b = bladeState({ armed: slashArmed(), playing: S.playing, paused: S.paused, hand, cursor: cursorPos, drag });
+    if (b) {
+      const t = performance.now();
+      g2d.save(); g2d.translate(b.x, b.y); g2d.rotate(b.ang);
+      g2d.shadowColor = '#8b5cf6'; g2d.shadowBlur = 26;
+      // lâmina: núcleo branco, fio dourado, halo violeta
+      const grad = g2d.createLinearGradient(0, 0, 90, 0); grad.addColorStop(0, '#fff7d6'); grad.addColorStop(.6, '#fbbf24'); grad.addColorStop(1, '#a78bfa');
+      g2d.fillStyle = grad; g2d.beginPath(); g2d.moveTo(0, -5); g2d.quadraticCurveTo(45, -9, 90, 0); g2d.quadraticCurveTo(45, 9, 0, 5); g2d.closePath(); g2d.fill();
+      g2d.shadowBlur = 0; g2d.strokeStyle = '#fff'; g2d.lineWidth = 1.4; g2d.beginPath(); g2d.moveTo(6, 0); g2d.lineTo(88, 0); g2d.stroke();
+      // punho + runa de duas camadas contra-rotativas (nossa marca, não a deles)
+      g2d.strokeStyle = '#fbbf24'; g2d.lineWidth = 3; g2d.beginPath(); g2d.moveTo(-16, 0); g2d.lineTo(0, 0); g2d.stroke();
+      for (const [r, dir, col] of [[13, 1, '#fbbf24'], [9, -1, '#a78bfa']]) { g2d.strokeStyle = col; g2d.lineWidth = 2; g2d.beginPath(); g2d.arc(-16, 0, r, t / 600 * dir, t / 600 * dir + Math.PI * 1.4); g2d.stroke(); }
+      g2d.restore();
+      // faíscas na ponta da lâmina
+      for (let i = 0; i < 3; i++) { const a = t / 240 + i * 2.1, d = 14 + 6 * Math.sin(t / 180 + i), sx = b.x + Math.cos(b.ang) * 92 + Math.cos(a) * d, sy = b.y + Math.sin(b.ang) * 92 + Math.sin(a) * d; g2d.fillStyle = i % 2 ? '#fde68a' : '#ddd6fe'; g2d.beginPath(); g2d.arc(sx, sy, 2.2, 0, 7); g2d.fill(); }
+    }
   }
   if (S.lastSlash) {
     const k = S.lastSlash.t / .35, { a, b } = S.lastSlash, dx = b.x - a.x, dy = b.y - a.y, ext = .6 * (1 - k);
@@ -544,6 +594,13 @@ function drawOverlay(dt) {
     if ((S.lastSlash.t -= dt) <= 0) S.lastSlash = null;
   }
   if (S.fistTime > 0 && S.hand) { const p = S.hand.pts[9]; g2d.lineWidth = 5; g2d.strokeStyle = '#fb923c'; g2d.beginPath(); g2d.arc(p.x, p.y, 60, -Math.PI / 2, -Math.PI / 2 + Math.min(1, S.fistTime / .7) * Math.PI * 2); g2d.stroke(); }
+  if (spellCharge.state.id) { // magia carregando: anel dourado no centro + texto
+    const k = spellCharge.k(performance.now());
+    g2d.save(); g2d.lineWidth = 6; g2d.strokeStyle = k >= 2 ? '#fde047' : '#fbbf24'; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 12;
+    g2d.beginPath(); g2d.arc(innerWidth / 2, innerHeight / 2, 70, -Math.PI / 2, -Math.PI / 2 + Math.min(1, k - 1) * Math.PI * 2); g2d.stroke(); g2d.restore();
+    g2d.fillStyle = '#fde68a'; g2d.font = 'bold 16px system-ui'; g2d.textAlign = 'center';
+    g2d.fillText(k >= 2 ? '⚡ CARGA MÁXIMA!' : 'Carregando…', innerWidth / 2, innerHeight / 2 - 84);
+  }
   const move = touch.move;
   if (move) {
     g2d.fillStyle = '#ffffff22'; g2d.beginPath(); g2d.arc(move.x0, move.y0, 58, 0, 7); g2d.fill();

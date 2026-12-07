@@ -28,6 +28,18 @@ test('slashK: piso 0,25, traço longo e cortes somam, teto 1', () => {
 // Fiação: o traço volta a ter miolo branco com halo, o corte explode em luz e as
 // regras puras são usadas onde antes estava a conta inline.
 const src = f => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+
+// Impacto do corte no chão (passe visual): poeira + faíscas violeta/douradas
+// no ponto da runa + tremor leve — o clarão já existia, a poeira não.
+test('impacto do Corte: poeira, faíscas violeta/douradas e tremor no ponto do corte', () => {
+  const spells = src('magic/spells.js');
+  const slash = spells.slice(spells.indexOf('if (mg) slashRune'), spells.indexOf('S.lastSlash = { a, b, t: .35 }'));
+  assert.ok(slash.includes('dust(mg.clone().add(V(0, .5, 0)), 16, 5, 4)'), 'devia levantar poeira no ponto do corte');
+  assert.ok(slash.includes('CUTCOL.rgb'), 'faíscas deviam usar o dourado do corte');
+  assert.ok(slash.includes('[1.6, 1, 3]'), 'faíscas deviam alternar com o violeta da nossa paleta');
+  assert.ok(slash.includes('S.shake = Math.max(S.shake, cuts > 0 ? .6 : .3)'), 'corte com acerto devia tremer mais que sem acerto');
+  assert.ok(slash.includes('slashRune(mg'), 'a runa de duas camadas no ponto do corte devia continuar');
+});
 test('hud.js: o traço do gesto tem miolo branco e halo', () => {
   const hud = src('ui/hud.js');
   assert.ok(hud.includes("line(trail, 1.6, '#fff')"), 'o miolo branco devia voltar');
@@ -102,8 +114,8 @@ test('hud.js: clicar no ícone do Corte só o arma (pressSpell devolve false e m
   assert.ok(hudSrc.includes('selectHint'), 'falta importar o selectHint no hud');
 });
 
-test('spells.js: selectHint explica o Corte (arrastar) e as outras (tecla lança)', () => {
-  assert.ok(spellsSrc.includes("'✂️ Corte selecionado — arraste com o botão esquerdo para cortar'"), 'falta o texto de seleção do Corte');
+test('spells.js: selectHint explica o Corte (apontar + arrastar) e as outras (tecla lança)', () => {
+  assert.ok(spellsSrc.includes("'✂️ Corte: aponte para sacar a lâmina · arraste com o botão esquerdo e solte para cortar'"), 'falta o texto de seleção do Corte (rework: apontar + arrastar)');
   assert.ok(spellsSrc.includes('selecionada — tecla ${'), 'falta o texto de seleção das outras magias');
   assert.ok(spellsSrc.includes('keyLabel(spellKey(id))'), 'o texto devia usar a tecla remapeada');
 });

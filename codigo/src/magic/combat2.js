@@ -18,6 +18,8 @@ import { meta } from '../meta/talents.js';
 import { segDist2D, toScreen } from '../aim.js';
 import { camera } from '../core/engine.js';
 import { bigHit, runeBurst } from '../fx/impact.js';
+import { streakMult } from './streak.js';
+import { match } from '../meta/matchstats.js';
 // @imports-end
 //
 // 1) ESQUIVA PERFEITA — o dash (Q / botão de esquiva) deixa você invulnerável por 0,45 s.
@@ -97,6 +99,7 @@ function weakHit(e) {
 // multiplicador chamado dentro de damageEnemy (enemies/enemies.js)
 export function combatMul(e) {
   let k = 1;
+  k *= streakMult(match.hitStreak); // sequência de acertos: +5% por acerto sem tomar dano, até ×2
   const now = performance.now();
   if (counter.t > 0) { counter.t = 0; counter.until = now + 250; popNumber(e.pos.clone().add(V(0, e.height + 1, 0)), 'CONTRA-ATAQUE!', '#93c5fd'); }
   if (now < counter.until) k *= 2; // todos os acertos da mesma magia ganham o bônus
