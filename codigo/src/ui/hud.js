@@ -2,7 +2,7 @@
 // @imports-begin
 import { tracking } from '../hand/tracking.js';
 import { D, cycleDifficulty } from '../config.js';
-import { RUNES, SPELL, castRoots, cd, dash, queued, releaseSpell, rune, selectHint, selectSpell, selected, style } from '../magic/spells.js';
+import { RUNES, SPELL, castRoots, cd, dash, pressSpell, queued, releaseSpell, rune, selectHint, selected, style } from '../magic/spells.js';
 import { BUFFS, buff } from '../world/extras.js';
 import { enterPhotoMode, exitPhotoMode, requestPhoto } from './photo.js';
 import { renderAchievements } from '../meta/achievements.js';
@@ -187,17 +187,14 @@ export function initMenus(actions) {
     '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro do Buraco negro: a explosão causa o dobro de dano.</span></div>' +
     Object.keys(ALTS).map(id => { const a = ALTS[id], h = altHow(id); return `<div class="card alt"><b>${a.icon} Variante: ${a.name}</b><span>${h.gesture} — mesmo gesto de ${h.base.icon} ${h.base.name}. ${h.effect}</span><small>Ative no 📖 Grimório · teclado: ${h.key}</small></div>`; }).join('') + SPELLS.map(s => `<div class="card"><b>${s.icon} ${s.name}</b><span>${s.how}</span><small>Mana ${s.cost}${s.hold ? '/s' : ''} · teclado: ${s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : s.key}</small></div>`).join('') +
     '<div class="card"><b>☝️ Andar</b><span>Só o indicador levantado anda para frente; mova a mão para os lados para virar.</span><small>teclado: WASD</small></div>';
-  // barra de magias: tocar/clicar no ícone só SELECIONA a magia (destaque na barra);
-  // o lançamento é no clique seguinte dentro do mundo — a barra nunca lança sozinha
+  // barra de magias: tocar/clicar no ícone lança a magia na hora (e a deixa selecionada);
+  // o Corte e a Telecinese são de traço: a barra só os arma (o lançamento é no arraste)
   $('spells').innerHTML = SPELLS.map(s => { const kh = s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : (s.key.match(/\d|R/) || [''])[0]; return `<div class="sp" id="sp-${s.id}" title="${s.name}">${s.icon}<b></b><small></small>${kh ? `<i>${kh}</i>` : ''}</div>`; }).join('');
   for (const s of SPELLS) {
     const el = $('sp-' + s.id);
     el.onpointerdown = e => {
       e.stopPropagation(); if (!S.playing || S.paused) return;
-      selectSpell(s.id); // só seleciona: lançar é no clique no mundo
-      if (s.id === 'slash') banner(selectHint('slash'), 2.5);
-      else if (s.id === 'grab') banner('Telecinese: pinça parada sobre o alvo', 2.5);
-      else banner(`${s.icon} ${s.name} selecionada — clique no mundo para lançar`, 1.4);
+      if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash') : 'Telecinese: pinça parada sobre o alvo', 2.5);
     };
     el.onpointerup = el.onpointerleave = () => releaseSpell(s.id);
   }
@@ -306,9 +303,10 @@ export function hideMenu(mode) {
 export const pauseHooks = [];
 export function togglePause() {
   if (!S.playing) return;
+  if (perkPick) return; // carta de melhoria aberta: a pausa é dela — Esc/botão não podem pausar nem despausar por aqui (Q-102)
   S.paused = !S.paused; $('pause').hidden = !S.paused;
   if (S.paused) pauseHooks.forEach(f => f()); // ex.: rótulo do botão da câmera (main.js)
-  if (!S.paused && !MOBILE && !S.noCamera) { try { $('world').requestPointerLock()?.catch?.(() => { /* sem clique de verdade: trava no próximo clique */ }); } catch { /* sem suporte */ } } // o clique em Continuar já trava o mouse de novo — no modo sem câmera o mouse fica livre
+  if (!S.paused && !MOBILE) { try { $('world').requestPointerLock()?.catch?.(() => { /* sem clique de verdade: trava no próximo clique */ }); } catch { /* sem suporte */ } } // o clique em Continuar já trava o mouse de novo
 }
 let quitAction = null;
 export const onGameOver = fn => quitAction = fn;
@@ -323,8 +321,18 @@ export function showPerks(cards, onPick) {
   $('perkcards').innerHTML = cards.map((c, i) => `<button class="perk" data-i="${i}"><i>${i + 1}</i><b>${c.icon} ${c.name}</b><span>${c.desc}</span></button>`).join('');
   [...$('perkcards').children].forEach(b => b.onclick = () => choosePerk(+b.dataset.i));
   $('perks').hidden = false;
+  // Q-102: a escolha pausa o jogo DE VERDADE (S.paused congela magias, inimigos,
+  // movimento e câmera no loop principal) — antes só parava o spawn de ondas e as
+  // teclas 1-3 lançavam magia por baixo. O ponteiro destrava sozinho (updatePlayer
+  // solta o lock quando pausado), então as cartas ficam clicáveis com o mouse.
+  S.paused = true;
 }
-function choosePerk(i) { if (!perkPick || !perkCards[i]) return; const f = perkPick; perkPick = null; $('perks').hidden = true; f(perkCards[i]); }
+function choosePerk(i) {
+  if (!perkPick || !perkCards[i]) return; const f = perkPick; perkPick = null; $('perks').hidden = true;
+  S.paused = false; // a escolha acabou: o jogo volta
+  if (!MOBILE) { try { $('world').requestPointerLock()?.catch?.(() => { /* trava no próximo clique */ }); } catch { /* sem suporte */ } } // o clique/tecla da escolha é o gesto do jogador: o mouse trava de novo
+  f(perkCards[i]);
+}
 // ---------- mutadores de batalha (item 7) ----------
 let mutCoop = false;
 function openMutators(coopMode) {
@@ -336,7 +344,7 @@ function openMutators(coopMode) {
   };
   $('mutov').hidden = false;
 }
-addEventListener('keydown', e => { if (perkPick && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) choosePerk(+e.code.slice(-1) - 1); });
+addEventListener('keydown', e => { if (perkPick && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { choosePerk(+e.code.slice(-1) - 1); e.stopImmediatePropagation(); } }); // Q-102: a tecla que escolhe a carta não pode chegar ao lançamento de magias (o ouvinte das magias roda depois e veria o jogo já despausado)
 // escolher com a mão: 1, 2 ou 3 dedos levantados por um segundo
 function perkByHand(dt) {
   if (!perkPick) return;

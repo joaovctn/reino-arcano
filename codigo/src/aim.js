@@ -16,10 +16,6 @@ import { gestureAimPoint } from './core/aimsettings.js';
 // mira por gesto (item 27): a posição da mão na tela vira o ponto mirado, com sensibilidade
 // própria (gestureSens) e inversão do eixo Y (invertY)
 export const handAim = p => gestureAimPoint(p.x, p.y, innerWidth, innerHeight, settings.gestureSens, settings.invertY);
-// Mouse livre (modo sem câmera, desktop): a mira segue a seta do mouse. A posição é
-// rastreada aqui (não no player.js) porque é a mira que precisa dela a cada quadro.
-let mouseX = innerWidth / 2, mouseY = innerHeight / 2;
-addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouseX = e.clientX; mouseY = e.clientY; } }, { passive: true });
 // @exported
 const tmpProj = V(); // toScreen reutiliza o mesmo vetor (devolve só {x, y, front}, sem guardar)
 export const toScreen = p => { const s = tmpProj.copy(p).project(camera); return { x: (s.x + 1) / 2 * innerWidth, y: (1 - s.y) / 2 * innerHeight, front: s.z < 1 && s.z > -1 }; };
@@ -59,9 +55,8 @@ aimLine.visible = false; aimLine.frustumCulled = false; scene.add(aimLine);
 export const aimState = { active: false, sx: 0, sy: 0, locked: false, tx: 0, ty: 0 };
 const thirdPerson = () => S.noCamera && !S.landmarker && settings.thirdPerson !== false;
 // Feedback de mira, todo quadro: retícula no ponto final da magia, anel no alvo que a
-// mira assistida vai pegar e linha de preview em terceira pessoa. Funciona igual com a
-// mão (posição da mão na tela), com o mouse livre (a seta, no modo sem câmera) e, com o
-// ponteiro travado, no centro da tela.
+// mira assistida vai pegar e linha de preview em terceira pessoa. Funciona igual com
+// mouse (centro da tela) e com a mão (posição da mão na tela).
 // O feitiço já mostra a retícula ao carregar o meteoro ou quando ele cai — nesses quadros
 // quem manda é o feitiço (reticle.visible já vem true), não a mira.
 // Não passa por aimPoint(): ele atualiza lastAim (bônus de ponto fraco) e só o lançamento
@@ -69,9 +64,7 @@ const thirdPerson = () => S.noCamera && !S.landmarker && settings.thirdPerson !=
 export function updateAim() {
   const hide = () => { reticle.visible = false; targetRing.visible = false; aimLine.visible = false; aimState.active = false; };
   if (!S.playing || S.paused) { hide(); return; }
-  // Sem câmera no desktop a mira é a seta do mouse; com a mão é a ponta do dedo; sem
-  // nenhum dos dois (menus, primeira abertura) é o centro da tela.
-  const s = S.hand?.pts?.[9] ? handAim(S.hand.pts[9]) : (S.noCamera && !S.landmarker ? { x: mouseX, y: mouseY } : { x: innerWidth / 2, y: innerHeight / 2 });
+  const s = S.hand?.pts?.[9] ? handAim(S.hand.pts[9]) : { x: innerWidth / 2, y: innerHeight / 2 };
   const r = rayAt(s.x, s.y);
   let gp = groundHit(r);
   if (!gp) { const p = r.at(120, tmpAt); gp = p.setY(heightAt(p.x, p.z)); }

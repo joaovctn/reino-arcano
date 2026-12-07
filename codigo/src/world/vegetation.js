@@ -181,9 +181,9 @@ export function windMat() {
 export function initGrass() {
   if (!Q.grassR) return;
   const cap = Math.ceil(Math.PI * Q.grassR ** 2 / 16 * (Q.grassN + 2)), mk = (geo, n) => { const im = new THREE.InstancedMesh(geo, windMat(), n); im.frustumCulled = false; im.receiveShadow = level === 2; im.count = 0; im.setColorAt(0, WHITE); scene.add(im); return im; };
-  grass = mk(bladeGeo(7, .3, .7, .15, t => [.04 + t * .17, .08 + t * .26, .015 + t * .05]), cap);
+  grass = mk(bladeGeo(7, .3, .7, .15, t => [.06 + t * .2, .1 + t * .3, .02 + t * .06]), cap);
   wheat = mk(bladeGeo(12, .8, 1.2, .5, t => [.16 + t * .42, .11 + t * .3, .03 + t * .07]), cap);
-  flowers = mk(bladeGeo(4, .25, .45, .12, t => t ? [.9, .9, .9] : [.05, .12, .02]), Math.ceil(cap / 6));
+  flowers = mk(bladeGeo(4, .25, .45, .12, t => t ? [.9, .9, .9] : [.05, .12, .02]), Math.ceil(cap / 4)); // campo florido da referência: mais flores (antes 1/6 da capacidade)
 }
 export function updateGrass(force) {
   if (!grass) return;
@@ -203,7 +203,7 @@ export function updateGrass(force) {
       const s = .7 + hash(x, z) * .8, r = hash(z, x) * 7;
       m.compose(sv.set(x, h, z), q.setFromAxisAngle(UP, r), V(s, s * (.8 + hash(x + 1, z) * .5), s));
       if (field) { wheat.setMatrixAt(nw, m); col.setHSL(.11 + hash(x, z + 3) * .03, .5, .9 + hash(x + 2, z) * .2); wheat.setColorAt(nw++, col); }
-      else if (hash(x * 3, z * 3) < .1 && nf < flowers.instanceMatrix.count) { flowers.setMatrixAt(nf, m); col.set(pick(['#f4d03f', '#e8e8f8', '#b07ad8', '#e85d75'])); flowers.setColorAt(nf++, col); }
+      else if (hash(x * 3, z * 3) < .2 && nf < flowers.instanceMatrix.count) { flowers.setMatrixAt(nf, m); col.set(pick(['#f472b6', '#f4d03f', '#e8e8f8', '#fff7ae', '#e85d75', '#b07ad8'])); flowers.setColorAt(nf++, col); }
       else if (!gpuGrass.on) { grass.setMatrixAt(ng, m); col.setHSL(.18 + hash(x + 5, z) * .1, .45, .85 + hash(x, z + 5) * .3); { const rg = regionAt(x, z); if (rg?.R.id === 'snow') col.lerp(SNOWC, rg.k * .85); else if (rg?.R.id === 'swamp') col.lerp(SWAMPC, rg.k * .5); } grass.setColorAt(ng++, col); }
     }
   }

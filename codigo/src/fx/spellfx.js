@@ -99,14 +99,35 @@ runeCircle.scale.set(7, 1, 7); scene.add(runeCircle);
 const runeInner = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), runeCircle.material.clone());
 runeInner.scale.set(4, 1, 4); runeInner.visible = false; scene.add(runeInner);
 
+// círculo de runas do Corte: aparece no ponto do corte, gira, brilha e some (~1,8 s).
+// Mesh próprio por corte (não reutiliza o runeCircle do escudo, que vive no jogador).
+// Duas camadas girando em sentidos opostos, como o círculo do vídeo de referência —
+// uma só parecia um adesivo no chão; com a interna contra-rotativa ele parece vivo.
+export function slashRune(p, size = 7) {
+  const g = new THREE.Group();
+  const outer = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: runeTex, color: new THREE.Color(2.2, 1.5, .5), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  const inner = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: runeTex, color: new THREE.Color(2.4, 1.7, .7), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  inner.scale.set(.55, 1, .55); inner.position.y = .03;
+  g.add(outer, inner);
+  g.position.set(p.x, p.y + .15, p.z); g.rotation.y = rand(0, 7); g.scale.set(size, 1, size); scene.add(g);
+  shockRing(p, [2.2, 1.5, .5], size * .25, size * 1.15, .5, .3); // anel dourado que abre do ponto do corte
+  live.push({ m: g, outer, inner, life: 1.8, max: 1.8, kind: 'rune', r: size });
+}
+
 export function updateSpellFx(dt, now) {
   for (const o of live) {
     o.life -= dt; const t = 1 - Math.max(0, o.life) / o.max, m = o.m;
     if (o.kind === 'ring') { const e = 1 - Math.pow(1 - t, 3); m.scale.setScalar(Math.max(.01, o.r0 + (o.r1 - o.r0) * e)); m.material.opacity = 1 - t; }
+    else if (o.kind === 'rune') {
+      m.rotation.y += dt * 1.8; o.inner.rotation.y -= dt * 3.6; // camadas giram em sentidos opostos
+      const op = .9 * Math.min(1, o.life / .5) * Math.min(1, (o.max - o.life) / .12);
+      o.outer.material.opacity = op; o.inner.material.opacity = op * .8;
+      const s = o.r * (1 + .15 * t); m.scale.set(s, 1, s);
+    }
     else if (o.kind === 'beam') { m.material.uniforms.opacity.value = 1 - t; m.material.uniforms.time.value = now / 1000; const r = o.r * (1 - t * .7); m.scale.x = m.scale.z = r; }
     else if (o.kind === 'spike') { o.t += dt; const up = Math.min(1, o.t / .12), down = Math.min(1, Math.max(0, o.life) / .4); m.scale.y = o.s * Math.max(.01, up * down); }
     else if (o.kind === 'decal') m.material.opacity = Math.min(1, o.life / 3);
-    if (o.life <= 0) { scene.remove(m); if (o.kind !== 'spike') m.material.dispose(); if (o.kind === 'decal') frostCount--; o.done = true; }
+    if (o.life <= 0) { scene.remove(m); if (o.kind === 'rune') { o.outer.geometry.dispose(); o.inner.geometry.dispose(); o.outer.material.dispose(); o.inner.material.dispose(); } else if (o.kind !== 'spike') m.material.dispose(); if (o.kind === 'decal') frostCount--; o.done = true; } // Q-106: a runa do Corte cria duas PlaneGeometry por corte (duas camadas, merge visual) — sem descartar, os buffers acumulam; os outros kinds usam geometria compartilhada (ringGeo/beamGeo/spikeGeo/flatGeo) e NÃO podem descartar
   }
   prune(live, o => !o.done);
   // escudo: runas giram no chão

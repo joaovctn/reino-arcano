@@ -22,7 +22,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spellPop, vibrate } from '../ui/feedback.js';
 import { ignite, igniteArea, mark } from '../world/extras.js';
 import { stat } from '../meta/stats.js';
-import { beam, embers, frostMark, implode, punch, shockRing, spike } from '../fx/spellfx.js';
+import { beam, embers, frostMark, implode, punch, shockRing, slashRune, spike } from '../fx/spellfx.js';
 import { closedness, recognize } from './runes.js';
 import { elemMul, react } from './elements.js';
 import { banner, popNumber } from '../ui/hud.js';
@@ -37,7 +37,7 @@ import { bigHit, chargeSet, chargeStart, chargeStop, impact, runeBurst } from '.
 import { castTimeStop, storeCut, timeStop } from './timestop.js';
 import { slashK, slashStroke } from './slashcalc.js';
 import { updateHorizon } from './horizon.js';
-import { settings } from '../core/settings.js';
+import { DEFAULT_KEYS, keyLabel, settings, spellKey } from '../core/settings.js';
 import { summonGolem } from './golem.js';
 import { learned, lockedMsg } from '../world/ancient.js';
 import { slashGuard } from '../enemies/variety.js';
@@ -197,6 +197,8 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
   mesh.quaternion.copy(camera.quaternion).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), ang - Math.PI / 2));
   scene.add(mesh);
   crescents.push({ mesh, dir: mid.direction.clone(), origin: camera.position.clone(), d: 4, halfAng, life: .6 });
+  const mg = groundHit(mid);
+  if (mg) slashRune(mg, Math.min(9, 4 + Math.hypot(b.x - a.x, b.y - a.y) / 140)); // runa no ponto do corte (meio da linha, no chão)
   S.lastSlash = { a, b, t: .35 }; S.screenFlash = Math.max(S.screenFlash, .25);
   sound.slash();
   // encenação: quanto maior o traço e mais coisas cortadas, maior o golpe (runas, tinta, pausa, respiro)
@@ -305,14 +307,16 @@ function runQueue() {
 }
 // ---------- seleção de magia: o jeito direto de lançar sem câmera ----------
 // Sem a mão, decorar 9 teclas e desenhar runa com o botão direito era o caminho complicado.
-// Agora há UMA magia "selecionada" (aparece destacada na barra): as teclas 1–9, a rodinha
-// do mouse e os cliques na barra só SELECIONAM. O lançamento é no CLIQUE ESQUERDO dentro
-// do mundo (com o mouse travado no jogo), no ponto mirado. As de segurar (Nevasca, Escudo)
-// e a Tempestade ficam ativas enquanto o botão estiver apertado.
+// Há UMA magia "selecionada" (aparece destacada na barra): as teclas remapeáveis, a
+// rodinha do mouse e os cliques na barra selecionam E lançam na hora — o clique esquerdo
+// no mundo não lança nada (só trava o ponteiro). As de segurar (Nevasca, Escudo) e a
+// Tempestade ficam ativas enquanto a tecla/botão estiver apertado; o Corte e a
+// Telecinese são de traço e só são armados pela tecla/barra.
 export const selected = { id: 'meteor' };
 export function selectSpell(id) { if (SPELL[id]) selected.id = id; }
-// Texto de seleção: o Corte não lança no clique — ele corta arrastando o botão direito.
-export function selectHint(id) { const s = SPELL[id]; return id === 'slash' ? '✂️ Corte selecionado — arraste com o botão direito para cortar' : `${s.icon} ${s.name} selecionada — clique no mundo para lançar`; }
+// Texto de seleção: o Corte não lança no clique — ele corta arrastando o botão direito;
+// as outras lançam direto pela tecla (remapeável) ou pela barra.
+export function selectHint(id) { const s = SPELL[id]; return id === 'slash' ? '✂️ Corte selecionado — arraste com o botão direito para cortar' : `${s.icon} ${s.name} selecionada — tecla ${id in DEFAULT_KEYS ? keyLabel(spellKey(id)) : s.key} lança`; }
 // Corte por traço: no modo sem câmera ele só corta quando está selecionado (tecla I
 // ou ícone da barra) — com outra magia selecionada, o arraste não corta (evita corte
 // acidental). Com a mão, a pinça É a seleção: corta sempre, como antes.
@@ -586,7 +590,7 @@ export function updateSpells(dt, now) {
   updateHorizon(dt, bothPinch || !!keys.KeyR || !!forced.horizon);
   S.lastGesture = g;
   const aimPt = hand && (g === 'horns') ? handAim(hand.pts[8]) : center();
-  let iceOn = g === 'horns' || keys.Digit6 || forced.ice, shieldOn = g === 'thumb' || keys.Digit7 || forced.shield;
+  let iceOn = g === 'horns' || keys[spellKey('ice')] || forced.ice, shieldOn = g === 'thumb' || keys[spellKey('shield')] || forced.shield;
   // variantes de magias "de segurar": disparam uma vez quando o gesto começa
   if (altOf('ice') === 'icewall') { if (iceOn && !holding.icewall) castIceWall(); holding.icewall = iceOn; iceOn = false; }
   if (altOf('shield') === 'clone') { if (shieldOn && !holding.clone) castClone(); holding.clone = shieldOn; shieldOn = false; }
@@ -651,7 +655,7 @@ export function updateSpells(dt, now) {
   prune(waves, w => w.r < w.max);
 
   // ---- tempestade ----
-  if (keys.Digit5) castStorm(assist(aimPoint(center())), .3);
+  if (keys[spellKey('storm')]) castStorm(assist(aimPoint(center())), .3);
   if (forced.storm) castStorm(assist(aimPoint(center())), .3);
   if (storm.on > 0) {
     storm.on -= dt;

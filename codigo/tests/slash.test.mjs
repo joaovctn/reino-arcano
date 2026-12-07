@@ -93,17 +93,17 @@ test('spells.js: telecinese continua no traço parado (não mexe no grab)', () =
 });
 
 test('player.js: tecla e rodinha selecionam o Corte com a dica certa', () => {
-  assert.ok(playerSrc.includes('banner(selectHint(dn)'), 'a tecla devia usar o selectHint');
+  assert.ok(playerSrc.includes("if (dn === 'slash') banner(selectHint('slash'), 2.5)"), 'a tecla do Corte devia mostrar a dica de arrastar');
   assert.ok(playerSrc.includes("selected.id === 'slash' ? selectHint('slash')"), 'a rodinha devia avisar do Corte ao selecioná-lo');
-  assert.ok(playerSrc.includes('(Corte: tecla I)'), 'a dica do mouse livre devia citar a tecla do Corte');
 });
 
-test('hud.js: clicar no ícone do Corte seleciona com a dica de arrastar', () => {
-  assert.ok(hudSrc.includes("banner(selectHint('slash'), 2.5)"), 'a barra devia mostrar a dica do Corte ao selecionar');
+test('hud.js: clicar no ícone do Corte só o arma (pressSpell devolve false e mostra a dica)', () => {
+  assert.ok(hudSrc.includes("if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash')"), 'a barra devia mostrar a dica do Corte ao armar');
   assert.ok(hudSrc.includes('selectHint'), 'falta importar o selectHint no hud');
 });
 
-test('spells.js: selectHint explica o Corte (arrastar) e as outras (clique no mundo)', () => {
+test('spells.js: selectHint explica o Corte (arrastar) e as outras (tecla lança)', () => {
   assert.ok(spellsSrc.includes("'✂️ Corte selecionado — arraste com o botão direito para cortar'"), 'falta o texto de seleção do Corte');
-  assert.ok(spellsSrc.includes('selecionada — clique no mundo para lançar'), 'falta o texto de seleção das outras magias');
+  assert.ok(spellsSrc.includes('selecionada — tecla ${'), 'falta o texto de seleção das outras magias');
+  assert.ok(spellsSrc.includes('keyLabel(spellKey(id))'), 'o texto devia usar a tecla remapeada');
 });

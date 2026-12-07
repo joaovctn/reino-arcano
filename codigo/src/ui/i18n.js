@@ -50,7 +50,7 @@ const EN = {
   'inimigos': 'enemies', 'dano causado': 'damage dealt', 'maior combo': 'best combo', 'maior estilo': 'best style', 'magia favorita': 'favorite spell', 'dano sofrido': 'damage taken',
   '🪨 Fase 2: chuva de pedras — esquive com Q!': '🪨 Phase 2: rock rain — dodge with Q!', '🌋 Fase 3: ondas de choque — pule com Espaço!': '🌋 Phase 3: shockwaves — jump with Space!',
   'NÚCLEO EXPOSTO!': 'CORE EXPOSED!', 'BOLHA QUEBRADA': 'BUBBLE BROKEN', 'use o RAIO ⚡': 'use LIGHTNING ⚡', '💔 Estilo perdido (tomou dano)': '💔 Style lost (you got hit)', '⌛ Estilo acabou': '⌛ Style ran out',
-  '🖱️ Mouse no jogo · botão direito desenha magia · Esc pausa': '🖱️ Mouse captured · right button draws spells · Esc pauses', '🖱️ Sensibilidade do mouse': '🖱️ Mouse sensitivity',
+  '🖱️ Mouse no jogo · botão direito desenha magia · Tab solta o cursor · Esc pausa': '🖱️ Mouse captured · right button draws spells · Tab releases the cursor · Esc pauses', '🖱️ Sensibilidade do mouse': '🖱️ Mouse sensitivity',
   // menu e telas
   'Controle o mago com a sua mão pela câmera.': 'Control the wizard with your hand through the camera.', 'Abra o ✋ Guia de gestos para aprender a lançar as magias.': 'Open the ✋ Gesture guide to learn how to cast. ', 'Abra o grimório para ver os 10 gestos de magia.': 'Open the grimoire to see all the spell gestures.',
   'Dedo na metade esquerda: andar · direita: olhar · ícones: lançar magia': 'Left half: walk · right half: look · icons: cast spells', 'WASD: andar · Shift: correr · Espaço: pular · clique no jogo e mexa o mouse: olhar · Q: esquivar · Esc: pausar': 'WASD: move · Shift: run · Space: jump · click the game and move the mouse: look · Q: dodge · Esc: pause',

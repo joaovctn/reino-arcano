@@ -419,7 +419,7 @@ export const EN2 = {
   '${a} Variante: ${b}': '${a} Variant: ${b}', '${a} — mesmo gesto de ${b} ${c}. ${d}': '${a} — same gesture as ${b} ${c}. ${d}',
   'Ative no 📖 Grimório · teclado: ${x}': 'Activate in the 📖 Grimoire · key: ${x}',
   'Leituras: ${a}/s · ${b} · ${c} · ${d} ms por leitura · mãos: ${e}${f}': 'Readings: ${a}/s · ${b} · ${c} · ${d} ms per reading · hands: ${e}${f}',
-  '${a} ${b} selecionada — clique para lançar (tecla ${c})': '${a} ${b} selected — click to cast (key ${c})',
+  '${a} ${b} selecionada — tecla ${c} lança': '${a} ${b} selected — key ${c} casts',
   'Faça: ${a} ${b}': 'Do: ${a} ${b}', 'Segure com a barra verde por 1 s · ${a} de ${b}': 'Hold with the green bar for 1 s · ${a} of ${b}',
   '+${a}% dano': '+${a}% damage', '−${a}% custo · +${b}% mana/s': '−${a}% cost · +${b}% mana/s',
   '+${a} vida · −${b}% dano sofrido': '+${a} health · −${b}% damage taken',

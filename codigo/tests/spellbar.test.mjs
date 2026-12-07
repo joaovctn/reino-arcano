@@ -1,7 +1,7 @@
-// Barra de magias: clicar no ícone só SELECIONA; lançar é no clique no mundo.
-// Bug reportado pelo João testando a versão publicada: no modo sem câmera, clicar
-// numa magia na barra já lançava na hora. O certo: a barra seleciona (destaque) e o
-// lançamento acontece só no clique seguinte dentro do mundo do jogo.
+// Barra de magias: clicar no ícone LANÇA na hora; a tecla também lança direto.
+// Esquema final decidido pelo João (reverte 6d1a43b e 3a6ef63): a barra e as teclas
+// remapeáveis lançam a magia na hora; o clique esquerdo no mundo NÃO lança nada
+// (só trava o ponteiro); o Corte e a Telecinese são de traço e só são armados.
 // Roda no Node puro, sem navegador: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,22 +16,22 @@ const barStart = hud.indexOf('barra de magias:');
 const barEnd = hud.indexOf('export function updateCrystals');
 const bar = hud.slice(barStart, barEnd);
 
-test('barra: o clique no ícone seleciona (selectSpell), não lança', () => {
-  assert.ok(bar.includes('selectSpell(s.id)'), 'a barra devia chamar selectSpell');
-  assert.ok(!bar.includes('pressSpell'), 'a barra não pode chamar pressSpell (lançaria na hora)');
+test('barra: o clique no ícone lança na hora (pressSpell), não só seleciona', () => {
+  assert.ok(bar.includes('pressSpell(s.id)'), 'a barra devia chamar pressSpell');
+  assert.ok(!bar.includes('selectSpell(s.id)'), 'a barra não pode só selecionar');
 });
 
 test('barra: com o jogo pausado, o clique não faz nada', () => {
   assert.ok(bar.includes("if (!S.playing || S.paused) return"), 'a guarda de pausa sumiu da barra');
 });
 
-test('barra: selecionar dá feedback (banner com o nome da magia)', () => {
-  assert.ok(bar.includes('selecionada — clique no mundo para lançar'), 'falta o aviso de seleção na barra');
+test('barra: magias de traço (corte/telecinese) só são armadas — pressSpell devolve false e mostra a dica', () => {
+  assert.ok(bar.includes("if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash')"), 'a barra devia mostrar a dica quando a magia é de traço');
+  assert.ok(bar.includes("'Telecinese: pinça parada sobre o alvo'"), 'falta a dica da Telecinese na barra');
 });
 
-test('barra: magias de traço (corte/telecinese) continuam mostrando a dica ao selecionar', () => {
-  assert.ok(bar.includes("s.id === 'slash'"), 'falta a dica do Corte na seleção');
-  assert.ok(bar.includes("s.id === 'grab'"), 'falta a dica da Telecinese na seleção');
+test('barra: segurar o ícone canaliza a magia de segurar e soltar para (releaseSpell)', () => {
+  assert.ok(bar.includes('el.onpointerup = el.onpointerleave = () => releaseSpell(s.id)'), 'falta soltar a magia de segurar no pointerup');
 });
 
 // Trecho do keydown em player.js (do início do listener até o keyup)
@@ -39,20 +39,44 @@ const kdStart = player.indexOf("addEventListener('keydown'");
 const kdEnd = player.indexOf("addEventListener('keyup'");
 const keydown = player.slice(kdStart, kdEnd);
 
-test('teclado: as teclas 1-9 só selecionam, não lançam na hora', () => {
-  assert.ok(keydown.includes('selectSpell(dn)'), 'a tecla devia selecionar a magia');
+test('teclado: a tecla remapeada lança direto (pressSpell), não só seleciona', () => {
+  assert.ok(keydown.includes('selectSpell(dn)'), 'a tecla devia deixar a magia selecionada');
+  assert.ok(keydown.includes('pressSpell(dn, center())'), 'a tecla devia lançar com pressSpell');
   for (const call of ['castMeteor(', 'castWave(', 'castQuake(', 'castTornado(', 'castBlink(', 'castRoots(']) {
-    assert.ok(!keydown.includes(call), `tecla não pode lançar direto: ${call} ainda está no keydown`);
+    assert.ok(!keydown.includes(call), `o lançamento devia passar por pressSpell, não direto: ${call}`);
   }
 });
 
-test('mundo: o clique esquerdo com pointer lock continua lançando a selecionada', () => {
-  assert.ok(player.includes('pressSpell(selected.id, center())'), 'o clique no mundo devia lançar a magia selecionada');
+test('teclado: o Corte só é armado pela tecla (dica de arrastar), não lançado', () => {
+  assert.ok(keydown.includes("if (dn === 'slash') banner(selectHint('slash'), 2.5)"), 'a tecla do Corte devia mostrar a dica de arrastar');
 });
 
-test('mundo: magias de segurar continuam ativas enquanto o botão está apertado', () => {
-  assert.ok(player.includes('castHeld = true'), 'falta o castHeld no clique do mundo');
-  assert.ok(player.includes('releaseSpell(selected.id)'), 'falta soltar a magia de segurar no pointerup');
+test('teclado: magias de segurar não passam por pressSpell (canalizam enquanto a tecla fica apertada)', () => {
+  assert.ok(keydown.includes("!SPELL[dn]?.hold && dn !== 'storm'"), 'o keydown devia pular as de segurar e a Tempestade no pressSpell');
+});
+
+// Trechos de mouse em player.js
+const downStart = player.indexOf('world.onpointerdown');
+const downEnd = player.indexOf('world.onpointermove');
+const downBlock = player.slice(downStart, downEnd);
+
+test('mundo: o clique esquerdo NÃO lança nada — nem travado, nem destravado', () => {
+  assert.ok(!downBlock.includes('pressSpell(selected.id'), 'nenhum clique no mundo pode lançar a selecionada');
+  assert.ok(!player.includes('castHeld'), 'não devia restar o castHeld do clique que lançava');
+});
+
+test('mundo: o clique esquerdo com pointer lock só existe para travar (botão 0 não faz nada quando já travado)', () => {
+  const lockedStart = downBlock.indexOf("locked())");
+  const lockedBlock = downBlock.slice(lockedStart, downBlock.indexOf('tryLock()'));
+  assert.ok(lockedBlock.includes("if (e.button === 2)"), 'o botão direito travado devia desenhar o traço');
+  assert.ok(!lockedBlock.includes('button === 0'), 'o botão esquerdo travado não pode ter ação');
+});
+
+test('mundo: a rodinha continua só selecionando (não lança)', () => {
+  const wheelStart = player.indexOf("addEventListener('wheel'");
+  const wheel = player.slice(wheelStart, player.indexOf('function tryLock()'));
+  assert.ok(wheel.includes('selectSpell(ids['), 'a rodinha devia trocar a seleção');
+  assert.ok(!wheel.includes('pressSpell'), 'a rodinha não pode lançar');
 });
 
 test('spells.js: selectSpell é só seleção — não lança nada', () => {
@@ -61,7 +85,8 @@ test('spells.js: selectSpell é só seleção — não lança nada', () => {
   assert.ok(!body.includes('cast'), 'selectSpell não pode lançar magia');
 });
 
-test('spells.js: pressSpell continua sendo o único caminho de lançamento (usado pelo clique no mundo)', () => {
+test('spells.js: pressSpell é o caminho de lançamento da barra e do teclado', () => {
   assert.ok(spells.includes('export function pressSpell(id, pt)'), 'pressSpell sumiu de spells.js');
-  assert.ok(player.includes('pressSpell(selected.id'), 'o clique no mundo devia usar pressSpell');
+  assert.ok(player.includes('pressSpell(dn, center())'), 'o teclado devia usar pressSpell');
+  assert.ok(hud.includes('pressSpell(s.id)'), 'a barra devia usar pressSpell');
 });

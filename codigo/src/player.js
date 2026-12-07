@@ -1,6 +1,7 @@
 // Jogador: controles (teclado, mouse, toque), movimento, dano e mana.
 // @imports-begin
-import { SPELL, SPELLS, castRune, dash, pressSpell, releaseSpell, selectHint, selectSpell, selected, styleBreak } from './magic/spells.js';
+import * as THREE from 'three';
+import { SPELL, SPELLS, castRune, dash, pressSpell, selectHint, selectSpell, selected, styleBreak } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
 import { mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
 import { dungeon } from './world/dungeon.js';
@@ -9,7 +10,8 @@ import { touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
 import { pad } from './ui/access.js';
 import { buildWizard, duelRound, sendPing } from './net/coop.js';
 import { banner } from './ui/hud.js';
-import { DEFAULT_KEYS, clampTouchScale, saveSettings, settings, spellKey } from './core/settings.js';
+import { DEFAULT_KEYS, clampTouchScale, keyLabel, saveSettings, settings, spellKey } from './core/settings.js';
+import { canReleaseCursor, shouldPauseOnUnlock, worldClickRelocks } from './core/controls.js';
 import { mHurt, match } from './meta/matchstats.js';
 import { snowU, weather } from './core/weather.js';
 import { tryAwaken } from './magic/power.js';
@@ -58,11 +60,22 @@ addEventListener('keydown', e => {
     if (open) { if (open.id === 'trainer') closeTrainer(); else open.hidden = true; return; }
   }
   if (e.code === 'Escape' && S.playing && performance.now() - lockLostAt > 400) togglePause(); // o Esc que soltou o mouse já pausou
+  if (e.code === 'Tab' && !cursorFree && canReleaseCursor({ playing: S.playing, paused: S.paused, locked: locked() })) {
+    e.preventDefault(); cursorFree = true; look = null; document.exitPointerLock(); // Tab é reservada (keybinds.js) e nunca é tecla de magia; solta o cursor SEM pausar (Q-101)
+    banner('🖱️ Cursor livre — clique na magia na barra para lançar · clique no mundo para travar de novo', 3.5);
+    return;
+  }
   if (!S.playing || S.paused) return;
   // magias por tecla: o mapa vive nas settings (Configurações → Teclas das magias)
-  // a tecla só SELECIONA a magia (destaque na barra): o lançamento é no clique no mundo
+  // a tecla LANÇA a magia na hora (e a deixa selecionada). Exceções: o Corte só é
+  // armado (corta arrastando o botão direito) e as de segurar (Nevasca, Escudo,
+  // Tempestade) canalizam enquanto a tecla fica apertada — o loop lê keys[spellKey(...)].
   const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code);
-  if (dn) { selectSpell(dn); banner(selectHint(dn), dn === 'slash' ? 2.5 : 1.4); }
+  if (dn) {
+    selectSpell(dn);
+    if (dn === 'slash') banner(selectHint('slash'), 2.5);
+    else if (!SPELL[dn]?.hold && dn !== 'storm') pressSpell(dn, center());
+  }
   if (e.code === 'KeyF') toggleMount();
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
@@ -87,15 +100,11 @@ world.addEventListener('contextmenu', e => e.preventDefault());
 // O navegador exige um clique para travar (segurança: um site não pode sequestrar seu mouse
 // sozinho) e o Esc sempre destrava. Por isso: clicou no jogo → trava; Esc → destrava e pausa.
 const locked = () => document.pointerLockElement === world;
-// Mouse livre (modo sem câmera, desktop): sem pointer lock — a seta fica visível e os
-// cliques chegam à barra de magias e aos botões. Sem isso, o navegador esconde a seta e
-// manda todo clique para o canvas, e a barra só funcionava pelo teclado (teclas 1-9).
-export const freeMouse = () => S.noCamera && !S.landmarker && !MOBILE;
-// Clique × arrastar: até 8 px de movimento (e soltar) é clique (lança a magia); mais que
-// isso é arrastar para girar a câmera. Função pura, testável.
-export const CLICK_DRAG_PX = 8;
-export const isClick = (x0, y0, x1, y1, px = CLICK_DRAG_PX) => Math.hypot(x1 - x0, y1 - y0) < px;
-let lockLostAt = -1e9, vc = null, lockHint = false, freeHint = false, castHeld = false, photoLook = null; // vc: "seta virtual" para desenhar magia com o botão direito · castHeld: clique esquerdo segurando magia de segurar · photoLook: arrastar no modo foto
+let lockLostAt = -1e9, vc = null, lockHint = false, photoLook = null; // vc: "seta virtual" para desenhar magia com o botão direito · photoLook: arrastar no modo foto
+// Q-101: cursor solto de propósito (Tab) — o jogador quer clicar na barra de magias sem
+// pausar o jogo. Não é "soltou sem querer": destravar por Tab NÃO pausa (ver shouldPauseOnUnlock).
+let cursorFree = false;
+export const isCursorFree = () => cursorFree;
 const MOUSE_SENS = .0022;
 // rodinha do mouse troca a magia selecionada (só sem câmera: com a mão, quem manda é o gesto)
 let wheelMsgAt = 0;
@@ -105,38 +114,26 @@ addEventListener('wheel', e => {
   const ids = SPELLS.map(s => s.id);
   selectSpell(ids[(ids.indexOf(selected.id) + (e.deltaY > 0 ? 1 : -1) + ids.length) % ids.length]);
   const now = performance.now();
-  if (now - wheelMsgAt > 700) { wheelMsgAt = now; const s = SPELL[selected.id]; banner(selected.id === 'slash' ? selectHint('slash') : `${s.icon} ${s.name} selecionada — clique para lançar (tecla ${s.key})`, 1.4); }
+  if (now - wheelMsgAt > 700) { wheelMsgAt = now; const s = SPELL[selected.id]; banner(selected.id === 'slash' ? selectHint('slash') : `${s.icon} ${s.name} selecionada — tecla ${selected.id in DEFAULT_KEYS ? keyLabel(spellKey(selected.id)) : s.key} lança`, 1.4); }
 }, { passive: true });
 function tryLock() {
-  if (freeMouse()) return; // modo sem câmera: mouse livre, nunca trava o ponteiro
   if (MOBILE || locked() || !S.playing || S.paused || S.tutorial || !world.requestPointerLock) return;
   try { world.requestPointerLock()?.catch?.(() => { /* recusado: segue no modo arrastar */ }); } catch { /* sem suporte */ }
 }
 document.addEventListener('pointerlockchange', () => {
-  if (locked()) { $('world').classList.add('locked'); if (!lockHint) { lockHint = true; banner('🖱️ Mouse no jogo · botão direito desenha magia · Esc pausa', 3); } return; }
+  if (locked()) { cursorFree = false; $('world').classList.add('locked'); if (!lockHint) { lockHint = true; banner('🖱️ Mouse no jogo · botão direito desenha magia · Tab solta o cursor · Esc pausa', 3); } return; }
   $('world').classList.remove('locked'); lockLostAt = performance.now();
   if (vc) { strokeUp(); vc = null; }
-  if (castHeld) { releaseSpell(selected.id); castHeld = false; }
-  if (S.playing && !S.paused && !S.tutorial && !freeMouse()) togglePause(); // soltou o mouse no meio do jogo = pausa (igual jogo de PC) — no mouse livre não há o que soltar
+  look = null; // soltar o mouse no meio de um arraste não pode continuar girando a câmera
+  if (shouldPauseOnUnlock({ playing: S.playing, paused: S.paused, tutorial: S.tutorial, cursorFree })) togglePause(); // Esc soltou o mouse no meio do jogo = pausa; Tab soltou de propósito = segue jogando (Q-101)
 });
 world.onpointerdown = e => {
   if (photoMode.on) { photoLook = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } // modo foto: arrastar gira a câmera
-  if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir do centro; esquerdo lança a selecionada
+  if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir da seta virtual; o esquerdo não lança nada
     if (e.button === 2) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
-    else if (e.button === 0 && !S.landmarker) { castHeld = true; if (!pressSpell(selected.id, center())) banner(selected.id === 'slash' ? '✂️ Corte: arraste com o botão direito para cortar' : 'Essa magia é de traço: segure o botão direito e arraste', 2); }
     return;
   }
-  if (e.pointerType === 'mouse' && freeMouse() && S.playing && !S.paused) { // mouse livre (sem câmera): a seta fica visível, a barra é clicável e o clique no mundo lança
-    if (!freeHint) { freeHint = true; banner('🖱️ Mouse livre: clique esquerdo lança · arraste para girar a câmera · botão direito desenha magia (Corte: tecla I)', 4); }
-    try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
-    if (e.button === 2) { strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); return; } // traço (corte/telecinese) como antes, na posição do cursor
-    if (e.button === 0) {
-      look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }; // arrastar gira a câmera; soltar sem arrastar lança
-      if (!S.tutorial && (SPELL[selected.id]?.hold || selected.id === 'storm')) { castHeld = true; pressSpell(selected.id, { x: e.clientX, y: e.clientY }); } // segurar: canaliza enquanto apertado
-      return;
-    }
-    return;
-  }
+  if (e.pointerType === 'mouse' && worldClickRelocks({ locked: locked(), cursorFree })) { cursorFree = false; tryLock(); return; } // cursor solto (Tab): o clique só trava de novo — não lança, não desenha, não gira a câmera (Q-101)
   if (e.pointerType === 'mouse' && !MOBILE && S.playing && !S.paused) tryLock();
   try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
   if (touchOn() && e.pointerType !== 'mouse' && e.clientX >= innerWidth / 2) { touchDown(e); return; } // modo toque: lado direito desenha magias
@@ -168,13 +165,7 @@ world.onpointermove = e => {
 };
 world.onpointerup = world.onpointercancel = e => {
   if (photoLook?.id === e.pointerId) photoLook = null;
-  if (e.pointerType === 'mouse' && locked()) { if (e.button === 2 && vc) { strokeUp(); vc = null; } if (e.button === 0 && castHeld) { releaseSpell(selected.id); castHeld = false; } return; }
-  if (e.pointerType === 'mouse' && freeMouse() && e.button === 0) { // mouse livre: soltar sem arrastar lança a selecionada no ponto do cursor
-    if (castHeld) { releaseSpell(selected.id); castHeld = false; }
-    else if (e.type === 'pointerup' && S.playing && !S.paused && !S.tutorial && look?.id === e.pointerId && isClick(look.x0, look.y0, e.clientX, e.clientY)) {
-      if (!pressSpell(selected.id, { x: e.clientX, y: e.clientY })) banner(selected.id === 'slash' ? '✂️ Corte: arraste com o botão direito para cortar' : 'Essa magia é de traço: segure o botão direito e arraste', 2);
-    }
-  }
+  if (e.pointerType === 'mouse' && locked()) { if (e.button === 2 && vc) { strokeUp(); vc = null; } return; }
   touchUp(e);
   if (move?.id === e.pointerId) move = null;
   if (look?.id === e.pointerId) look = null;
@@ -207,12 +198,13 @@ function updateAvatar(dt) {
   animateRig({ rig: u.rig, swing: 0, phase: 0 }, sw, mv, dt);
   if (mounted) applySeatedPose(u.rig);
   if (u.orb) u.orb.scale.setScalar(1 + .12 * Math.sin(performance.now() / 280)); // orbe do cajado pulsa
+  // luz quente do orbe: o mago brilha no entardecer e à noite, como a mão dourada do vídeo
+  if (!u.orbLight) { u.orbLight = new THREE.PointLight('#ffb347', 0, 9, 1.8); u.orbLight.position.set(.45, 2.1, .15); myAvatar.add(u.orbLight); }
+  u.orbLight.intensity = 2 + .8 * Math.sin(performance.now() / 280);
 }
 
 export function updatePlayer(dt) {
-  if (locked() && (freeMouse() || !S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus e o mouse livre precisam da seta
-  const cur = freeMouse() && S.playing && !S.paused ? 'crosshair' : ''; // mouse livre: mira em cruz no canvas; nos menus, a seta normal
-  if (world.style.cursor !== cur) world.style.cursor = cur;
+  if (locked() && (!S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus precisam da seta
   const stepper = updatePlayer.stepper || (updatePlayer.stepper = createStepper()); // passos (item 23)
   let f = 0, s = 0, speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * wolfSpeed() * (speedBuff.t > 0 ? 1.6 : 1); // lobo: 2,6x · poção de velocidade: 1,6x
   if (S.playing && !S.paused) {

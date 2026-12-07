@@ -112,7 +112,7 @@ export function buildWorld() {
     if (Math.hypot(x - PASTURE.x, z - PASTURE.z) < PASTURE.r + 4) continue;
     if (Math.abs(heightAt(x + 2, z) - heightAt(x - 2, z)) > 3.2) continue;
     const type = h > 45 ? (Math.random() < .85 ? 'pine' : 'birch') : pick(['pine', 'oak', 'oak', 'birch']);
-    const color = new THREE.Color().setHSL(type === 'pine' ? rand(.28, .36) : type === 'birch' ? rand(.2, .26) : rand(.2, .3), rand(.25, .5), rand(.75, 1.05) * (type === 'birch' ? 1.15 : 1));
+    const color = new THREE.Color().setHSL(type === 'pine' ? rand(.28, .36) : type === 'birch' ? rand(.22, .28) : rand(.22, .3), rand(.35, .55), rand(.85, 1.1) * (type === 'birch' ? 1.15 : 1)); // copas mais vivas e amareladas, como na referência
     trees.push({ type, x, z, y: h - .2, s: rand(.75, 1.45), rot: rand(0, 7), color });
     markArea(x, z, 1, F_BUILD);
   }

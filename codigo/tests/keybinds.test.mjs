@@ -80,3 +80,20 @@ test('I4: teclas reservadas são recusadas', () => {
 test('I5: botão do controle troca como as teclas', () => assert.ok(kb.includes('settings.pad[other] = padButton(id)'), 'remap do controle devia trocar com quem tinha o botão'));
 
 test('M11: KeyY (ping) é reservada', () => assert.ok(kb.includes("'KeyY'"), 'KeyY devia estar na lista de reservadas'));
+
+// Bug da Tempestade: o disparo contínuo usava keys.Digit5 fixo (e Nevasca/Escudo
+// Digit6/Digit7), ignorando o remapeamento — remarcar a tecla em Configurações não
+// mudava nada. Agora tudo passa por keys[spellKey(...)]. A seleção de perk em
+// hud.js continua com Digit1-3 fixos — é escolha de carta, não magia.
+const spells = readFileSync(new URL('../src/magic/spells.js', import.meta.url), 'utf8');
+test('spells.js: Tempestade, Nevasca e Escudo respeitam a tecla remapeada', () => {
+  assert.ok(spells.includes("keys[spellKey('storm')]"), 'a Tempestade devia ler keys[spellKey(storm)]');
+  assert.ok(spells.includes("keys[spellKey('ice')]"), 'a Nevasca devia ler keys[spellKey(ice)]');
+  assert.ok(spells.includes("keys[spellKey('shield')]"), 'o Escudo devia ler keys[spellKey(shield)]');
+});
+
+test('spells.js: nenhum atalho fixo de magia (DigitN) restante', () => {
+  assert.ok(!/keys\.Digit\d/.test(spells), 'ainda há keys.DigitN fixo em spells.js');
+  assert.ok(!/keys\.Key\d/.test(spells), 'ainda há keys.Key<N> fixo em spells.js');
+  assert.ok(spells.includes("import { DEFAULT_KEYS, keyLabel, settings, spellKey } from '../core/settings.js';") || spells.includes('spellKey'), 'spells.js devia importar o spellKey');
+});
