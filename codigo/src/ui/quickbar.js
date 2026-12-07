@@ -38,6 +38,7 @@ function build() {
   el.innerHTML = BTNS.map(b => `<button data-q="${b.id}" title="${b.id}">${b.icon}<small>${b.key}</small></button>`).join('');
   for (const b of BTNS) el.querySelector(`[data-q="${b.id}"]`).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); b.go(); });
 }
+export function hideQuickbar() { if (el) el.hidden = true; } // menu principal / fim de partida / modo foto: o updateQuickbar só roda durante a partida, então sem isso a barra ficava visível por cima do menu (ela vive no body, fora do #hudwrap que o menu esconde)
 export function updateQuickbar(dt) {
   if ((tick -= dt) > 0) return; tick = .25;
   if (!el) build();

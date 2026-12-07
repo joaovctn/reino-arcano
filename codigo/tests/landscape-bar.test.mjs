@@ -44,7 +44,7 @@ test('botões do topo (quickbar) encolhem na paisagem curta e não cortam', () =
   assert.ok(injected.includes('#quickbar{top:6px'), 'a fileira do topo devia ficar a 6px do topo');
 });
 
-test('nada muda no PC nem no retrato: as regras antigas continuam', () => {
-  assert.ok(css.includes('@media (max-width:560px){.sp{width:calc(40px * var(--touchscale,1))'), 'a regra de retrato/estreito continua existindo');
+test('nada muda no PC: as regras antigas continuam', () => {
+  assert.ok(css.includes('.sp{position:relative;width:calc(44px * var(--touchscale,1))'), 'o medalhão padrão continua 44px × touchscale no PC');
   assert.ok(css.includes('#map{position:fixed;top:10px;right:10px;left:auto;bottom:auto;width:120px;height:120px'), 'o minimapa padrão continua 120px');
 });

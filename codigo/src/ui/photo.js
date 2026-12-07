@@ -5,6 +5,7 @@ import { S, player } from '../state.js';
 import { sound } from '../core/audio.js';
 import { vibrate } from './feedback.js';
 import { createPhotoState, orbitBy, orbitPose, zoomBy } from './photomath.js';
+import { hideQuickbar } from './quickbar.js';
 // @imports-end
 export const photoMode = createPhotoState();
 // câmera orbital do modo foto: posiciona a câmera ao redor do mago (py = altura dos pés dele)
@@ -15,7 +16,7 @@ export function enterPhotoMode() {
   if (!S.playing || S.paused || photoMode.on) return false;
   photoMode.on = true; photoMode.angle = player.yaw; photoMode.dist = 7; photoMode.height = 2.2;
   S.paused = true; // congela a ação (o dt vira 0); a tela de pausa NÃO aparece
-  $('hudwrap').classList.add('hide'); $('photobar').hidden = false;
+  $('hudwrap').classList.add('hide'); hideQuickbar(); $('photobar').hidden = false;
   return true;
 }
 export function exitPhotoMode() {

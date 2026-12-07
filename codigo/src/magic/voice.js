@@ -11,6 +11,8 @@ import { toggleWolf } from '../world/mount.js';
 import { toggleBigMap } from '../ui/bigmap.js';
 import { openPotions } from '../world/village2.js';
 import { togglePet } from '../meta/pet.js';
+import { saveSettings, settings } from '../core/settings.js';
+import { toast } from '../meta/achievements.js';
 // @imports-end
 // Fica ouvindo sem parar; cada palavra reconhecida dispara a magia na direção da mira.
 // Usamos resultados "parciais" (interim) para a magia sair antes de você terminar de falar.
@@ -63,7 +65,12 @@ export function setVoice(on) {
       }
     };
     rec.onend = () => { handled = new Map(); if (voice.on) setTimeout(() => { try { rec.start(); } catch { /* já ligado */ } }, 200); };
-    rec.onerror = e => { if (e.error === 'not-allowed') { voice.on = false; banner('Microfone bloqueado: libere nas permissões do site', 3); } };
+    rec.onerror = e => {
+      // microfone bloqueado (ou sem microfone): a voz não pode funcionar — desliga
+      // de vez (não tenta de novo a cada partida) e avisa só com um toast discreto
+      // no canto, nunca com o banner gigante no meio do jogo
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') { voice.on = false; settings.voice = false; saveSettings(); toast('🎤 Microfone indisponível', 'Comandos de voz desligados — ative nas Configurações'); }
+    };
   }
   try { rec.start(); } catch { /* já ligado */ }
   return true;

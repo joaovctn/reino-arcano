@@ -51,6 +51,7 @@ import { EMOTES } from '../net/quickchat.js';
 import { aimState } from '../aim.js';
 import { MAX_MUTATORS, MUTATORS } from '../enemies/mutators.js';
 import { gestureVisible } from './gesture.js';
+import { hideQuickbar } from './quickbar.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -289,12 +290,12 @@ export function showEnd({ title, text, score, wave, mode, duration, crystals, ca
   $('endsavebtn').textContent = 'Salvar no placar';
   $('endboard').innerHTML = '';
   if (canSave) renderBoard('endboard');
-  $('endov').hidden = false; $('hudwrap').classList.add('hide');
+  $('endov').hidden = false; $('hudwrap').classList.add('hide'); hideQuickbar(); $('banner').style.opacity = 0; // HUD de partida não vaza para a tela de fim
   updateCrystals();
 }
 export function showMenu(title, result) {
   $('title').textContent = title; $('result').textContent = result || '';
-  $('menu').hidden = false; $('hudwrap').classList.add('hide');
+  $('menu').hidden = false; $('hudwrap').classList.add('hide'); hideQuickbar(); $('banner').style.opacity = 0; // HUD de partida não vaza para o menu (a quickbar vive no body, fora do #hudwrap)
 }
 export function hideMenu(mode) {
   $('menu').hidden = true; $('hudwrap').classList.remove('hide');

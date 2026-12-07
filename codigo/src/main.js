@@ -193,7 +193,7 @@ function prepare(mode) {
   clearEnemies(); resetSpells(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
   applyTalents(); applyEvolutions(); applyGear(); // talentos e evoluções valem em toda partida
-  startMusic(); if (settings.voice && !voice.on) setVoice(true);
+  startMusic(); // a voz NÃO liga sozinha no início da partida: só quando o jogador ativa nas Configurações (antes, com settings.voice salvo, cada partida tentava ligar o microfone e, bloqueado, mostrava o banner gigante no meio do jogo)
   track('session_start', mode);
   Object.assign(S, { mode, playing: true, paused: false, score: 0, kills: 0, combo: 0 });
   battle.on = false; startedAt = performance.now(); S.t0 = startedAt;
