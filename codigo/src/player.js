@@ -1,6 +1,6 @@
 // Jogador: controles (teclado, mouse, toque), movimento, dano e mana.
 // @imports-begin
-import { SPELL, SPELLS, castRune, dash, pressSpell, releaseSpell, selectSpell, selected, styleBreak } from './magic/spells.js';
+import { SPELL, SPELLS, castRune, dash, pressSpell, releaseSpell, selectHint, selectSpell, selected, styleBreak } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
 import { mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
 import { dungeon } from './world/dungeon.js';
@@ -62,7 +62,7 @@ addEventListener('keydown', e => {
   // magias por tecla: o mapa vive nas settings (Configurações → Teclas das magias)
   // a tecla só SELECIONA a magia (destaque na barra): o lançamento é no clique no mundo
   const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code);
-  if (dn) { selectSpell(dn); const s = SPELL[dn]; banner(`${s.icon} ${s.name} selecionada — clique no mundo para lançar`, 1.4); }
+  if (dn) { selectSpell(dn); banner(selectHint(dn), dn === 'slash' ? 2.5 : 1.4); }
   if (e.code === 'KeyF') toggleMount();
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
@@ -105,7 +105,7 @@ addEventListener('wheel', e => {
   const ids = SPELLS.map(s => s.id);
   selectSpell(ids[(ids.indexOf(selected.id) + (e.deltaY > 0 ? 1 : -1) + ids.length) % ids.length]);
   const now = performance.now();
-  if (now - wheelMsgAt > 700) { wheelMsgAt = now; const s = SPELL[selected.id]; banner(`${s.icon} ${s.name} selecionada — clique para lançar (tecla ${s.key})`, 1.4); }
+  if (now - wheelMsgAt > 700) { wheelMsgAt = now; const s = SPELL[selected.id]; banner(selected.id === 'slash' ? selectHint('slash') : `${s.icon} ${s.name} selecionada — clique para lançar (tecla ${s.key})`, 1.4); }
 }, { passive: true });
 function tryLock() {
   if (freeMouse()) return; // modo sem câmera: mouse livre, nunca trava o ponteiro
@@ -123,11 +123,11 @@ world.onpointerdown = e => {
   if (photoMode.on) { photoLook = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } // modo foto: arrastar gira a câmera
   if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir do centro; esquerdo lança a selecionada
     if (e.button === 2) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
-    else if (e.button === 0 && !S.landmarker) { castHeld = true; if (!pressSpell(selected.id, center())) banner('Essa magia é de traço: segure o botão direito e arraste', 2); }
+    else if (e.button === 0 && !S.landmarker) { castHeld = true; if (!pressSpell(selected.id, center())) banner(selected.id === 'slash' ? '✂️ Corte: arraste com o botão direito para cortar' : 'Essa magia é de traço: segure o botão direito e arraste', 2); }
     return;
   }
   if (e.pointerType === 'mouse' && freeMouse() && S.playing && !S.paused) { // mouse livre (sem câmera): a seta fica visível, a barra é clicável e o clique no mundo lança
-    if (!freeHint) { freeHint = true; banner('🖱️ Mouse livre: clique esquerdo lança · arraste para girar a câmera · botão direito desenha magia', 4); }
+    if (!freeHint) { freeHint = true; banner('🖱️ Mouse livre: clique esquerdo lança · arraste para girar a câmera · botão direito desenha magia (Corte: tecla I)', 4); }
     try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
     if (e.button === 2) { strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); return; } // traço (corte/telecinese) como antes, na posição do cursor
     if (e.button === 0) {
@@ -172,7 +172,7 @@ world.onpointerup = world.onpointercancel = e => {
   if (e.pointerType === 'mouse' && freeMouse() && e.button === 0) { // mouse livre: soltar sem arrastar lança a selecionada no ponto do cursor
     if (castHeld) { releaseSpell(selected.id); castHeld = false; }
     else if (e.type === 'pointerup' && S.playing && !S.paused && !S.tutorial && look?.id === e.pointerId && isClick(look.x0, look.y0, e.clientX, e.clientY)) {
-      if (!pressSpell(selected.id, { x: e.clientX, y: e.clientY })) banner('Essa magia é de traço: segure o botão direito e arraste', 2);
+      if (!pressSpell(selected.id, { x: e.clientX, y: e.clientY })) banner(selected.id === 'slash' ? '✂️ Corte: arraste com o botão direito para cortar' : 'Essa magia é de traço: segure o botão direito e arraste', 2);
     }
   }
   touchUp(e);

@@ -7,3 +7,7 @@ export const isPerfectCut = (len, width, ms) => len >= width * .6 && ms <= 300;
 // lenFrac: o traço como fração da maior dimensão da tela (0..~1); cuts: coisas cortadas.
 // 0,25 é o piso (qualquer corte tem alguma encenação); cada corte soma 0,2; o teto é 1.
 export const slashK = (lenFrac, cuts) => Math.min(1, .25 + lenFrac * .9 + cuts * .2);
+// Traço mínimo para o corte valer (70 px de ponta a ponta) e o veredicto do traço:
+// 'cut' corta, 'short' é curto demais, 'not-armed' é com outra magia selecionada.
+export const SLASH_MIN_PX = 70;
+export const slashStroke = (d, armed) => !armed ? 'not-armed' : d <= SLASH_MIN_PX ? 'short' : 'cut';

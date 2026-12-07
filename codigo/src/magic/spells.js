@@ -35,7 +35,7 @@ import { UNLOCKS, isLocked } from '../meta/grimoire.js';
 import { ALTS, altOf, castAvalanche, castBlackHole, castClone, castEmbers, castIceWall, castPhoenix, castPillars, castPrison, castTempest, castTotem, fireCombos } from './alts.js';
 import { bigHit, chargeSet, chargeStart, chargeStop, impact, runeBurst } from '../fx/impact.js';
 import { castTimeStop, storeCut, timeStop } from './timestop.js';
-import { slashK } from './slashcalc.js';
+import { slashK, slashStroke } from './slashcalc.js';
 import { updateHorizon } from './horizon.js';
 import { settings } from '../core/settings.js';
 import { summonGolem } from './golem.js';
@@ -226,7 +226,7 @@ export function chainLightning(from) {
 export const storm = { on: 0, center: V(), next: 0 };
 // ======================= registro das magias =======================
 export const SPELLS = [
-  { id: 'slash', icon: '🤏', name: 'Corte dimensional', how: 'Pinça e arraste rápido; solte para cortar. Corta construções e inimigos ao meio.', cost: 12, cd: 350, key: 'Botão direito arrastando' },
+  { id: 'slash', icon: '🤏', name: 'Corte dimensional', how: 'Tecla I (ou pinça): arraste com o botão direito e solte para cortar. Corta construções e inimigos ao meio.', cost: 12, cd: 350, key: 'I' },
   { id: 'grab', icon: '🫴', name: 'Telecinese', how: 'Pinça parada sobre algo por meio segundo, mova a mão e solte para arremessar.', cost: 15, key: 'Botão direito parado sobre o alvo' },
   { id: 'meteor', icon: '☄️', name: 'Meteoro', how: 'Feche o punho e segure até o anel encher.', cost: 35, cd: 2200, key: '1' },
   { id: 'wave', icon: '💥', name: 'Onda de choque', how: 'Mão aberta empurrando rápido para a câmera.', cost: 28, cd: 2200, key: '2' },
@@ -311,6 +311,15 @@ function runQueue() {
 // e a Tempestade ficam ativas enquanto o botão estiver apertado.
 export const selected = { id: 'meteor' };
 export function selectSpell(id) { if (SPELL[id]) selected.id = id; }
+// Texto de seleção: o Corte não lança no clique — ele corta arrastando o botão direito.
+export function selectHint(id) { const s = SPELL[id]; return id === 'slash' ? '✂️ Corte selecionado — arraste com o botão direito para cortar' : `${s.icon} ${s.name} selecionada — clique no mundo para lançar`; }
+// Corte por traço: no modo sem câmera ele só corta quando está selecionado (tecla I
+// ou ícone da barra) — com outra magia selecionada, o arraste não corta (evita corte
+// acidental). Com a mão, a pinça É a seleção: corta sempre, como antes.
+export const slashArmed = () => selected.id === 'slash' || !!S.landmarker;
+// Dica com limite: o traço falhava em silêncio (curto, sem mana, em recarga) e o
+// jogador não sabia por quê — a dica explica, sem encher a tela.
+function strokeHint(msg) { if (now0() > (cd.slashHint || 0)) { cd.slashHint = now0() + 4000; banner(msg, 2); } }
 export function pressSpell(id, pt) {
   const s = SPELL[id]; if (!s) return false;
   selected.id = id;
@@ -479,16 +488,25 @@ export function strokeMove(p, now) {
     if (ptr.pts.length > 60) ptr.pts.shift();
     S.stroke = ptr.pts;
     // preparação do golpe: som subindo e cores se separando conforme o traço cresce
-    if (ptr.pts.length > 2 && ready('slash')) { chargeStart(); chargeSet(Math.min(1, Math.sqrt(d2(ptr.pts[0], p)) / (Math.max(innerWidth, innerHeight) * .45))); }
+    // (só quando o traço pode cortar — senão o brilho prometeria um corte que não vem)
+    if (ptr.pts.length > 2 && slashArmed() && ready('slash')) { chargeStart(); chargeSet(Math.min(1, Math.sqrt(d2(ptr.pts[0], p)) / (Math.max(innerWidth, innerHeight) * .45))); }
   }
 }
 export function strokeUp() {
   chargeStop();
   if (!ptr.active) return;
   if (ptr.held) throwHeld();
-  else if (!ptr.still && ptr.pts.length > 1 && d2(ptr.pts[0], ptr.pts[ptr.pts.length - 1]) > 70 && ready('slash') && spend('slash')) {
-    notifyCast('slash'); const perfect = perfectCut(ptr.pts[0], ptr.pts[ptr.pts.length - 1], performance.now() - ptr.t0);
-    slash(ptr.pts[0], ptr.pts[ptr.pts.length - 1]); if (perfect) cd.slash = 0; else cd.slash = now0() + SPELL.slash.cd; // perfeito: sem recarga
+  else if (!ptr.still && ptr.pts.length > 1) {
+    const d = d2(ptr.pts[0], ptr.pts[ptr.pts.length - 1]), verdict = slashStroke(d, slashArmed());
+    if (verdict === 'cut') {
+      if (!ready('slash')) strokeHint('✂️ Corte recarregando…');
+      else if (!spend('slash')) { if (!isLocked('slash')) strokeHint('💧 Sem mana para o Corte'); } // travado: spend já avisa
+      else {
+        notifyCast('slash'); const perfect = perfectCut(ptr.pts[0], ptr.pts[ptr.pts.length - 1], performance.now() - ptr.t0);
+        slash(ptr.pts[0], ptr.pts[ptr.pts.length - 1]); if (perfect) cd.slash = 0; else cd.slash = now0() + SPELL.slash.cd; // perfeito: sem recarga
+      }
+    } else if (verdict === 'short') strokeHint('✂️ Arraste mais longe para cortar');
+    else strokeHint('✂️ Selecione o Corte para cortar arrastando'); // outra magia selecionada: o traço não corta
   }
   ptr.active = false; S.stroke = null; S.held = null;
 }

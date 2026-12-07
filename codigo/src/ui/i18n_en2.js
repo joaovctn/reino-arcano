@@ -41,6 +41,11 @@ export const EN2 = {
   'Carregue até brilhar': 'Charge until it glows', '−${after * 4}% de mana · −${after * 3}% de recarga': '−${after * 4}% mana · −${after * 3}% cooldown',
   '⚡ DESPERTAR pronto! Aperte X, diga "despertar" ou mostre as duas mãos abertas': '⚡ AWAKEN ready! Press X, say "despertar" or show both open hands', '✨ DESPERTAR ARCANO! 8 s de poder máximo': '✨ ARCANE AWAKENING! 8 s of full power',
   'Botão direito arrastando': 'Right button dragging', 'Botão direito parado sobre o alvo': 'Right button held on the target', 'Corte do Horizonte': 'Horizon Cut',
+  // Corte como magia selecionável (tecla I / barra): dicas do traço
+  'Corte selecionado — arraste com o botão direito para cortar': 'Slash selected — drag with the right button to cut',
+  'Corte: arraste com o botão direito para cortar': 'Slash: drag with the right button to cut',
+  'Arraste mais longe para cortar': 'Drag farther to cut', 'Corte recarregando…': 'Slash recharging…',
+  'Sem mana para o Corte': 'Not enough mana for the Slash', 'Selecione o Corte para cortar arrastando': 'Select the Slash to cut by dragging',
   'Diga "cura", aperte C ou desenhe um círculo na tela: cura 35 de vida.': 'Say "cura", press C or draw a circle on screen: heals 35 health.', 'Diga "pilares", aperte V ou desenhe um triângulo na tela: colunas de fogo onde você mira.': 'Say "pilares", press V or draw a triangle on screen: fire pillars where you aim.',
   'Diga "fúria", aperte B ou desenhe um Z na tela: raios caem nos 8 inimigos mais perto.': 'Say "fúria", press B or draw a Z on screen: lightning strikes the 8 nearest enemies.', 'Diga "muralha", aperte N ou desenhe um quadrado na tela: uma muralha de espinhos sobe na sua frente.': 'Say "muralha", press N or draw a square on screen: a wall of thorns rises in front of you.',
   'Diga "golem" ou aperte G: um golem de pedra sobe da terra e luta do seu lado por 25 s. Recarga de 30 s.': 'Say "golem" or press G: a stone golem rises from the ground and fights by your side for 25 s. 30 s cooldown.',

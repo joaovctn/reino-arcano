@@ -6,7 +6,7 @@ export function saveSettings() { try { localStorage.setItem('reino-config', JSON
 // Teclas das magias (antes fixas em player.js: Digit1–Digit9) e botões do controle (antes
 // fixos em ui/access.js). O jogador troca na tela de Configurações; o que falta no save
 // volta para o padrão — save antigo continua funcionando.
-export const DEFAULT_KEYS = { meteor: 'Digit1', wave: 'Digit2', quake: 'Digit3', tornado: 'Digit4', storm: 'Digit5', ice: 'Digit6', shield: 'Digit7', blink: 'Digit8', roots: 'Digit9', pillar: 'Digit0' }; // Pilar de Pedra no 0 (item 29); Chuva de Pedras e Espinhos são só por gesto/barra (Q e E já têm função)
+export const DEFAULT_KEYS = { meteor: 'Digit1', wave: 'Digit2', quake: 'Digit3', tornado: 'Digit4', storm: 'Digit5', ice: 'Digit6', shield: 'Digit7', blink: 'Digit8', roots: 'Digit9', pillar: 'Digit0', slash: 'KeyI' }; // Pilar de Pedra no 0 (item 29); Chuva de Pedras e Espinhos são só por gesto/barra (Q e E já têm função); Corte no I (tecla livre, não reservada)
 export const DEFAULT_PAD = { jump: 0, meteor: 2, wave: 3, blink: 1, quake: 12, tornadoL: 14, tornadoR: 15, roots: 13, dash: 10, slash: 7, shield: 4, storm: 5, ice: 6, awaken: 11, map: 8, pause: 9 };
 export const PAD_ACTIONS = [
   ['jump', 'Saltar'], ['meteor', 'Meteoro'], ['wave', 'Onda de choque'], ['blink', 'Teleporte'],

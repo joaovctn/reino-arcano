@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_KEYS, DEFAULT_PAD, PAD_ACTIONS, keyLabel, padButton, padLabel, settings, spellKey } from '../src/core/settings.js';
 
-test('DEFAULT_KEYS cobre as 10 magias de tecla (1–9 e 0)', () => {
-  assert.deepEqual(Object.keys(DEFAULT_KEYS).sort(), ['blink', 'ice', 'meteor', 'pillar', 'quake', 'roots', 'shield', 'storm', 'tornado', 'wave']);
+test('DEFAULT_KEYS cobre as 11 magias de tecla (1–9, 0 e I)', () => {
+  assert.deepEqual(Object.keys(DEFAULT_KEYS).sort(), ['blink', 'ice', 'meteor', 'pillar', 'quake', 'roots', 'shield', 'slash', 'storm', 'tornado', 'wave']);
   assert.equal(DEFAULT_KEYS.meteor, 'Digit1');
   assert.equal(DEFAULT_KEYS.roots, 'Digit9');
   assert.equal(DEFAULT_KEYS.pillar, 'Digit0'); // Pilar de Pedra (item 29): o 0 era a única tecla livre
+  assert.equal(DEFAULT_KEYS.slash, 'KeyI'); // Corte: tecla livre, não reservada (I não está em RESERVED)
 });
 
 test('spellKey: volta ao padrão quando o save não tem a tecla', () => {

@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isPerfectCut, slashK } from '../src/magic/slashcalc.js';
+import { isPerfectCut, SLASH_MIN_PX, slashK, slashStroke } from '../src/magic/slashcalc.js';
+import { DEFAULT_KEYS, spellKey } from '../src/core/settings.js';
 
 test('isPerfectCut: traço com 60% da largura em até 300 ms', () => {
   assert.equal(isPerfectCut(600, 1000, 300), true); // no limite: perfeito
@@ -46,4 +47,63 @@ test('power.js: o golpe perfeito usa a regra pura', () => {
   const power = src('magic/power.js');
   assert.ok(power.includes('if (!isPerfectCut(len, innerWidth, ms)) return false;'), 'o perfeito devia usar o isPerfectCut');
   assert.ok(!power.includes('len < innerWidth * .6 || ms > 300'), 'a conta inline antiga não devia restar');
+});
+
+// Corte como magia selecionável (pedido do João): tecla I ou ícone da barra
+// seleciona o Corte; com ele selecionado, arrastar com o botão direito corta.
+// Com outra magia selecionada, o arraste não corta — e o traço curto demais,
+// sem mana ou em recarga avisa em vez de falhar em silêncio.
+test('slashStroke: veredicto do traço (mínimo 70 px)', () => {
+  assert.equal(SLASH_MIN_PX, 70);
+  assert.equal(slashStroke(0, true), 'short');
+  assert.equal(slashStroke(70, true), 'short'); // no limite: curto demais
+  assert.equal(slashStroke(71, true), 'cut');
+  assert.equal(slashStroke(500, true), 'cut');
+  assert.equal(slashStroke(500, false), 'not-armed'); // outra magia selecionada
+  assert.equal(slashStroke(0, false), 'not-armed');
+});
+
+test('tecla: Corte está no mapa de teclas (I) e aparece na barra', () => {
+  assert.equal(DEFAULT_KEYS.slash, 'KeyI');
+  assert.equal(spellKey('slash'), 'KeyI');
+  const spells = src('magic/spells.js');
+  assert.ok(spells.includes("key: 'I'"), 'o registro do Corte devia ter key I');
+});
+
+const spellsSrc = readFileSync(new URL('../src/magic/spells.js', import.meta.url), 'utf8');
+const playerSrc = readFileSync(new URL('../src/player.js', import.meta.url), 'utf8');
+const hudSrc = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+
+test('spells.js: o traço só corta com o Corte selecionado (ou com a mão)', () => {
+  assert.ok(spellsSrc.includes("export const slashArmed = () => selected.id === 'slash' || !!S.landmarker"), 'falta o slashArmed (seleção ou pinça)');
+  assert.ok(spellsSrc.includes('slashStroke(d, slashArmed())'), 'o strokeUp devia decidir pelo slashStroke');
+  assert.ok(spellsSrc.includes('slashArmed() && ready'), 'o brilho de carga não devia prometer corte sem o Corte selecionado');
+});
+
+test('spells.js: traço curto, sem mana e em recarga avisam em vez de falhar em silêncio', () => {
+  for (const hint of ['Arraste mais longe para cortar', 'Corte recarregando…', 'Sem mana para o Corte', 'Selecione o Corte para cortar arrastando']) {
+    assert.ok(spellsSrc.includes(hint), `falta a dica: ${hint}`);
+  }
+  assert.ok(spellsSrc.includes('cd.slashHint'), 'a dica devia ter limite para não encher a tela');
+});
+
+test('spells.js: telecinese continua no traço parado (não mexe no grab)', () => {
+  assert.ok(spellsSrc.includes('if (ptr.held) throwHeld();'), 'o arremesso da telecinese sumiu');
+  assert.ok(spellsSrc.includes("if (ptr.still && now - ptr.t0 > 380)"), 'o agarrar parado por 0,38 s sumiu');
+});
+
+test('player.js: tecla e rodinha selecionam o Corte com a dica certa', () => {
+  assert.ok(playerSrc.includes('banner(selectHint(dn)'), 'a tecla devia usar o selectHint');
+  assert.ok(playerSrc.includes("selected.id === 'slash' ? selectHint('slash')"), 'a rodinha devia avisar do Corte ao selecioná-lo');
+  assert.ok(playerSrc.includes('(Corte: tecla I)'), 'a dica do mouse livre devia citar a tecla do Corte');
+});
+
+test('hud.js: clicar no ícone do Corte seleciona com a dica de arrastar', () => {
+  assert.ok(hudSrc.includes("banner(selectHint('slash'), 2.5)"), 'a barra devia mostrar a dica do Corte ao selecionar');
+  assert.ok(hudSrc.includes('selectHint'), 'falta importar o selectHint no hud');
+});
+
+test('spells.js: selectHint explica o Corte (arrastar) e as outras (clique no mundo)', () => {
+  assert.ok(spellsSrc.includes("'✂️ Corte selecionado — arraste com o botão direito para cortar'"), 'falta o texto de seleção do Corte');
+  assert.ok(spellsSrc.includes('selecionada — clique no mundo para lançar'), 'falta o texto de seleção das outras magias');
 });

@@ -2,7 +2,7 @@
 // @imports-begin
 import { tracking } from '../hand/tracking.js';
 import { D, cycleDifficulty } from '../config.js';
-import { RUNES, SPELL, castRoots, cd, dash, queued, releaseSpell, rune, selectSpell, selected, style } from '../magic/spells.js';
+import { RUNES, SPELL, castRoots, cd, dash, queued, releaseSpell, rune, selectHint, selectSpell, selected, style } from '../magic/spells.js';
 import { BUFFS, buff } from '../world/extras.js';
 import { enterPhotoMode, exitPhotoMode, requestPhoto } from './photo.js';
 import { renderAchievements } from '../meta/achievements.js';
@@ -195,7 +195,7 @@ export function initMenus(actions) {
     el.onpointerdown = e => {
       e.stopPropagation(); if (!S.playing || S.paused) return;
       selectSpell(s.id); // só seleciona: lançar é no clique no mundo
-      if (s.id === 'slash') banner('Corte: arraste com a pinça (ou botão direito)', 2.5);
+      if (s.id === 'slash') banner(selectHint('slash'), 2.5);
       else if (s.id === 'grab') banner('Telecinese: pinça parada sobre o alvo', 2.5);
       else banner(`${s.icon} ${s.name} selecionada — clique no mundo para lançar`, 1.4);
     };
