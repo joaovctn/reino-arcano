@@ -78,7 +78,7 @@ export function updateBattle(dt, now) {
     // chegam em grupos de 2 ou 3, como um esquadrão
     const type0 = pickType(), n = Math.min(battle.toSpawn, type0 === 'bat' ? 5 : type0 === 'harpy' ? 4 : Math.random() < .5 ? 2 : 3), first = spawnEnemy(type0); // morcego vem em bando de 5
     for (let i = 1; i < n && first; i++) spawnEnemy(type0 === 'bat' ? 'bat' : pickType(), first.pos.clone().add({ x: rand(-6, 6), y: 0, z: rand(-6, 6) }));
-    battle.toSpawn -= n; battle.spawnT = Math.max(1.2, 4 - battle.wave * .2);
+    battle.toSpawn -= n; battle.spawnT = Math.max(.9, 3.6 - battle.wave * .22); // reforços chegam um pouco mais rápido: menos respiro entre grupos
   }
   if (battle.boss && !battle.boss.alive) battle.boss = null;
   if (battle.toSpawn <= 0 && alive === 0) {

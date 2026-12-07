@@ -9,7 +9,7 @@ import { match } from '../meta/matchstats.js';
 //    jeito de jogar (enxame rápido pede área; muralha pede raio/gelo; flechas pedem movimento).
 // 2) DIFICULDADE ADAPTATIVA — a cada 10 s olha quanto dano você tomou e quantos derrubou.
 //    Apanhando muito → os próximos inimigos nascem um pouco mais fracos (até −25%).
-//    Passando fácil → um pouco mais fortes (até +30%). Muda devagar (±4–6% por vez) para não
+//    Passando fácil → um pouco mais fortes (até +40%). Muda devagar (±5–6% por vez) para não
 //    "dar para sentir" a mão do jogo. Fica fora do desafio diário (lá todos têm o mesmo jogo).
 export const THEMES = {
   enxame: { name: '🦇 Enxame! Use magias de área', types: ['bat', 'bat', 'wisp'], count: 1.7, min: 3 },
@@ -41,6 +41,6 @@ export function updateDirector(dt) {
   director.t = 0;
   const hurt = match.hurt - director.hurt0, kills = match.kills - director.kills0, hp = stats.hp / stats.maxHp;
   director.hurt0 = match.hurt; director.kills0 = match.kills;
-  if (hurt > 25 || hp < .35) director.dda = Math.max(.75, director.dda - .06);
-  else if (hurt < 5 && hp > .7 && kills >= 3) director.dda = Math.min(1.3, director.dda + .04);
+  if (hurt > 25 || hp < .35) director.dda = Math.max(.75, director.dda - .05);
+  else if (hurt < 5 && hp > .7 && kills >= 2) director.dda = Math.min(1.4, director.dda + .05);
 }

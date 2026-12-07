@@ -20,9 +20,9 @@ import { groundY } from '../world/buildings.js';
 // que as magias já marcam: 'bolt' raio, 'earth' terremoto) — o mesmo truque da bolha do guardião.
 
 export const VARIETY_TYPES = {
-  mirror: { hp: 5, speed: 3.2, dmg: 12, reach: 1.9, cd: 1.2, points: 40, role: 'melee', dodge: .2, height: 2.3, radius: .5 },
-  harpy: { hp: 1.6, speed: 9, dmg: 7, reach: 1.7, cd: 1, points: 12, role: 'melee', dodge: 0, height: .9, radius: .55, fly: true },
-  digger: { hp: 6, speed: 5.5, dmg: 15, reach: 2.4, cd: 1.5, points: 45, role: 'digger', dodge: 0, height: 1.9, radius: .9 }
+  mirror: { hp: 5, speed: 3.5, dmg: 12, reach: 1.9, cd: 1.05, points: 40, role: 'melee', dodge: .2, height: 2.3, radius: .5 },
+  harpy: { hp: 1.6, speed: 9, dmg: 8, reach: 1.7, cd: 1, points: 12, role: 'melee', dodge: 0, height: .9, radius: .55, fly: true },
+  digger: { hp: 6, speed: 5.5, dmg: 16, reach: 2.4, cd: 1.35, points: 45, role: 'digger', dodge: 0, height: 1.9, radius: .9 }
 };
 // modelos: reaproveitam os existentes com outra cor (barato e reconhecível)
 export function varietyModel(type, model) {

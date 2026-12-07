@@ -132,29 +132,29 @@ capeMat.onBeforeCompile = sh => {
 };
 
 const TYPES = {
-  knight: { hp: 3, speed: 3.4, dmg: 10, reach: 1.9, cd: 1.1, points: 10, role: 'melee', dodge: .6, height: 2.3, radius: .45 },
-  golem: { hp: 14, speed: 2.1, dmg: 25, reach: 3.2, cd: 1.8, points: 50, role: 'melee', dodge: .15, height: 4.6, radius: 1.4 },
+  knight: { hp: 3, speed: 3.8, dmg: 12, reach: 1.9, cd: .9, points: 10, role: 'melee', dodge: .6, height: 2.3, radius: .45 },
+  golem: { hp: 14, speed: 2.3, dmg: 25, reach: 3.2, cd: 1.6, points: 50, role: 'melee', dodge: .15, height: 4.6, radius: 1.4 },
   wisp: { hp: 1, speed: 7, dmg: 12, reach: 1.6, cd: 0, points: 15, role: 'kamikaze', dodge: .3, height: 2.2, radius: .6, fly: true },
-  archer: { hp: 2, speed: 3.8, dmg: 8, reach: 30, cd: 2.2, points: 20, role: 'ranged', dodge: .9, height: 2.1, radius: .42 },
-  necro: { hp: 5, speed: 2.8, dmg: 10, reach: 30, cd: 3, points: 40, role: 'necro', dodge: .75, height: 2.3, radius: .5 },
-  skeleton: { hp: 1.5, speed: 4.2, dmg: 7, reach: 1.7, cd: 1, points: 5, role: 'melee', dodge: .2, height: 2, radius: .4 },
-  assassin: { hp: 2.5, speed: 5.6, dmg: 18, reach: 1.9, cd: 1.4, points: 35, role: 'assassin', dodge: .95, height: 2.1, radius: .42 },
-  shaman: { hp: 4, speed: 3, dmg: 12, reach: 34, cd: 2.8, points: 30, role: 'support', dodge: .8, height: 2.2, radius: .5 },
+  archer: { hp: 2, speed: 3.8, dmg: 9, reach: 30, cd: 1.9, points: 20, role: 'ranged', dodge: .9, height: 2.1, radius: .42 },
+  necro: { hp: 5, speed: 2.8, dmg: 10, reach: 30, cd: 2.6, points: 40, role: 'necro', dodge: .75, height: 2.3, radius: .5 },
+  skeleton: { hp: 1.5, speed: 4.6, dmg: 8, reach: 1.7, cd: .85, points: 5, role: 'melee', dodge: .2, height: 2, radius: .4 },
+  assassin: { hp: 2.5, speed: 5.6, dmg: 20, reach: 1.9, cd: 1.2, points: 35, role: 'assassin', dodge: .95, height: 2.1, radius: .42 },
+  shaman: { hp: 4, speed: 3, dmg: 12, reach: 34, cd: 2.4, points: 30, role: 'support', dodge: .8, height: 2.2, radius: .5 },
   // guardião: bolha arcana que absorve 90% do dano — só o raio estoura (eletricidade "descarrega" a bolha)
-  warden: { hp: 4, speed: 2.8, dmg: 14, reach: 2, cd: 1.4, points: 45, role: 'melee', dodge: .3, height: 2.4, radius: .6 },
+  warden: { hp: 4, speed: 3.1, dmg: 16, reach: 2, cd: 1.15, points: 45, role: 'melee', dodge: .3, height: 2.4, radius: .6 },
   // gosma: ao morrer se divide em duas menores → magia de área compensa
-  slime: { hp: 3, speed: 3, dmg: 8, reach: 1.7, cd: 1, points: 15, role: 'melee', dodge: 0, height: 1.6, radius: .85 },
+  slime: { hp: 3, speed: 3.3, dmg: 9, reach: 1.7, cd: .85, points: 15, role: 'melee', dodge: 0, height: 1.6, radius: .85 },
   slimelet: { hp: 1, speed: 4.6, dmg: 5, reach: 1.3, cd: .9, points: 5, role: 'melee', dodge: 0, height: .9, radius: .45 },
   // morcego: frágil e rápido, sempre em bando, dá rasantes — raio em cadeia e onda limpam o céu
   bat: { hp: .6, speed: 10, dmg: 4, reach: 1.5, cd: .8, points: 6, role: 'melee', dodge: 0, height: .5, radius: .35, fly: true },
   // mímico: baú que morde (aparece quando você abre um baú). Deixa item garantido
   mimic: { hp: 8, speed: 6, dmg: 16, reach: 2, cd: 1.3, points: 50, role: 'melee', dodge: 0, height: 1.1, radius: .8 },
   // cavaleiro espectral: intocável, EXCETO por 1,6 s logo depois de golpear. Luta de ritmo
-  specter: { hp: 5, speed: 4, dmg: 14, reach: 2.2, cd: 1.6, points: 45, role: 'melee', dodge: .5, height: 2.3, radius: .55, ghost: true },
+  specter: { hp: 5, speed: 4.4, dmg: 14, reach: 2.2, cd: 1.4, points: 45, role: 'melee', dodge: .5, height: 2.3, radius: .55, ghost: true },
   // elementais: imunes ao próprio elemento, dano dobrado do oposto (fogo↔gelo, raio↔terra)
-  efire: { hp: 4, speed: 3.5, dmg: 10, reach: 26, cd: 2.4, points: 35, role: 'ranged', dodge: .4, height: 2.2, radius: .5, element: 'fire' },
-  eice: { hp: 6, speed: 3.2, dmg: 12, reach: 2, cd: 1.5, points: 35, role: 'melee', dodge: .2, height: 2.3, radius: .6, element: 'ice' },
-  estorm: { hp: 4, speed: 4.5, dmg: 9, reach: 28, cd: 1.8, points: 35, role: 'ranged', dodge: .6, height: 2.2, radius: .5, element: 'bolt' },
+  efire: { hp: 4, speed: 3.5, dmg: 10, reach: 26, cd: 2.1, points: 35, role: 'ranged', dodge: .4, height: 2.2, radius: .5, element: 'fire' },
+  eice: { hp: 6, speed: 3.5, dmg: 12, reach: 2, cd: 1.3, points: 35, role: 'melee', dodge: .2, height: 2.3, radius: .6, element: 'ice' },
+  estorm: { hp: 4, speed: 4.5, dmg: 9, reach: 28, cd: 1.6, points: 35, role: 'ranged', dodge: .6, height: 2.2, radius: .5, element: 'bolt' },
   // portal: não anda nem ataca; solta 2 inimigos a cada 8 s até ser destruído (missão do pântano)
   portal: { hp: 14, speed: 0, dmg: 0, reach: 0, cd: 99, points: 30, role: 'portal', dodge: 0, height: 3.6, radius: 1.6 },
   boss: { hp: 140, speed: 2.4, dmg: 30, reach: 5.5, cd: 2.4, points: 500, role: 'boss', dodge: 0, height: 11, radius: 3.4, huge: true },
@@ -343,8 +343,11 @@ export function spawnEnemy(type, at) {
     if (type === 'boss') e.hp = e.maxHp = 140 + battle.wave * 12;
     if (type === 'dragon') { e.hp = e.maxHp = 320 + battle.wave * 10; e.state = 'circle'; e.ang = rand(0, 7); e.next = 6; }
     const nightK = S.survival ? 1 + day.night * .6 : 1; // sobrevivência: a noite fortalece
-    if (battle.on && battle.wave >= 4 && !e.huge && !BOSS_TYPES[type] && !['bat', 'slimelet', 'tentacle', 'boss', 'dragon'].includes(type) && Math.random() < .07 + ngElite()) makeElite(e);
-    e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * 10) / 10; e.speed *= dailyFx.speed; e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg(); // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js)
+    // escalonamento por onda (só batalha): cada onda depois da 1ª soma +4% de dano e +1,5% de
+    // velocidade — a pressão cresce sem virar esponja de HP (a vida NÃO entra na conta)
+    const waveDmgK = battle.on ? 1 + Math.max(0, battle.wave - 1) * .04 : 1, waveSpdK = battle.on ? 1 + Math.max(0, battle.wave - 1) * .015 : 1;
+    if (battle.on && battle.wave >= 4 && !e.huge && !BOSS_TYPES[type] && !['bat', 'slimelet', 'tentacle', 'boss', 'dragon'].includes(type) && Math.random() < .09 + ngElite()) makeElite(e);
+    e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * 10) / 10; e.speed *= dailyFx.speed * waveSpdK; e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js)
     e.pos = e.g.position; e.pos.set(x, groundY(x, z) + (type === 'dragon' ? 45 : 0), z);
     scene.add(e.g); trackGeometries(e.g); enemies.push(e); if (e.role === "portal") e.home = e.pos.clone();
     dust(e.pos, type === 'boss' ? 30 : 6, type === 'boss' ? 6 : 2, type === 'boss' ? 6 : 2);
@@ -533,8 +536,8 @@ function think(e) {
     }
   }
   if (e.state === 'dodge' && (e.dodgeT -= .12) > 0) return;
-  // 2) moral: machucado e assustado, foge
-  if (e.role !== 'boss' && e.role !== 'kamikaze' && e.hp / e.maxHp < .35 && e.fear > .8) { e.state = 'flee'; e.goal.set(e.pos.x - dx / d * 30, 0, e.pos.z - dz / d * 30); tokens.delete(e); return; }
+  // 2) moral: muito machucado E muito assustado, foge (o limite apertou: eles lutam até mais tarde)
+  if (e.role !== 'boss' && e.role !== 'kamikaze' && e.hp / e.maxHp < .25 && e.fear > 1.1) { e.state = 'flee'; e.goal.set(e.pos.x - dx / d * 30, 0, e.pos.z - dz / d * 30); tokens.delete(e); return; }
   e.fear = Math.max(0, e.fear - .02);
   const toward = (r, ang = 0) => { const a = Math.atan2(-dx, -dz) + ang; e.goal.set(tg.x + Math.sin(a) * r, 0, tg.z + Math.cos(a) * r); };
   // cavaleiro sem vez de atacar vira GUARDA-COSTAS: fica entre você e o aliado que ataca de longe
@@ -549,7 +552,7 @@ function think(e) {
   e.guarding = null;
   if (e.role === 'melee' || e.role === 'boss') {
     // fichas de ataque: poucos atacam de cada vez, os outros cercam
-    const maxTok = 2 + Math.floor(battle.wave / 3);
+    const maxTok = 3 + Math.floor(battle.wave / 3);
     if (!tokens.has(e) && d < 16 && (tokens.size < maxTok || e.role === 'boss')) tokens.add(e);
     if (tokens.has(e)) {
       e.state = d < e.reach + .5 ? 'attack' : 'approach';
@@ -704,7 +707,7 @@ export function updateEnemies(dt, now) {
         else if (d < e.reach + .8) hitTarget(e, e.dmg);
       }
     } else if (e.cdT <= 0 && e.stun <= 0) {
-      if ((e.state === 'attack' || e.role === 'boss') && d < e.reach) { e.struck = true; e.cdT = e.cd; e.swingT = e.type === 'boss' ? 1.1 : .55; e.swing = e.swingT; e.hit = false; if (!e.huge) shockRing(V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), [3, .3, .2], e.reach + 1.5, .6, e.swingT * .8, .2); e.flash = Math.max(e.flash, .6); if (e.type === 'boss') e.slamAt = V(player.x, 0, player.z); }
+      if ((e.state === 'attack' || e.role === 'boss') && d < e.reach) { e.struck = true; e.cdT = e.cd; e.swingT = e.type === 'boss' ? 1.1 : .45; e.swing = e.swingT; e.hit = false; if (!e.huge) shockRing(V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), [3, .3, .2], e.reach + 1.5, .6, e.swingT * .8, .2); e.flash = Math.max(e.flash, .6); if (e.type === 'boss') e.slamAt = V(player.x, 0, player.z); }
       else if (e.state === 'shoot') { e.cdT = e.cd + rand(0, .8); shoot(e, e.type === 'efire' ? 'fire' : e.type === 'estorm' ? 'spark' : 'arrow'); e.arms[1] && (e.arms[1].rotation.x = -1.5); }
       else if (e.state === 'cast') {
         e.cdT = e.cd + rand(0, 1);
