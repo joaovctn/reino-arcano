@@ -6,27 +6,35 @@ import { near } from '../world/things.js';
 import { prune } from '../core/util.js';
 // @imports-end
 // Como funciona:
-//   • O Rapier é baixado só uma vez (~2 MB, fica no cache offline) e carregado sem travar o jogo.
-//     Se não carregar (sem internet, navegador antigo), a destruição volta à física simples antiga.
+//   • O Rapier vem junto do jogo (public/libs/rapier.es.js, com o .wasm ao lado — o .js busca o
+//     .wasm relativo a ele); se o arquivo local falhar, tenta o CDN. Se nada carregar (sem
+//     internet, navegador antigo), a destruição volta à física simples antiga.
 //   • O chão vira um "heightfield": uma grade de alturas copiada do terreno em volta da destruição
 //     (160 × 160 m). Se algo cai fora dela, a grade é refeita em volta do novo ponto.
 //   • Casas inteiras perto viram caixas estáticas: pedaços batem e empilham nelas.
 //   • Cada pedaço é um corpo dinâmico (caixa). A cada quadro o Rapier calcula colisões, atrito e
 //     giro; eu só copio posição e rotação do corpo para a malha 3D.
 
-const URL = 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js';
+const URLS = ['./libs/rapier.es.js', 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js'];
 let R = null, world = null, loading = null;
 export const phys = { ready: false, failed: false, bodies: [], patch: null, statics: new Map(), steps: 0 };
 
 export function loadPhysics() {
   if (loading || window.__noPhysics) return loading;
-  const url = URL; // variável: o empacotador não tenta embutir a biblioteca
-  loading = import(/* @vite-ignore */ url).then(async m => {
-    R = m.default || m; await R.init();
-    world = new R.World({ x: 0, y: -24, z: 0 }); // gravidade um pouco forte: pedaços grandes parecem mais pesados
-    world.timestep = 1 / 60;
-    phys.ready = true;
-  }).catch(err => { phys.failed = true; console.warn('[física] sem Rapier, usando física simples', err); });
+  loading = (async () => {
+    let lastErr = null;
+    for (const url of URLS) { // variável: o empacotador não tenta embutir a biblioteca
+      try {
+        const m = await import(/* @vite-ignore */ url);
+        R = m.default || m; await R.init();
+        world = new R.World({ x: 0, y: -24, z: 0 }); // gravidade um pouco forte: pedaços grandes parecem mais pesados
+        world.timestep = 1 / 60;
+        phys.ready = true;
+        return;
+      } catch (err) { lastErr = err; }
+    }
+    phys.failed = true; console.warn('[física] sem Rapier, usando física simples', lastErr);
+  })();
   return loading;
 }
 

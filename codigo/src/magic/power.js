@@ -16,6 +16,7 @@ import { V } from '../core/util.js';
 import { epicMoment } from '../ui/highlights.js';
 import { stat } from '../meta/stats.js';
 import { groundY } from '../world/buildings.js';
+import { isPerfectCut } from './slashcalc.js';
 import { ignite, mark } from '../world/extras.js';
 // @imports-end
 // DESPERTAR — a barra enche com o dano que você causa (1 ponto por 1 de dano, até 100). Cheia:
@@ -84,7 +85,7 @@ export function cutScar(plane, burn) {
 // golpe perfeito: chamado pelo corte com o traço (pontos e tempo)
 export function perfectCut(a, b, ms) {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
-  if (len < innerWidth * .6 || ms > 300) return false;
+  if (!isPerfectCut(len, innerWidth, ms)) return false;
   awaken.perfect = true; // o corte que vem logo em seguida deixa a fenda pegando fogo
   popNumber(camera.position.clone().add(flatForward().multiplyScalar(5)).add(V(0, .5, 0)), 'PERFEITO!', '#fde047');
   S.hitStop = Math.max(S.hitStop || 0, .12); inkFrame(.1); epicMoment(30, 'perfeito'); stat('perfect', 1); rumble(.8);

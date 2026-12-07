@@ -16,7 +16,7 @@ import { damageEnemy, enemies, hitKind, hurtArea, killEnemy } from '../enemies/e
 import { scare, sheep } from '../world/life.js';
 import { damagePlayer, keys } from '../player.js';
 import { groundY } from '../world/buildings.js';
-import { aimPoint, assist, groundHit, rayAt, reticle, screenPick, segDist2D, toScreen } from '../aim.js';
+import { aimPoint, assist, groundHit, handAim, rayAt, reticle, screenPick, segDist2D, toScreen } from '../aim.js';
 import { EDGE, F_WATER, WATER } from '../world/mapdata.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spellPop, vibrate } from '../ui/feedback.js';
@@ -32,9 +32,10 @@ import { recCombo } from '../meta/replay.js';
 import { toast } from '../meta/achievements.js';
 import { mCast, match } from '../meta/matchstats.js';
 import { UNLOCKS, isLocked } from '../meta/grimoire.js';
-import { ALTS, altOf, castBlackHole, castClone, castEmbers, castIceWall, castPhoenix, castPrison, castTempest, castTotem, fireCombos } from './alts.js';
+import { ALTS, altOf, castAvalanche, castBlackHole, castClone, castEmbers, castIceWall, castPhoenix, castPillars, castPrison, castTempest, castTotem, fireCombos } from './alts.js';
 import { bigHit, chargeSet, chargeStart, chargeStop, impact, runeBurst } from '../fx/impact.js';
 import { castTimeStop, storeCut, timeStop } from './timestop.js';
+import { slashK } from './slashcalc.js';
 import { updateHorizon } from './horizon.js';
 import { settings } from '../core/settings.js';
 import { summonGolem } from './golem.js';
@@ -199,9 +200,12 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
   S.lastSlash = { a, b, t: .35 }; S.screenFlash = Math.max(S.screenFlash, .25);
   sound.slash();
   // encenação: quanto maior o traço e mais coisas cortadas, maior o golpe (runas, tinta, pausa, respiro)
-  const len = Math.hypot(b.x - a.x, b.y - a.y) / Math.max(innerWidth, innerHeight), k = Math.min(1, .25 + len * .9 + cuts * .2);
+  const k = slashK(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(innerWidth, innerHeight), cuts);
   const hitP = camera.position.clone().addScaledVector(mid.direction, 18);
   bigHit(hitP, k, { size: 7 + 11 * k });
+  // polimento final: o corte do vídeo explode em luz — clarão no ponto médio + faíscas ao longo do traço
+  flashLight(hitP, '#ffd97a', 900, .25);
+  sparks(hitP, 24, SPARK, 12);
   return cuts;
 }
 
@@ -227,6 +231,10 @@ export const SPELLS = [
   { id: 'meteor', icon: '☄️', name: 'Meteoro', how: 'Feche o punho e segure até o anel encher.', cost: 35, cd: 2200, key: '1' },
   { id: 'wave', icon: '💥', name: 'Onda de choque', how: 'Mão aberta empurrando rápido para a câmera.', cost: 28, cd: 2200, key: '2' },
   { id: 'quake', icon: '🌋', name: 'Terremoto', how: 'Mão aberta batendo rápido para baixo. Abre uma fenda à sua frente.', cost: 35, cd: 5000, key: '3' },
+  // escola de Terra (item 29): terra já aparecia em efeitos pontuais (terremoto, raízes, golem); agora tem magias próprias
+  { id: 'pillar', icon: '🗿', name: 'Pilar de Pedra', how: 'Mão aberta varrendo rápido para cima. Um pilar de pedra irrompe onde você mira e arremessa os inimigos.', cost: 30, cd: 4000, key: '0' },
+  { id: 'rockfall', icon: '🪨', name: 'Chuva de Pedras', how: 'Indicador, médio e mindinho em pé, anelar dobrado. Pedras caem onde você mira.', cost: 35, cd: 6000, key: 'Só por gesto' },
+  { id: 'spikes', icon: '⛰️', name: 'Espinhos de Pedra', how: 'Anelar e mindinho em pé, indicador e médio dobrados. Espinhos brotam em linha à sua frente.', cost: 25, cd: 3500, key: 'Só por gesto' },
   { id: 'tornado', icon: '🌪️', name: 'Tornado', how: 'Mão aberta varrendo rápido para o lado. O tornado anda para onde você varreu.', cost: 40, cd: 6000, key: '4' },
   { id: 'storm', icon: '⚡', name: 'Tempestade', how: 'Dois dedos (✌️) e aponte. Raios caem onde você mira.', cost: 5, key: '5' },
   { id: 'ice', icon: '❄️', name: 'Nevasca', how: 'Chifrinho (🤘, indicador e mindinho). Congela quem estiver no cone.', cost: 14, key: '6 (segure)', hold: true },
@@ -311,6 +319,9 @@ export function pressSpell(id, pt) {
   if (id === 'meteor') castMeteor(assist(aimPoint(c)));
   else if (id === 'wave') castWave();
   else if (id === 'quake') castQuake();
+  else if (id === 'pillar') castPillar(assist(aimPoint(c)));
+  else if (id === 'rockfall') castRockfall(assist(aimPoint(c)));
+  else if (id === 'spikes') castSpikes();
   else if (id === 'tornado') castTornado(Math.random() < .5 ? 1 : -1);
   else if (id === 'blink') castBlink(c);
   else if (id === 'roots') castRoots(assist(aimPoint(c)));
@@ -357,6 +368,55 @@ export function castQuake() {
   quakes.push({ o: V(player.x, 0, player.z), dir: flatForward(), d: 3, hit: new Set() });
   S.shake = Math.max(S.shake, 1.5); sound.quake(); punch(.008, .5);
   { const f = flatForward(), c = V(player.x + f.x * 9, 0, player.z + f.z * 9); bigHit(V(c.x, groundY(c.x, c.z) + .2, c.z), .75, { ground: true, size: 20, colors: ['#1c0d05', '#ffb067'], runeColor: [2, 1, .35], sound: false }); }
+}
+// ---------- escola de Terra (item 29) ----------
+// O efeito puro (sem custo nem recarga) fica separado para as variantes do Grimório
+// reutilizarem: castPillars chama pillarAt 3 vezes, castAvalanche chama rockfallAt maior.
+export function pillarAt(p) {
+  withKind('earth', () => { // pilar = terra (entra nas reações de terra e no dano por magia)
+    hurtArea(p, 4.5, 12 * mods.dmg, 20, true);
+    for (const e of enemies) if (e.alive && distXZ(e.pos, p) < 4.5 + e.radius) { react(e, 'earth', p); if (e.alive && !e.huge) { e.air = true; e.vel.set(rv(3), e.type === 'golem' ? 7 : 12, rv(3)); } } // arremesso, como o terremoto
+  });
+  spike(p.x, p.z, 3.4, .15, 5); // o pilar fica em pé por 5 s
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; spike(p.x + Math.cos(a) * 4, p.z + Math.sin(a) * 4, rand(1, 1.8), .3, 3); }
+  shockRing(p, [2, 2.5, 3], 5, 1, .6, .3); dust(p, 8, 3, 4); sound.quake(); S.shake = Math.max(S.shake, .8);
+}
+export function castPillar(target) {
+  if (altOf('pillar') === 'pillars') return castPillars(target);
+  if (!ready('pillar') || !spend('pillar')) return;
+  cd.pillar = now0() + SPELL.pillar.cd; notifyCast('pillar');
+  const p = target || assist(aimPoint(center())); pillarAt(p); shareCast('pillar', p);
+}
+export function rockfallAt(p, n = 8, spread = 9) {
+  for (let i = 0; i < n; i++) setTimeout(() => {
+    if (!S.playing) return;
+    const q = p.clone().add(V(rv(spread), 0, rv(spread))); q.y = groundY(q.x, q.z);
+    withKind('earth', () => {
+      hurtArea(q, 3, 6 * mods.dmg, 10, true);
+      for (const e of enemies) if (e.alive && distXZ(e.pos, q) < 3 + e.radius) react(e, 'earth', q);
+    });
+    throwDebris({ pos: q, height: 1, kind: 'prop', mats: [M.rock, M.stone] }, q.clone().sub(V(rv(1), 2, rv(1))), .7, 1.5);
+    dust(q, 4, 2, 3); sound.boom?.(q);
+  }, i * 130);
+}
+export function castRockfall(target) {
+  if (altOf('rockfall') === 'avalanche') return castAvalanche(target);
+  if (!ready('rockfall') || !spend('rockfall')) return;
+  cd.rockfall = now0() + SPELL.rockfall.cd; notifyCast('rockfall');
+  const p = target || assist(aimPoint(center())); rockfallAt(p); shareCast('rockfall', p);
+}
+export function castSpikes() {
+  if (!ready('spikes') || !spend('spikes')) return;
+  cd.spikes = now0() + SPELL.spikes.cd; notifyCast('spikes');
+  const f = flatForward(), o = V(player.x, 0, player.z), hit = new Set();
+  withKind('earth', () => {
+    for (let d = 4; d <= 20; d += 2.6) {
+      const p = V(o.x + f.x * d, 0, o.z + f.z * d); p.y = groundY(p.x, p.z);
+      spike(p.x, p.z, rand(1.6, 2.4), .2, 3); dust(p, 3, 1.5, 2);
+      for (const e of enemies) if (e.alive && !hit.has(e) && distXZ(e.pos, p) < 3.5 + e.radius) { hit.add(e); damageEnemy(e, 8 * mods.dmg, p, 0, true); react(e, 'earth', p); }
+    }
+  });
+  sound.quake(); S.shake = Math.max(S.shake, .6); shareCast('spikes', o);
 }
 export const tornadoMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, opacity: { value: 0 } },
@@ -489,22 +549,25 @@ export function updateSpells(dt, now) {
   S.fistTime = g === 'fist' && !bothFist ? S.fistTime + dt : 0;
   reticle.visible = false;
   if (g === 'fist' && !bothFist) {
-    const p = assist(aimPoint(hand.pts[9]));
+    const p = assist(aimPoint(handAim(hand.pts[9])));
     reticle.visible = true; reticle.position.copy(p).add(V(0, .3, 0)); reticle.scale.setScalar(16 * (1.2 - Math.min(1, S.fistTime / .7) * .2));
     if (S.fistTime > .7) { castMeteor(p); S.fistTime = 0; }
   }
   runQueue();
   if (hand?.motion === 'push') tryCast('wave', castWave);
   else if (hand?.motion === 'down') tryCast('quake', castQuake);
+  else if (hand?.motion === 'up') tryCast('pillar', () => castPillar(assist(aimPoint(handAim(hand.pts[9])))));
   else if (hand?.motion === 'left' || hand?.motion === 'right') { const d = hand.motion === 'right' ? 1 : -1; tryCast('tornado', () => castTornado(d)); }
-  if (g === 'bolt') castStorm(assist(aimPoint(hand.pts[8])), .3);
-  if (g === 'three' && S.lastGesture !== 'three') { const p = { ...hand.pts[8] }; tryCast('blink', () => castBlink(p)); }
-  if (g === 'shaka' && S.lastGesture !== 'shaka') { const p = assist(aimPoint(hand.pts[9])); tryCast('roots', () => castRoots(p)); }
+  if (g === 'bolt') castStorm(assist(aimPoint(handAim(hand.pts[8]))), .3);
+  if (g === 'three' && S.lastGesture !== 'three') { const p = handAim(hand.pts[8]); tryCast('blink', () => castBlink(p)); }
+  if (g === 'rock' && S.lastGesture !== 'rock') { const p = assist(aimPoint(handAim(hand.pts[9]))); tryCast('rockfall', () => castRockfall(p)); }
+  if (g === 'spikes' && S.lastGesture !== 'spikes') tryCast('spikes', castSpikes);
+  if (g === 'shaka' && S.lastGesture !== 'shaka') { const p = assist(aimPoint(handAim(hand.pts[9]))); tryCast('roots', () => castRoots(p)); }
   updateRuneStroke(g, hand, now);
   updateTwoHands(now);
   updateHorizon(dt, bothPinch || !!keys.KeyR || !!forced.horizon);
   S.lastGesture = g;
-  const aimPt = hand && (g === 'horns') ? hand.pts[8] : center();
+  const aimPt = hand && (g === 'horns') ? handAim(hand.pts[8]) : center();
   let iceOn = g === 'horns' || keys.Digit6 || forced.ice, shieldOn = g === 'thumb' || keys.Digit7 || forced.shield;
   // variantes de magias "de segurar": disparam uma vez quando o gesto começa
   if (altOf('ice') === 'icewall') { if (iceOn && !holding.icewall) castIceWall(); holding.icewall = iceOn; iceOn = false; }

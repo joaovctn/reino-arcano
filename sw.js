@@ -3,17 +3,17 @@
 // - Bibliotecas da CDN (three.js, MediaPipe): cache primeiro, porque a versão é fixa na URL e nunca muda.
 // Dois caches: o do JOGO muda a cada versão; o das BIBLIOTECAS (versão fixa na URL) fica para sempre.
 // Antes era um cache só, e cada versão nova apagava também as bibliotecas e o modelo da mão (~8 MB).
-const CACHE = 'reino-v46', LIBS = 'reino-libs-1';
+const CACHE = 'reino-v47', LIBS = 'reino-libs-2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // pré-baixadas em segundo plano: assim o jogo abre e reconhece a mão mesmo offline,
 // mesmo que a pessoa nunca tenha aberto a câmera com internet
 const WARM = [
   'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js',
-  'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js',
+  // PeerJS, SignalR e Rapier agora vêm junto do jogo (public/libs/): nada de CDN para coop e física
+  './libs/peerjs.min.js', './libs/signalr.min.js', './libs/rapier.es.js', './libs/rapier_wasm3d_bg.wasm',
   // MediaPipe agora é hospedado junto do jogo (public/mediapipe/): nada de CDN para o rastreador da mão
   './mediapipe/vision_bundle.mjs', './mediapipe/wasm/vision_wasm_internal.js', './mediapipe/wasm/vision_wasm_internal.wasm',
-  './mediapipe/hand_landmarker.task',
-  'https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js', 'https://unpkg.com/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js'
+  './mediapipe/hand_landmarker.task'
 ];
 
 self.addEventListener('install', e => {

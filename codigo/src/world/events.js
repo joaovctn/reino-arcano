@@ -9,7 +9,9 @@ import { enemies, objective, spawnEnemy } from '../enemies/enemies.js';
 import { S, player } from '../state.js';
 import { day } from '../core/daynight.js';
 import { scene } from '../core/engine.js';
-import { earn } from '../meta/talents.js';
+import { earn, meta, saveMeta } from '../meta/talents.js';
+import { seasonState } from './seasons.js';
+import { updateSeasonDeco } from './seasondeco.js';
 import { mission } from '../meta/missions.js';
 import { V, distXZ } from '../core/util.js';
 import { heightAt } from './terrain.js';
@@ -17,6 +19,7 @@ import { launchMeteorAt } from '../magic/spells.js';
 import { glow } from '../fx/particles.js';
 import { Kit, M, boxGeo } from '../core/materials.js';
 import { ROAD_SEGS } from './mapdata.js';
+import { toast } from '../meta/achievements.js';
 // @imports-end
 export const EVENTS = {
   invasion: { icon: '⚔️', name: 'Invasão na vila', desc: 'Inimigos atacam a vila! Derrote todos.' },
@@ -62,14 +65,25 @@ function end(win, reward = 0) {
   if (ev.cur === 'rift') for (const e of ev.mobs) if (e.alive && e.role === 'portal') e.special = 999; // portal esquecido para de soltar inimigos
   if (win && reward) { const n = earn(0, reward); banner(`${E.icon} ${E.name}: concluído! +${n} 💎`, 3); sound.perk(); }
   else if (!win) banner(`${E.icon} ${E.name} acabou`, 2);
+  if (win) { // semana da festa (item 30): vencer o evento da estação desbloqueia a cor de corte dela
+    const st = seasonState();
+    if (st.festival && st.event === ev.cur) {
+      meta.seasons ??= {};
+      if (!meta.seasons[st.id]) { meta.seasons[st.id] = true; saveMeta(); banner(`🎉 ${st.festival}: nova cor de corte desbloqueada — ${st.cutLabel}!`, 4); sound.perk(); }
+    }
+  }
   ev.cur = null; ev.next = rand(45, 75); // antes 90-180 s: o modo Livre ficava parado demais mission.text = ''; mission.marker = null; mission.bar = null;
 }
 export function stopEvent() { if (ev.cur) end(false); }
+let festivalToasted = ''; // avisa a festa uma vez por sessão
 export function updateEvents(dt) {
+  updateSeasonDeco(); // a vila decora na semana da festa, em qualquer modo
+  const st = seasonState();
+  if (st.festival && festivalToasted !== st.id) { festivalToasted = st.id; toast(`${st.icon} ${st.festival}`, 'Semana da festa na vila: o evento da estação é garantido — vença e ganhe a cor de corte!'); }
   if (S.firstRun) return; // primeira aventura: mundo calmo
   const free = S.playing && S.mode === 'free' && !mission.cur && !S.dungeon && !S.tutorial;
   if (!free) { if (ev.cur) end(false); return; }
-  if (!ev.cur) { if ((ev.next -= dt) <= 0) { const ids = Object.keys(EVENTS); start(ids[Math.floor(Math.random() * ids.length)]); }; return; }
+  if (!ev.cur) { if ((ev.next -= dt) <= 0) { const ids = Object.keys(EVENTS); start(st.festival ? st.event : ids[Math.floor(Math.random() * ids.length)]); }; return; } // na semana da festa, o evento da estação é garantido
   ev.t += dt;
   const alive = ev.mobs.filter(e => e.alive);
   if (ev.cur === 'invasion') {

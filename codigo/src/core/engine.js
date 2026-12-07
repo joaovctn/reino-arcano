@@ -35,9 +35,9 @@ export const sky = new Sky();
 sky.scale.setScalar(10000);
 // limita o brilho do céu: o sol não "vaza" no efeito de brilho e não embaça a cena
 sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( min( retColor, vec3( 2.2 ) ), 1.0 );');
-Object.entries({ turbidity: 2.2, rayleigh: 2.1, mieCoefficient: .003, mieDirectionalG: .86 }).forEach(([k, v]) => sky.material.uniforms[k].value = v);
+Object.entries({ turbidity: 1.9, rayleigh: 1.7, mieCoefficient: .003, mieDirectionalG: .86 }).forEach(([k, v]) => sky.material.uniforms[k].value = v); // céu mais azul e vivo, como o da referência
 scene.add(sky);
-scene.fog = new THREE.FogExp2('#a9bfd6', .0011);
+scene.fog = new THREE.FogExp2('#b3cde6', .0011);
 
 // ===== neblina atmosférica =====
 // A neblina padrão do three.js é uma cor só, igual em todas as direções e alturas. Troco os
@@ -106,7 +106,7 @@ export const handCam = new THREE.PerspectiveCamera(50, 1, .1, 100);
 // ---------- pós-processamento ----------
 // correção de cor: um pouco mais de contraste e saturação, mais vinheta nas bordas
 const GradeShader = {
-  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.06 }, saturation: { value: 1.08 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
+  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; varying vec2 vUv;
     void main() { vec4 c = texture2D(tDiffuse, vUv);

@@ -6,6 +6,7 @@ import { spawnLoneArm, spawnTitan } from '../enemies/titan.js';
 import { timeStop } from '../magic/timestop.js';
 import { meta, saveMeta } from './talents.js';
 import { BOSS_NAMES } from '../enemies/bosses.js';
+import { clearMutators } from '../enemies/director.js';
 // @imports-end
 // (inimigos, ondas, alvos). Cada missão é um pequeno "roteiro" com início, atualização e fim.
 import * as THREE from 'three';
@@ -61,7 +62,7 @@ export const onMissionEnd = fn => onEnd = fn;
 function end(win) {
   if (!mission.cur) return;
   const m = mission.cur; mission.cur = null; mission.marker = mission.bar = null; mission.text = '';
-  objective.target = null; battle.on = false;
+  objective.target = null; battle.on = false; clearMutators(); // fim de missão: os mutadores não podem vazar para o próximo modo
   cleanup();
   sound[win ? 'perk' : 'hurt']();
   onEnd?.(m, win);

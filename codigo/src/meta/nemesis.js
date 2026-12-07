@@ -11,6 +11,7 @@ import { scene } from '../core/engine.js';
 import { boxGeo } from '../core/materials.js';
 import { CUTCOL } from '../fx/impact.js';
 import { banner } from '../ui/hud.js';
+import { showCaption } from '../ui/access.js';
 import { rumble } from '../ui/feedback.js';
 import { killCam } from '../fx/cinema.js';
 // @imports-end
@@ -55,6 +56,7 @@ function spawnNemesis() {
   }
   N.e = e;
   banner(`😈 ${n.name.toUpperCase()} voltou! "${TAUNTS[Math.floor(Math.random() * TAUNTS.length)]}"`, 4);
+  showCaption('😈 Nêmesis por perto!');
   S.shake = Math.max(S.shake, .6); rumble(.6);
 }
 export function updateNemesis(dt) {

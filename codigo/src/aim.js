@@ -8,11 +8,21 @@ import { groundY } from './world/buildings.js';
 import { heightAt } from './world/terrain.js';
 import { enemies } from './enemies/enemies.js';
 import { lastAim } from './magic/combat2.js';
+import { pickAssistTarget } from './magic/targeting.js';
+import { settings } from './core/settings.js';
+import { S, player } from './state.js';
+import { gestureAimPoint } from './core/aimsettings.js';
 // @imports-end
+// mira por gesto (item 27): a posição da mão na tela vira o ponto mirado, com sensibilidade
+// própria (gestureSens) e inversão do eixo Y (invertY)
+export const handAim = p => gestureAimPoint(p.x, p.y, innerWidth, innerHeight, settings.gestureSens, settings.invertY);
 // @exported
-export const toScreen = p => { const s = p.clone().project(camera); return { x: (s.x + 1) / 2 * innerWidth, y: (1 - s.y) / 2 * innerHeight, front: s.z < 1 && s.z > -1 }; };
+const tmpProj = V(); // toScreen reutiliza o mesmo vetor (devolve só {x, y, front}, sem guardar)
+export const toScreen = p => { const s = tmpProj.copy(p).project(camera); return { x: (s.x + 1) / 2 * innerWidth, y: (1 - s.y) / 2 * innerHeight, front: s.z < 1 && s.z > -1 }; };
+const tmpAt = V(), tmpFinal = V(), tmpChest = V(), tmpUp = V(0, .3, 0); // updateAim: zero alocação por quadro
 export const ray = new THREE.Raycaster();
-export const rayAt = (x, y) => { ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera); return ray.ray.clone(); };
+const tmpNDC = new THREE.Vector2(); // rayAt reutiliza o NDC (o clone do raio fica: slash() segura dois raios ao mesmo tempo)
+export const rayAt = (x, y) => { ray.setFromCamera(tmpNDC.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), camera); return ray.ray.clone(); };
 export function segDist2D(p, a, b) { const dx = b.x - a.x, dy = b.y - a.y, t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t); }
 export function groundHit(r, max = 300) {
   const p = V();
@@ -22,14 +32,66 @@ export function groundHit(r, max = 300) {
 export function aimPoint(s) { Object.assign(lastAim, { x: s.x, y: s.y, t: performance.now() }); const r = rayAt(s.x, s.y), hit = groundHit(r); if (hit) return hit; const p = r.at(120, V()); return p.setY(heightAt(p.x, p.z)); }
 // mira assistida: se tem inimigo perto do ponto, o poder vai nele
 export function assist(p, r = 14) {
-  let best = null, bd = r;
-  for (const e of enemies) { if (!e.alive) continue; const d = distXZ(e.pos, p); if (d < bd) { bd = d; best = e; } }
-  return best ? V(best.pos.x, groundY(best.pos.x, best.pos.z), best.pos.z) : p;
+  const t = pickAssistTarget(p, enemies, r);
+  return t ? V(t.pos.x, groundY(t.pos.x, t.pos.z), t.pos.z) : p;
 }
 export const reticle = new THREE.Group();
 for (const [a, b] of [[.93, 1], [.2, .26]]) reticle.add(new THREE.Mesh(new THREE.RingGeometry(a, b, 64).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .4, .1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
 reticle.renderOrder = 4; reticle.visible = false; scene.add(reticle);
+// anel no alvo: marca o inimigo que a mira assistida vai pegar (vertical, de frente para
+// a câmera, pulsando) — é o "para onde a mira está puxando", que antes era invisível
+export const targetRing = new THREE.Group();
+targetRing.add(new THREE.Mesh(new THREE.RingGeometry(.85, 1, 48),
+  new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, .5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })));
+targetRing.renderOrder = 4; targetRing.visible = false; scene.add(targetRing);
+// linha de preview: do mago até o ponto mirado (só em terceira pessoa, onde não dá para
+// "sentir" para onde a magia vai)
+const lineGeo = new THREE.BufferGeometry();
+lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+export const aimLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(4, 3, .8), transparent: true, opacity: .55, depthWrite: false }));
+aimLine.visible = false; aimLine.frustumCulled = false; scene.add(aimLine);
+// estado da mira para o HUD 2D (cruz no ponto mirado + colchetes no alvo)
+export const aimState = { active: false, sx: 0, sy: 0, locked: false, tx: 0, ty: 0 };
+const thirdPerson = () => S.noCamera && !S.landmarker && settings.thirdPerson !== false;
+// Feedback de mira, todo quadro: retícula no ponto final da magia, anel no alvo que a
+// mira assistida vai pegar e linha de preview em terceira pessoa. Funciona igual com
+// mouse (centro da tela) e com a mão (posição da mão na tela).
+// O feitiço já mostra a retícula ao carregar o meteoro ou quando ele cai — nesses quadros
+// quem manda é o feitiço (reticle.visible já vem true), não a mira.
+// Não passa por aimPoint(): ele atualiza lastAim (bônus de ponto fraco) e só o lançamento
+// pode fazer isso — aqui o raio é refeito direto com rayAt/groundHit.
+export function updateAim() {
+  const hide = () => { reticle.visible = false; targetRing.visible = false; aimLine.visible = false; aimState.active = false; };
+  if (!S.playing || S.paused) { hide(); return; }
+  const s = S.hand?.pts?.[9] ? handAim(S.hand.pts[9]) : { x: innerWidth / 2, y: innerHeight / 2 };
+  const r = rayAt(s.x, s.y);
+  let gp = groundHit(r);
+  if (!gp) { const p = r.at(120, tmpAt); gp = p.setY(heightAt(p.x, p.z)); }
+  const target = pickAssistTarget(gp, enemies);
+  const final = target ? tmpFinal.set(target.pos.x, groundY(target.pos.x, target.pos.z), target.pos.z) : gp;
+  if (!reticle.visible) { // o feitiço não está mostrando ela neste quadro
+    reticle.visible = true; reticle.position.copy(final).add(tmpUp);
+    reticle.scale.setScalar(target ? Math.max(3, (target.radius || 1) * 2.4) : 8);
+    for (const m of reticle.children) m.material.color.setRGB(target ? 4 : 3, target ? 3 : .4, target ? .4 : .1); // dourada quando puxou para um alvo
+  }
+  if (target) {
+    targetRing.visible = true;
+    targetRing.position.set(target.pos.x, target.pos.y + target.height * .55, target.pos.z);
+    targetRing.lookAt(camera.position);
+    targetRing.scale.setScalar(target.height * .75 * (1 + Math.sin(performance.now() / 160) * .06));
+  } else targetRing.visible = false;
+  const tp = thirdPerson();
+  aimLine.visible = tp;
+  if (tp) {
+    const a = lineGeo.attributes.position.array, gy = groundY(player.x, player.z);
+    a[0] = player.x; a[1] = gy + 1.6 + (player.jump || 0) + (player.fly || 0); a[2] = player.z;
+    a[3] = final.x; a[4] = final.y + .3; a[5] = final.z;
+    lineGeo.attributes.position.needsUpdate = true;
+  }
+  const sp = toScreen(final), tt = target ? toScreen(tmpChest.set(target.pos.x, target.pos.y + target.height * .55, target.pos.z)) : null;
+  Object.assign(aimState, { active: true, sx: s.x, sy: s.y, locked: !!target, tx: tt?.x ?? sp.x, ty: tt?.y ?? sp.y });
+}
 // alvo mais próximo da posição na tela (para a telecinese): inimigos têm prioridade
 export function screenPick(s, things, enemies, maxDist = 70) {
   let best = null, bd = 80;

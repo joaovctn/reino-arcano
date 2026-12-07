@@ -272,15 +272,17 @@ const burningTrees = [];
 export function clearFires() { fires.length = 0; burningTrees.length = 0; }
 
 // ======================= noite: vaga-lumes e estrelas cadentes =======================
-const NF = MOBILE ? 120 : 260;
+// João achou os vagalumes demais: metade da quantidade, menores, mais fracos e só com a noite
+// mais avançada (antes: 260 em volta do jogador, grandes e brilhantes desde o entardecer).
+const NF = MOBILE ? 70 : 140;
 const ffPos = new Float32Array(NF * 3), ffBase = new Float32Array(NF * 3), ffPh = new Float32Array(NF);
 const ffGeo = new THREE.BufferGeometry();
 ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3).setUsage(THREE.DynamicDrawUsage));
 ffGeo.setAttribute('phase', new THREE.BufferAttribute(ffPh, 1));
 const ffMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, alpha: { value: 0 }, map: { value: TEX.dot } },
-  vertexShader: 'attribute float phase; uniform float time; varying float vB; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vB = pow(max(0.0, sin(time*1.7 + phase*6.28)), 3.0); gl_PointSize = 170.0 / -mv.z; gl_Position = projectionMatrix * mv; }',
-  fragmentShader: 'uniform sampler2D map; uniform float alpha; varying float vB; void main(){ float a = texture2D(map, gl_PointCoord).a; gl_FragColor = vec4(vec3(2.2, 3.0, .6) * a * vB * alpha * .3, 1.0); }',
+  vertexShader: 'attribute float phase; uniform float time; varying float vB; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vB = pow(max(0.0, sin(time*1.7 + phase*6.28)), 3.0); gl_PointSize = 120.0 / -mv.z; gl_Position = projectionMatrix * mv; }',
+  fragmentShader: 'uniform sampler2D map; uniform float alpha; varying float vB; void main(){ float a = texture2D(map, gl_PointCoord).a; gl_FragColor = vec4(vec3(2.2, 3.0, .6) * a * vB * alpha * .18, 1.0); }',
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
 });
 const flies = new THREE.Points(ffGeo, ffMat); flies.frustumCulled = false; scene.add(flies);
@@ -297,7 +299,7 @@ shoot.visible = false; scene.add(shoot);
 const star = { t: 0, next: 6, v: V() };
 function updateNight(dt, now) {
   const n = day.night;
-  flies.visible = n > .3; ffMat.uniforms.alpha.value = clamp((n - .3) * 2, 0, 1); ffMat.uniforms.time.value = now / 1000;
+  flies.visible = n > .45; ffMat.uniforms.alpha.value = clamp((n - .45) * 2.5, 0, 1); ffMat.uniforms.time.value = now / 1000;
   if (flies.visible) {
     if (!ffCenter || Math.hypot(player.x - ffCenter.x, player.z - ffCenter.z) > 40) { ffCenter = { x: player.x, z: player.z }; for (let i = 0; i < NF; i++) placeFly(i); ffGeo.attributes.phase.needsUpdate = true; }
     const t = now / 1000;

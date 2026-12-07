@@ -11,10 +11,10 @@ import { $ } from '../core/util.js';
 import { SPELL } from '../magic/spells.js';
 import { BASIC, UNLOCKS, canUnlock, owned, unlock } from './grimoire.js';
 import { ALTS, altHow, canUnlockAlt, chooseAlt, unlockAlt } from '../magic/alts.js';
+import { STAT_POINTS_PER_LEVEL, migrateLevels, xpNeed } from './levels.js';
 // @imports-end
-// Derrotar inimigos dá experiência (XP); cada nível dá 1 ponto de magia.
-// Os pontos compram evoluções: cada magia tem 2 evoluções, e a segunda exige a primeira.
-// (Base pronta para o seu sistema de "magias básicas que se conquistam com o nível".)
+// Derrotar inimigos dá experiência (XP); cada nível dá 1 ponto de magia e 1 ponto de status
+// (Parte B, item 1: os status agora se compram com pontos de nível, com teto por nível).
 export const EVOLUTIONS = {
   meteor: [{ id: 'meteor1', name: 'Meteoro gêmeo', desc: 'Cai um segundo meteoro logo depois', apply: () => { mods.meteors = Math.max(mods.meteors, 2); } }, { id: 'meteor2', name: 'Cratera viva', desc: 'A cratera fica em brasa e queima por mais tempo', apply: () => { mods.craterBurn = 1; } }],
   wave: [{ id: 'wave1', name: 'Onda dupla', desc: 'A onda de choque dispara duas vezes', apply: () => { mods.echo = true; } }, { id: 'wave2', name: 'Onda gélida', desc: 'Quem a onda acerta fica lento', apply: () => { mods.waveChill = 1; } }],
@@ -25,14 +25,20 @@ export const EVOLUTIONS = {
   shield: [{ id: 'shield1', name: 'Espelho', desc: 'Tiros devolvidos causam o dobro', apply: () => { mods.reflect *= 2; } }, { id: 'shield2', name: 'Escudo leve', desc: 'Bloquear gasta metade da mana', apply: () => { mods.shieldCost = .5; } }]
 };
 export const XP = { kill: e => Math.round(e.points * .5 + 2) };
-meta.lvl ??= { xp: 0, level: 1, points: 0, evo: [] };
+meta.lvl ??= { xp: 0, level: 1, points: 0, statPoints: 0, evo: [] };
 export const lvl = meta.lvl;
-export const xpNeed = n => 60 + n * 45; // cada nível pede um pouco mais
+lvl.statPoints ??= 0;
+// Migração única do progresso antigo (Parte B, item 1 — regra em meta/levels.js):
+// quem já tinha status comprados não perde nada; cada nível antigo vira 1 nível de jogador.
+if (!lvl.migrated) {
+  const m = migrateLevels(lvl, meta.levels);
+  lvl.level = m.level; lvl.statPoints = m.statPoints; lvl.migrated = true; saveMeta();
+}
 export function addXp(n) {
   lvl.xp += n;
   while (lvl.xp >= xpNeed(lvl.level)) {
-    lvl.xp -= xpNeed(lvl.level); lvl.level++; lvl.points++;
-    banner(`⭐ Nível ${lvl.level}! +1 ponto de magia`, 3); sound.perk(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
+    lvl.xp -= xpNeed(lvl.level); lvl.level++; lvl.points++; lvl.statPoints = (lvl.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
+    banner(`⭐ Nível ${lvl.level}! +1 ponto de magia · +1 de status`, 3); sound.perk(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
     const nova = Object.keys(UNLOCKS).find(id => UNLOCKS[id].level === lvl.level);
     toast(`⭐ Nível ${lvl.level}`, nova ? `${SPELL[nova].icon} ${SPELL[nova].name} disponível no Grimório!` : 'Gaste o ponto no Grimório');
   }
@@ -46,7 +52,7 @@ export function buyEvo(spell, i) {
 }
 export function applyEvolutions() { for (const list of Object.values(EVOLUTIONS)) for (const e of list) if (hasEvo(e.id)) e.apply(); }
 export function renderEvolutions() {
-  $('evolvl').innerHTML = `⭐ Nível <b>${lvl.level}</b> · ${lvl.xp}/${xpNeed(lvl.level)} XP · <b class="gold">${lvl.points}</b> ponto(s) de magia`;
+  $('evolvl').innerHTML = `⭐ Nível <b>${lvl.level}</b> · ${lvl.xp}/${xpNeed(lvl.level)} XP · <b class="gold">${lvl.points}</b> ponto(s) de magia · <b class="gold">${lvl.statPoints ?? 0}</b> ponto(s) de status`;
   // grimório: magias básicas + as que se conquistam com nível e pontos
   const grim = '<h3>📖 Magias</h3><div class="grim">' + Object.keys(SPELL).map(id => {
     const s = SPELL[id], u = UNLOCKS[id], own = owned(id), can = canUnlock(id);

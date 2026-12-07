@@ -9,7 +9,7 @@ export function measure(p) {
   return { size, gap: d2(p[4], p[8]) / size };
 }
 // dedos em pé de cada gesto (indicador, médio, anelar, mínimo): base da histerese abaixo
-const UP = { point: [1, 0, 0, 0], open: [1, 1, 1, 1], bolt: [1, 1, 0, 0], three: [1, 1, 1, 0], horns: [1, 0, 0, 1], shaka: [0, 0, 0, 1], fist: [0, 0, 0, 0], thumb: [0, 0, 0, 0] };
+const UP = { point: [1, 0, 0, 0], open: [1, 1, 1, 1], bolt: [1, 1, 0, 0], three: [1, 1, 1, 0], horns: [1, 0, 0, 1], shaka: [0, 0, 0, 1], fist: [0, 0, 0, 0], thumb: [0, 0, 0, 0], rock: [1, 1, 0, 1], spikes: [0, 0, 1, 1] }; // rock e spikes são os gestos da escola de Terra (item 29)
 export const HYST = .07;
 // prev = gesto estável anterior. Histerese por dedo: para um dedo dobrado passar a contar como
 // esticado precisa de ext + 0,07; para um esticado voltar a dobrado, cair abaixo de ext − 0,07.
@@ -26,6 +26,8 @@ export function classify(p, stroking = false, C = DEFAULT_CALIB, prev = null) {
     const thumbUp = d2(p[4], p[9]) > size * .95 && p[4].y < p[5].y - size * C.thumb && p[4].y < p[3].y;
     return thumbUp ? 'thumb' : 'fist';
   }
+  if (i && m && k && !r) return 'rock'; // indicador, médio e mindinho em pé, anelar dobrado — Chuva de Pedras
+  if (r && k && !i && !m) return 'spikes'; // anelar e mindinho em pé, indicador e médio dobrados — Espinhos de Pedra
   if (i && k && !m && !r) return 'horns';
   // 🤙 só o mindinho em pé e o polegar bem aberto (longe da base do mindinho)
   if (k && n === 1 && d2(p[4], p[17]) > size * .95) return 'shaka';
@@ -39,6 +41,7 @@ export function classify(p, stroking = false, C = DEFAULT_CALIB, prev = null) {
 export function motionOf(vx, vy, growth, C = DEFAULT_CALIB) {
   if (growth > C.push) return 'push';
   if (vy > C.down && vy > Math.abs(vx) * 1.3) return 'down';
+  if (vy < -C.down && -vy > Math.abs(vx) * 1.3) return 'up'; // varrer para cima — Pilar de Pedra (item 29)
   if (Math.abs(vx) > C.side && Math.abs(vx) > Math.abs(vy) * 1.3) return vx > 0 ? 'right' : 'left';
   return null;
 }
@@ -52,7 +55,7 @@ export function explain(p, C = DEFAULT_CALIB) {
 // ===== certeza de cada gesto (0 a 1), para o Treino de gestos (ui/trainer.js) =====
 // Nota de cada dedo: 50% no limite, 100% bem longe dele (para cima = esticado, para baixo = dobrado).
 // A nota do gesto é a do PIOR dedo: basta um dedo em dúvida para o gesto falhar.
-const UPS = { point: [1, 0, 0, 0], open: [1, 1, 1, 1], bolt: [1, 1, 0, 0], three: [1, 1, 1, 0], horns: [1, 0, 0, 1], shaka: [0, 0, 0, 1], fist: [0, 0, 0, 0], thumb: [0, 0, 0, 0] };
+const UPS = { point: [1, 0, 0, 0], open: [1, 1, 1, 1], bolt: [1, 1, 0, 0], three: [1, 1, 1, 0], horns: [1, 0, 0, 1], shaka: [0, 0, 0, 1], fist: [0, 0, 0, 0], thumb: [0, 0, 0, 0], rock: [1, 1, 0, 1], spikes: [0, 0, 1, 1] };
 const cl = v => Math.max(0, Math.min(1, v));
 export function scores(raw, C = DEFAULT_CALIB) {
   const e = explain(raw, C), up = e.ext.map(x => cl(.5 + (x - C.ext) / .3));

@@ -17,7 +17,8 @@ import { sound } from '../core/audio.js';
 
 const LIST = [
   ['open', '✋', 'Mão aberta'], ['fist', '✊', 'Punho'], ['pinch', '🤏', 'Pinça'], ['point', '☝️', 'Apontar (andar)'],
-  ['bolt', '✌️', 'Dois dedos'], ['three', '🤟', 'Três dedos'], ['horns', '🤘', 'Chifrinho'], ['thumb', '👍', 'Joinha'], ['shaka', '🤙', 'Hang loose']
+  ['bolt', '✌️', 'Dois dedos'], ['three', '🤟', 'Três dedos'], ['horns', '🤘', 'Chifrinho'], ['thumb', '👍', 'Joinha'], ['shaka', '🤙', 'Hang loose'],
+  ['rock', '🪨', 'Rocha (indicador, médio e mindinho)'], ['spikes', '⛰️', 'Espinhos (anelar e mindinho)'] // gestos da escola de Terra (item 29)
 ];
 const T = { on: false, i: 0, hold: 0, best: {}, openExt: [], fistExt: [], el: null };
 export function openTrainer() {

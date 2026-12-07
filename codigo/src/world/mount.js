@@ -15,6 +15,7 @@ import { flatForward } from '../magic/spells.js';
 import { keys } from '../player.js';
 import { clamp, rv } from '../core/math.js';
 import { EDGE } from './mapdata.js';
+import { dungeon } from './dungeon.js';
 // @imports-end
 // Olhar para baixo desce, olhar para cima sobe; andar para frente acelera.
 // O jogador continua lançando magias lá de cima.
@@ -22,6 +23,7 @@ export const mount = { on: false, alt: 0, speed: 0, model: null, landing: false,
 export const mountUnlocked = () => (stats2.dragons || 0) >= 1 || hasAch('d1');
 export function toggleMount() {
   if (!S.playing) return;
+  if (dungeon.on) { banner('🐉 Não dá para voar dentro da masmorra', 2.5); return; } // Parte B, item 2: teto baixo e saída só pelo portal
   if (!mountUnlocked()) { banner('Derrote o dragão para poder montá-lo 🐉', 2.5); return; }
   if (mount.on) { mount.landing = true; banner('Pousando...', 1.5); return; }
   if (!mount.model) { mount.model = dragonModel(m => m.clone()); mount.model.g.scale.setScalar(.85); scene.add(mount.model.g); }
@@ -31,6 +33,7 @@ export function toggleMount() {
 export function dismount() { if (!mount.on) return; mount.on = false; mount.alt = 0; player.fly = 0; if (mount.model) mount.model.g.visible = false; }
 export function updateMount(dt, now) {
   if (!mount.on) return;
+  if (dungeon.on) { dismount(); return; } // Parte B, item 2: entrou na masmorra montado (portal, save...) — desce na hora, antes de voar para fora
   if (!S.playing) { dismount(); return; }
   const f = flatForward(), boost = keys.ShiftLeft || keys.ShiftRight;
   const want = mount.landing ? 4 : boost ? 48 : 30;
@@ -56,7 +59,7 @@ export function updateMount(dt, now) {
 // Corre 2,6x mais rápido que a pé e pula; você continua lançando magias. Um corpo azul translúcido
 // feito de formas simples (estilizado, combina com o visual Aventura). Fica embaixo da câmera.
 export const wolf = { on: false, g: null, legs: [], ph: 0 };
-function buildWolf() {
+export function buildWolf() {
   const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: new THREE.Color(.1, .35, .6), transparent: true, opacity: .82, roughness: .4 });
   const part = (geo, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); g.add(o); return o; };
   const sph = new THREE.SphereGeometry(1, 14, 10);

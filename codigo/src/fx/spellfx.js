@@ -74,18 +74,30 @@ export function frostMark(p, r, y = null) {
   live.push({ m, life: 9, max: 9, kind: 'decal' });
 }
 // círculo de runas embaixo do jogador enquanto o escudo está ativo
+// Textura rica (512px, no mesmo nível do círculo dos impactos em fx/impact.js):
+// anéis, 24 runas externas + 12 internas, hexagrama, marcas de relógio e estrela central.
 const runeTex = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.translate(128, 128); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 3;
-  for (const r of [120, 100, 58]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
-  g.font = 'bold 18px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒ';
-  for (let i = 0; i < 18; i++) { g.save(); g.rotate(i / 18 * Math.PI * 2); g.fillText(runes[i], 0, -110); g.restore(); }
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, b = (i + 2) / 6 * Math.PI * 2; g.beginPath(); g.moveTo(Math.cos(a) * 98, Math.sin(a) * 98); g.lineTo(Math.cos(b) * 98, Math.sin(b) * 98); g.stroke(); }
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.translate(256, 256); g.strokeStyle = '#fff'; g.fillStyle = '#fff';
+  const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); };
+  ring(248, 5); ring(232, 2); ring(178, 3); ring(120, 2); ring(60, 4);
+  for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, l = i % 6 ? 8 : 18; g.lineWidth = i % 6 ? 1.5 : 3; g.beginPath(); g.moveTo(Math.cos(a) * 232, Math.sin(a) * 232); g.lineTo(Math.cos(a) * (232 - l), Math.sin(a) * (232 - l)); g.stroke(); }
+  g.font = 'bold 30px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
+  for (let i = 0; i < 24; i++) { g.save(); g.rotate(i / 24 * Math.PI * 2); g.fillText(runes[i], 0, -205); g.restore(); }
+  g.font = 'bold 24px serif';
+  for (let i = 0; i < 12; i++) { g.save(); g.rotate(i / 12 * Math.PI * 2 + Math.PI / 12); g.fillText(runes[(i * 2 + 1) % 24], 0, -149); g.restore(); }
+  g.lineWidth = 3;
+  for (const off of [0, Math.PI / 3]) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = off + i / 3 * Math.PI * 2; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 176, Math.sin(a) * 176); } g.stroke(); } // hexagrama
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; g.beginPath(); g.arc(Math.cos(a) * 150, Math.sin(a) * 150, 18, 0, 7); g.stroke(); }
+  g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i / 5 * Math.PI * 2; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 56, Math.sin(a) * 56); } g.stroke(); // estrela central
   return new THREE.CanvasTexture(c);
 })();
 const runeCircle = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: runeTex, color: new THREE.Color(1.5, 1.1, .3), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
 runeCircle.scale.set(7, 1, 7); scene.add(runeCircle);
+// anel interno menor, girando ao contrário: o círculo parece vivo, não um adesivo no chão
+const runeInner = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), runeCircle.material.clone());
+runeInner.scale.set(4, 1, 4); runeInner.visible = false; scene.add(runeInner);
 
 export function updateSpellFx(dt, now) {
   for (const o of live) {
@@ -101,7 +113,9 @@ export function updateSpellFx(dt, now) {
   const want = stats.shield ? 1 : 0;
   runeCircle.material.opacity += (want * .75 - runeCircle.material.opacity) * Math.min(1, dt * 8);
   runeCircle.visible = runeCircle.material.opacity > .02;
-  if (runeCircle.visible) { runeCircle.position.set(player.x, groundY(player.x, player.z) + .15, player.z); runeCircle.rotation.y += dt * (stats.blockT > 0 ? 6 : 1.2); runeCircle.scale.setScalar(7 + (stats.blockT > 0 ? 1.5 : 0)); }
+  runeInner.material.opacity = runeCircle.material.opacity * .6;
+  runeInner.visible = runeCircle.visible;
+  if (runeCircle.visible) { runeCircle.position.set(player.x, groundY(player.x, player.z) + .15, player.z); runeCircle.rotation.y += dt * (stats.blockT > 0 ? 6 : 1.2); runeCircle.scale.setScalar(7 + (stats.blockT > 0 ? 1.5 : 0)); runeInner.position.set(player.x, groundY(player.x, player.z) + .18, player.z); runeInner.rotation.y -= dt * 2.2; }
   // pancada na lente
   lens.aberr *= Math.pow(.015, dt); lens.kick *= Math.pow(.02, dt);
   grade.uniforms.aberr.value = lens.aberr;

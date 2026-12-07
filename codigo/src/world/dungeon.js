@@ -5,26 +5,30 @@ import { F_BUILD } from './mapdata.js';
 import { ambient, scene, sun } from '../core/engine.js';
 import { M, boxGeo } from '../core/materials.js';
 import { earn, meta, saveMeta } from '../meta/talents.js';
-import { S, player } from '../state.js';
+import { S, player, stats } from '../state.js';
 import { clearEnemies, spawnEnemy } from '../enemies/enemies.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 import { fire, glow } from '../fx/particles.js';
 import { battle } from '../enemies/battle.js';
-import { statMax } from '../meta/stats.js';
+import { statMax, stats2 } from '../meta/stats.js';
+import { endlessHpMul, endlessMobs, endlessPool, endlessReward } from './endless.js';
 import { mission } from '../meta/missions.js';
 import { heightAt } from './terrain.js';
 import { rv } from '../core/math.js';
 import { bossChest, buildDungeon2, clearDungeon2, updateDungeon2 } from './dungeon2.js';
+import { DUNGEON, insideDungeonRect } from './dungeonrules.js';
+import { dismount } from './mount.js';
 // @imports-end
 // Algoritmo: pega um retângulo grande e corta em dois, de novo e de novo (como uma árvore).
 // Cada pedaço final ganha uma sala; salas "irmãs" são ligadas por um corredor em L.
 // Assim toda sala é alcançável e o mapa muda a cada andar (a semente é o número do andar).
 // A masmorra fica embaixo da terra (y = -300): o chão dela "substitui" o terreno ali dentro.
-export const dungeon = { on: false, floor: 1, rooms: [], grid: null, start: null, portal: null, done: false };
-const N = 30, CELL = 4, OX = 300, OZ = 500, H = 6;
-export const FLOOR_Y = -300;
-const inside = (x, z) => x >= OX && x < OX + N * CELL && z >= OZ && z < OZ + N * CELL;
+// Limites em world/dungeonrules.js (fonte única — o voo do dragão também usa).
+export const dungeon = { on: false, endless: false, floor: 1, rooms: [], grid: null, start: null, portal: null, done: false };
+const N = DUNGEON.n, CELL = DUNGEON.cell, OX = DUNGEON.ox, OZ = DUNGEON.oz, H = DUNGEON.h;
+export const FLOOR_Y = DUNGEON.floorY;
+const inside = (x, z) => insideDungeonRect(x, z);
 const cellOf = (x, z) => [Math.floor((x - OX) / CELL), Math.floor((z - OZ) / CELL)];
 export function dungeonGround(x, z) { return dungeon.on && inside(x, z) ? FLOOR_Y : null; }
 export function dungeonFlag(x, z) {
@@ -105,20 +109,36 @@ export function makePortal(x, y, z, col) {
   return g;
 }
 const saved = { x: 0, z: 0 };
-export function enterDungeon(floor = meta.dungeon || 1) {
+export function enterDungeon(floor = meta.dungeon || 1, endless = false) {
   if (dungeon.on) return;
+  dismount(); // Parte B, item 2: nada de entrar voando — o dragão fica lá fora
   Object.assign(saved, { x: player.x, z: player.z });
+  dungeon.endless = endless;
+  genDungeon(floor);
+  const st = toWorld(dungeon.start.c[0] + 1, dungeon.start.c[1]);
+  Object.assign(player, { x: st.x, z: st.z }); S.dungeon = true; S.dayCycle = S.dayCycle; // continua o ciclo lá fora
+  banner(endless ? `🌀 Descida infinita · andar ${floor}` : `🕳️ Masmorra · andar ${floor}`, 3); sound.roar?.();
+}
+// gera (ou regenera) um andar no lugar: a entrada usa, e a descida infinita reutiliza
+function genDungeon(floor) {
   clearEnemies();
   const gen = generate(floor * 7919 + 13);
-  Object.assign(dungeon, { on: true, floor, grid: gen.grid, rooms: gen.rooms.map(r => ({ ...r, state: 'new' })), done: false });
+  Object.assign(dungeon, { on: true, floor, grid: gen.grid, rooms: gen.rooms.map(r => ({ ...r, state: 'new' })), done: false, leaveOk: false, portalHint: false });
   // sala inicial = a primeira; chefe = a mais longe dela; tesouro = outra qualquer
   dungeon.start = dungeon.rooms[0]; dungeon.start.state = 'clear';
   const far = [...dungeon.rooms].sort((a, b) => Math.hypot(b.c[0] - dungeon.start.c[0], b.c[1] - dungeon.start.c[1]) - Math.hypot(a.c[0] - dungeon.start.c[0], a.c[1] - dungeon.start.c[1]));
   far[0].boss = true; if (far[1] && far[1] !== dungeon.start) far[1].treasure = true;
   build(); buildDungeon2(dungeon.rooms, floor, toWorld); // armadilhas, enigma e baús (world/dungeon2.js)
+}
+// descer no modo infinito: paga a recompensa do andar, registra a profundidade e gera o próximo
+function descendEndless() {
+  const reward = earn(0, endlessReward(dungeon.floor));
+  const floor = dungeon.floor + 1;
+  statMax('dungeon', floor); meta.dungeon = Math.max(meta.dungeon || 1, floor + 1); saveMeta(); // maior profundidade (vale também para o modo normal)
+  genDungeon(floor);
   const st = toWorld(dungeon.start.c[0] + 1, dungeon.start.c[1]);
-  Object.assign(player, { x: st.x, z: st.z }); S.dungeon = true; S.dayCycle = S.dayCycle; // continua o ciclo lá fora
-  banner(`🕳️ Masmorra · andar ${floor}`, 3); sound.roar?.();
+  Object.assign(player, { x: st.x, z: st.z }); stats.hp = Math.min(stats.maxHp, stats.hp + 30); // fôlego ao descer: +30 de vida
+  banner(`🌀 Andar ${floor}! +${reward} 💎 · recorde: andar ${stats2.dungeon || floor}`, 4); sound.roar?.();
 }
 export function leaveDungeon(reward = 0) {
   if (!dungeon.on) return;
@@ -138,14 +158,17 @@ export function updateDungeon(dt, now) {
   torchLight.intensity = 26 + Math.sin(now / 90) * 4; torchLight.position.set(player.x, FLOOR_Y + 4.8, player.z);
   for (const t of torches) if (Math.hypot(t.x - player.x, t.z - player.z) < 40 && Math.random() < .3) fire(t, 1, .1, .3, .6, .25);
   const pd = dungeon.portal.userData; pd.ring.rotation.z += dt; pd.disc.material.opacity = .45 + Math.sin(now / 200) * .1;
-  if (Math.hypot(player.x - dungeon.portal.position.x, player.z - dungeon.portal.position.z) < 1.8 && (dungeon.done || dungeon.leaveOk)) { leaveDungeon(dungeon.done ? 4 + dungeon.floor * 3 : 0); return; }
-  if (Math.hypot(player.x - dungeon.portal.position.x, player.z - dungeon.portal.position.z) > 4) dungeon.leaveOk = true;
+  const nearPortal = Math.hypot(player.x - dungeon.portal.position.x, player.z - dungeon.portal.position.z) < 1.8;
+  if (nearPortal && dungeon.done) { if (dungeon.endless) descendEndless(); else leaveDungeon(endlessReward(dungeon.floor)); return; } // andar concluído: no infinito desce, no normal sai
+  if (nearPortal && dungeon.endless && !dungeon.portalHint) { dungeon.portalHint = true; banner('🌀 Derrote o chefe do andar para descer', 2.5); } // no infinito o portal só abre depois do chefe
+  if (nearPortal && !dungeon.endless && dungeon.leaveOk) { leaveDungeon(0); return; }
+  if (Math.hypot(player.x - dungeon.portal.position.x, player.z - dungeon.portal.position.z) > 4) { dungeon.leaveOk = true; dungeon.portalHint = false; }
   const room = roomOf(player.x, player.z);
   if (room && room.state === 'new') { // entrou numa sala nova: inimigos aparecem
     room.state = 'fight'; room.mobs = [];
-    const pool = POOL[Math.min(2, Math.floor((dungeon.floor - 1) / 2))], n = room.boss ? 3 : 2 + Math.min(4, dungeon.floor);
+    const pool = POOL[endlessPool(dungeon.floor)], n = room.boss ? 3 : endlessMobs(dungeon.floor);
     const spot = () => { const w = toWorld(room.x + 1 + Math.floor(Math.random() * (room.w - 2)), room.y + 1 + Math.floor(Math.random() * (room.h - 2))); return w; };
-    if (room.boss) { const b = spawnEnemy(dungeon.floor % 2 ? 'boss' : 'lich', spot()); if (b) { b.hp = b.maxHp = b.maxHp * (.5 + dungeon.floor * .15); room.mobs.push(b); battle.boss = b; } banner('A sala do chefe!', 2.5); }
+    if (room.boss) { const b = spawnEnemy(dungeon.floor % 2 ? 'boss' : 'lich', spot()); if (b) { b.hp = b.maxHp = b.maxHp * endlessHpMul(dungeon.floor); room.mobs.push(b); battle.boss = b; } banner('A sala do chefe!', 2.5); }
     for (let i = 0; i < n; i++) { const e = spawnEnemy(pool[Math.floor(Math.random() * pool.length)], spot()); if (e) room.mobs.push(e); }
   }
   for (const r of dungeon.rooms) if (r.state === 'fight' && r.mobs.every(e => !e.alive)) {
@@ -154,7 +177,9 @@ export function updateDungeon(dt, now) {
     if (r.boss) { bossChest(r, toWorld); dungeon.done = true; battle.boss = null; meta.dungeon = Math.max(meta.dungeon || 1, dungeon.floor + 1); saveMeta(); statMax('dungeon', dungeon.floor); banner('Andar concluído! Volte ao portal azul para sair', 4); }
   }
   const left = dungeon.rooms.filter(r => r.state !== 'clear').length;
-  mission.text = dungeon.done ? '🌀 Volte ao portal para sair (recompensa)' : `Andar ${dungeon.floor} · salas restantes: ${left}`;
+  mission.text = dungeon.endless
+    ? (dungeon.done ? `🌀 Andar ${dungeon.floor} concluído — volte ao portal para descer (+${endlessReward(dungeon.floor)} 💎)` : `🌀 Andar ${dungeon.floor} · recorde: andar ${stats2.dungeon || dungeon.floor} · salas restantes: ${left}`)
+    : (dungeon.done ? '🌀 Volte ao portal para sair (recompensa)' : `Andar ${dungeon.floor} · salas restantes: ${left}`);
   updateDungeon2(dt, now);
 }
 // portal na superfície, perto da vila

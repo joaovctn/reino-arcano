@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { meta, saveMeta } from '../meta/talents.js';
 import { S, mods, player, stats } from '../state.js';
 import { settings } from '../core/settings.js';
-import { SPELL, boltMat, cd, crystalCluster, flatForward, freezeEnemy, notifyCast, now0, ready, steamBurst, tube, withKind, zigzag } from './spells.js';
+import { SPELL, boltMat, cd, center, crystalCluster, flatForward, freezeEnemy, notifyCast, now0, pillarAt, ready, rockfallAt, steamBurst, tube, withKind, zigzag } from './spells.js';
 import { sound } from '../core/audio.js';
 import { std } from '../core/materials.js';
 import { V, distXZ, prune } from '../core/util.js';
@@ -19,6 +19,7 @@ import { fire, glow, smk, sparks } from '../fx/particles.js';
 import { stat } from '../meta/stats.js';
 import { toast } from '../meta/achievements.js';
 import { bigHit, inkFrame, runeBurst } from '../fx/impact.js';
+import { aimPoint, assist } from '../aim.js';
 // @imports-end
 // Assim dá para montar um estilo de mago (gelo controla, fogo explode, raio encadeia, arcano engana)
 // sem decorar gestos novos. Os combos entre estilos estão no fim do arquivo.
@@ -30,7 +31,9 @@ export const ALTS = {
   totem: { slot: 'storm', icon: '🗿', name: 'Totem elétrico', style: 'Raio', how: 'Dois dedos: finca um totem que dá choque no inimigo mais perto por 10 s.', cost: 30, cd: 9000, level: 10, pts: 2 },
   tempest: { slot: 'tornado', icon: '🌩️', name: 'Tempestade pessoal', style: 'Raio', how: 'Varrer de lado: uma nuvem segue você por 12 s lançando raios ao redor.', cost: 40, cd: 14000, level: 11, pts: 2 },
   clone: { slot: 'shield', icon: '👥', name: 'Clone ilusório', style: 'Arcano', how: 'Joinha: um clone atrai os inimigos por 8 s.', cost: 30, cd: 12000, level: 6, pts: 1 },
-  blackhole: { slot: 'quake', icon: '🕳️', name: 'Buraco negro', style: 'Arcano', how: 'Bater para baixo: puxa todos para o centro e implode. Meteoro dentro = Supernova.', cost: 45, cd: 12000, level: 12, pts: 2 }
+  blackhole: { slot: 'quake', icon: '🕳️', name: 'Buraco negro', style: 'Arcano', how: 'Bater para baixo: puxa todos para o centro e implode. Meteoro dentro = Supernova.', cost: 45, cd: 12000, level: 12, pts: 2 },
+  pillars: { slot: 'pillar', icon: '🗿', name: 'Três Pilares', style: 'Terra', how: 'Varrer para cima: três pilares em fila, cobrindo uma área maior.', cost: 40, cd: 6000, level: 8, pts: 1 },
+  avalanche: { slot: 'rockfall', icon: '🏔️', name: 'Avalanche', style: 'Terra', how: 'Três dedos em rocha: uma avalanche de pedras numa área bem maior.', cost: 45, cd: 8000, level: 10, pts: 2 }
 };
 meta.lvl ??= { xp: 0, level: 1, points: 0, evo: [] };
 meta.lvl.alt ??= {}; // gesto → variante escolhida
@@ -145,6 +148,17 @@ export function castBlackHole(target) {
   const core = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), holeMat); core.position.copy(p); scene.add(core);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 2.4, 48), holeRing); ring.position.copy(p); scene.add(ring);
   live.holes.push({ p, core, ring, life: 3.5 }); sound.implode(p); S.shake = .8; inkFrame(.05, '#05010d', '#d8b4fe');
+}
+// ---------- variantes da escola de Terra (item 29) ----------
+export function castPillars(target) {
+  if (!pay('pillars')) return;
+  const p = target ? target.clone() : assist(aimPoint(center())), f = flatForward(), r = V(-f.z, 0, f.x);
+  for (let i = -1; i <= 1; i++) pillarAt(p.clone().addScaledVector(r, i * 6)); // três pilares em fila
+}
+export function castAvalanche(target) {
+  if (!pay('avalanche')) return;
+  const p = target ? target.clone() : assist(aimPoint(center()));
+  rockfallAt(p, 14, 14); // quase o dobro de pedras, numa área bem maior
 }
 
 // ---------- atualização de tudo que fica no mundo ----------

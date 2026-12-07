@@ -24,24 +24,29 @@
 <div id="vig"></div><div id="hurt"></div>
 <video id="cam" playsinline muted></video>
 <div id="hudwrap" class="hide">
+  <div id="compass"></div>
   <div id="hud"></div>
+  <div id="gesture" hidden></div>
   <div id="combo"></div>
   <div id="style"><b></b><span></span></div>
   <div id="objective"></div>
   <div id="objbar" class="hide"><span id="objlabel"></span><div class="bar"><i id="objfill"></i></div></div>
   <div id="bossbar" class="hide"><span id="bossname">O Colosso</span><div class="bar"><i id="bosshp"></i></div></div>
-  <div id="bars"><div class="bar hpb" id="hpbar"><i class="ghost" id="hpg"></i><i id="hp"></i><span>❤️ <b id="hpt">100</b></span></div><div class="bar mana" id="mpbar"><i class="ghost" id="mpg"></i><i id="mp"></i><span>🔮 <b id="mpt">100</b></span></div></div>
+  <div id="bars"><div class="bar hpb" id="hpbar"><i class="ghost" id="hpg"></i><i id="hp"></i><span>❤️ <b id="hpt">100</b></span></div><div class="bar mana" id="mpbar"><i class="ghost" id="mpg"></i><i id="mp"></i><span>🔮 <b id="mpt">100</b></span></div><div class="bar xp" id="xpbar"><i id="xp"></i><span>⭐ Nível <b id="xpl">1</b> · <b id="xpp">0</b> ponto(s) de status</span></div></div>
   <div id="spells"></div>
   <canvas id="map" width="240" height="240"></canvas>
   <button id="pausebtn" title="Pausar (Esc)">⏸</button>
-  <button id="photobtn" title="Tirar foto">📸</button>
+  <button id="photobtn" title="Modo foto">📸</button>
   <button id="clipbtn" title="Gravar clipe de 10 s">🎥</button>
   <button id="dashbtn" title="Esquivar (Q)">💨</button>
   <button id="mountbtn" title="Montar no dragão (F)" hidden>🐉</button>
   <button id="buildbtn" title="Construir defesas" hidden>🏗️</button>
   <div id="buildbar" hidden></div>
+  <div id="coopbar" hidden><button id="pingbtn" title="Marcar 'aqui!' no mundo (Y)">📍</button><span id="emotes"></span></div>
+  <div id="arenabar" hidden></div>
 </div>
 <div id="banner"></div>
+<div id="photobar" hidden><span>📸 Modo foto — arraste para girar · rodinha aproxima/afasta · Esc sai</span><button id="phototake">📸 Tirar foto</button><button id="photoexit" class="alt">✕ Sair</button></div>
 <div id="spellpop"></div>
 <div id="toast"></div>
 <div id="caption"></div>
@@ -75,12 +80,14 @@
     <button id="battle" class="mode" disabled><i>⚔️</i><b>Batalha</b><small>Ondas de inimigos cada vez mais fortes</small></button>
     <button id="free" class="mode" disabled><i>🌿</i><b>Livre</b><small>Explore o reino de 2 km e destrua à vontade</small></button>
     <button id="survival" class="mode" disabled><i>🌙</i><b>Sobrevivência</b><small>Aguente até o amanhecer</small></button>
+    <button id="arena" class="mode" disabled><i>🎯</i><b>Arena de treino</b><small>Alvo com 1000 de vida, mana infinita e medidor de DPS</small></button>
   </div>
   <div class="msecs">
     <section class="msec"><h3>🏆 Desafios</h3><div class="mgrid">
       <button id="dailybtn" class="alt">📅 Desafio diário</button>
       <button id="rushbtn" class="alt">👑 Desafio dos chefes</button>
       <button id="dungeonbtn" class="alt">🕳️ Masmorra</button>
+      <button id="endlessbtn" class="alt">🌀 Descida infinita</button>
       <button id="coopbtn" class="alt">👥 Cooperativo</button>
     </div></section>
     <section class="msec"><h3>🧙 Seu mago</h3><div class="mgrid">
@@ -130,11 +137,17 @@
   <p class="small">Toque, clique, aperte 1, 2 ou 3 — ou levante 1, 2 ou 3 dedos por um segundo</p>
   <div id="perkcards"></div>
 </div>
+<div id="mutov" class="overlay" hidden>
+  <h2>⚔️ Batalha — mutadores</h2>
+  <p class="small">Escolha até 3 mutadores opcionais. Cada um dá +25% de cristais.</p>
+  <div id="mutlist" class="cards"></div>
+  <div class="row"><button id="mutstart">Começar batalha</button><button data-close class="alt">Voltar</button></div>
+</div>
 <div id="pause" class="overlay" hidden>
   <h2>Pausado</h2>
   <div class="row"><button id="resume">Continuar</button><button id="quit" class="alt">Sair para o menu</button></div>
   <div class="row"><button id="handcambtn">✋ Jogar com câmera</button><button id="tpbtn" class="alt">📷 Terceira pessoa</button><button id="cambtn" class="alt"></button><button id="vibbtn" class="alt"></button><button id="recal" class="alt">🎓 Recalibrar gestos</button><button id="trainbtn2" class="alt">✋ Treino de gestos</button><button id="bestbtn2" class="alt">📖 Diário</button><button id="mygbtn2" class="alt">🖐️ Meus gestos</button><button id="forgebtn2" class="alt">⚗️ Forja</button><button id="wandbtn2" class="alt">📱 Varinha</button><button id="bookbtn2" class="alt">📗 Livro</button></div>
-  <div class="row"><button id="arbtn" class="alt">🪞 Realidade aumentada</button></div>
+  <div class="row"><button id="arbtn" class="alt">🪞 Realidade aumentada</button><button id="photopause" class="alt">📸 Modo foto</button></div>
 </div>
 <div id="storyov" class="overlay" hidden>
   <h2>📜 Modo história</h2>
@@ -170,11 +183,13 @@
     <label>🔊 Efeitos <b id="vsfx"></b><input type="range" id="setsfx" min="0" max="1" step="0.05"></label>
     <label>✋ Sensibilidade dos movimentos <b id="vsens"></b><input type="range" id="setsens" min="0.6" max="1.6" step="0.05"></label>
     <label class="only-pc">🖱️ Sensibilidade do mouse <b id="vmouse"></b><input type="range" id="setmouse" min="0.3" max="3" step="0.05"></label>
+    <label>✋ Sensibilidade da mira por gesto <b id="vgesture"></b><input type="range" id="setgesture" min="0.3" max="3" step="0.05"></label>
     <label class="chk"><input type="checkbox" id="setleft"> 🫲 Modo canhoto (braço do lado esquerdo)</label>
     <label>👤 Perfil de calibração <select id="setprof"></select></label>
     <div class="row"><button class="alt" id="profnew">➕ Novo perfil</button><button class="alt" id="profdel">🗑️ Apagar perfil</button></div>
     <label class="chk"><input type="checkbox" id="setall"> 🔓 Todas as magias liberadas (ignora o grimório)</label>
     <label class="chk"><input type="checkbox" id="setfps"> 📈 Mostrar FPS</label>
+    <label class="chk"><input type="checkbox" id="setfpcap"> 🔋 Limite de 30 FPS (economia de bateria)</label>
     <label class="chk"><input type="checkbox" id="settouch"> ✍️ Modo toque (jogar sem câmera, desenhando na tela)</label>
     <label class="chk" id="setvoicerow"><input type="checkbox" id="setvoice"> 🎤 Comandos de voz (fale o nome da magia)</label>
     <label class="chk"><input type="checkbox" id="settele"> 📊 Enviar métricas anônimas (ajuda a melhorar o jogo)</label>
@@ -188,14 +203,24 @@
     <label class="chk"><input type="checkbox" id="setclips"> 🎬 Gravar melhores momentos automaticamente</label>
     <label class="chk"><input type="checkbox" id="setnocam"> 📵 Jogar sem câmera (no celular, a partida fica na horizontal)</label>
     <label class="chk"><input type="checkbox" id="setbig"> 🔠 Textos maiores</label>
+    <label class="chk"><input type="checkbox" id="setinverty"> 🔄 Inverter eixo Y (cima vira baixo)</label>
+    <label class="chk"><input type="checkbox" id="sethc"> 🖤 Alto contraste (fundos escuros, contornos fortes)</label>
+    <label>🔍 Tamanho da interface <b id="vui"></b><input type="range" id="setuiscale" min="0.8" max="1.3" step="0.05"></label>
+    <label>👆 Tamanho dos botões de toque <b id="vtouch"></b><input type="range" id="settouchsize" min="0.8" max="1.5" step="0.05"></label>
     <label class="chk"><input type="checkbox" id="setnpcvoice"> 🗣️ Voz do Mestre Aldric</label>
-    <p class="small">🎮 Controle: analógicos andam e olham · A pula · X meteoro · Y onda · B teleporte · LB escudo · RB tempestade · LT nevasca · RT corte · setas: terremoto, tornado e raízes</p>
+    <h3 class="small">⌨️ Teclas das magias</h3>
+    <div id="keybinds" class="settings"></div>
+    <h3 class="small">🎮 Botões do controle</h3>
+    <div id="padbinds" class="settings"></div>
+    <div class="row"><button class="alt" id="bindreset">↩️ Voltar às teclas padrão</button></div>
+    <p class="small" id="padhelp"></p>
   </div>
   <button data-close>Voltar</button>
 </div>
 <div id="coopov" class="overlay" hidden>
   <h2>👥 Cooperativo</h2>
   <p class="small">Um cria a sala e passa o código. O outro digita o código e entra. Vocês se veem no mundo e as magias de um acertam os inimigos do outro (modo livre).</p>
+  <p class="small">👥 Até 4 jogadores (o host + 3 amigos) · o duelo é só para 2.</p>
   <div class="row"><button id="coophost">Criar sala</button></div>
   <p id="coopcode" class="gold" style="font-size:40px;letter-spacing:8px;margin:4px 0"></p>
   <div class="row"><input id="coopinput" maxlength="6" placeholder="CÓDIGO" style="text-transform:uppercase;font-size:18px;padding:10px;border-radius:20px;border:0;width:120px;text-align:center"><button id="coopjoin" class="alt">Entrar</button></div>
@@ -222,6 +247,11 @@
     <p>Conectado como <b id="accuser"></b></p>
     <div class="row"><button id="accsave">☁️ Salvar agora</button><button id="accload" class="alt">⬇️ Carregar da nuvem</button><button id="acclogout" class="alt">Sair</button></div>
     <p class="small">O jogo também salva sozinho ao fim de cada partida.</p>
+  </div>
+  <div id="accconflict" hidden>
+    <p class="small">⚠️ O progresso da nuvem e o deste aparelho são diferentes. Qual vale?</p>
+    <p class="small" id="accconflictinfo"></p>
+    <div class="row"><button id="accusecloud">☁️ Usar a nuvem</button><button id="accuselocal" class="alt">📱 Manter deste aparelho</button></div>
   </div>
   <p id="accmsg" class="small"></p>
   <button data-close>Voltar</button>

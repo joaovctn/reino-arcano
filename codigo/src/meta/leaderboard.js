@@ -31,3 +31,25 @@ export async function topScores(mode = 'battle') {
   }
   return { online: false, list: local().filter(e => e.mode === mode).slice(0, 10) };
 }
+// ---------- placar semanal e "sua posição" (item 11) ----------
+// A semana começa na segunda-feira (00:00, horário local). A API ainda não tem filtro por
+// período nem posição do jogador (ver api/RANKING-SEMANAL.md): o cliente busca os 50
+// primeiros gerais e filtra pela data aqui — a posição só é conhecida se você estiver
+// entre eles; fora do top 50, o placar mostra "fora do top 50".
+export function weekStart(d = new Date()) { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+export const weeklyEntries = (list, now = new Date()) => { const ws = weekStart(now).getTime(); return [...list].filter(e => new Date(e.date || 0).getTime() >= ws).sort((a, b) => b.score - a.score); };
+export const rankIn = (list, name) => { if (!name) return null; const i = list.findIndex(e => e.name === name); return i >= 0 ? i + 1 : null; };
+const mineOf = (list, name) => { const rank = rankIn(list, name); return rank ? { rank, score: list[rank - 1].score } : null; };
+export async function topWeekly(mode = 'battle', now = new Date()) {
+  const name = savedName();
+  // has: o jogador pontuou esta semana, mas ficou fora do top 50 — o placar mostra
+  // "fora do top 50" em vez de "você ainda não pontuou" (resíduo do M16, polimento final).
+  // O top 50 online não inclui quem está fora dele, então a prova é o placar LOCAL:
+  // o submitScore sempre guarda o próprio recorde neste aparelho.
+  const has = weeklyEntries(local().filter(e => e.mode === mode), now).some(e => e.name === name);
+  if (API_URL) {
+    try { const r = await fetch(`${API_URL}/api/scores?mode=${mode}&take=50`); if (r.ok) { const week = weeklyEntries(await r.json(), now); return { online: true, list: week.slice(0, 10), mine: mineOf(week, name), has }; } } catch { /* cai no local */ } // a posição é calculada na lista semanal inteira (até 50), antes do top 10: quem está em #11–#50 também vê a posição
+  }
+  const week = weeklyEntries(local().filter(e => e.mode === mode), now);
+  return { online: false, list: week.slice(0, 10), mine: mineOf(week, name), has };
+}

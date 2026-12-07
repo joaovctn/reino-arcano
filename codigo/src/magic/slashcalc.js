@@ -1,0 +1,9 @@
+// Contas do corte dimensional (polimento final): as regras puras do traço — sem
+// tela, sem cena — para testar no Node. O resto do corte fica em magic/spells.js
+// (o corte em si) e magic/power.js (o golpe perfeito).
+// Um traço longo e rápido é um golpe perfeito; um traço longo ou com muitos cortes
+// é um golpe grande (a encenação — pausa, runas, tinta — cresce com ele).
+export const isPerfectCut = (len, width, ms) => len >= width * .6 && ms <= 300;
+// lenFrac: o traço como fração da maior dimensão da tela (0..~1); cuts: coisas cortadas.
+// 0,25 é o piso (qualquer corte tem alguma encenação); cada corte soma 0,2; o teto é 1.
+export const slashK = (lenFrac, cuts) => Math.min(1, .25 + lenFrac * .9 + cuts * .2);

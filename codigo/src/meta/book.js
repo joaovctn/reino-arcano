@@ -97,7 +97,7 @@ export const BOOK = [
   T({ id: 'blood', ch: 'O mundo', icon: '🩸', title: 'Lua de Sangue', when: () => blood.on,
     hint: 'Acontece em algumas noites (fora da História).', text: 'Céu vermelho: inimigos +40% de vida e +30% de dano, mas pontos e cristais em dobro até o amanhecer. Sobreviver libera a cor de corte "Lua de sangue".' }),
   T({ id: 'regions', ch: 'O mundo', icon: '🏔️', title: 'Regiões, guardiões e fragmentos', when: () => REGIONS.some(r => Math.hypot(player.x - r.x, player.z - r.z) < r.r),
-    hint: 'Explore os cantos do mapa: Picos Gelados, Pântano Sombrio, Floresta Antiga.',
+    hint: 'Explore os cantos do mapa: Picos Gelados, Pântano Sombrio, Floresta Antiga e Costa Vulcânica.',
     text: 'Cada região tem clima e inimigos próprios e um guardião (👑 no mapa). Vencer um guardião dá um Fragmento do selo: cada fragmento tira 10% da vida do Titã e uma placa da armadura dele.' }),
   T({ id: 'shrines', ch: 'O mundo', icon: '◆', title: 'Santuários', when: () => S.playing && S.mode === 'free' && performance.now() - (S.t0 || 0) > 90000 || (meta.secrets?.length > 0),
     hint: 'Jogue um pouco no modo Livre.',
@@ -119,7 +119,7 @@ export const BOOK = [
     hint: 'Enfrente um chefe.', text: 'Chefes não partem ao meio: o corte dá dano. Os círculos no chão avisam onde o golpe vai cair — saia deles. O Titã, chefe final, se desmonta em fases: braços, placas de runa do peito e o núcleo.' }),
   // ---------- Progresso ----------
   T({ id: 'crystals', ch: 'Progresso', icon: '💎', title: 'Cristais: onde gastar', when: () => (meta.crystals || 0) >= 20,
-    hint: 'Junte cristais jogando.', text: 'Cristais compram Talentos (melhorias permanentes), itens de Equipamento e o Visual do mago (manga, runas, rastro e a cor do corte). Algumas cores de corte só se ganham com conquistas (Titã, Desafio dos chefes, Lua de Sangue).' }),
+    hint: 'Junte cristais jogando.', text: 'Pontos de status (1 por nível) compram Talentos (melhorias permanentes). Cristais compram itens de Equipamento e o Visual do mago (manga, runas, rastro e a cor do corte). Algumas cores de corte só se ganham com conquistas (Titã, Desafio dos chefes, Lua de Sangue).' }),
   T({ id: 'quests', ch: 'Progresso', icon: '📋', title: 'Mural, conquistas e nota', open: true,
     text: 'O Mural de missões tem tarefas diárias e semanais com prêmio. Conquistas ficam no menu. No fim da partida você recebe uma nota (S, A, B ou C) pelos inimigos por minuto e o maior combo, e pode compartilhar os 🎬 melhores momentos gravados.' }),
   // ---------- Modos ----------

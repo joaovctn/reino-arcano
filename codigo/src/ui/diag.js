@@ -37,7 +37,7 @@ export function updateDiag(dt) {
     const e = explain(h.raw, C);
     html += `<p>Gesto: <b>${h.gesture}</b> (lendo: ${h.cand} ×${h.candN})${S.hand2 ? ` · 2ª mão: <b>${S.hand2.gesture}</b>` : ''}</p>`;
     html += bar('Pinça (abaixo)', e.gap, C.pinchIn, 1.5, e.gap < C.pinchIn);
-    ['Indicador', 'Médio', 'Anelar', 'Mínimo'].forEach((n, i) => { html += bar(n, e.ext[i], e.extLimit, 2, e.ext[i] > e.extLimit); });
+    ['Indicador', 'Dedo médio', 'Anelar', 'Dedo mínimo'].forEach((n, i) => { html += bar(n, e.ext[i], e.extLimit, 2, e.ext[i] > e.extLimit); }); // "Dedo médio/mínimo" (não só "Médio"): "Médio" sozinho é o perfil de gráficos e traduzia para "Medium"
     html += bar('Polegar longe', e.thumbFar, .95, 2, e.thumbFar > .95) + bar('Polegar p/ cima', e.thumbLift, C.thumb, 1.5, e.thumbLift > C.thumb) + bar('🤙 abertura', e.shaka, .95, 2, e.shaka > .95);
     const k = settings.sens || 1;
     html += bar('Avanço (empurrar)', Math.max(0, h.growth), C.push / k, 4, h.growth > C.push / k);

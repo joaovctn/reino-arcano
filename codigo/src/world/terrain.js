@@ -3,6 +3,7 @@
 import { dungeonFlag } from './dungeon.js';
 import { S } from '../state.js';
 import { snowU } from '../core/weather.js';
+import { CLOUD_GLSL, cloudTime } from './cloudshadow.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
@@ -86,21 +87,25 @@ export function markArea(x, z, r, flag, box) {
 // ---------- material: mistura textura de rocha nas encostas ----------
 export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.ground, roughness: .96 });
 terrainMat.onBeforeCompile = sh => {
-  sh.uniforms.rockMap = { value: TEX.rock }; sh.uniforms.snowK = snowU; // neve caindo cobre o chão aos poucos
+  sh.uniforms.rockMap = { value: TEX.rock }; sh.uniforms.snowK = snowU; sh.uniforms.uCloudT = cloudTime; // sombras das nuvens (item 24): o tempo avança em updateTerrain; neve caindo cobre o chão aos poucos
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock; varying float vRock; varying vec3 vWP;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock; vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap; uniform float snowK; varying float vRock; varying vec3 vWP;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap; uniform float snowK; uniform float uCloudT; varying float vRock; varying vec3 vWP;' + CLOUD_GLSL)
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 rk = texture2D(rockMap, vec2(vWP.x + vWP.y, vWP.z - vWP.y) * 0.09).rgb;
       diffuseColor.rgb = mix(diffuseColor.rgb, rk * 0.95, vRock * 0.85);
+      // sombras das nuvens (item 24): manchas suaves que deslizam devagar sobre o chão
+      diffuseColor.rgb *= 1.0 - cloudShadow(vWP.xz, uCloudT);
       // regiões (mesmos centros de regions.js): picos brancos, pântano lamacento, floresta escura
       float kSnow = 1.0 - smoothstep(195.0, 300.0, distance(vWP.xz, vec2(-540.0, -640.0)));
       float kSwamp = 1.0 - smoothstep(180.0, 280.0, distance(vWP.xz, vec2(600.0, 620.0)));
       float kForest = 1.0 - smoothstep(180.0, 280.0, distance(vWP.xz, vec2(640.0, -620.0)));
+      float kVolc = 1.0 - smoothstep(180.0, 280.0, distance(vWP.xz, vec2(-620.0, 620.0))); // Costa Vulcânica (item 28): basalto escuro
       float flatK = 1.0 - vRock;                                     // neve não gruda em rocha íngreme
       float snowCover = clamp(max(kSnow * (.55 + .45 * smoothstep(5.0, 40.0, vWP.y)), snowK) * flatK, 0.0, 1.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .6, .35) + vec3(.06, .07, .03), kSwamp * .8);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.6, .78, .55), kForest * .7);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.32, .3, .36) + vec3(.05, .02, .01), kVolc * .85);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), snowCover);`);
 };
 
@@ -152,7 +157,8 @@ function rebuild(c, which) {
 // O bloco grosso (lo) pula pontos do terreno; num vale ele pode ficar ACIMA do chão real.
 // Se a câmera estiver embaixo dele, a face de trás não é desenhada e aparece o céu: o "buraco".
 // Por isso o bloco onde você está (e os vizinhos) é refeito na hora, sem esperar a fila.
-export function updateTerrain() {
+export function updateTerrain(now) {
+  if (now != null) cloudTime.value = (now / 1000) % 628.32; // sombras das nuvens (item 24): o tempo do shader, enrolado no período do padrão (2π/0,01 s) para não perder precisão em GPU de celular (mediump)
   let built = 0, builtLo = 0;
   const near = c => Math.max(Math.abs(player.x - c.x), Math.abs(player.z - c.z)) < CH * 1.05;
   for (const c of chunks) {

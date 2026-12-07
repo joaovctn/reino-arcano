@@ -66,7 +66,7 @@ const EN = {
   'Som': 'Sound', 'Dia e noite': 'Day & night', 'Gráficos: Baixo': 'Graphics: Low', 'Gráficos: Médio': 'Graphics: Medium', 'Gráficos: Alto': 'Graphics: High',
   // magias, runas e combos
   'Corte dimensional': 'Dimensional slash', 'Pinça e arraste rápido; solte para cortar. Corta construções e inimigos ao meio.': 'Pinch and drag fast; release to cut. Slices buildings and enemies in half.', 'Telecinese': 'Telekinesis', 'Pinça parada sobre algo por meio segundo, mova a mão e solte para arremessar.': 'Hold a pinch over something for half a second, move your hand and release to throw.',
-  'Meteoro': 'Meteor', 'Feche o punho e segure até o anel encher.': 'Make a fist and hold until the ring fills.', 'Onda de choque': 'Shockwave', 'Mão aberta empurrando rápido para a câmera.': 'Open hand pushing fast toward the camera.', 'Terremoto': 'Earthquake', 'Mão aberta batendo rápido para baixo. Abre uma fenda à sua frente.': 'Open hand slamming down fast. Opens a rift ahead.',
+  'Meteoro': 'Meteor', 'Feche o punho e segure até o anel encher.': 'Make a fist and hold until the ring fills.', 'Onda de choque': 'Shockwave', 'Mão aberta empurrando rápido para a câmera.': 'Open hand pushing fast toward the camera.', 'Terremoto': 'Earthquake', 'Mão aberta batendo rápido para baixo. Abre uma fenda à sua frente.': 'Open hand slamming down fast. Opens a rift ahead.', 'Pilar de Pedra': 'Stone Pillar', 'Mão aberta varrendo rápido para cima. Um pilar de pedra irrompe onde você mira e arremessa os inimigos.': 'Open hand sweeping up fast. A stone pillar erupts where you aim and hurls enemies into the air.', 'Chuva de Pedras': 'Rockfall', 'Indicador, médio e mindinho em pé, anelar dobrado. Pedras caem onde você mira.': 'Index, middle and little fingers up, ring finger down. Rocks fall where you aim.', 'Espinhos de Pedra': 'Stone Spikes', 'Anelar e mindinho em pé, indicador e médio dobrados. Espinhos brotam em linha à sua frente.': 'Ring and little fingers up, index and middle down. Spikes sprout in a line ahead of you.',
   'Tornado': 'Tornado', 'Mão aberta varrendo rápido para o lado. O tornado anda para onde você varreu.': 'Open hand sweeping sideways fast. The tornado moves where you swept.', 'Tempestade': 'Storm', 'Dois dedos (✌️) e aponte. Raios caem onde você mira.': 'Two fingers (✌️) and point. Lightning strikes where you aim.',
   'Nevasca': 'Blizzard', 'Chifrinho (🤘, indicador e mindinho). Congela quem estiver no cone.': 'Horns (🤘). Freezes everyone in the cone.', 'Escudo': 'Shield', 'Joinha (👍) segurado. Bloqueia dano e devolve flechas.': 'Hold a thumbs up (👍). Blocks damage and reflects arrows.', 'Teleporte': 'Teleport', 'Três dedos (indicador, médio e anelar). Teleporta para onde aponta.': 'Three fingers. Teleports where you point.',
   'Raízes': 'Roots', 'Hang loose (🤙, polegar e mindinho). Raízes brotam onde você mira e prendem os inimigos.': 'Hang loose (🤙). Roots burst where you aim and hold enemies.',
@@ -99,7 +99,7 @@ const EN = {
   'Vampirismo arcano': 'Arcane vampirism', 'Cada inimigo derrotado cura 4 de vida': 'Each kill heals 4', 'Pele de pedra': 'Stone skin', '+30 de vida máxima (e cura tudo)': '+30 max health (and full heal)', 'Espelho': 'Mirror', 'Tiros devolvidos pelo escudo causam o dobro': 'Reflected shots deal double', 'Lâmina flamejante': 'Flaming blade', 'O corte deixa um rastro de fogo': 'Slashes leave a trail of fire',
   '👥 Cooperativo': '👥 Co-op', 'Criar sala': 'Create room', 'Entrar': 'Join', 'Jogar juntos': 'Play together', 'CÓDIGO': 'CODE', 'Um cria a sala e passa o código. O outro digita o código e entra. Vocês se veem no mundo e as magias de um acertam os inimigos do outro (modo livre).': 'One player creates a room and shares the code. The other types it to join. You see each other and your spells hit each other\'s enemies (free play).',
   'Gravar clipe de 10 s': 'Record a 10 s clip', 'Tirar foto': 'Take photo', 'Montar no dragão (F)': 'Ride the dragon (F)', 'Pausar (Esc)': 'Pause (Esc)', 'Reino Arcano': 'Arcane Kingdom',
-  'VAPOR!': 'STEAM!', 'ELETROCUTADO!': 'ELECTROCUTED!', 'CONGELADO!': 'FROZEN!', 'IMUNE': 'IMMUNE'
+  'VAPOR!': 'STEAM!', 'ELETROCUTADO!': 'ELECTROCUTED!', 'CONGELADO!': 'FROZEN!', 'IMUNE': 'IMMUNE', 'LAMA!': 'MUD!', 'MAGMA!': 'MAGMA!'
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
@@ -109,7 +109,12 @@ const RULES = [
   [/^Onda (\d+) · (\d+) inimigos · (\d+) pontos$/, 'Wave $1 · $2 enemies · $3 points'], [/^\+ 💎 (\d+) cristais$/, '+ 💎 $1 crystals'], [/^💎 (\d+) cristais$/, '💎 $1 crystals'],
   [/^Mana (\d+)(\/s)? · teclado: (\d+)$/, 'Mana $1$2 · key: $3'], [/^Missão cumprida! (.*)$/, 'Mission complete! $1'], [/^Combo: (.*)$/, m => 'Combo: ' + (EN[m[1]] || m[1])], [/^Runa: (.*)$/, m => 'Rune: ' + (EN[m[1]] || m[1])],
   [/^🌳 Talentos \(💎 (\d+)\)$/, '🌳 Talents (💎 $1)'], [/^👥 (.+) entrou no seu mundo!$/, '👥 $1 joined your world!'], [/^(\d+) FPS$/, '$1 FPS'], [/^Masmorra · andar (\d+)$/, 'Dungeon · floor $1'], [/^Andar (\d+) · salas restantes: (\d+)$/, 'Floor $1 · rooms left: $2'],
-  [/^(.+) (\d+) pts · onda (\d+)$/, '$1 $2 pts · wave $3'], [/^(\d+) pts · onda (\d+)$/, '$1 pts · wave $2']
+  [/^(.+) (\d+) pts · onda (\d+)$/, '$1 $2 pts · wave $3'], [/^(\d+) pts · onda (\d+)$/, '$1 pts · wave $2'],
+  [/^Botão (\d+)$/, 'Button $1'], // rótulo do controle (padLabel)
+  [/^⭐ Nível (\d+) · (\d+)\/(\d+) XP · (\d+) ponto\(s\) de magia$/, '⭐ Level $1 · $2/$3 XP · $4 spell point(s)'],
+  // a caixa de erro mostra "Erro (onde): mensagem\npilha" — o "onde" também é traduzido
+  [/^Erro \((.+)\): ([\s\S]*)$/, m => 'Error (' + (EN[m[1]] || m[1]) + '): ' + m[2]],
+  [/^Câmera indisponível \((.*?)\)\. Use o teclado ou toque nos ícones\.$/, m => 'Camera unavailable (' + (EN[m[1]] || m[1]) + '). Use the keyboard or tap the icons.']
 ];
 // Parte 2 (i18n_en2.js): frases sem variável entram no dicionário; frases com ${...} viram modelos.
 // Cada ${...} vira um grupo "(.*?)"; na frase em inglês, o mesmo ${...} recebe o que foi capturado.

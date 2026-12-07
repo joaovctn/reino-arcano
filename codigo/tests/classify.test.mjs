@@ -42,6 +42,8 @@ const cases = [
   ['horns', [true, false, false, true], 'in'],
   ['pinch', [true, false, false, false], 'pinch'],
   ['shaka', [false, false, false, true], 'shaka'],
+  ['rock', [true, true, false, true], 'in'], // escola de Terra (item 29): indicador, médio e mindinho
+  ['spikes', [false, false, true, true], 'in'], // escola de Terra (item 29): anelar e mindinho
   ['none', [false, false, false, true], 'in'], // só o mindinho, polegar dobrado: não é nada
 ];
 for (const [want, fingers, thumb] of cases) {
@@ -65,10 +67,12 @@ test('a calibração muda o limite da pinça', () => {
 test('movimentos da mão aberta', () => {
   assert.equal(motionOf(0, 0, 2), 'push');
   assert.equal(motionOf(.2, 3, 0), 'down');
+  assert.equal(motionOf(.2, -3, 0), 'up'); // varrer para cima — Pilar de Pedra (item 29)
   assert.equal(motionOf(3, .1, 0), 'right');
   assert.equal(motionOf(-3, .1, 0), 'left');
   assert.equal(motionOf(1, 1, .5), null);
   assert.equal(motionOf(2.5, 2.4, 0), null); // diagonal ambígua não dispara nada
+  assert.equal(motionOf(2.5, -2.4, 0), null); // diagonal para cima também não dispara
 });
 
 // Histerese com números do diagnóstico real: no punho o indicador chegou a 1,18 (limite 1,15)

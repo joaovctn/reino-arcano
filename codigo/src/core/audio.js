@@ -79,7 +79,17 @@ export const sound = {
   nomana: () => tn(.25, { type: 'triangle', f0: 220, f1: 140, gain: .25 }),
   banner: () => { tn(.5, { type: 'triangle', f0: 330, gain: .2 }); tn(.7, { type: 'triangle', f0: 495, gain: .2, delay: .15 }); },
   baa: p => tn(.5, { type: 'sawtooth', f0: 420, f1: 360, gain: .05 * vol(p) }),
-  bird: () => { for (let i = 0; i < 3; i++) tn(.07, { f0: 2600 + rand(0, 800), f1: 3600, gain: .025, delay: i * .11 }); }
+  bird: () => { for (let i = 0; i < 3; i++) tn(.07, { f0: 2600 + rand(0, 800), f1: 3600, gain: .025, delay: i * .11 }); },
+  // passos por superfície (item 23): ruído filtrado por cima + grave por baixo; água é respingo
+  step: (surface, hard = false) => {
+    const g = hard ? .5 : .28;
+    if (surface === 'water') { nz(.25, { f0: 1400, f1: 300, gain: g, attack: .01 }); nz(.15, { type: 'highpass', f0: 2500, gain: g * .5 }); return; }
+    if (surface === 'snow') { nz(.22, { f0: 2200, f1: 500, gain: g * .8, attack: .01 }); nz(.12, { f0: 500, f1: 120, gain: g * .6 }); return; }
+    if (surface === 'stone') { nz(.08, { type: 'bandpass', f0: 1400, f1: 700, q: 2, gain: g }); tn(.09, { f0: 140, f1: 70, gain: g * .8 }); return; }
+    if (surface === 'wood') { tn(.1, { type: 'triangle', f0: 190, f1: 90, gain: g }); nz(.06, { type: 'bandpass', f0: 900, f1: 400, q: 3, gain: g * .7 }); return; }
+    if (surface === 'mud') { nz(.28, { f0: 320, f1: 70, gain: g, attack: .02 }); return; }
+    nz(.12, { f0: 500, f1: 140, gain: g, attack: .01 }); // grama
+  }
 };
 export function setSound(on) { SFX.on = on; try { localStorage.setItem('reino-som', on ? '1' : '0'); } catch { /* ignora */ } if (SFX.out) SFX.out.gain.value = on ? .7 * settings.sfx : 0; }
 // sons das magias e inimigos novos

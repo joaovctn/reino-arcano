@@ -5,6 +5,7 @@ import { statHooks, stats2 } from './stats.js';
 import { toast } from './achievements.js';
 import { $ } from '../core/util.js';
 import { sound } from '../core/audio.js';
+import { dayKey, pickN, weekKey } from '../core/seed.js';
 // @imports-end
 // joga no mesmo dia recebe as mesmas, e elas trocam sozinhas à meia-noite / na segunda-feira.
 // O progresso é a diferença entre a estatística agora e o valor dela quando a missão começou.
@@ -41,16 +42,13 @@ export const R_VILLAGE = 12;
 // entregar o pedido em pessoa (world/village2.js): mesma recompensa do mural
 export function claimVillage(i) { ensure(); const m = meta.quests.village[i]; if (!m || m.claimed || progress(m) < m.goal) return false; m.claimed = true; meta.crystals += R_VILLAGE; saveMeta(); sound.perk(); return true; }
 export const villageRequests = () => { ensure(); return meta.quests.village; };
-// sorteio determinístico: mesma semente → mesma escolha
-const pick = (list, n, seed) => { const a = [...list], out = []; let s = seed; while (out.length < n) { s = (s * 9301 + 49297) % 233280; out.push(a.splice(Math.floor(s / 233280 * a.length), 1)[0]); } return out; };
-const dayKey = () => { const d = new Date(); return d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e5); };
-const weekKey = () => Math.floor((Date.now() / 864e5 + 3) / 7); // semanas começando na segunda
+// sorteio determinístico: mesma semente → mesma escolha (as funções vivem em core/seed.js)
 meta.quests ??= {};
 function ensure() {
   const q = meta.quests, dk = dayKey(), wk = weekKey();
-  if (q.day !== dk) { q.day = dk; q.daily = pick(DAILY, 3, dk).map(m => ({ ...m, base: stats2[m.key] || 0, claimed: false })); q.village = null; }
-  if (!q.village) q.village = pick(VILLAGE, 2, dk * 3 + 1).map(m => ({ ...m, base: stats2[m.key] || 0, claimed: false }));
-  if (q.week !== wk) { q.week = wk; q.weekly = pick(WEEKLY, 3, wk * 7).map(m => ({ ...m, base: stats2[m.key] || 0, claimed: false })); }
+  if (q.day !== dk) { q.day = dk; q.daily = pickN(DAILY, 3, dk).map(m => ({ ...m, base: stats2[m.key] || 0, claimed: false })); q.village = null; }
+  if (!q.village) q.village = pickN(VILLAGE, 2, dk * 3 + 1).map(m => ({ ...m, base: stats2[m.key] || 0, claimed: false }));
+  if (q.week !== wk) { q.week = wk; q.weekly = pickN(WEEKLY, 3, wk * 7).map(m => ({ ...m, base: stats2[m.key] || 0, claimed: false })); }
 }
 export const progress = m => Math.min(m.goal, (stats2[m.key] || 0) - m.base);
 export function initQuests() { ensure(); saveMeta(); }

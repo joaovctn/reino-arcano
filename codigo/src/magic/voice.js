@@ -1,6 +1,6 @@
 // Comandos de voz com a Web Speech API (no Chrome do Android usa o reconhecimento do Google).
 // @imports-begin
-import { aimPoint, assist } from '../aim.js';
+import { aimPoint, assist, handAim } from '../aim.js';
 import { S } from '../state.js';
 import { castBlink, castClap, castMeteor, castQuake, castRoots, castRune, castTornado, castWave, cd, center, forced, now0, ready, spend, strike } from './spells.js';
 import { banner } from '../ui/hud.js';
@@ -16,7 +16,7 @@ import { togglePet } from '../meta/pet.js';
 // Usamos resultados "parciais" (interim) para a magia sair antes de você terminar de falar.
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const voice = { supported: !!SR, on: false, heard: '', heardT: 0 };
-const aim = () => assist(aimPoint(S.hand ? S.hand.pts[9] : center()));
+const aim = () => assist(aimPoint(S.hand ? handAim(S.hand.pts[9]) : center()));
 const COMMANDS = [
   [/forja um|forja 1|primeira forja/, '⚗️ Forja 1', () => castForged(0)],
   [/forja dois|forja 2|segunda forja/, '⚗️ Forja 2', () => castForged(1)],
@@ -39,7 +39,7 @@ const COMMANDS = [
   [/raio|trov[aã]o|rel[aâ]mpago|lightning|thunder/, '⚡ Raio', () => strikeVoice()],
   [/gelo|congela|nevasca|ice|freeze/, '❄️ Gelo', () => { forced.ice = true; setTimeout(() => { forced.ice = false; }, 2000); }],
   [/escudo|prote|shield/, '🛡️ Escudo', () => { forced.shield = true; setTimeout(() => { forced.shield = false; }, 3000); }],
-  [/teleport|pula|salto|blink/, '✨ Teleporte', () => castBlink(S.hand ? S.hand.pts[8] : center())],
+  [/teleport|pula|salto|blink/, '✨ Teleporte', () => castBlink(S.hand ? handAim(S.hand.pts[8]) : center())],
   [/ra[ií]z|ra[ií]zes|planta|roots?/, '🌿 Raízes', () => castRoots(aim())],
   [/cura|curar|vida|heal/, '⭕ Cura', () => castRune('circle')],
   [/explos[aã]o|arcan|blast/, '👏 Explosão', () => castClap()]

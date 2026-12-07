@@ -11,31 +11,12 @@ import { $ } from '../core/util.js';
 //   cajado → dano das magias      anel → mana (custo menor / recupera mais)      capa → vida e defesa
 // A capa muda a cor da manga do seu braço (e do mago que seu amigo vê no cooperativo);
 // o anel muda o metal dos anéis da mão.
-export const RARITY = [
-  { id: 'comum', name: 'Comum', color: '#cbd5e1', mul: 1, sell: 2, w: 70 },
-  { id: 'raro', name: 'Raro', color: '#60a5fa', mul: 1.8, sell: 5, w: 25 },
-  { id: 'epico', name: 'Épico', color: '#c084fc', mul: 2.8, sell: 12, w: 5 }
-];
-const NAMES = {
-  staff: ['Cajado de Carvalho', 'Bastão Rúnico', 'Cetro Estelar'],
-  ring: ['Anel de Prata', 'Anel do Fluxo', 'Anel do Arquimago'],
-  cloak: ['Capa de Viajante', 'Manto do Crepúsculo', 'Manto do Dragão']
-};
-const CLOAKS = ['#2f5a3a', '#3b2a6b', '#7c2d12', '#1e3a8a', '#4a044e', '#0f766e'];
-const RINGS = [['#c8ccd4', .2], ['#e0a93b', .25], ['#e11d48', .3]];
-export const SLOT = { staff: '🪄', ring: '💍', cloak: '🧥' };
+// Sorteio puro (raridade, valor, nome) em ./gearcalc.js — aqui só a aplicação (inventário, cena).
+import { RARITY, RINGS, SLOT, describe, rollItem as rollItemCalc } from './gearcalc.js';
+export { RARITY, SLOT, describe };
 meta.inv ??= []; meta.eq ??= { staff: null, ring: null, cloak: null };
 
-export function rollItem(slot, forceRare = 0) {
-  slot ??= ['staff', 'ring', 'cloak'][Math.floor(Math.random() * 3)];
-  let r = Math.random() * 100, ri = 0; for (; ri < 2 && r > RARITY[ri].w; ri++) r -= RARITY[ri].w;
-  ri = Math.max(ri, forceRare);
-  const R = RARITY[ri], v = +(R.mul * (.8 + Math.random() * .4)).toFixed(2);
-  const it = { id: Math.random().toString(36).slice(2, 9), slot, rar: ri, name: NAMES[slot][ri], v };
-  if (slot === 'cloak') it.color = CLOAKS[Math.floor(Math.random() * CLOAKS.length)];
-  return it;
-}
-export const describe = it => it.slot === 'staff' ? `+${Math.round(it.v * 8)}% dano` : it.slot === 'ring' ? `−${Math.round(it.v * 6)}% custo · +${Math.round(it.v * 10)}% mana/s` : `+${Math.round(it.v * 12)} vida · −${Math.round(it.v * 5)}% dano sofrido`;
+export function rollItem(slot, forceRare = 0) { return rollItemCalc(slot, Math.random, forceRare); }
 
 // chamado no começo de cada partida (depois de talentos e evoluções)
 export function applyGear() {

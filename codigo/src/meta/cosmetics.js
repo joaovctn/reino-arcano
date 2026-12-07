@@ -24,7 +24,12 @@ export const COSMETICS = {
     { id: 'esmeralda', label: 'Esmeralda', rgb: [.6, 2.4, 1], rune: [.45, 1.6, .7], tint: [.6, 2.8, 1], css: ['#22c55e2a', '#4ade80aa', '#bbf7d0'], price: 12 },
     { id: 'titanico', label: 'Titânico', rgb: [1.8, .7, 2.8], rune: [1.2, .5, 1.9], tint: [2.2, .8, 3.4], css: ['#a855f72a', '#c084fcaa', '#f3e8ff'], price: 0, need: () => meta.story >= 15 || meta.ng > 0, needTxt: 'Vença o Titã (capítulo 15)' },
     { id: 'carmesim', label: 'Carmesim', rgb: [2.6, .5, .45], rune: [1.8, .35, .3], tint: [3.4, .55, .45], css: ['#ef44442a', '#f87171aa', '#fecaca'], price: 0, need: () => !!meta.rushBest, needTxt: 'Vença o Desafio dos chefes' },
-    { id: 'sangue', label: 'Lua de sangue', rgb: [2.4, .15, .25], rune: [1.6, .1, .2], tint: [3, .2, .3], css: ['#7f1d1d2a', '#dc2626aa', '#fca5a5'], price: 0, need: () => !!meta.bloodMoon, needTxt: 'Sobreviva a uma Lua de Sangue' }] },
+    { id: 'sangue', label: 'Lua de sangue', rgb: [2.4, .15, .25], rune: [1.6, .1, .2], tint: [3, .2, .3], css: ['#7f1d1d2a', '#dc2626aa', '#fca5a5'], price: 0, need: () => !!meta.bloodMoon, needTxt: 'Sobreviva a uma Lua de Sangue' },
+    // cores das estações (item 30): vencendo o evento da estação na semana da festa
+    { id: 'sol', label: 'Sol do verão', rgb: [2.6, 1.5, .3], rune: [1.8, 1, .2], tint: [3.2, 1.8, .3], css: ['#f59e0b2a', '#f59e0baa', '#fde68a'], price: 0, need: () => !!meta.seasons?.summer, needTxt: 'Venha o Festival do Sol (21–27 de dezembro) e vença a Chuva de estrelas' },
+    { id: 'colheita', label: 'Colheita', rgb: [2.2, 1.1, .3], rune: [1.5, .7, .2], tint: [2.8, 1.3, .3], css: ['#b453092a', '#d97706aa', '#fcd34d'], price: 0, need: () => !!meta.seasons?.autumn, needTxt: 'Venha a Festa da Colheita (21–27 de março) e vença o Espírito dourado' },
+    { id: 'geada', label: 'Geada', rgb: [.6, 1.8, 2.8], rune: [.4, 1.2, 2], tint: [.7, 2, 3.4], css: ['#7dd3fc2a', '#38bdf8aa', '#e0f2fe'], price: 0, need: () => !!meta.seasons?.winter, needTxt: 'Venha o Festival da Geada (21–27 de junho) e vença o Eclipse' },
+    { id: 'flor', label: 'Flor da primavera', rgb: [2.6, .8, 1.6], rune: [1.8, .5, 1.1], tint: [3.2, 1, 2], css: ['#f472b62a', '#ec4899aa', '#fbcfe8'], price: 0, need: () => !!meta.seasons?.spring, needTxt: 'Venha o Florescimento (23–29 de setembro) e salve a Caravana' }] },
   trail: { name: 'Rastro das runas', items: [
     { id: 'ouro', label: 'Ouro', c1: '#f59e0b88', c2: '#fef3c7', glow: '#fbbf24', price: 0 }, { id: 'ceu', label: 'Céu', c1: '#38bdf888', c2: '#e0f2fe', glow: '#38bdf8', price: 8 },
     { id: 'veneno', label: 'Veneno', c1: '#22c55e88', c2: '#dcfce7', glow: '#22c55e', price: 8 }, { id: 'rosa', label: 'Rosa', c1: '#ec489988', c2: '#fce7f3', glow: '#ec4899', price: 12 }] }

@@ -11,6 +11,7 @@ import { V, prune } from '../core/util.js';
 import { epicMoment } from '../ui/highlights.js';
 import { rumble } from '../ui/feedback.js';
 import { grassWave } from '../world/grassgpu.js';
+import { CIRCLE_SIZE, drawRuneLayer } from './runecircle.js';
 // @imports-end
 // Um golpe que parece enorme tem quatro tempos:
 //   1. preparação  — a tela "segura o fôlego": cores se separam, som agudo subindo (charge)
@@ -24,20 +25,15 @@ export const impact = { ink: 0, inkT: 0, inkA: '#2b1259', inkB: '#ffe6b0', charg
 
 // ---------- runas no ar ----------
 // Textura grande desenhada uma vez num canvas: anéis, marcas de relógio, runas e um hexagrama.
-const bigRunes = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  g.translate(256, 256); g.strokeStyle = g.fillStyle = '#fff';
-  const ring = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); };
-  ring(248, 5); ring(232, 2); ring(178, 3); ring(120, 2); ring(60, 4);
-  for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, l = i % 6 ? 8 : 18; g.lineWidth = i % 6 ? 1.5 : 3; g.beginPath(); g.moveTo(Math.cos(a) * 232, Math.sin(a) * 232); g.lineTo(Math.cos(a) * (232 - l), Math.sin(a) * (232 - l)); g.stroke(); }
-  g.font = 'bold 30px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const runes = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
-  for (let i = 0; i < 24; i++) { g.save(); g.rotate(i / 24 * Math.PI * 2); g.fillText(runes[i], 0, -205); g.restore(); }
-  g.lineWidth = 3;
-  for (const off of [0, Math.PI / 3]) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = off + i / 3 * Math.PI * 2; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * 176, Math.sin(a) * 176); } g.stroke(); } // hexagrama
-  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; g.beginPath(); g.arc(Math.cos(a) * 150, Math.sin(a) * 150, 18, 0, 7); g.stroke(); }
+// São DUAS camadas (fx/runecircle.js): a externa e a interna giram em sentidos opostos,
+// como o círculo do vídeo de referência. O layout (o que desenhar, onde) é puro e testado;
+// aqui só vai o desenho em canvas e a textura do three.js.
+const runeTex = layer => {
+  const c = document.createElement('canvas'); c.width = c.height = CIRCLE_SIZE;
+  drawRuneLayer(c.getContext('2d'), layer);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-})();
+};
+const runeOuter = runeTex('outer'), runeInner = runeTex('inner');
 const plane = new THREE.PlaneGeometry(1, 1);
 const bursts = [];
 const ease = t => 1 - Math.pow(1 - Math.min(1, t), 3);
@@ -49,7 +45,7 @@ export function runeBurst(pos, { size = 14, color = CUTCOL.rune, ground = false,
   if (ground) g.rotation.x = -Math.PI / 2; else g.quaternion.copy(camera.quaternion);
   const mats = [];
   for (let i = 0; i < rings; i++) {
-    const m = new THREE.MeshBasicMaterial({ map: bigRunes, color: new THREE.Color(...color).multiplyScalar(1 - i * .18), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: !!ground, side: THREE.DoubleSide, toneMapped: false });
+    const m = new THREE.MeshBasicMaterial({ map: i % 2 ? runeInner : runeOuter, color: new THREE.Color(...color).multiplyScalar(1 - i * .18), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: !!ground, side: THREE.DoubleSide, toneMapped: false });
     const mesh = new THREE.Mesh(plane, m); mesh.position.z = i * .02; mesh.userData.k = 1 - i * .28; mesh.userData.dir = i % 2 ? -1 : 1;
     g.add(mesh); mats.push(m);
   }

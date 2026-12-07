@@ -1,6 +1,6 @@
 import { clamp } from './core/math.js';
 // Perfis de qualidade: o celular começa no Médio, o PC no Alto.
-export const MOBILE = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+export const MOBILE = (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || (typeof navigator !== 'undefined' && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent));
 export const LEVELS = ['Baixo', 'Médio', 'Alto'];
 // Placa de vídeo integrada (Intel, AMD de notebook, chips de celular) começa no Médio, mesmo no PC:
 // o Alto desenha 1,5× mais pixels e sombras 4× maiores. A pessoa pode subir depois nas configurações.

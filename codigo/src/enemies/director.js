@@ -1,8 +1,11 @@
 // Diretor de ritmo: decide o "clima" de cada onda e ajusta a dificuldade sem o jogador perceber.
 // @imports-begin
 import { battle } from './battle.js';
-import { S, stats } from '../state.js';
+import { S, mods, player, stats } from '../state.js';
 import { match } from '../meta/matchstats.js';
+import { day } from '../core/daynight.js';
+import { MUTATORS, hasMut, mutBonus, validMutators } from './mutators.js';
+import { banner } from '../ui/hud.js';
 // @imports-end
 //
 // 1) ONDAS TEMÁTICAS — a partir da onda 3, cerca de metade das ondas ganha um tema que muda o
@@ -22,8 +25,24 @@ export const THEMES = {
   escavadores: { name: '⛏️ Escavadores! Use o TERREMOTO para arrancá-los', types: ['digger', 'digger', 'skeleton'], count: .8, min: 6 },
   elementos: { name: '🔥❄️⚡ Fúria elemental! Use o elemento oposto', types: ['efire', 'eice', 'estorm'], count: .9, min: 6 }
 };
-export const director = { dda: 1, t: 0, hurt0: 0, kills0: 0, theme: null };
-export function resetDirector() { Object.assign(director, { dda: 1, t: 0, hurt0: 0, kills0: 0, theme: null }); }
+export const director = { dda: 1, t: 0, hurt0: 0, kills0: 0, theme: null, mutators: [], mutNight: false, coldT: 0 };
+export function resetDirector() { Object.assign(director, { dda: 1, t: 0, hurt0: 0, kills0: 0, theme: null, mutators: [], mutNight: false, coldT: 0 }); }
+// ---------- mutadores de batalha (item 7) ----------
+// Escolhidos antes da batalha (1–3): cada um dá +25% de cristais no fim.
+// Os efeitos vivem aqui para valer nos dois lados do coop (host e hóspede aplicam a mesma lista).
+// (MUTATORS/mutBonus/validMutators são importados de ./mutators.js por quem precisa —
+// re-exportar daqui quebrava o fiximports.)
+export function applyMutators(list) {
+  director.mutators = validMutators(list);
+  if (hasMut(director.mutators, 'mana')) mods.manaRegen *= 2;
+  if (hasMut(director.mutators, 'glass')) { stats.maxHp = 60; stats.hp = 60; }
+  director.mutNight = hasMut(director.mutators, 'night');
+}
+export function clearMutators() { director.mutators = []; director.mutNight = false; director.coldT = 0; day.force = null; }
+export const mutSpeed = () => hasMut(director.mutators, 'swift') ? 1.3 : 1;
+export const mutHorde = () => hasMut(director.mutators, 'horde') ? 1.5 : 1;
+export const mutCrystalBonus = score => Math.floor(score / 120 * mutBonus(director.mutators));
+export const mutNames = () => director.mutators.map(id => MUTATORS.find(m => m.id === id)?.name).filter(Boolean);
 // sorteia o tema da próxima onda (ondas de chefe ficam sem tema)
 export function rollTheme(w) {
   director.theme = null;
@@ -36,7 +55,13 @@ const adaptive = () => battle.on && !S.daily && S.mode !== 'free';
 export const ddaHp = () => adaptive() ? director.dda : 1;
 export const ddaDmg = () => adaptive() ? Math.sqrt(director.dda) : 1;
 export function updateDirector(dt) {
+  // noite eterna: trava a meia-noite enquanto a batalha dura e solta quando acaba
+  // (vale em qualquer modo: o fim da batalha pode vir de game over, menu ou limite de ondas)
+  if (battle.on && director.mutNight) day.force = 0;
+  else if (director.mutNight) { director.mutNight = false; day.force = null; }
   if (!adaptive() || battle.choosing) return;
+  // vento gelado: rajada fria a cada 12 s deixa o jogador lento por 3 s (só durante a batalha)
+  if (battle.on && hasMut(director.mutators, 'cold') && (director.coldT -= dt) <= 0) { director.coldT = 12; player.slowT = 3; banner('🥶 Vento gelado! Você ficou lento', 2); }
   if ((director.t += dt) < 10) return;
   director.t = 0;
   const hurt = match.hurt - director.hurt0, kills = match.kills - director.kills0, hp = stats.hp / stats.maxHp;

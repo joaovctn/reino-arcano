@@ -15,8 +15,11 @@ export const UNLOCKS = {
   roots: { level: 3, cost: 1 },
   blink: { level: 4, cost: 1 },
   tornado: { level: 5, cost: 1 },
+  pillar: { level: 6, cost: 1 }, // escola de Terra (item 29)
   quake: { level: 7, cost: 2 },
-  meteor: { level: 9, cost: 2 }
+  spikes: { level: 8, cost: 1 }, // escola de Terra (item 29)
+  meteor: { level: 9, cost: 2 },
+  rockfall: { level: 10, cost: 2 } // escola de Terra (item 29)
 };
 meta.lvl ??= { xp: 0, level: 1, points: 0, evo: [] };
 // quem já jogava antes do grimório existir não perde nada: ganha de graça o que o nível já permite

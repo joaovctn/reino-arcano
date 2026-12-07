@@ -1,7 +1,7 @@
 // Ponto de entrada: carrega o mundo (com workers), mostra o menu e roda o laço do jogo.
 // @imports-begin
 import { damageEnemy, dropOrb, enemies, enemyTypes, killEnemy, makeElite, spawnEnemy } from './enemies/enemies.js';
-import { aimPoint, toScreen } from './aim.js';
+import { aimPoint, toScreen, updateAim } from './aim.js';
 import { castBlink, castClap, castMeteor, castQuake, castRoots, castRune, castTidal, castTornado, castWave, dash, explode, forced, freezeEnemy, roots, rune, slash, strike, styleBreak, updateShards, withKind } from './magic/spells.js';
 import { things } from './world/things.js';
 import { MISSIONS, abortMission, mission, onMissionEnd, rushDone, startMission, updateMission } from './meta/missions.js';
@@ -21,7 +21,7 @@ import { photo, takePhotoNow } from './ui/photo.js';
 import { stat, statMax, stats2 } from './meta/stats.js';
 import { toast } from './meta/achievements.js';
 import { updateSpellFx } from './fx/spellfx.js';
-import { saveSettings, settings } from './core/settings.js';
+import { saveSettings, settings, shouldAutoCalm } from './core/settings.js';
 import { setVoice, voice } from './magic/voice.js';
 import { toggleDiag, updateDiag } from './ui/diag.js';
 import { dismount, mount, toggleMount, toggleWolf, updateMount, updateWolf, wolf } from './world/mount.js';
@@ -38,11 +38,11 @@ import { initDialog, updateNpc } from './world/npc.js';
 import { track } from './meta/telemetry.js';
 import { startSession } from './meta/leaderboard.js';
 import { initI18n } from './ui/i18n.js';
-import { coop, duelPlace, onData, setCoopStarter, updateCoop, updateCoopNet } from './net/coop.js';
+import { coop, coopNames, duelPlace, onData, setCoopStarter, updateCoop, updateCoopNet } from './net/coop.js';
 import { setupPostFx, updatePostFx } from './core/postfx.js';
 import { bloom, grade, shadowCalm, sky, sun, sunDir } from './core/engine.js';
 import { applyEvolutions } from './meta/progress.js';
-import { applyAccess, updateAccess, updateGamepad, wrapCaptions } from './ui/access.js';
+import { applyAccess, showCaption, updateAccess, updateGamepad, wrapCaptions } from './ui/access.js';
 import { prefetchTracking, stopTracking } from './hand/tracking.js';
 import { startReplay, stopReplay } from './meta/replay.js';
 import { autoSave, initAccountUi } from './meta/account.js';
@@ -54,11 +54,12 @@ import { initQuests } from './meta/quests.js';
 import { startLive } from './net/live.js';
 import { RtcConn } from './net/rtc.js';
 import { LEVELS, VERSION, level, qAuto, setQualityLevel } from './config.js';
-import { resetDirector, updateDirector } from './enemies/director.js';
+import { applyMutators, clearMutators, mutCrystalBonus, resetDirector, updateDirector } from './enemies/director.js';
 import { updateObjectives } from './meta/objectives.js';
 import { altCounts, announceAlts, resetAlts, updateAlts } from './magic/alts.js';
 import { CUTCOL, bigHit, impact, impactCounts, inkFrame, updateImpact } from './fx/impact.js';
 import { sound } from './core/audio.js';
+import { shouldAutoPause } from './core/autopause.js';
 import { addBox, loadPhysics, physCounts, updatePhysics } from './fx/physics.js';
 import { heightAt } from './world/terrain.js';
 import { gpuGrass, refreshGrassGPU, updateGrassGPU, updateGrassWave } from './world/grassgpu.js';
@@ -94,10 +95,15 @@ import { combatMul, counter, lastAim, lastSlash, noteElement, perfectDodge, upda
 import { brew, drink, herbList, openHouse, openPotions, requestMarks, updateVillage2, wizHouse } from './world/village2.js';
 import { rubbleStats } from './fx/rubble.js';
 import { updateWeatherVis, weatherVis } from './fx/weathervis.js';
+import { updateFootprints } from './fx/footprints.js';
 import { pet, updatePet } from './meta/pet.js';
 import { firstRun, startFirstRun, updateFirstRun } from './meta/firstrun.js';
 import { areaHit, dungeon2 } from './world/dungeon2.js';
+import { ARENA_HP, arena, arenaDps, arenaElapsed, arenaStart, arenaStop } from './magic/arena.js';
+import { mods } from './state.js';
+import { texStats } from './core/textures.js';
 // @imports-end
+import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
 //
 // Ordem de cada quadro:
@@ -183,7 +189,7 @@ let startedAt = 0;
 function prepare(mode) {
   loadPhysics(); // baixa o motor de física em segundo plano na primeira partida
   if (mode !== 'free') toggleAR(false);
-  resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1;
+  resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena();
   clearEnemies(); resetSpells(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
   applyTalents(); applyEvolutions(); applyGear(); // talentos e evoluções valem em toda partida
@@ -203,8 +209,8 @@ function runTutorial(after) {
   prepare('free'); $('hudwrap').classList.add('hide');
   startTutorial(aborted => { banner(aborted ? 'Tutorial interrompido' : 'Calibração salva! ✨', 2.5); if (after) after(); else hideMenu('free'); });
 }
-async function start(mode) {
-  await withTutorial(() => { prepare(mode); if (mode === 'battle') { startReplay(); startBattle(); startSession(); } else { banner('Modo livre'); if (mode === 'free' && !meta.firstRunDone && !navigator.webdriver) startFirstRun(); } }); // 1ª vez no Livre: primeira aventura
+async function start(mode, mutators = []) {
+  await withTutorial(() => { prepare(mode); if (mode === 'battle') { startReplay(); startBattle(0, null, mutators); startSession(); } else { banner('Modo livre'); if (mode === 'free' && !meta.firstRunDone && !navigator.webdriver) startFirstRun(); } }); // 1ª vez no Livre: primeira aventura
 }
 async function playDaily() {
   await withTutorial(() => {
@@ -230,7 +236,7 @@ export function survivalTick() {
   const sv = S.survival; if (!sv || !S.playing) return;
   if (day.night > .6) sv.night = true;
   if (sv.night && day.t > .26 && day.t < .5) { // amanheceu
-    S.survival = null; S.playing = false; battle.on = false; clearEnemies(); stopReplay();
+    S.survival = null; S.playing = false; battle.on = false; clearMutators(); clearEnemies(); stopReplay();
     const crystals = earn(S.score, 25); stat('dawns', 1);
     showEnd({ title: '🌅 Você sobreviveu à noite!', text: `${S.score} pontos · bônus da aurora: +25 💎`, score: S.score, wave: battle.wave, mode: 'survival', duration: secs(), crystals, canSave: true });
   }
@@ -241,26 +247,55 @@ async function playMission(id) {
 // cooperativo: livre, batalha em dupla (o servidor gera as ondas) ou duelo (sem inimigos)
 setCoopStarter(async mode => {
   if (mode === 'duel') { await withTutorial(() => { prepare('free'); S.duel = true; duelPlace(); banner(`⚔️ Duelo contra ${coop.name}! Use suas magias`, 3); }); return; }
-  if (mode === 'battle') { await withTutorial(() => { prepare('battle'); if (coop.host) startBattle(); else { battle.on = true; banner(`👥 Batalha em dupla com ${coop.name}`, 3); } }); return; }
+  if (mode === 'battle') { await withTutorial(() => { prepare('battle'); if (coop.host) startBattle(0, null, coop.mutators); else { battle.on = true; applyMutators(coop.mutators || []); const names = coopNames(); banner(names.includes(',') ? `👥 Batalha em grupo com ${names}` : `👥 Batalha em dupla com ${names}`, 3); } }); return; }
   start('free');
 });
-function quit() { leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
+// ---------- arena de treino (item 8) ----------
+// Alvo de vida conhecida (1000), mana infinita (custo 0) e medidor de DPS (últimos 5 s).
+// O alvo renasce 2 s depois de cair; sair da arena (menu/morte) para tudo e esconde a barra.
+let arenaDummy = null, arenaRespawnT = 0, arenaBarT = 0;
+function spawnArenaDummy() {
+  const x = player.x + Math.sin(player.yaw) * 8, z = player.z + Math.cos(player.yaw) * 8;
+  const d = spawnEnemy('golem', { x, z });
+  if (!d) return null;
+  d.maxHp = d.hp = ARENA_HP; d.dummy = true; d.points = 0; arena.dummyHp = ARENA_HP;
+  return d;
+}
+function startArena() {
+  arenaStart(arena, performance.now()); mods.cost = 0; // mana infinita: magias não custam nada
+  arenaDummy = spawnArenaDummy(); arenaRespawnT = 0;
+  banner('🎯 Arena de treino: mana infinita, alvo com 1000 de vida', 4);
+}
+function stopArena() { arenaStop(arena); arenaDummy = null; const b = $('arenabar'); if (b) b.hidden = true; }
+function updateArena(dt) {
+  if (!arena.on) return;
+  if (!arenaDummy || !arenaDummy.alive) {
+    arena.dummyHp = 0; // morto: a barra mostra 0, não o HP do quadro anterior
+    if (arenaRespawnT > 0) { arenaRespawnT -= dt; if (arenaRespawnT <= 0) { arenaDummy = spawnArenaDummy(); arenaRespawnT = arenaDummy ? 0 : 2; } }
+    else arenaRespawnT = 2; // morreu agora: espera 2 s antes de renascer (antes renascia no quadro seguinte)
+  }
+  else arena.dummyHp = Math.max(0, arenaDummy.hp);
+  if ((arenaBarT -= dt) <= 0) { arenaBarT = .25; const b = $('arenabar'); if (b) { b.hidden = false; b.textContent = `🎯 DPS (5s): ${arenaDps(arena, performance.now()).toFixed(0)} · Total: ${Math.round(arena.total)} · ${Math.floor(arenaElapsed(arena, performance.now()))}s · Alvo: ${Math.round(arena.dummyHp)}/${ARENA_HP} HP`; } }
+}
+function quit() { clearMutators(); stopArena(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {
   nemesisOnDeath(); // quem te derrotou vira (ou fica mais forte como) nêmesis (meta/nemesis.js)
-  battle.on = false;
+  battle.on = false; stopArena(); // morrer na arena também para a arena (o alvo não ataca, mas o mundo tem perigos)
   const story = S.mode === 'story', m = mission.cur; abortMission();
   stopReplay(); autoSave();
   if (S.daily) saveDaily(S.score, false);
   track('game_over', S.mode, battle.wave);
   track('death_pos', `${Math.round(player.x / 20)}_${Math.round(player.z / 20)}`, battle.wave); // mapa de calor (célula de 20 m)
   statMax('best', S.score);
-  const crystals = earn(S.score);
+  const crystals = earn(S.score, mutCrystalBonus(S.score)); // mutadores: +25% de cristais por mutador
+  clearMutators(); // depois do bônus: a noite eterna não pode vazar para o menu
   showEnd({ title: 'Você caiu!', text: story ? `Missão "${m?.name}" falhou · ${S.score} pontos` : `Onda ${battle.wave} · ${battle.kills} inimigos · ${S.score} pontos`,
     score: S.score, wave: battle.wave, mode: S.mode, duration: secs(), crystals, canSave: S.mode === 'battle' && !S.daily });
 });
 onMissionEnd((m, win) => {
   S.playing = false; clearEnemies();
+  if (win) { showCaption('✅ Objetivo concluído!'); sound.perk?.(); }
   if (win && m.id <= 15) storyDone(m.id); // o Desafio dos chefes (id 99) não conta como capítulo
   if (win && m.id === 99) rushDone();
   const crystals = earn(S.score, win ? Math.round(m.reward * ngReward() * chRew()) : 0);
@@ -377,8 +412,11 @@ function sys(name, fn) {
     if (s.n >= 5) { s.n = 0; s.off = performance.now() + 10000; }
   }
 }
+let lastShown = 0;
 function loop(now) {
   if (window.__simOnly) { requestAnimationFrame(loop); return; } // robô de testes controlando o tempo
+  if (!frameDue(now, lastShown, settings.fpsCap)) { requestAnimationFrame(loop); return; } // economia de bateria: pula o quadro
+  lastShown = now;
   try { frame(now); } catch (err) { if (!loopFailed) showError('quadro', err); loopFailed = true; }
   requestAnimationFrame(loop);
 }
@@ -391,8 +429,8 @@ export function stepWorld(dt, real, now) {
     // durante o tutorial o mundo congela: recalibrar no meio de uma partida não estraga a partida
     if (S.tutorial) sys('tutorial', () => updateTutorial(dt));
     else {
-      sys('combate', () => updateWeakPoints(dt, now)); sys('vila viva', () => updateVillage2(dt, now)); sys('clima visível', () => updateWeatherVis(dt, now)); sys('pet', () => updatePet(dt, now)); sys('cristais', () => updateShards(dt)); sys('magias', () => updateSpells(dt, now)); sys('inimigos', () => updateEnemies(dt, now));
-      sys('batalha', () => updateBattle(dt, now)); sys('missão', () => updateMission(dt)); sys('familiar', () => updateFamiliar(dt, now)); sys('golem', () => updateGolem(dt)); sys('poder', () => updatePower(dt)); sys('nêmesis', () => updateNemesis(dt)); sys('livre', () => updateFreeplay(dt)); sys('acampamentos', () => updateCamps(dt, now)); sys('lobo', () => updateWolf(dt)); sys('aldric', () => updateAldric(dt)); sys('ações', () => updateQuickbar(real)); sys('livro', () => updateBook(real)); sys('gelo', () => updateIce(dt));
+      sys('combate', () => updateWeakPoints(dt, now)); sys('vila viva', () => updateVillage2(dt, now)); sys('clima visível', () => { updateWeatherVis(dt, now); updateFootprints(dt, now); }); sys('pet', () => updatePet(dt, now)); sys('cristais', () => updateShards(dt)); sys('magias', () => updateSpells(dt, now)); sys('inimigos', () => updateEnemies(dt, now));
+      sys('batalha', () => updateBattle(dt, now)); sys('arena', () => updateArena(dt)); sys('missão', () => updateMission(dt)); sys('familiar', () => updateFamiliar(dt, now)); sys('golem', () => updateGolem(dt)); sys('poder', () => updatePower(dt)); sys('nêmesis', () => updateNemesis(dt)); sys('livre', () => updateFreeplay(dt)); sys('acampamentos', () => updateCamps(dt, now)); sys('lobo', () => updateWolf(dt)); sys('aldric', () => updateAldric(dt)); sys('ações', () => updateQuickbar(real)); sys('livro', () => updateBook(real)); sys('gelo', () => updateIce(dt));
   sys('sombra', () => { // câmera parada e sem inimigos andando perto = sombra pode atualizar menos
     const c = camera.position, moved = c.distanceToSquared(shadowCalm.last) > .0004 || Math.abs(camera.rotation.y - shadowCalm.lastY) > .002;
     shadowCalm.last.copy(c); shadowCalm.lastY = camera.rotation.y;
@@ -401,7 +439,8 @@ export function stepWorld(dt, real, now) {
       sys('ritmo', () => updateDirector(dt)); sys('objetivos', () => updateObjectives(dt, now)); sys('variantes', () => updateAlts(dt, now));
     }
   }
-  sys('terreno', () => { updateTerrain(); updateTrees(); updateGrass(); updateGrassGPU(dt); updateGrassWave(dt); });
+  sys('mira', () => updateAim()); // depois das magias: a retícula do feitiço tem prioridade no quadro
+  sys('terreno', () => { updateTerrain(now); updateTrees(); updateGrass(); updateGrassGPU(dt); updateGrassWave(dt); });
   sys('vida', () => updateLife(dt, now)); sys('santuários', () => updateAncient(dt, now)); sys('aldeões', () => updateExtras(dt, now)); sys('efeitos', () => updateSpellFx(dt, now));
   sys('chefes', () => updateBossFx(dt)); sys('montaria', () => updateMount(dt, now)); sys('masmorra', () => updateDungeon(dt, now)); sys('eventos', () => updateEvents(dt));
   if (S.playing && !S.paused) sys('construções', () => updateBuilds(dt, now));
@@ -456,6 +495,14 @@ renderer.domElement.addEventListener('webglcontextrestored', () => {
   banner('✅ Gráficos restaurados. Toque em Continuar.', 3);
 });
 
+// ===== pausa ao trocar de aba/app =====
+// O visibilitychange dispara quando a aba some (outra aba, outro app, tela bloqueada).
+// Só pausa se a partida estiver rodando e não pausada; no tutorial não pausa (o passo
+// espera o jogador). Ao voltar, o jogador toca em Continuar — igual ao Esc.
+document.addEventListener('visibilitychange', () => {
+  if (shouldAutoPause({ hidden: document.hidden, playing: S.playing, paused: S.paused, tutorial: S.tutorial })) togglePause();
+});
+
 // ===== vigia de memória =====
 // A cada 20 s olha quantas geometrias/texturas estão na placa de vídeo. Se só sobem ao longo
 // da partida, algo está sendo criado e nunca liberado (vazamento) — fica no diagnóstico.
@@ -469,7 +516,7 @@ function watchMemory(now) {
 // ---------- inicialização ----------
 async function boot() {
   initI18n(); $('ver').textContent = VERSION;
-  initMenus({ start, quit, survival: playSurvival, dungeon: async () => { await start('free'); enterDungeon(); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
+  initMenus({ start, quit, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), dungeon: async () => { await start('free'); enterDungeon(); }, endless: async () => { await start('free'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
     audioInit(); await ensureCamera();
     if (inMatch && S.playing) { startTutorial(aborted => banner(aborted ? 'Tutorial interrompido' : 'Calibração salva! A partida continua ✨', 2.5)); return; } // recalibra sem reiniciar a partida
     $('menu').hidden = true; runTutorial(null);
@@ -480,7 +527,10 @@ async function boot() {
   await generateTerrain(setProgress);
   setProgress(.8, 'Construindo vilas e castelos...');
   await new Promise(r => setTimeout(r, 20)); // deixa a tela atualizar a barra
-  initQuests(); startLive(); initChunks(); buildWorld(); buildExtras(); buildRegions(); buildAncient(); buildCamps(); buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx(); applyAccess(); wrapCaptions(); prefetchTracking();
+  initQuests(); startLive(); initChunks(); buildWorld(); buildExtras(); buildRegions(); buildAncient(); buildCamps(); buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx();
+  // primeira abertura com "reduzir movimento" no sistema: o modo calmo já nasce ligado (item 15)
+  if (shouldAutoCalm(settings.calm, matchMedia('(prefers-reduced-motion: reduce)').matches)) { settings.calm = true; saveSettings(); toast('🕶️ Modo calmo ativado', 'seu sistema pede menos movimento — dá para desligar em Configurações'); }
+  applyAccess(); wrapCaptions(); prefetchTracking();
   rebuildBatches(); updatePlayer(0); updateTerrain(); updateTrees(); updateGrass(true); updateDayNight(0);
   warmUp(); setTimeout(warmEnemies, 1200); // depois que o menu aparece
   console.log('mundo gerado em', Math.round(performance.now() - t0), 'ms');
@@ -490,7 +540,7 @@ async function boot() {
   // gancho para depuração e testes automáticos — SÓ com ?debug=1 na URL: sem a flag, nada é
   // exposto (antes qualquer visitante da página publicada ganhava killEnemy/spawnEnemy/etc.
   // no console e trapaceava no próprio progresso). Os testes usam a URL com ?debug=1.
-  if (new URLSearchParams(location.search).has('debug')) window.__reino = { startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
+  if (new URLSearchParams(location.search).has('debug')) window.__reino = { texStats, startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
   requestAnimationFrame(loop);
 }
 // ?wand=CÓDIGO: este aparelho é a varinha (tela leve, sem gerar o mundo)

@@ -17,18 +17,18 @@ import { flagAt } from '../world/terrain.js';
 import { F_WATER } from '../world/mapdata.js';
 import { shockRing } from '../fx/spellfx.js';
 import { damagePlayer } from '../player.js';
+import { elemMulRain, reactionOf } from './reactions.js';
 // @imports-end
 //   gelo + fogo   → VAPOR: descongela com dano e a nuvem cega quem está perto
 //   água + raio   → ELETROCUTADO: dano extra e o choque pula para todos os molhados perto
 //   água + gelo   → congela mais fundo (dura quase o dobro)
 //   água + fogo   → apaga o fogo (só vapor)
 // E o clima entra na conta: na chuva todo mundo fica molhado, o raio fica mais forte e o fogo mais fraco.
-export function elemMul(el) {
-  const r = weather.k.rain;
-  if (el === 'bolt') return 1 + r * .5;
-  if (el === 'fire') return 1 - r * .4;
-  return 1;
-}
+// Símbolo próprio por elemento (além da cor): quem não distingue as cores lê o elemento
+// pelo símbolo — nos números de dano, no bestiário e nas reações. (item 13)
+export const ELEM_SYMBOL = { fire: '🔥', ice: '❄️', bolt: '⚡', water: '🌊', earth: '🪨', arcane: '🔮', wind: '🌪️', nature: '🌿', force: '💥', blade: '⚔️' };
+// multiplicador pelo clima (a decisão pura vive em ./reactions.js)
+export const elemMul = el => elemMulRain(el, weather.k.rain);
 const say = (e, txt, col) => popNumber(e.pos.clone().add(V(0, e.height + 1, 0)), txt, col);
 export function steam(p, r) {
   smoke(p.clone().add(V(0, 1.5, 0)), 30, r * .5, 3, 5, .12);
@@ -37,24 +37,27 @@ export function steam(p, r) {
   sound.freeze?.(p);
 }
 export function react(e, el, at = e.pos) {
-  if (!e.alive) return;
-  if (el === 'fire') {
-    if (e.frozen > 0) { e.frozen = 0; if (e.shell) e.shell.visible = false; say(e, 'VAPOR!', '#e2e8f0'); steam(e.pos, 9); damageEnemy(e, 4 * mods.dmg, at, 0, true); stat('reactions', 1); }
-    else if (e.wet > 0) { e.wet = 0; steam(e.pos, 3); }
-  } else if (el === 'bolt') {
-    if (e.wet > 0) {
-      say(e, 'ELETROCUTADO!', '#93c5fd'); stat('reactions', 1);
-      damageEnemy(e, 4 * mods.dmg, at, 0, true); e.stun = Math.max(e.stun, 1.2);
-      for (const o of enemies) {
-        if (o === e || !o.alive || !(o.wet > 0) || distXZ(o.pos, e.pos) > 14 || o.shockT > 0) continue;
-        o.shockT = .6; o.stun = Math.max(o.stun, 1.2); damageEnemy(o, 4 * mods.dmg, e.pos, 0, true);
-        const a = e.pos.clone().add(V(0, e.height * .6, 0)), b = o.pos.clone().add(V(0, o.height * .6, 0));
-        const mesh = new THREE.Mesh(tube(zigzag(a, b, 7, 1.2), .1), boltMat); scene.add(mesh); bolts.push({ mesh, life: .15 });
-        sparks(b, 10, ELEC, 6);
-      }
+  const r = reactionOf(el, e); if (!r) return;
+  if (r.kind === 'vapor') {
+    e.frozen = 0; if (e.shell) e.shell.visible = false; say(e, '💨 VAPOR!', '#e2e8f0'); steam(e.pos, 9); damageEnemy(e, 4 * mods.dmg, at, 0, true); stat('reactions', 1);
+  } else if (r.kind === 'steam') {
+    e.wet = 0; steam(e.pos, 3);
+  } else if (r.kind === 'electrocuted') {
+    say(e, '⚡ ELETROCUTADO!', '#93c5fd'); stat('reactions', 1);
+    damageEnemy(e, 4 * mods.dmg, at, 0, true); e.stun = Math.max(e.stun, 1.2);
+    for (const o of enemies) {
+      if (o === e || !o.alive || !(o.wet > 0) || distXZ(o.pos, e.pos) > 14 || o.shockT > 0) continue;
+      o.shockT = .6; o.stun = Math.max(o.stun, 1.2); damageEnemy(o, 4 * mods.dmg, e.pos, 0, true);
+      const a = e.pos.clone().add(V(0, e.height * .6, 0)), b = o.pos.clone().add(V(0, o.height * .6, 0));
+      const mesh = new THREE.Mesh(tube(zigzag(a, b, 7, 1.2), .1), boltMat); scene.add(mesh); bolts.push({ mesh, life: .15 });
+      sparks(b, 10, ELEC, 6);
     }
-  } else if (el === 'water') {
+  } else if (r.kind === 'wet') {
     e.wet = 8; if (e.burnT > 0) { e.burnT = 0; steam(e.pos, 3); }
+  } else if (r.kind === 'mud') { // terra em molhado: lama atrasa o inimigo por 4 s
+    e.mudT = 4; say(e, '🟤 LAMA!', '#a1804f'); stat('reactions', 1);
+  } else if (r.kind === 'magma') { // terra em queimando: a pedra pega fogo por dentro
+    say(e, '🌋 MAGMA!', '#fb923c'); steam(e.pos, 4); damageEnemy(e, 6 * mods.dmg, at, 0, true); stat('reactions', 1);
   }
 }
 // por quadro: molhado pela chuva ou pelo lago, gotas caindo, choque some

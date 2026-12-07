@@ -12,10 +12,11 @@ import { API_URL } from '../config.js';
 //  4) o navegador testa os pares de endereço e abre o canal no primeiro que funcionar
 export async function loadSignalR() {
   if (window.signalR) return;
-  for (const src of ['https://unpkg.com/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js', 'https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js']) {
+  // primeiro junto do jogo (public/libs/), depois os CDNs
+  for (const src of ['./libs/signalr.min.js', 'https://unpkg.com/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js', 'https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js']) {
     try { await new Promise((ok, err) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = err; document.head.appendChild(s); }); if (window.signalR) return; } catch { /* próximo */ }
   }
-  throw new Error('não consegui baixar o cliente SignalR');
+  throw new Error('não consegui carregar o cliente SignalR');
 }
 
 export class RtcConn {

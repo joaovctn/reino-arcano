@@ -8,19 +8,20 @@ import { dailyFx } from '../meta/daily.js';
 import { stat, statMax } from '../meta/stats.js';
 import { BOSS_NAMES, BOSS_TYPES, bossImmune, bossModel, clearBossFx, updateBoss } from './bosses.js';
 import { WATER } from '../world/mapdata.js';
-import { weather } from '../core/weather.js';
-import { XP, addXp } from '../meta/progress.js';
+import { snowU, weather } from '../core/weather.js';
+import { XP, addXp, lvl } from '../meta/progress.js';
+import { enemyLevelScale } from '../meta/levels.js';
 import { puppetHit, puppetTick, remoteTarget } from '../net/coop.js';
 import { recKill } from '../meta/replay.js';
 import { implode, shockRing } from '../fx/spellfx.js';
 import { style, withKind } from '../magic/spells.js';
 import { banner } from '../ui/hud.js';
-import { match } from '../meta/matchstats.js';
+import { mDmg, mHit, match } from '../meta/matchstats.js';
 import { animateRig, ball, capsule, humanoid, lathe, skinRig } from './rig.js';
 import { day } from '../core/daynight.js';
 import { regionKill } from '../world/regions.js';
 import { gearDrop } from '../meta/gear.js';
-import { ddaDmg, ddaHp } from './director.js';
+import { ddaDmg, ddaHp, mutSpeed } from './director.js';
 import { earn, meta, saveMeta } from '../meta/talents.js';
 import { decoy } from '../magic/alts.js';
 import { storeHit, timeStop } from '../magic/timestop.js';
@@ -36,7 +37,9 @@ import { addFury, awaken } from '../magic/power.js';
 import { nemesisKilled } from '../meta/nemesis.js';
 import { chDmg, chHp } from '../meta/chapterdiff.js';
 import { combatMul, hitFeel, noteElement } from '../magic/combat2.js';
+import { ELEM_SYMBOL } from '../magic/elements.js';
 import { areaHit } from '../world/dungeon2.js';
+import { arena, arenaHit } from '../magic/arena.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -53,7 +56,9 @@ import { M, boxGeo } from '../core/materials.js';
 import { rockGeo } from '../world/vegetation.js';
 import { sound } from '../core/audio.js';
 import { glow, dust, sparks, fire, FIRE0, FIRE1 } from '../fx/particles.js';
-import { flagAt } from '../world/terrain.js';
+import { flagAt, heightAt } from '../world/terrain.js';
+import { surfaceAt } from '../core/footsteps.js';
+import { addRipple, addStep, prints } from '../fx/footprints.js';
 import { F_WATER, F_BUILD, EDGE } from '../world/mapdata.js';
 import { groundY } from '../world/buildings.js';
 import { near, pushOut } from '../world/things.js';
@@ -305,6 +310,8 @@ export const hitKind = { k: '' };
 // o evento mais frequente do combate.
 const tmpPop = V();
 export function popAt(e, dy, value, color) { tmpPop.copy(e.pos); tmpPop.y += dy; popNumber(tmpPop, value, color); }
+// número de dano com o símbolo do elemento (não só a cor): daltônicos leem o elemento (item 13)
+const dmgNum = v => `${ELEM_SYMBOL[hitKind.k] || ''} ${Math.round(v * 10) / 10}`.trim();
 // ELITE: de vez em quando um inimigo comum nasce maior, com aura dourada e um poder extra.
 // Não vale mais pontos (o placar é conferido pelo servidor), mas deixa cristais e item garantido.
 const AFFIX = { rapida: 'Rápida', vampira: 'Vampira', explosiva: 'Explosiva', blindada: 'Blindada' };
@@ -337,7 +344,7 @@ export function spawnEnemy(type, at) {
     if (!at && !forced && flagAt(x, z) & (F_WATER | F_BUILD)) continue;
     const T = TYPES[type] || BOSS_TYPES[type]; // chefes com fases ficam em bosses.js
     const e = { type, ...T, ...model(type), alive: true, maxHp: T.hp, vel: V(), knock: V(), mv: V(), goal: V(x, 0, z), state: 'approach',
-      stun: 0, frozen: 0, chill: 0, air: false, held: false, phase: rand(0, 7), cdT: rand(.5, 1.5), swing: 0, hit: false, flash: 0,
+      stun: 0, frozen: 0, chill: 0, mudT: 0, air: false, held: false, phase: rand(0, 7), cdT: rand(.5, 1.5), swing: 0, hit: false, flash: 0,
       think: rand(0, .12), slot: rand(0, Math.PI * 2), strafe: Math.random() < .5 ? 1 : -1, fear: 0, special: rand(3, 6), summon: 12, enraged: false };
     if (type === 'warden') e.ward = 1; // bolha inteira
     if (type === 'boss') e.hp = e.maxHp = 140 + battle.wave * 12;
@@ -347,7 +354,8 @@ export function spawnEnemy(type, at) {
     // velocidade — a pressão cresce sem virar esponja de HP (a vida NÃO entra na conta)
     const waveDmgK = battle.on ? 1 + Math.max(0, battle.wave - 1) * .04 : 1, waveSpdK = battle.on ? 1 + Math.max(0, battle.wave - 1) * .015 : 1;
     if (battle.on && battle.wave >= 4 && !e.huge && !BOSS_TYPES[type] && !['bat', 'slimelet', 'tentacle', 'boss', 'dragon'].includes(type) && Math.random() < .09 + ngElite()) makeElite(e);
-    e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * 10) / 10; e.speed *= dailyFx.speed * waveSpdK; e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js)
+    const lvlScale = enemyLevelScale(lvl.level); // Parte B, item 1: inimigos escalam com o nível do jogador
+    e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * lvlScale.hpMul * 10) / 10; e.speed *= dailyFx.speed * waveSpdK * mutSpeed(); e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK * lvlScale.dmgMul; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js) // lvlScale: nível do jogador (meta/levels.js)
     e.pos = e.g.position; e.pos.set(x, groundY(x, z) + (type === 'dragon' ? 45 : 0), z);
     scene.add(e.g); trackGeometries(e.g); enemies.push(e); if (e.role === "portal") e.home = e.pos.clone();
     dust(e.pos, type === 'boss' ? 30 : 6, type === 'boss' ? 6 : 2, type === 'boss' ? 6 : 2);
@@ -364,7 +372,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (timeStop.t > 0 && !e.puppet) { storeHit(e, dmg, from, knock, area); return; } // aplicado quando o tempo voltar
   dmg *= combatMul(e); noteElement(e, hitKind.k); // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
   addFury(Math.min(dmg, e.hp)); // barra do Despertar (magic/power.js)
-  if (e.puppet) { puppetHit(e, dmg, knock); if (dmg >= .5) popAt(e, e.height + .3, Math.round(dmg * 10) / 10, '#ffd36b'); return; } // dano vai para o servidor
+  if (e.puppet) { puppetHit(e, dmg, knock); if (dmg >= .5) popAt(e, e.height + .3, dmgNum(dmg), '#ffd36b'); return; } // dano vai para o servidor
   if (bossImmune(e)) { if (Math.random() < .25) popAt(e, e.height + .5, 'IMUNE', '#c4b5fd'); sparks(from?.clone?.() || e.pos.clone(), 6, [2, 1, 4], 4); return; }
   // cavaleiro com escudo: bloqueia parte do dano que vem de frente (menos de área)
   if (e.type === 'knight' && !area && e.swing <= 0) {
@@ -386,8 +394,10 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   }
   if (e.frozen > 0) dmg *= 2; // congelado quebra fácil
   if (e.exposed > 0) dmg *= 2; // chefe com núcleo exposto
-  e.hp -= dmg; e.flash = 1; hitFeel(e, dmg); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js) match.dmg += Math.min(dmg, Math.max(0, e.hp + dmg));
-  if (dmg >= .5) popAt(e, e.height + .3, Math.round(dmg * 10) / 10, e.frozen > 0 ? '#9be7ff' : '#ffd36b');
+  const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; e.flash = 1; hitFeel(e, dmg); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
+  mDmg(hitKind.k, applied); mHit(); // item 21: dano por magia e sequência de acertos
+  if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena
+  if (dmg >= .5) popAt(e, e.height + .3, dmgNum(dmg), e.frozen > 0 ? '#9be7ff' : '#ffd36b');
   const dir = V(e.pos.x - from.x, 0, e.pos.z - from.z).normalize();
   e.knock.addScaledVector(dir, knock / (e.type === 'golem' ? 3 : e.type === 'boss' ? 10 : 1));
   if (knock) e.stun = Math.max(e.stun, .3);
@@ -397,6 +407,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
 export function killEnemy(e, from, force, silentBody = false) {
   if (!e.alive) return;
   e.alive = false; e.held = false;
+  if (e.dummy) { tokens.delete(e); const f = from || e.pos, dir = V(e.pos.x - f.x, 0, e.pos.z - f.z).normalize(); corpses.push({ e, v: dir.multiplyScalar(force * .3).add(V(0, force * .5, 0)), spin: V(rv(4), rv(2), rv(4)), life: 4 }); return; } // alvo de treino: cai, mas não dá ponto, XP nem prêmio
   const combo = S.comboT > 0 ? S.combo + 1 : 1; S.combo = combo; S.comboT = 3; match.kills++; match.maxCombo = Math.max(match.maxCombo, combo);
   S.score += Math.round(e.points * (1 + (combo - 1) * .25) * style.mult * (S.eventScore || 1) * (blood.on ? 2 : 1)); recKill(e.type, combo, style.mult); S.kills++; battle.kills++; stat('kills', 1); if (e.huge && e.type !== 'tentacle') stat('bosses', 1); if (e.type === 'dragon') stat('dragons', 1); addXp(XP.kill(e));
   if (mods.shatter && e.frozen > 0) { withKind('ice', () => hurtArea(e.pos, 6, 5 * mods.dmg, 12)); for (let i = 0; i < 30; i++) glow.add(e.pos.x, e.pos.y + 1, e.pos.z, rv(12), rand(2, 9), rv(12), .8, .4, .1, [3, 5, 7], [.8, 1.4, 2], 1, .3, 12); } // evolução: estilhaços de GELO — withKind fixa o elemento (antes herdava o da magia que matou, ex.: 'bolt' dentro de um strike)
@@ -630,6 +641,7 @@ export function updateEnemies(dt, now) {
     if (e.elite && Math.random() < .5) { const a = Math.random() * 6.28; glow.add(e.pos.x + Math.cos(a) * e.radius * 1.6, e.pos.y + .2, e.pos.z + Math.sin(a) * e.radius * 1.6, 0, rand(1, 3), 0, .7, .35, .05, [4, 3, .8], [1, .6, .1], 1, 0, 0); } // aura dourada
     for (const m of e.mats) m.emissive?.setRGB(e.flash * 2.6 + (e.frozen > 0 ? .2 : 0), e.flash * 2.2 + (e.frozen > 0 ? .5 : 0), e.flash * 1.9 + (e.frozen > 0 ? .8 : 0)); // v25: clarão branco-quente (antes vermelho, se confundia com fogo)
     if (e.held) continue; // na telecinese: quem manda é o jogador
+    if (e.dummy) continue; // alvo de treino: fica parado e não ataca — só recebe dano
     if (e.puppet) { puppetTick(e, dt); continue; } // cooperativo: inimigo do servidor
     if (e.type === 'dragon') { updateDragon(e, dt, now); continue; }
     if (updateBoss(e, dt, now)) continue;
@@ -654,9 +666,9 @@ export function updateEnemies(dt, now) {
     }
     if (e.frozen > 0) { e.frozen -= dt; if (e.frozen <= 0 && e.shell) { e.g.remove(e.shell); e.shell = null; } e.pos.y = gy; continue; }
     if ((e.think -= dt) <= 0) { e.think = .12 + rand(0, .04); think(e); }
-    e.stun -= dt; e.knock.multiplyScalar(Math.pow(.04, dt));
+    e.stun -= dt; e.mudT = Math.max(0, (e.mudT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
     const tg = e.tg || player, dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
-    let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1); // neve atrasa todo mundo; névoa cegante também
+    let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1) * (e.mudT > 0 ? .45 : 1); // neve atrasa todo mundo; névoa cegante também; lama (reação de terra) atrasa mais ainda
     if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7;
     let want;
     if (e.state === 'charge') { // golem: investida em linha reta
@@ -683,6 +695,10 @@ export function updateEnemies(dt, now) {
     if (!e.fly) pushOut(e.pos, e.radius);
     e.pos.x = clamp(e.pos.x, -EDGE, EDGE); e.pos.z = clamp(e.pos.z, -EDGE, EDGE);
     e.pos.y = groundY(e.pos.x, e.pos.z) + (e.fly ? 1.6 + Math.sin(now / 300 + e.phase) * .4 : 0);
+    if (!e.fly && e.mv.lengthSq() > 1) { // pegadas dos inimigos (item 25): um passo a cada 2,5 m
+      e.stepAcc = (e.stepAcc || 0) + e.mv.length() * dt;
+      if (e.stepAcc > 2.5) { e.stepAcc = 0; const s = surfaceAt(e.pos.x, e.pos.z, flagAt(e.pos.x, e.pos.z), heightAt(e.pos.x, e.pos.z), snowU.value); if (s === 'snow' || s === 'mud') { e.side = (e.side || 1) * -1; addStep(prints, e.pos.x, e.pos.z, e.g.rotation.y, s, now, e.side); } else if (s === 'water') addRipple(prints, e.pos.x, e.pos.z, now); }
+    }
     // vira suavemente para onde anda (ou para o jogador quando ataca)
     const face = e.state === 'flee' || e.state === 'dodge' ? Math.atan2(e.mv.x, e.mv.z) : Math.atan2(dx, dz);
     let diff = face - e.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); e.g.rotation.y += diff * Math.min(1, dt * 8);

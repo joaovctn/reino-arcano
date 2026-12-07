@@ -4,9 +4,9 @@ import { tracking } from '../hand/tracking.js';
 import { D, cycleDifficulty } from '../config.js';
 import { RUNES, SPELL, castRoots, cd, dash, pressSpell, queued, releaseSpell, rune, selected, style } from '../magic/spells.js';
 import { BUFFS, buff } from '../world/extras.js';
-import { requestPhoto } from './photo.js';
+import { enterPhotoMode, exitPhotoMode, requestPhoto } from './photo.js';
 import { renderAchievements } from '../meta/achievements.js';
-import { saveSettings, settings } from '../core/settings.js';
+import { DEFAULT_KEYS, keyLabel, saveSettings, settings, spellKey } from '../core/settings.js';
 import { dailyMods, dailyRecord } from '../meta/daily.js';
 import { VOICE_HELP, setVoice, voice } from '../magic/voice.js';
 import { copyDiag, toggleDiag } from './diag.js';
@@ -18,11 +18,13 @@ import { cosItem, renderCosmetics } from '../meta/cosmetics.js';
 import { worldPortalAt } from '../world/dungeon.js';
 import { clip } from './clip.js';
 import { toggleAR } from '../world/ar.js';
-import { toggleLang, tr } from './i18n.js';
-import { chooseCoopMode, coop, diagnose, drawCoopName, hostRoom, joinRoom } from '../net/coop.js';
+import { lang, toggleLang, tr } from './i18n.js';
+import { chooseCoopMode, coop, diagnose, drawCoopName, hostRoom, joinRoom, peers, sendEmote, sendPing } from '../net/coop.js';
 import { lvl, renderEvolutions } from '../meta/progress.js';
-import { COLOR_MODES, applyAccess } from './access.js';
-import { match, topSpell } from '../meta/matchstats.js';
+import { TALENT_MAX_LEVEL, levelForTalentLevel, talentCap, xpNeed } from '../meta/levels.js';
+import { COLOR_MODES, applyAccess, showCaption } from './access.js';
+import { KIND_NAME, fmtDur, match, topDmg, topSpell, waveEnd } from '../meta/matchstats.js';
+import { ELEM_SYMBOL } from '../magic/elements.js';
 import { isLocked } from '../meta/grimoire.js';
 import { renderGear } from '../meta/gear.js';
 import { renderQuests } from '../meta/quests.js';
@@ -38,11 +40,17 @@ import { wfx } from '../core/weatherfx.js';
 import { highlightCount, highlightsStop, shareHighlights } from './highlights.js';
 import { awaken, masteryLvl } from '../magic/power.js';
 import { leaveLandscape } from './orient.js';
+import { renderCompass } from './compass.js';
 import { freeplayText, packMarker } from '../world/freeplay.js';
 import { toggleBigMap } from './bigmap.js';
 import { campMarks } from '../world/camps.js';
 import { pickDifficulty } from '../meta/chapterdiff.js';
 import { requestMarks, wizHouse } from '../world/village2.js';
+import { renderKeybinds } from './keybinds.js';
+import { EMOTES } from '../net/quickchat.js';
+import { aimState } from '../aim.js';
+import { MAX_MUTATORS, MUTATORS } from '../enemies/mutators.js';
+import { gestureVisible } from './gesture.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -58,15 +66,16 @@ import { battle } from '../enemies/battle.js';
 import { colors, G, G1, heights } from '../world/terrain.js';
 import { HALF, SIZE, LAKE, RIVERS, ROAD_SEGS } from '../world/mapdata.js';
 import { touch } from '../player.js';
-import { TALENTS, meta, buy, nextCost, level as tLevel } from '../meta/talents.js';
+import { TALENTS, meta, buy, level as tLevel } from '../meta/talents.js';
 import { MISSIONS, mission } from '../meta/missions.js';
-import { topScores, submitScore, savedName } from '../meta/leaderboard.js';
+import { rankIn, submitScore, savedName, topScores, topWeekly } from '../meta/leaderboard.js';
 import { COMBOS } from '../magic/spells.js';
 import { vibrationOn, setVibration } from './feedback.js';
 
 const fx = $('fx'), g2d = fx.getContext('2d');
 const NAMES = { pinch: '🤏 Pinça', fist: '✊ Meteoro', open: '✋ Pronto (empurre, bata ou varra)', bolt: '✌️ Tempestade', point: '☝️ Andando', thumb: '👍 Escudo', horns: '🤘 Nevasca', three: '✨ Teleporte', shaka: '🤙 Raízes', none: '✨' };
 let bannerT = 0;
+let compassT = 0; // bússola (item 20): ~4 atualizações por segundo, não a cada quadro
 const nums = []; // números de dano flutuando
 
 // ---------- tela de carregamento e menus ----------
@@ -79,7 +88,8 @@ export function initMenus(actions) {
   snd(); $('sound').onclick = () => { setSound(!SFX.on); snd(); };
   const dc = () => $('daycycle').textContent = S.dayCycle ? '🌗 Dia e noite' : '☀️ Sempre dia';
   dc(); $('daycycle').onclick = () => { S.dayCycle = !S.dayCycle; dc(); };
-  $('battle').onclick = () => actions.start('battle');
+  $('battle').onclick = () => openMutators(false); // antes da batalha: 1–3 mutadores opcionais
+  $('arena').onclick = () => actions.arena();
   $('free').onclick = () => actions.start('free');
   $('survival').onclick = () => actions.survival();
   $('gearbtn').onclick = () => { renderGear(); $('gearov').hidden = false; };
@@ -105,7 +115,9 @@ export function initMenus(actions) {
   updateCrystals();
   $('closebook').onclick = () => $('grimoire').hidden = true;
   $('pausebtn').onclick = togglePause;
-  $('photobtn').onclick = e => { e.stopPropagation(); requestPhoto(); };
+  $('photobtn').onclick = e => { e.stopPropagation(); enterPhotoMode(); }; // modo foto (item 22): a foto limpa sai de dentro dele
+  $('phototake').onclick = e => { e.stopPropagation(); requestPhoto(); };
+  $('photoexit').onclick = e => { e.stopPropagation(); exitPhotoMode(); };
   $('mountbtn').onclick = e => { e.stopPropagation(); toggleMount(); };
   $('dashbtn').onclick = e => { e.stopPropagation(); dash(); };
   $('clipbtn').onclick = e => { e.stopPropagation(); if (!clip.rec) clip.want = true; };
@@ -116,11 +128,13 @@ export function initMenus(actions) {
   $('buildbar').innerHTML = Object.entries(BUILDS).map(([k, b]) => `<button data-b="${k}">${b.icon}<small>${b.name} · ${b.cost}</small></button>`).join('');
   for (const b of $('buildbar').querySelectorAll('button')) b.onclick = e => { e.stopPropagation(); placeBuild(b.dataset.b); };
   $('dungeonbtn').onclick = () => actions.dungeon();
+  $('endlessbtn').onclick = () => actions.endless();
+  $('mutstart').onclick = () => { $('mutov').hidden = true; const list = [...document.querySelectorAll('#mutlist .mut.on')].map(b => b.dataset.m); if (mutCoop) chooseCoopMode('battle', list); else actions.start('battle', list); };
   $('coopbtn').onclick = () => { $('coopov').hidden = false; wakeApi(); }; // já acorda o servidor enquanto a pessoa digita o código
   $('evobtn').onclick = () => { renderEvolutions(); $('evoov').hidden = false; };
   const showColor = () => { $('colorbtn').textContent = `🎨 Cores: ${{ normal: 'normal', protan: 'protanopia (vermelho)', deutan: 'deuteranopia (verde)', tritan: 'tritanopia (azul)' }[settings.color || 'normal']}`; };
   showColor(); $('colorbtn').onclick = () => { const i = COLOR_MODES.indexOf(settings.color || 'normal'); settings.color = COLOR_MODES[(i + 1) % COLOR_MODES.length]; saveSettings(); applyAccess(); showColor(); };
-  for (const [id, key] of [['setcap', 'captions'], ['setcalm', 'calm'], ['setbig', 'bigText'], ['setnpcvoice', 'npcVoice'], ['setnocam', 'noCam'], ['setclips', 'autoClips']]) $(id).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyAccess(); };
+  for (const [id, key] of [['setcap', 'captions'], ['setcalm', 'calm'], ['setbig', 'bigText'], ['sethc', 'highContrast'], ['setinverty', 'invertY'], ['setnpcvoice', 'npcVoice'], ['setnocam', 'noCam'], ['setclips', 'autoClips']]) $(id).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyAccess(); };
   $('coophost').onclick = () => hostRoom();
   $('coopdiagbtn').onclick = () => diagnose();
   $('coopdiagcopy').onclick = () => { navigator.clipboard?.writeText($('coopdiag').textContent).then(() => banner('📋 Diagnóstico copiado', 1.5)); };
@@ -128,13 +142,17 @@ export function initMenus(actions) {
   $('cooptkey').onchange = e => { try { localStorage.setItem('reino-turnkey', e.target.value.trim()); } catch { /* ignora */ } banner('🔑 Chave TURN salva (vale na próxima conexão)', 2); };
   $('coopjoin').onclick = () => joinRoom($('coopinput').value);
   $('coopplay').onclick = () => coop.on ? chooseCoopMode('free') : ($('coopov').hidden = true, actions.start('free'));
-  $('coopbattle').onclick = () => chooseCoopMode('battle');
+  $('coopbattle').onclick = () => { if (coop.on) openMutators(true); else chooseCoopMode('battle'); }; // com sala: escolhe mutadores antes
   $('coopduel').onclick = () => chooseCoopMode('duel');
+  // comunicação rápida no coop: ping no mundo + emotes (só aparece com coop.on)
+  $('pingbtn').onclick = e => { e.stopPropagation(); sendPing(); };
+  $('emotes').innerHTML = EMOTES.map((m, i) => `<button data-e="${i}" title="${m.label}">${m.icon}</button>`).join('');
+  for (const b of $('emotes').querySelectorAll('button')) b.onclick = e => { e.stopPropagation(); sendEmote(+b.dataset.e); };
   $('cosbtn').onclick = () => { renderCosmetics(); $('cosov').hidden = false; };
   $('dailybtn').onclick = () => { renderDaily(); $('dailyov').hidden = false; };
   $('dailyplay').onclick = () => { $('dailyov').hidden = true; actions.daily(); };
   $('achbtn').onclick = () => { renderAchievements(); $('achov').hidden = false; };
-  $('setbtn').onclick = () => { syncSettings(); $('setov').hidden = false; };
+  $('setbtn').onclick = () => { syncSettings(); renderKeybinds(); $('setov').hidden = false; };
   // perfis de calibração (cada pessoa da casa com as próprias medidas da mão)
   const profUI = () => { $('setprof').innerHTML = profileList().map(n => `<option ${n === profileName() ? 'selected' : ''}>${esc(n)}</option>`).join(''); };
   $('setprof').onchange = e => { switchProfile(e.target.value); profUI(); banner(hasCalib() ? `👤 ${profileName()}: calibração carregada` : `👤 ${profileName()}: faça o tutorial para calibrar`, 2.5); };
@@ -146,8 +164,10 @@ export function initMenus(actions) {
     switchProfile(others[0]); deleteProfile(cur); profUI(); banner(`🗑️ Perfil ${cur} apagado · agora: ${profileName()}`, 2.5);
   };
   profUI();
-  for (const [id, key] of [['setmusic', 'music'], ['setsfx', 'sfx'], ['setsens', 'sens'], ['setmouse', 'mouseSens']]) $(id).oninput = e => { settings[key] = +e.target.value; saveSettings(); setSound(SFX.on); syncSettings(); };
+  for (const [id, key] of [['setmusic', 'music'], ['setsfx', 'sfx'], ['setsens', 'sens'], ['setmouse', 'mouseSens'], ['setgesture', 'gestureSens']]) $(id).oninput = e => { settings[key] = +e.target.value; saveSettings(); setSound(SFX.on); syncSettings(); };
+  for (const [id, key] of [['setuiscale', 'uiScale'], ['settouchsize', 'touchScale']]) $(id).oninput = e => { settings[key] = +e.target.value; saveSettings(); applyAccess(); syncSettings(); };
   for (const [id, key] of [['setleft', 'left'], ['setfps', 'fps'], ['setall', 'allSpells']]) $(id).onchange = e => { settings[key] = e.target.checked; saveSettings(); };
+  $('setfpcap').onchange = e => { settings.fpsCap = e.target.checked ? 30 : 0; saveSettings(); };
   $('setvoice').onchange = e => { settings.voice = e.target.checked && setVoice(true); if (!e.target.checked) setVoice(false); saveSettings(); };
   $('setvoicerow').hidden = !voice.supported;
   $('langbtn').onclick = toggleLang;
@@ -156,6 +176,7 @@ export function initMenus(actions) {
   $('diagcopy').onclick = copyDiag;
   addEventListener('keydown', e => { if (e.code === 'F2') toggleDiag(); });
   $('resume').onclick = togglePause;
+  $('photopause').onclick = () => { if (S.paused) togglePause(); enterPhotoMode(); }; // modo foto a partir da pausa (M21): despausa e entra no modo foto
   $('quit').onclick = () => { if (S.paused) togglePause(); actions.quit(); };
   // grimório: lista de magias com o gesto de cada uma
   $('spelllist').innerHTML = Object.values(RUNES).map(r => `<div class="card rune"><b>${r.icon} Runa: ${r.name}</b><span>${r.how}</span><small>Mana ${r.cost}</small></div>`).join('') +
@@ -164,11 +185,11 @@ export function initMenus(actions) {
     COMBOS.map(c => `<div class="card combo"><b>${c.icon} Combo: ${c.name}</b><span>${c.how}</span></div>`).join('') +
     '<div class="card combo"><b>🌫️ Combo: Névoa cegante</b><span>Lance fogo (meteoro, brasas ou fênix) na Parede de gelo: vira névoa e os inimigos dentro erram os golpes.</span></div>' +
     '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro do Buraco negro: a explosão causa o dobro de dano.</span></div>' +
-    Object.keys(ALTS).map(id => { const a = ALTS[id], h = altHow(id); return `<div class="card alt"><b>${a.icon} Variante: ${a.name}</b><span>${h.gesture} — mesmo gesto de ${h.base.icon} ${h.base.name}. ${h.effect}</span><small>Ative no 📖 Grimório · teclado: ${h.key}</small></div>`; }).join('') + SPELLS.map(s => `<div class="card"><b>${s.icon} ${s.name}</b><span>${s.how}</span><small>Mana ${s.cost}${s.hold ? '/s' : ''} · teclado: ${s.key}</small></div>`).join('') +
+    Object.keys(ALTS).map(id => { const a = ALTS[id], h = altHow(id); return `<div class="card alt"><b>${a.icon} Variante: ${a.name}</b><span>${h.gesture} — mesmo gesto de ${h.base.icon} ${h.base.name}. ${h.effect}</span><small>Ative no 📖 Grimório · teclado: ${h.key}</small></div>`; }).join('') + SPELLS.map(s => `<div class="card"><b>${s.icon} ${s.name}</b><span>${s.how}</span><small>Mana ${s.cost}${s.hold ? '/s' : ''} · teclado: ${s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : s.key}</small></div>`).join('') +
     '<div class="card"><b>☝️ Andar</b><span>Só o indicador levantado anda para frente; mova a mão para os lados para virar.</span><small>teclado: WASD</small></div>';
   // barra de magias: tocar/clicar no ícone lança a magia (e a deixa selecionada);
   // o número no canto é a tecla dela no teclado — sem câmera, dá para jogar só por aqui
-  $('spells').innerHTML = SPELLS.map(s => { const kh = (s.key.match(/\d|R/) || [''])[0]; return `<div class="sp" id="sp-${s.id}" title="${s.name}">${s.icon}<b></b><small></small>${kh ? `<i>${kh}</i>` : ''}</div>`; }).join('');
+  $('spells').innerHTML = SPELLS.map(s => { const kh = s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : (s.key.match(/\d|R/) || [''])[0]; return `<div class="sp" id="sp-${s.id}" title="${s.name}">${s.icon}<b></b><small></small>${kh ? `<i>${kh}</i>` : ''}</div>`; }).join('');
   for (const s of SPELLS) {
     const el = $('sp-' + s.id);
     el.onpointerdown = e => {
@@ -190,19 +211,31 @@ function renderStory(actions) {
   const ngb = $('ngplus'); if (ngb) ngb.onclick = () => { startNgPlus(); renderStory(actions); };
 }
 function renderTalents() {
-  $('crystals').textContent = `💎 ${meta.crystals} cristais · ganhe jogando (1 a cada 120 pontos) e completando missões`;
+  // Parte B, item 1: status se compram com pontos de status (1 por nível de jogador),
+  // com teto por nível — 5 pontinhos por status, até o máximo de 5.
+  const lv = meta.lvl?.level ?? 1, sp = meta.lvl?.statPoints ?? 0, cap = talentCap(lv);
+  $('crystals').textContent = `⭐ Nível ${lv} · ${sp} ponto(s) de status · 💎 ${meta.crystals} cristais · ganhe jogando (1 a cada 120 pontos) e completando missões`;
   $('talentlist').innerHTML = TALENTS.map(t => {
-    const l = tLevel(t.id), c = nextCost(t), max = l >= t.cost.length;
-    return `<div class="card talent"><b>${t.icon} ${t.name} <small>${'●'.repeat(l)}${'○'.repeat(t.cost.length - l)}</small></b><span>${t.desc}</span>
-      <button class="alt" data-id="${t.id}" ${max || meta.crystals < c ? 'disabled' : ''}>${max ? 'Máximo' : `Comprar · 💎 ${c}`}</button></div>`;
+    const l = tLevel(t.id), max = l >= TALENT_MAX_LEVEL, locked = !max && l >= cap;
+    const btn = max ? 'Máximo' : locked ? `🔒 nível ${levelForTalentLevel(l + 1)}` : 'Comprar · ⭐ 1 ponto';
+    return `<div class="card talent"><b>${t.icon} ${t.name} <small>${'●'.repeat(l)}${'○'.repeat(TALENT_MAX_LEVEL - l)}</small></b><span>${t.desc}</span>
+      <button class="alt" data-id="${t.id}" ${max || locked || sp < 1 ? 'disabled' : ''}>${btn}</button></div>`;
   }).join('');
   $('talentlist').querySelectorAll('button').forEach(b => b.onclick = () => { if (buy(b.dataset.id)) { renderTalents(); updateCrystals(); } });
 }
+let boardPeriod = 'all'; // 'all' | 'week' — o filtro vale para o placar do menu e o do fim de partida
 async function renderBoard(el) {
   $(el).innerHTML = '<p class="small">Carregando...</p>';
-  const { online, list } = await topScores('battle');
-  $(el).innerHTML = `<p class="small">${online ? '🌐 Placar online' : '📱 Placar deste aparelho'}</p>` + (list.length
-    ? `<ol class="board">${list.map(e => `<li><b>${esc(e.name)}</b><span>${+e.score || 0} pts · onda ${+e.wave || 0}</span></li>`).join('')}</ol>` : '<p class="small">Ainda sem recordes. Jogue o modo batalha!</p>');
+  const me = savedName();
+  const res = boardPeriod === 'week' ? await topWeekly('battle') : await topScores('battle');
+  const list = res.list;
+  const pos = boardPeriod === 'week'
+    ? (res.mine ? `⭐ Sua posição: #${res.mine.rank} · ${res.mine.score} pts esta semana` : res.has ? 'Sua posição: fora do top 50' : 'Você ainda não pontuou esta semana')
+    : ((r => r ? `⭐ Sua posição: #${r} · ${list[r - 1].score} pts` : 'Sua posição: fora do top 10')(rankIn(list, me)));
+  $(el).innerHTML = `<div class="row"><button class="alt" data-p="all" ${boardPeriod === 'all' ? 'disabled' : ''}>Geral</button><button class="alt" data-p="week" ${boardPeriod === 'week' ? 'disabled' : ''}>📅 Semana</button></div>`
+    + `<p class="small">${res.online ? '🌐 Placar online' : '📱 Placar deste aparelho'}</p><p class="small">${pos}</p>` + (list.length
+      ? `<ol class="board">${list.map(e => `<li class="${e.name === me ? 'me' : ''}"><b>${esc(e.name)}</b><span>${+e.score || 0} pts · onda ${+e.wave || 0}</span></li>`).join('')}</ol>` : '<p class="small">Ainda sem recordes. Jogue o modo batalha!</p>');
+  $(el).querySelectorAll('[data-p]').forEach(b => b.onclick = () => { boardPeriod = b.dataset.p; renderBoard(el); });
 }
 export function showEnd({ title, text, score, wave, mode, duration, crystals, canSave, next }) {
   { // história contínua: botão do próximo capítulo, com contagem que começa sozinha na vitória
@@ -216,6 +249,17 @@ export function showEnd({ title, text, score, wave, mode, duration, crystals, ca
     }
   }
   highlightsStop(); $('endclips').hidden = true;
+  exitPhotoMode(); // fim de partida fecha o modo foto, se estava aberto
+  waveEnd(performance.now()); // item 21: fecha a última onda (se havia uma aberta)
+  { // relatório da partida (item 21): dano por magia, tempo por onda, maior sequência de acertos
+    let rep = $('endreport'); if (!rep) { rep = document.createElement('div'); rep.id = 'endreport'; $('endstats').after(rep); }
+    const dmg = topDmg(3), waves = match.waveTimes, streak = match.maxHitStreak;
+    const dmgHtml = dmg.length ? '<b>Dano por magia</b><span>' + dmg.map(d => '<span>' + (ELEM_SYMBOL[d.kind] || '') + ' ' + (KIND_NAME[d.kind] || d.kind) + '</span> · ' + Math.round(d.dmg)).join(' · ') + '</span>' : ''; // nome e número em nós separados: o tradutor ao vivo traduz o nome
+    const waveHtml = waves.length ? `<b>Tempo por onda</b><span>${waves.map((s, i) => `Onda ${i + 1} · ${fmtDur(s)}`).join(' · ')}</span>` : '';
+    const streakHtml = streak > 1 ? `<b>Maior sequência de acertos</b><span>🎯 ${streak} acertos seguidos</span>` : '';
+    rep.innerHTML = [dmgHtml, waveHtml, streakHtml].filter(Boolean).join('');
+    rep.hidden = !rep.innerHTML;
+  }
   { // nota da partida: inimigos por minuto e maior combo (só em partidas de verdade, com 1 min ou mais)
     const min = Math.max(1, (duration || 60) / 60), kpm = match.kills / min, c = match.maxCombo || 0;
     const r = kpm >= 14 && c >= 12 ? 'S' : kpm >= 9 && c >= 7 ? 'A' : kpm >= 4 ? 'B' : 'C';
@@ -278,6 +322,17 @@ export function showPerks(cards, onPick) {
   $('perks').hidden = false;
 }
 function choosePerk(i) { if (!perkPick || !perkCards[i]) return; const f = perkPick; perkPick = null; $('perks').hidden = true; f(perkCards[i]); }
+// ---------- mutadores de batalha (item 7) ----------
+let mutCoop = false;
+function openMutators(coopMode) {
+  mutCoop = coopMode;
+  $('mutlist').innerHTML = MUTATORS.map(m => `<button class="perk mut" data-m="${m.id}"><b>${m.icon} ${tr(m.name)}</b><span>${tr(m.desc)}</span><small>+25% 💎</small></button>`).join('');
+  for (const b of $('mutlist').querySelectorAll('button')) b.onclick = () => {
+    if (!b.classList.contains('on') && $('mutlist').querySelectorAll('.on').length >= MAX_MUTATORS) { banner('No máximo 3 mutadores', 2); return; }
+    b.classList.toggle('on');
+  };
+  $('mutov').hidden = false;
+}
 addEventListener('keydown', e => { if (perkPick && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) choosePerk(+e.code.slice(-1) - 1); });
 // escolher com a mão: 1, 2 ou 3 dedos levantados por um segundo
 function perkByHand(dt) {
@@ -345,6 +400,7 @@ function drawMap(dt) {
 
 // ---------- textos, barras e desenhos sobre a tela ----------
 export function resizeOverlay() { fx.width = innerWidth; fx.height = innerHeight; }
+let lowHpCap = false; // legenda de vida baixa: uma vez por queda (não a cada quadro)
 export function updateHud(dt, now) {
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').style.opacity = 0;
   const lines = [];
@@ -362,17 +418,27 @@ export function updateHud(dt, now) {
   if (S.playing && (awaken.meter > 0 || awaken.t > 0)) lines.push(awaken.t > 0 ? `✨ DESPERTAR ${Math.ceil(awaken.t)}s` : awaken.meter >= 100 ? (matchMedia('(pointer: coarse)').matches ? '⚡ Despertar: toque 🌟' : '⚡ DESPERTAR PRONTO (X)') : `⚡ Despertar ${Math.floor(awaken.meter)}%`);
   if (wfx.cur && S.playing) lines.push(wfx.cur.txt.split(':')[0]); // ícone e nome do clima que está mudando as magias
   if (voice.on) lines.push(voice.heardT > 0 ? `🎤 ${voice.heard}` : '🎤 ouvindo');
-  lines.push(tracking.status || (S.hand ? NAMES[S.hand.gesture] || '' : S.landmarker ? 'Mostre sua mão' : ''));
+  // instrução de gesto (polimento final): sai do bolo de linhas do #hud e vai para a
+  // #gesture — itálico serifado, grande, no meio-esquerdo da tela, como no vídeo de
+  // referência ("Point to bring out the cut"). Só no modo com câmera e fora do tutorial
+  // (que já tem o próprio painel de instruções).
+  const gLines = [tracking.status || (S.hand ? NAMES[S.hand.gesture] || '' : S.landmarker ? 'Mostre sua mão' : '')];
   if (S.hand && S.hand2) { // indicador de duas mãos: tira a dúvida se o rastreador pegou a segunda mão
     const a = S.hand.gesture, b = S.hand2.gesture;
-    lines.push(a === 'pinch' && b === 'pinch' ? '✋✋ Duas pinças → 🌅 Horizonte' : a === 'fist' && b === 'fist' ? '✋✋ Dois punhos → ⌛ Tempo' : `✋✋ Segunda mão: ${NAMES[b] || '…'}`);
+    gLines.push(a === 'pinch' && b === 'pinch' ? '✋✋ Duas pinças → 🌅 Horizonte' : a === 'fist' && b === 'fist' ? '✋✋ Dois punhos → ⌛ Tempo' : `✋✋ Segunda mão: ${NAMES[b] || '…'}`);
   }
+  $('gesture').textContent = gLines.filter(Boolean).join('\n');
+  $('gesture').hidden = !gestureVisible(S.playing, S.landmarker, S.tutorial, gLines);
   $('hud').textContent = lines.join('\n');
   { // a barra branca "fantasma" fica para trás e desce devagar: mostra quanto você acabou de perder
     const hp = Math.max(0, stats.hp / stats.maxHp * 100), mp = Math.max(0, Math.min(100, stats.mp));
     $('hp').style.width = $('hpg').style.width = hp + '%'; $('mp').style.width = $('mpg').style.width = mp + '%';
     $('hpt').textContent = `${Math.ceil(Math.max(0, stats.hp))} / ${stats.maxHp}`; $('mpt').textContent = `${Math.floor(mp)} / 100`;
-    $('hpbar').classList.toggle('low', hp < 30); }
+    $('hpbar').classList.toggle('low', hp < 30);
+    // barra de XP (Parte B, item 1): nível, progresso para o próximo e pontos de status
+    const xneed = xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, (lvl.xp || 0) / xneed));
+    $('xp').style.width = xfrac * 100 + '%'; $('xpl').textContent = lvl.level; $('xpp').textContent = lvl.statPoints ?? 0;
+    if (S.playing && hp < 30 && !lowHpCap) { lowHpCap = true; showCaption('❤️ Vida baixa!'); } else if (hp > 35) lowHpCap = false; }
   $('mpbar').classList.toggle('flash', (S.noMana = Math.max(0, (S.noMana || 0) - dt)) > 0);
   $('hurt').style.opacity = Math.max(stats.hurtT * 1.2, S.mode === 'battle' && stats.hp < stats.maxHp * .3 ? .25 + Math.sin(now / 200) * .1 : 0);
   // missão: objetivo, barra do alvo protegido
@@ -384,6 +450,17 @@ export function updateHud(dt, now) {
   if (boss) $('bossname').textContent = BOSS_NAMES[boss.type] || 'Chefe';
   $('bossbar').classList.toggle('hide', !boss); if (boss) $('bosshp').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%';
   $('combo').textContent = S.combo >= 2 && S.comboT > 0 ? `Combo x${S.combo}` : '';
+  // bússola (item 20): objetivo ★, chefe 👑, amigo no coop 👥
+  if (now - compassT > 250) {
+    compassT = now;
+    if (S.playing) {
+      const targets = [];
+      if (mission.marker) targets.push({ x: mission.marker.x, z: mission.marker.z, icon: '★', cls: 'obj' });
+      if (battle.boss?.alive) targets.push({ x: battle.boss.pos.x, z: battle.boss.pos.z, icon: '👑', cls: 'boss' });
+      for (const p of peers.values()) if (p.avatar) targets.push({ x: p.avatar.position.x, z: p.avatar.position.z, icon: '👥', cls: 'pal' });
+      renderCompass($('compass'), player.yaw, player.x, player.z, targets, lang.cur);
+    } else $('compass').innerHTML = '';
+  }
   { const el = $('style'), on = style.list.length >= 2; el.classList.toggle('on', on);
     if (on) { el.firstChild.textContent = `ESTILO ×${+style.mult.toFixed(2)}`; el.firstChild.style.transform = `scale(${1 + style.pop * .35})`; el.lastChild.textContent = style.list.slice(-6).map(id => (SPELL[id] || ALTS[id])?.icon || '').join(''); } }
   S.comboT = Math.max(0, S.comboT - dt); if (S.comboT <= 0) S.combo = 0;
@@ -437,7 +514,11 @@ function drawOverlay(dt) {
   const trail = S.stroke;
   if (trail && trail.length > 1) {
     // traço dourado com brilho e uma estrela na ponta do dedo (como uma lâmina de luz sendo desenhada)
-    line(trail, 26, CUTCOL.css[0]); line(trail, 10, CUTCOL.css[1]); line(trail, 4, CUTCOL.css[2]); // cor do corte (Visual do mago) line(trail, 1.6, '#fff');
+    // polimento final: o miolo branco (antes comentado) volta — no vídeo a linha de corte é
+    // branco-dourada e brilha; o halo (shadowBlur) faz o traço ler sobre qualquer fundo.
+    g2d.save(); g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 18;
+    line(trail, 26, CUTCOL.css[0]); line(trail, 10, CUTCOL.css[1]); line(trail, 4, CUTCOL.css[2]); line(trail, 1.6, '#fff');
+    g2d.restore();
     g2d.setLineDash([6, 8]); line([trail[0], trail[trail.length - 1]], 1.5, '#fde68a99'); g2d.setLineDash([]);
     const tip = trail[trail.length - 1], s = 16 + Math.sin(performance.now() / 60) * 4;
     g2d.fillStyle = '#fff8e1'; g2d.beginPath();
@@ -476,12 +557,27 @@ function drawOverlay(dt) {
     const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + .9)); if (s.front) g2d.fillText(ic, s.x, s.y);
   }
   g2d.restore();
-  // alvo da mira: colchetes em volta do inimigo mais perto do centro (é nele que a magia vai)
-  { let best = null, bd = 140 * 140, bs = null; const cx = innerWidth / 2, cy = innerHeight / 2;
-    for (const e of enemies) { if (!e.alive || e.cloak) continue; const s = toScreen(e.pos.clone().setY(e.pos.y + e.height * .55)); if (!s.front) continue; const d = (s.x - cx) ** 2 + (s.y - cy) ** 2; if (d < bd) { bd = d; best = e; bs = s; } }
-    if (best) { const k = 18 + 6 * Math.sin(performance.now() / 150); g2d.save(); g2d.strokeStyle = '#fde68a'; g2d.lineWidth = 2.5; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 8;
-      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g2d.beginPath(); g2d.moveTo(bs.x + sx * k, bs.y + sy * (k - 8)); g2d.lineTo(bs.x + sx * k, bs.y + sy * k); g2d.lineTo(bs.x + sx * (k - 8), bs.y + sy * k); g2d.stroke(); }
-      g2d.restore(); } }
+  // mira (terceira pessoa): cruz no ponto mirado + colchetes no alvo que a magia vai pegar.
+  // O alvo é o MESMO da mira assistida (aim.js): antes os colchetes marcavam o inimigo mais
+  // perto do centro da tela, mas a magia ia para outro — em terceira pessoa isso confundia.
+  if (aimState.active) {
+    const col = aimState.locked ? '#fde047' : '#f8fafc';
+    if (S.noCamera && !S.landmarker && settings.thirdPerson !== false) { // só em terceira pessoa: na primeira, o centro da tela já é a mira
+      g2d.save(); g2d.strokeStyle = col; g2d.fillStyle = col; g2d.lineWidth = 2; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 6;
+      g2d.beginPath(); g2d.arc(aimState.sx, aimState.sy, 11, 0, 7); g2d.stroke();
+      g2d.beginPath(); g2d.arc(aimState.sx, aimState.sy, 2.5, 0, 7); g2d.fill();
+      if (aimState.locked && Math.hypot(aimState.tx - aimState.sx, aimState.ty - aimState.sy) > 30) { // a mira puxou: mostra para onde, com uma linha até o alvo
+        g2d.setLineDash([5, 5]); g2d.beginPath(); g2d.moveTo(aimState.sx, aimState.sy); g2d.lineTo(aimState.tx, aimState.ty); g2d.stroke(); g2d.setLineDash([]);
+      }
+      g2d.restore();
+    }
+    if (aimState.locked) {
+      const k = 18 + 6 * Math.sin(performance.now() / 150);
+      g2d.save(); g2d.strokeStyle = '#fde68a'; g2d.lineWidth = 2.5; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 8;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { g2d.beginPath(); g2d.moveTo(aimState.tx + sx * k, aimState.ty + sy * (k - 8)); g2d.lineTo(aimState.tx + sx * k, aimState.ty + sy * k); g2d.lineTo(aimState.tx + sx * (k - 8), aimState.ty + sy * k); g2d.stroke(); }
+      g2d.restore();
+    }
+  }
   g2d.textAlign = 'center';
   for (const e of enemies) {
     if (!e.alive || e.cloak) continue; // assassino invisível não aparece nem na seta
@@ -535,10 +631,12 @@ function drawOverlay(dt) {
 }
 
 function syncSettings() {
-  $('setmusic').value = settings.music; $('setsfx').value = settings.sfx; $('setsens').value = settings.sens; $('setmouse').value = settings.mouseSens; $('vmouse').textContent = settings.mouseSens.toFixed(2) + '×';
+  $('setmusic').value = settings.music; $('setsfx').value = settings.sfx; $('setsens').value = settings.sens; $('setmouse').value = settings.mouseSens; $('setgesture').value = settings.gestureSens ?? 1; $('vmouse').textContent = settings.mouseSens.toFixed(2) + '×'; $('vgesture').textContent = (settings.gestureSens ?? 1).toFixed(2) + 'x';
   $('setnocam').checked = !!settings.noCam; $('setadv').checked = settings.visual === 'aventura'; $('setclips').checked = settings.autoClips !== false;
-  $('setleft').checked = settings.left; $('setall').checked = !!settings.allSpells; $('setfps').checked = settings.fps; $('setvoice').checked = !!voice.on; $('settouch').checked = !!settings.touch; $('settele').checked = settings.telemetry !== false; $('setcap').checked = !!settings.captions; $('setcalm').checked = !!settings.calm; $('setbig').checked = !!settings.bigText; $('setnpcvoice').checked = settings.npcVoice !== false;
+  $('setleft').checked = settings.left; $('setall').checked = !!settings.allSpells; $('setfps').checked = settings.fps; $('setfpcap').checked = settings.fpsCap === 30; $('setvoice').checked = !!voice.on; $('settouch').checked = !!settings.touch; $('settele').checked = settings.telemetry !== false; $('setcap').checked = !!settings.captions; $('setcalm').checked = !!settings.calm; $('setbig').checked = !!settings.bigText; $('sethc').checked = !!settings.highContrast; $('setinverty').checked = !!settings.invertY; $('setnpcvoice').checked = settings.npcVoice !== false;
   $('vmusic').textContent = Math.round(settings.music * 100) + '%'; $('vsfx').textContent = Math.round(settings.sfx * 100) + '%'; $('vsens').textContent = settings.sens.toFixed(2) + 'x';
+  $('setuiscale').value = settings.uiScale ?? 1; $('vui').textContent = Math.round((settings.uiScale ?? 1) * 100) + '%';
+  $('settouchsize').value = settings.touchScale ?? 1; $('vtouch').textContent = Math.round((settings.touchScale ?? 1) * 100) + '%';
 }
 function renderDaily() {
   const r = dailyRecord(), d = new Date();

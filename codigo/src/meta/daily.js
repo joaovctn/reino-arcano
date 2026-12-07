@@ -3,6 +3,7 @@
 import { S, mods, stats } from '../state.js';
 import { setWeather, weather } from '../core/weather.js';
 import { day } from '../core/daynight.js';
+import { dailyRng } from '../core/seed.js';
 // @imports-end
 // os mesmos 2 modificadores no mesmo dia. Meta: sobreviver a 5 ondas.
 export const MODS = [
@@ -19,7 +20,7 @@ export const dailyFx = { speed: 1, hp: 1, horde: 1, noHeal: false, on: false };
 const prev = { cycle: null };
 export const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 export function dailyMods() {
-  let s = today(); const r = () => ((s = Math.imul(s ^ (s >>> 13), 1274126177) + 7 >>> 0) / 4294967296);
+  const r = dailyRng(today());
   r(); r();
   const a = r() * MODS.length | 0; let b = r() * (MODS.length - 1) | 0; if (b >= a) b++;
   return [MODS[a], MODS[b]];

@@ -1,0 +1,81 @@
+// Remapeamento de teclas e botões do controle (item 2): padrões, rótulos e fiação.
+// Roda no Node puro, sem navegador: node --test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_KEYS, DEFAULT_PAD, PAD_ACTIONS, keyLabel, padButton, padLabel, settings, spellKey } from '../src/core/settings.js';
+
+test('DEFAULT_KEYS cobre as 10 magias de tecla (1–9 e 0)', () => {
+  assert.deepEqual(Object.keys(DEFAULT_KEYS).sort(), ['blink', 'ice', 'meteor', 'pillar', 'quake', 'roots', 'shield', 'storm', 'tornado', 'wave']);
+  assert.equal(DEFAULT_KEYS.meteor, 'Digit1');
+  assert.equal(DEFAULT_KEYS.roots, 'Digit9');
+  assert.equal(DEFAULT_KEYS.pillar, 'Digit0'); // Pilar de Pedra (item 29): o 0 era a única tecla livre
+});
+
+test('spellKey: volta ao padrão quando o save não tem a tecla', () => {
+  const keep = settings.keys.meteor;
+  delete settings.keys.meteor;
+  assert.equal(spellKey('meteor'), 'Digit1');
+  settings.keys.meteor = keep;
+});
+
+test('spellKey: respeita a tecla remapeada', () => {
+  const keep = { ...settings.keys };
+  settings.keys.meteor = 'KeyQ'; settings.keys.wave = 'KeyW';
+  assert.equal(spellKey('meteor'), 'KeyQ');
+  assert.equal(spellKey('wave'), 'KeyW');
+  settings.keys = keep;
+});
+
+test('keyLabel: mostra a tecla de forma legível', () => {
+  assert.equal(keyLabel('Digit1'), '1');
+  assert.equal(keyLabel('KeyQ'), 'Q');
+  assert.equal(keyLabel('Space'), 'Espaço');
+  assert.equal(keyLabel('ArrowUp'), '↑');
+  assert.equal(keyLabel('Numpad3'), 'Num 3');
+  assert.equal(keyLabel(''), '—');
+});
+
+test('DEFAULT_PAD cobre as 16 ações do controle e padButton volta ao padrão', () => {
+  assert.equal(PAD_ACTIONS.length, 16);
+  for (const [id] of PAD_ACTIONS) assert.equal(typeof DEFAULT_PAD[id], 'number', 'sem padrão: ' + id);
+  const keep = settings.pad.jump;
+  delete settings.pad.jump;
+  assert.equal(padButton('jump'), 0);
+  settings.pad.jump = keep;
+});
+
+test('padLabel: nomes conhecidos e genérico para o resto', () => {
+  assert.equal(padLabel(0), 'A');
+  assert.equal(padLabel(3), 'Y');
+  assert.equal(padLabel(12), '↑');
+  assert.equal(padLabel(99), 'Botão 99');
+});
+
+// Fiação: nada de Digit1–Digit9 fixo no jogador nem índice fixo no controle.
+const player = readFileSync(new URL('../src/player.js', import.meta.url), 'utf8');
+test('player.js usa o mapa das settings, não teclas fixas', () => {
+  assert.ok(player.includes('spellKey(id)'), 'player.js devia consultar spellKey');
+  assert.ok(!player.includes("Digit1: 'meteor'"), 'mapa fixo Digit1–Digit9 ainda existe');
+});
+const access = readFileSync(new URL('../src/ui/access.js', import.meta.url), 'utf8');
+test('access.js usa padButton, não índices fixos', () => {
+  assert.ok(access.includes("padButton('meteor')"), 'controle devia consultar padButton');
+  assert.ok(!/tap\(\d+\)/.test(access), 'ainda há tap(<número>) fixo no controle');
+});
+const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+test('settings tem a seção de remapeamento', () => {
+  for (const id of ['keybinds', 'padbinds', 'bindreset']) assert.ok(html.includes(`id="${id}"`), 'falta #' + id);
+});
+
+// Correções da revisão em tempo real (I3, I4, I5).
+const kb = readFileSync(new URL('../src/ui/keybinds.js', import.meta.url), 'utf8');
+test('I3: captura morre quando Configurações fecha', () => assert.ok(kb.includes("if ($('setov').hidden) { capturing = null;"), 'captura devia checar setov'));
+test('I4: teclas reservadas são recusadas', () => {
+  assert.ok(kb.includes("RESERVED"), 'falta a lista de teclas reservadas');
+  assert.ok(kb.includes("RESERVED.has(e.code)"), 'captura devia recusar tecla reservada');
+  assert.ok(kb.includes("'KeyF'") && kb.includes("'KeyW'") && kb.includes("'Space'"), 'WASD, Espaço e F deviam ser reservados');
+});
+test('I5: botão do controle troca como as teclas', () => assert.ok(kb.includes('settings.pad[other] = padButton(id)'), 'remap do controle devia trocar com quem tinha o botão'));
+
+test('M11: KeyY (ping) é reservada', () => assert.ok(kb.includes("'KeyY'"), 'KeyY devia estar na lista de reservadas'));

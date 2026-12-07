@@ -2,14 +2,16 @@
 // @imports-begin
 import { SPELL, SPELLS, castRoots, castRune, dash, pressSpell, releaseSpell, selectSpell, selected, styleBreak } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
-import { toggleMount, toggleWolf, wolfSpeed } from './world/mount.js';
+import { mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
+import { dungeon } from './world/dungeon.js';
+import { clampInsideDungeon } from './world/dungeonrules.js';
 import { touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
 import { pad } from './ui/access.js';
-import { buildWizard, duelRound } from './net/coop.js';
+import { buildWizard, duelRound, sendPing } from './net/coop.js';
 import { banner } from './ui/hud.js';
-import { saveSettings, settings } from './core/settings.js';
-import { match } from './meta/matchstats.js';
-import { weather } from './core/weather.js';
+import { DEFAULT_KEYS, clampTouchScale, saveSettings, settings, spellKey } from './core/settings.js';
+import { mHurt, match } from './meta/matchstats.js';
+import { snowU, weather } from './core/weather.js';
 import { tryAwaken } from './magic/power.js';
 import { noteHitter } from './meta/nemesis.js';
 import { castForged } from './magic/forge.js';
@@ -22,9 +24,15 @@ import { closeDialog, dialogOpen } from './world/npc.js';
 import { meta } from './meta/talents.js';
 import { scene } from './core/engine.js';
 import { animateRig } from './enemies/rig.js';
+import { applySeatedPose } from './enemies/pose.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
-import { $, clamp, rv } from './core/util.js';
+import { $, V, clamp, rv } from './core/util.js';
+import { yInv } from './core/aimsettings.js';
+import { flagAt, heightAt } from './world/terrain.js';
+import { createStepper, stepTick, surfaceAt } from './core/footsteps.js';
+import { dust, sparks } from './fx/particles.js';
+import { addRipple, addStep, prints } from './fx/footprints.js';
 import { camera } from './core/engine.js';
 import { sound } from './core/audio.js';
 import { EDGE } from './world/mapdata.js';
@@ -33,9 +41,11 @@ import { pushOut } from './world/things.js';
 import { aimPoint, assist } from './aim.js';
 import { castMeteor, castWave, castQuake, castTornado, castBlink, strokeDown, strokeMove, strokeUp } from './magic/spells.js';
 import { gameOver, togglePause } from './ui/hud.js';
+import { exitPhotoMode, orbitCamera, photoMode } from './ui/photo.js';
+import { orbitBy, zoomBy } from './ui/photomath.js';
 
 export const keys = {};
-let move = null, look = null;
+let move = null, look = null, footSide = 1; // footSide: o pé do mago (alterna a cada passo)
 export const touch = { get move() { return move; } };
 const center = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
 
@@ -43,6 +53,7 @@ addEventListener('keydown', e => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   if (e.code === 'Escape') { // Esc fecha primeiro a janela aberta (mapa, livro, forja...); só depois pausa
+    if (photoMode.on) { exitPhotoMode(); return; } // no modo foto, Esc sai do modo foto
     if (dialogOpen()) { closeDialog(); return; } // fala do Aldric aberta: Esc fecha a fala (antes pausava por baixo dela)
     const open = ['bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
     if (open) { if (open.id === 'trainer') closeTrainer(); else open.hidden = true; return; }
@@ -50,14 +61,15 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && S.playing && performance.now() - lockLostAt > 400) togglePause(); // o Esc que soltou o mouse já pausou
   if (!S.playing || S.paused) return;
   const c = center();
-  const dn = { Digit1: 'meteor', Digit2: 'wave', Digit3: 'quake', Digit4: 'tornado', Digit5: 'storm', Digit6: 'ice', Digit7: 'shield', Digit8: 'blink', Digit9: 'roots' }[e.code];
+  // magias por tecla: o mapa vive nas settings (Configurações → Teclas das magias)
+  const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code);
   if (dn) selectSpell(dn); // a tecla também seleciona: clique e rodinha continuam da mesma magia
-  if (e.code === 'Digit1') castMeteor(assist(aimPoint(c)));
-  if (e.code === 'Digit2') castWave();
-  if (e.code === 'Digit3') castQuake();
-  if (e.code === 'Digit4') castTornado(Math.random() < .5 ? 1 : -1);
-  if (e.code === 'Digit8') castBlink(c);
-  if (e.code === 'Digit9') castRoots(assist(aimPoint(c)));
+  if (dn === 'meteor') castMeteor(assist(aimPoint(c)));
+  if (dn === 'wave') castWave();
+  if (dn === 'quake') castQuake();
+  if (dn === 'tornado') castTornado(Math.random() < .5 ? 1 : -1);
+  if (dn === 'blink') castBlink(c);
+  if (dn === 'roots') castRoots(assist(aimPoint(c)));
   if (e.code === 'KeyF') toggleMount();
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
@@ -69,6 +81,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ') castForged(0); if (e.code === 'KeyH') castForged(1); if (e.code === 'KeyJ') castForged(2); // magias da Forja
   if (e.code === 'KeyC') castRune('circle'); if (e.code === 'KeyV') castRune('triangle'); if (e.code === 'KeyB') castRune('zigzag'); if (e.code === 'KeyN') castRune('square'); if (e.code === 'KeyG') castRune('golem');
   if (e.code === 'KeyQ') { const y = player.yaw, f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); dash(-Math.sin(y) * f + Math.cos(y) * s, -Math.cos(y) * f - Math.sin(y) * s); }
+  if (e.code === 'KeyY') sendPing(); // coop: marca "aqui!" no mundo
 });
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
@@ -81,11 +94,12 @@ world.addEventListener('contextmenu', e => e.preventDefault());
 // O navegador exige um clique para travar (segurança: um site não pode sequestrar seu mouse
 // sozinho) e o Esc sempre destrava. Por isso: clicou no jogo → trava; Esc → destrava e pausa.
 const locked = () => document.pointerLockElement === world;
-let lockLostAt = -1e9, vc = null, lockHint = false, castHeld = false; // vc: "seta virtual" para desenhar magia com o botão direito · castHeld: clique esquerdo segurando magia de segurar
+let lockLostAt = -1e9, vc = null, lockHint = false, castHeld = false, photoLook = null; // vc: "seta virtual" para desenhar magia com o botão direito · castHeld: clique esquerdo segurando magia de segurar · photoLook: arrastar no modo foto
 const MOUSE_SENS = .0022;
 // rodinha do mouse troca a magia selecionada (só sem câmera: com a mão, quem manda é o gesto)
 let wheelMsgAt = 0;
 addEventListener('wheel', e => {
+  if (photoMode.on) { zoomBy(photoMode, e.deltaY > 0 ? 1 : -1); return; } // modo foto: rodinha aproxima/afasta
   if (!S.playing || S.paused || S.landmarker) return;
   const ids = SPELLS.map(s => s.id);
   selectSpell(ids[(ids.indexOf(selected.id) + (e.deltaY > 0 ? 1 : -1) + ids.length) % ids.length]);
@@ -104,6 +118,7 @@ document.addEventListener('pointerlockchange', () => {
   if (S.playing && !S.paused && !S.tutorial) togglePause(); // soltou o mouse no meio do jogo = pausa (igual jogo de PC)
 });
 world.onpointerdown = e => {
+  if (photoMode.on) { photoLook = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } // modo foto: arrastar gira a câmera
   if (e.pointerType === 'mouse' && locked()) { // já travado: botão direito desenha magia a partir do centro; esquerdo lança a selecionada
     if (e.button === 2) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
     else if (e.button === 0 && !S.landmarker) { castHeld = true; if (!pressSpell(selected.id, center())) banner('Essa magia é de traço: segure o botão direito e arraste', 2); }
@@ -117,13 +132,14 @@ world.onpointerdown = e => {
   else if (e.clientX < innerWidth / 2) move = t; else look = t;
 };
 world.onpointermove = e => {
+  if (photoLook?.id === e.pointerId) { orbitBy(photoMode, e.clientX - photoLook.x, e.clientY - photoLook.y); photoLook.x = e.clientX; photoLook.y = e.clientY; return; } // modo foto: arrastar orbita
   if (e.pointerType === 'mouse' && locked()) {
     if (vc) { // desenhando: a seta virtual anda pelo movimento do mouse e a câmera fica parada
       vc.x = clamp(vc.x + e.movementX, 0, innerWidth); vc.y = clamp(vc.y + e.movementY, 0, innerHeight);
       strokeMove({ ...vc }, performance.now());
     } else {
       player.yaw -= e.movementX * MOUSE_SENS * (settings.mouseSens || 1);
-      player.pitch = clamp(player.pitch - e.movementY * MOUSE_SENS * (settings.mouseSens || 1), -1.2, 1.1);
+      player.pitch = clamp(player.pitch - yInv(settings.invertY) * e.movementY * MOUSE_SENS * (settings.mouseSens || 1), -1.2, 1.1); // Y invertido (item 27)
     }
     return;
   }
@@ -132,12 +148,13 @@ world.onpointermove = e => {
   if (look?.id === e.pointerId) {
     const sens = e.pointerType === 'mouse' ? .0045 : .006;
     player.yaw -= (e.clientX - look.x) * sens;
-    player.pitch = clamp(player.pitch - (e.clientY - look.y) * sens * .7, -1.2, 1.1);
+    player.pitch = clamp(player.pitch - yInv(settings.invertY) * (e.clientY - look.y) * sens * .7, -1.2, 1.1); // Y invertido (item 27)
     look.x = e.clientX; look.y = e.clientY;
   }
   if (e.pointerType === 'mouse' && (e.buttons & 2)) strokeMove({ x: e.clientX, y: e.clientY }, performance.now());
 };
 world.onpointerup = world.onpointercancel = e => {
+  if (photoLook?.id === e.pointerId) photoLook = null;
   if (e.pointerType === 'mouse' && locked()) { if (e.button === 2 && vc) { strokeUp(); vc = null; } if (e.button === 0 && castHeld) { releaseSpell(selected.id); castHeld = false; } return; }
   touchUp(e);
   if (move?.id === e.pointerId) move = null;
@@ -163,15 +180,19 @@ function updateAvatar(dt) {
   const gy = groundY(player.x, player.z);
   myAvatar.position.set(player.x, gy + player.jump + (player.fly || 0) + (player.ride || 0), player.z);
   myAvatar.rotation.y = player.yaw + Math.PI; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
-  const sp = Math.hypot(player.vx, player.vz), mv = Math.min(1, sp / 6), u = myAvatar.userData;
+  const mounted = mount.on || wolf.on; // Parte B, item 3: montado não há corrida — o mago senta
+  const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), mv = mounted ? 0 : Math.min(1, sp / 6), u = myAvatar.userData;
   u.ph += dt * 7 * Math.min(1.5, mv * 1.5);
   const sw = Math.sin(u.ph) * .7 * mv;
   u.rig.legs[0].rotation.x = sw; u.rig.legs[1].rotation.x = -sw; u.rig.arms[0].rotation.x = -sw * .7;
   animateRig({ rig: u.rig, swing: 0, phase: 0 }, sw, mv, dt);
+  if (mounted) applySeatedPose(u.rig);
+  if (u.orb) u.orb.scale.setScalar(1 + .12 * Math.sin(performance.now() / 280)); // orbe do cajado pulsa
 }
 
 export function updatePlayer(dt) {
   if (locked() && (!S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus precisam da seta
+  const stepper = updatePlayer.stepper || (updatePlayer.stepper = createStepper()); // passos (item 23)
   let f = 0, s = 0, speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * wolfSpeed() * (speedBuff.t > 0 ? 1.6 : 1); // lobo: 2,6x · poção de velocidade: 1,6x
   if (S.playing && !S.paused) {
     if (keys.KeyW || keys.ArrowUp) f++;
@@ -179,7 +200,7 @@ export function updatePlayer(dt) {
     if (keys.KeyD || keys.ArrowRight) s++;
     if (keys.KeyA || keys.ArrowLeft) s--;
     if (pad.active && (pad.x || pad.y)) { s = pad.x; f = -pad.y; speed = 12; } // analógico do controle
-    if (move) { s = clamp((move.x - move.x0) / 60, -1, 1); f = clamp((move.y0 - move.y) / 60, -1, 1); speed = 14; if (touchOn()) { player.yaw -= s * 2.2 * dt; s = 0; } } // modo toque: joystick gira
+    if (move) { const joy = 60 * clampTouchScale(settings.touchScale); s = clamp((move.x - move.x0) / joy, -1, 1); f = clamp((move.y0 - move.y) / joy, -1, 1); speed = 14; if (touchOn()) { player.yaw -= s * 2.2 * dt; s = 0; } } // modo toque: joystick gira
     // ☝️ só o indicador: anda para frente; a posição da mão na tela vira a câmera
     if (S.hand && S.hand.gesture === 'point') { f = 1; speed = 9; player.yaw -= (S.hand.pts[8].x / innerWidth - .5) * 2.4 * dt; }
   }
@@ -194,23 +215,40 @@ export function updatePlayer(dt) {
   player.x += (player.pushX || 0) * dt; player.z += (player.pushZ || 0) * dt;
   const decay = Math.pow(.02, dt); player.pushX = (player.pushX || 0) * decay; player.pushZ = (player.pushZ || 0) * decay;
   player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE);
+  if (dungeon.on) clampInsideDungeon(player, .5); // Parte B, item 2 (M29): rede de segurança — dentro da masmorra, o jogador nunca sai do retângulo, nem voando
   if (!(player.fly > 4)) pushOut(player, .5); // voando, passa por cima das casas
   // velocidade real (os arqueiros usam para mirar na frente de quem corre)
   const k = 1 - Math.pow(.01, dt);
   player.vx += ((player.x - ox) / Math.max(dt, .001) - player.vx) * k;
   player.vz += ((player.z - oz) / Math.max(dt, .001) - player.vz) * k;
   if (keys.Space && player.jump === 0 && S.playing && !S.paused) player.vy = 7.5;
+  const wasAir = player.jump > 0; // item 23: pouso detectado aqui embaixo
   player.jump = Math.max(0, player.jump + player.vy * dt); player.vy = player.jump > 0 ? player.vy - 22 * dt : 0;
+  if (wasAir && player.jump === 0) { // pousou: poeira + som de impacto na superfície
+    const s = surfaceAt(player.x, player.z, flagAt(player.x, player.z), heightAt(player.x, player.z), snowU.value);
+    sound.step(s, true); dust(V(player.x, groundY(player.x, player.z) + .2, player.z), 10, 2, 4);
+  }
   player.invuln = Math.max(0, player.invuln - dt);
   // câmera com "peso": balança de leve ao andar (head bob), inclina ao andar de lado e abre o
   // campo de visão ao correr — o cérebro lê isso como velocidade. Tudo suavizado para não enjoar.
-  const spd = Math.hypot(player.vx, player.vz), walking = spd > 1 && player.jump === 0 && !(player.fly > 0);
+  const spd = Math.hypot(player.vx, player.vz), walking = spd > 1 && player.jump === 0 && !(player.fly > 0) && !(player.ride > 0); // montado (lobo/dragão) não há passo: os pés não tocam o chão
+  if (stepTick(stepper, dt, spd, walking)) { // item 23: passo por superfície + poeira ao correr
+    const s = surfaceAt(player.x, player.z, flagAt(player.x, player.z), heightAt(player.x, player.z), snowU.value);
+    sound.step(s, spd > 13);
+    const feet = V(player.x, groundY(player.x, player.z) + .2, player.z);
+    if (s === 'water') { sparks(feet, 8, [1.6, 1.9, 2.3], 4, .5); addRipple(prints, player.x, player.z, performance.now()); } // respingo ao atravessar água rasa (item 25)
+    else if (spd > 13) dust(feet, 3, 1, 2.5); // poeira ao correr
+    if (s === 'snow' || s === 'mud') { footSide *= -1; addStep(prints, player.x, player.z, player.yaw + Math.PI, s, performance.now(), footSide); } // pegada (item 25)
+  }
   player.bobT = (player.bobT || 0) + dt * spd * .9; const bob = walking && !settings.calm ? Math.sin(player.bobT) * .045 * Math.min(1, spd / 9) : 0;
   const sk = 1 - Math.pow(.005, dt);
   player.roll = (player.roll || 0) + ((settings.calm ? 0 : -s * .022) - (player.roll || 0)) * sk;
   player.sprintK = (player.sprintK || 0) + ((speed > 15 && f > 0 && !settings.calm ? 1 : 0) - (player.sprintK || 0)) * sk;
   const tp = thirdPersonOn() && S.playing;
-  if (tp) {
+  if (photoMode.on) { // modo foto (item 22): o mago aparece mesmo em primeira pessoa e a câmera orbita ele
+    updateAvatar(dt);
+    orbitCamera(camera, player.x, groundY(player.x, player.z) + player.jump + (player.fly || 0) + (player.ride || 0), player.z);
+  } else if (tp) {
     updateAvatar(dt);
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
     const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), dist = 6;
@@ -221,7 +259,7 @@ export function updatePlayer(dt) {
     if (myAvatar) myAvatar.visible = false;
     camera.position.set(player.x + rv(S.shake) * .3, groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob + rv(S.shake) * .3, player.z);
   }
-  camera.rotation.set(player.pitch + rv(S.shake) * .01, yaw, player.roll);
+  if (!photoMode.on) camera.rotation.set(player.pitch + rv(S.shake) * .01, yaw, player.roll); // no modo foto a rotação vem do lookAt da órbita
   camera.updateMatrixWorld();
   S.shake *= Math.pow(.03, dt);
   stats.hurtT = Math.max(0, stats.hurtT - dt);
@@ -236,7 +274,8 @@ export function damagePlayer(n, src) {
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); return;
   }
   n *= D().dmg * (mods.armor || 1); // capa equipada reduz o dano
-  stats.hp -= n; match.hurt += n; styleBreak('hit'); stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .6); sound.hurt();
+  stats.hp -= n; match.hurt += n; mHurt(); // item 21: levar dano zera a sequência de acertos
+  styleBreak('hit'); stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .6); sound.hurt();
   if (src?.pos) S.hurtFrom = Math.atan2(src.pos.x - player.x, src.pos.z - player.z);
   if (stats.hp <= 0) { if (S.duel) { stats.hp = 1; player.invuln = 3; duelRound(false); } else gameOver(); }
 }

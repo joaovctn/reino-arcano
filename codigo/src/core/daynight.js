@@ -6,14 +6,15 @@ import { settings } from './settings.js';
 import * as THREE from 'three';
 import { Q } from '../config.js';
 import { S, player } from '../state.js';
-import { clamp, lerp, smooth } from './math.js';
+import { clamp, lerp } from './math.js';
+import { dayFactor, duskFactor, exposureFor, fogDensityFor, fogSunAmount, sunIntensity, tintFor } from './daylight.js';
 import { scene, sky, sun, sunDir, ambient, renderer, grade, updateEnvironment } from './engine.js';
 import { M } from './materials.js';
 
 const DAY_SECONDS = 480; // um dia inteiro em 8 minutos
 export const day = { t: .3, night: 0, k: 1 };
 let envTimer = 0, lastK = -1;
-const fogDay = new THREE.Color('#a9bfd6'), fogDusk = new THREE.Color('#d6a07c'), fogNight = new THREE.Color('#0d1524');
+const fogDay = new THREE.Color('#b3cde6'), fogDusk = new THREE.Color('#d6a07c'), fogNight = new THREE.Color('#0d1524');
 const fogAdv = new THREE.Color(), fogAdvDay = new THREE.Color('#a8cdf0');
 const sunWarm = new THREE.Color('#ffb070'), sunWhite = new THREE.Color('#fff1dc'), moon = new THREE.Color('#8fa8ff');
 
@@ -38,32 +39,32 @@ export function updateDayNight(dt) {
   const az = day.t * Math.PI * 2 + 1.2;
   sunDir.set(Math.cos(az) * Math.cos(angle), Math.sin(angle), Math.sin(az) * Math.cos(angle)).normalize();
   sky.material.uniforms.sunPosition.value.copy(sunDir);
-  const k = smooth(-.12, .18, elev);                            // 0 noite, 1 dia
-  const dusk = Math.max(0, 1 - Math.abs(elev) / .3) * k;        // amanhecer e entardecer
+  const k = dayFactor(elev);                                   // 0 noite, 1 dia
+  const dusk = duskFactor(elev, k);                            // amanhecer e entardecer
   day.k = k; day.night = 1 - k;
   // de noite a luz principal vira a lua, do lado oposto
   const light = elev > -.05 ? sunDir : sunDir.clone().negate();
   sun.userData.dir = light;
   sun.color.copy(sunWhite).lerp(sunWarm, dusk);
   if (elev <= -.05) sun.color.copy(moon);
-  sun.intensity = elev > -.05 ? 3.2 * smooth(-.05, .25, elev) : .5 * smooth(.05, .3, -elev);
+  sun.intensity = sunIntensity(elev);
   ambient.intensity = lerp(0, .45, day.night);
   const fog = scene.fog;
   fog.color.copy(fogNight).lerp(fogDay, k).lerp(fogDusk, dusk * .7);
-  fog.density = lerp(.0019, .0011, k);
+  fog.density = fogDensityFor(k);
   if (settings.visual === 'aventura') { // perspectiva atmosférica: o longe fica azul-claro (sensação de mundo enorme)
     fog.color.lerp(fogAdv.copy(fogNight).lerp(fogAdvDay, k), .7 * k); fog.density *= 1.35;
     sun.intensity *= 1.08; sun.color.lerp(sunWarm, .12 * k);
   }
   grade.uniforms.style.value = settings.visual === 'aventura' ? 1 : 0;
   // brilho da neblina contra o sol: dourado forte no entardecer, suave ao meio-dia, nada de noite
-  { const a = (elev > -.05 ? 1 : 0) * (.35 + dusk * 1.1) * k; fogSun.dir.x = sunDir.x; fogSun.dir.y = sunDir.y; fogSun.dir.z = sunDir.z; fogSun.col.x = 1.0 * a; fogSun.col.y = .72 * a; fogSun.col.z = .42 * a; }
-  renderer.toneMappingExposure = lerp(.95, .62, k);
+  { const a = fogSunAmount(elev, k, dusk); fogSun.dir.x = sunDir.x; fogSun.dir.y = sunDir.y; fogSun.dir.z = sunDir.z; fogSun.col.x = 1.0 * a; fogSun.col.y = .72 * a; fogSun.col.z = .42 * a; }
+  renderer.toneMappingExposure = exposureFor(k);
   starMat.opacity = clamp(1 - k * 1.6, 0, 1);
   stars.position.set(player.x, 0, player.z);
   M.lantern.emissiveIntensity = lerp(.6, 3.5, day.night);
   M.lit.emissiveIntensity = lerp(.4, 2.2, day.night);
-  grade.uniforms.tint.value.set(lerp(.9, 1.02, k) + dusk * .05, lerp(.96, 1, k), lerp(1.12, .97, k) - dusk * .04);
+  grade.uniforms.tint.value.set(...tintFor(k, dusk));
   // o ambiente (reflexos e luz indireta) é caro de refazer: só de tempos em tempos
   envTimer -= dt;
   if (envTimer <= 0 || Math.abs(k - lastK) > .2) { envTimer = Q.envEvery; lastK = k; updateEnvironment(); }

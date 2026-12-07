@@ -6,6 +6,7 @@ import { fbm } from './noise.js';
 // @exported
 export const SIZE = 2000, HALF = SIZE / 2, EDGE = 860;
 export const LAKE = { x: -360, z: 230, r: 115 };
+export const VOLCANO = { x: -620, z: 620, r: 280 }; // Costa Vulcânica (item 28): centro e raio da 4ª região — regions.js, o shader do chão e os passos usam este mesmo ponto
 export const RIVERS = [
   { pts: [[-880, -820], [-720, -600], [-620, -350], [-490, -160], [-435, 40], [-395, 150]], w: 16, into: true },
   { pts: [[-255, 320], [-140, 430], [40, 520], [260, 600], [520, 690], [900, 770]], w: 22 }
@@ -106,9 +107,10 @@ export function heightFn(x, z) {
 }
 
 // ---------- cor do terreno (pura, calculada nos workers) ----------
+// grama mais viva (polimento final, referência do vídeo): verde-amarelado claro em vez de verde-oliva.
 export const hexLin = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255].map(c => { c /= 255; return c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }); };
 export const COL = Object.fromEntries(Object.entries({
-  grassA: '#4a7428', grassB: '#5f8c2d', dry: '#8e9a50', forest: '#38581f', dirt: '#7a6145', sand: '#c4b384', rock: '#7a766d',
+  grassA: '#527f2b', grassB: '#679a33', dry: '#8e9a50', forest: '#38581f', dirt: '#7a6145', sand: '#c4b384', rock: '#7a766d',
   snow: '#eef3f7', mud: '#4a4232', field: '#b39a4c', fieldDark: '#7d6a35'
 }).map(([k, v]) => [k, hexLin(v)]));
 export const mix = (c, b, t) => { c[0] += (b[0] - c[0]) * t; c[1] += (b[1] - c[1]) * t; c[2] += (b[2] - c[2]) * t; };

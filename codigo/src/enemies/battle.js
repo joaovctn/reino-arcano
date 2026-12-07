@@ -6,8 +6,8 @@ import { track } from '../meta/telemetry.js';
 import { isGuestBattle } from '../net/coop.js';
 import { recWave } from '../meta/replay.js';
 import { regionType } from '../world/regions.js';
-import { match } from '../meta/matchstats.js';
-import { rollTheme, themeType } from './director.js';
+import { match, waveStart } from '../meta/matchstats.js';
+import { applyMutators, clearMutators, mutHorde, mutNames, rollTheme, themeType } from './director.js';
 // @imports-end
 import { Q } from '../config.js';
 import { S, stats, mods } from '../state.js';
@@ -16,6 +16,7 @@ import { sound } from '../core/audio.js';
 import { enemies, spawnEnemy } from './enemies.js';
 import { banner, showPerks } from '../ui/hud.js';
 import { level } from '../meta/talents.js';
+import { tr } from '../ui/i18n.js';
 
 export const battle = { on: false, wave: 0, toSpawn: 0, spawnT: 0, breakT: 0, kills: 0, boss: null, choosing: false };
 export const tokens = new Set(); // quem pode atacar corpo a corpo agora
@@ -37,8 +38,10 @@ export const PERKS = [
 ];
 const taken = new Set();
 
-export function startBattle(limit = 0, onDone = null) {
+export function startBattle(limit = 0, onDone = null, mutators = []) {
   Object.assign(battle, { on: true, wave: 0, toSpawn: 0, spawnT: 1, breakT: 0, kills: 0, boss: null, choosing: false, limit, onDone });
+  applyMutators(mutators); // mutadores escolhidos antes da batalha (1–3, +25% de cristais cada)
+  if (mutNames().length) banner(`🎲 ${tr('Mutadores')}: ${mutNames().map(n => tr(n)).join(', ')} (+${mutNames().length * 25}% 💎)`, 3.5);
   if (level('bencao')) { const p = PERKS[Math.random() * PERKS.length | 0]; p.apply(); taken.add(p.id); banner(`🎁 Bênção: ${p.name}`, 3); }
   taken.clear(); tokens.clear();
   nextWave();
@@ -46,10 +49,10 @@ export function startBattle(limit = 0, onDone = null) {
 function nextWave() {
   if (battle.wave > 0) { stat('wavesWon', 1); if (match.hurt === battle.hurt0) stat('flawless', 1); } // missões: ondas vencidas / sem dano
   battle.hurt0 = match.hurt;
-  battle.wave++; battle.breakT = 0; recWave(battle.wave); statMax('waves', battle.wave); track('wave_reached', S.daily ? 'daily' : 'battle', battle.wave);
+  battle.wave++; battle.breakT = 0; recWave(battle.wave); statMax('waves', battle.wave); track('wave_reached', S.daily ? 'daily' : 'battle', battle.wave); waveStart(performance.now()); // item 21: tempo por onda
   const bossWave = battle.wave % 5 === 0;
   const theme = bossWave ? null : rollTheme(battle.wave);
-  battle.toSpawn = Math.round((bossWave ? 4 + battle.wave : 3 + battle.wave * 2) * dailyFx.horde * (theme?.count || 1));
+  battle.toSpawn = Math.round((bossWave ? 4 + battle.wave : 3 + battle.wave * 2) * dailyFx.horde * (theme?.count || 1) * mutHorde());
   if (bossWave) {
     const type = battle.wave % 15 === 0 ? 'lich' : battle.wave % 10 === 0 ? 'dragon' : 'boss';
     battle.boss = spawnEnemy(type);
@@ -85,7 +88,7 @@ export function updateBattle(dt, now) {
     if (battle.breakT === 0) {
       battle.breakT = 1.5; banner('Onda concluída!'); if (!dailyFx.noHeal) stats.hp = Math.min(stats.maxHp, stats.hp + 25);
     } else if ((battle.breakT -= dt) <= 0 && battle.limit && battle.wave >= battle.limit) {
-      battle.on = false; battle.onDone?.();
+      battle.on = false; clearMutators(); battle.onDone?.(); // fim por limite de ondas: os mutadores não podem vazar para o próximo modo
     } else if (battle.breakT <= 0) {
       // escolha de melhoria: o jogo pausa até o jogador decidir
       const pool = PERKS.filter(p => !(p.once && taken.has(p.id))), cards = [];
