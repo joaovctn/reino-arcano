@@ -41,9 +41,22 @@ for (const [nome, trecho] of [
 // I10: havia DUAS regras #bars (a escalada do item 14 e uma fixa de 80px que vinha
 // depois e vencia) — a escala nunca teve efeito. O teste lê a regra EFETIVA: a
 // última #bars fora de @media tem que ser a escalada, e nenhuma regra fixa pode
-// passar por cima dela.
+// passar por cima dela. Linhas dentro de @media não contam (a paisagem curta tem
+// uma #bars fixa de 52px, de propósito: lá os ícones são fixos de 32px e a escala
+// de toque é ignorada — ver landscape-bar.test.mjs).
+function topLevelLines(cssText) {
+  const out = [];
+  let depth = 0, inMedia = false, mediaDepth = -1;
+  for (const line of cssText.split('\n')) {
+    if (line.trim().startsWith('@media')) { inMedia = true; mediaDepth = depth; }
+    if (!inMedia) out.push(line);
+    depth += (line.match(/{/g) || []).length - (line.match(/}/g) || []).length;
+    if (inMedia && depth <= mediaDepth) inMedia = false;
+  }
+  return out;
+}
 test('style.css: a regra EFETIVA de #bars é a escalada (sem regra fixa por cima)', () => {
-  const topLevel = css.split('\n').filter(l => !l.trim().startsWith('@media'));
+  const topLevel = topLevelLines(css);
   const barsRules = topLevel.flatMap(l => [...l.matchAll(/#bars\{([^}]*)\}/g)].map(m => m[1]));
   assert.ok(barsRules.length >= 1, 'nenhuma regra #bars fora de @media');
   const eff = barsRules[barsRules.length - 1];

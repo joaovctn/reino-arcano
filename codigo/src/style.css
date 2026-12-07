@@ -178,6 +178,22 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
 #bars .hpb.low i:not(.ghost){animation:lowhp .6s ease-in-out infinite alternate}@keyframes lowhp{to{filter:brightness(1.6)}}
 @media (max-width:560px){#bars{bottom:calc(118px * var(--touchscale,1))}#bars .bar{height:14px}}
 @media (min-width:561px) and (max-width:900px){#bars{bottom:calc(112px * var(--touchscale,1))}} /* M17: com a barra de magias em 2 linhas (toque grande/tablet), as barras não cobrem a 2ª linha */
+/* paisagem curta (celular deitado): a tela tem pouca altura (~360-450 px) e a barra
+   de magias virava 3 fileiras de medalhões de 44px × touchscale (até 66px com o
+   slider no máximo) cobrindo metade do mundo e escondendo as barras de vida/mana.
+   Aqui a escala de toque é ignorada: ícones de 32px em 1 fileira, barras logo acima,
+   minimapa e botões do topo menores — e nada disso muda no PC nem no retrato. */
+@media (orientation: landscape) and (max-height: 500px){
+  #spells{gap:4px;bottom:8px}
+  .sp{width:32px;height:32px;font-size:15px}
+  .sp small{font-size:8px}
+  .sp i{font-size:9px}
+  #bars{bottom:52px}
+  #bars .bar{height:12px}
+  #map{width:84px;height:84px}
+  #objective{top:48px}
+  #objbar{top:70px}
+}
 .gearrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;max-width:900px;width:100%;margin:8px 0}
 .gear{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px;border-radius:12px;background:#ffffff10;border:1px solid #ffffff22}.gear big{font-size:26px}.gear small{opacity:.8;font-size:11px}
 .gear.r0{border-color:#cbd5e1}.gear.r1{border-color:#60a5fa;box-shadow:0 0 10px #60a5fa44}.gear.r2{border-color:#c084fc;box-shadow:0 0 14px #c084fc66}.gear.empty{opacity:.5}
