@@ -53,7 +53,7 @@ import { applyGear } from './meta/gear.js';
 import { initQuests } from './meta/quests.js';
 import { startLive } from './net/live.js';
 import { RtcConn } from './net/rtc.js';
-import { VERSION } from './config.js';
+import { LEVELS, VERSION, level, qAuto, setQualityLevel } from './config.js';
 import { resetDirector, updateDirector } from './enemies/director.js';
 import { updateObjectives } from './meta/objectives.js';
 import { altCounts, announceAlts, resetAlts, updateAlts } from './magic/alts.js';
@@ -291,6 +291,25 @@ function adapt() {
     good = 0;
     if (perf.tier > 0) setTier(perf.tier - 1); else if (r < max) setRatio(Math.min(max, r + .1));
   }
+  adaptProfile(r, max);
+}
+// ---------- perfil automático: troca o PERFIL (Baixo/Médio/Alto) entre partidas ----------
+// O ajuste acima mexe em resolução e efeitos na hora. Mas tem aparelho que nem assim aguenta
+// o perfil escolhido — e aparelho folgado que podia estar no Alto. Com a qualidade em
+// Automático (padrão), o jogo observa o FPS DE VERDADE por um tempo e agenda a troca de
+// perfil para a PRÓXIMA partida (recarregar no meio perderia a partida atual). Histerese
+// forte: 8 medições ruins seguidas no fundo do poço para descer; 45 boas no teto para subir;
+// e no máximo uma troca por sessão. Quem escolheu o perfil na mão (qAuto=false) nunca é mexido.
+let profLow = 0, profHigh = 0, profStepped = false;
+function adaptProfile(r, max) {
+  if (!qAuto || profStepped || !S.playing) { profLow = profHigh = 0; return; }
+  if (perf.fps < 26 && perf.tier >= 3 && r <= .56) { // fundo do poço: resolução e efeitos já no mínimo
+    profHigh = 0;
+    if (++profLow >= 8 && level > 0) { profStepped = true; setQualityLevel(level - 1); toast(`⚙️ Qualidade automática: perfil ${LEVELS[level - 1]} na próxima partida`, 'este perfil está pesado para o seu aparelho'); }
+  } else if (perf.fps >= 57 && perf.tier === 0 && r >= max - .01) { // teto: tudo no máximo e sobrando
+    profLow = 0;
+    if (++profHigh >= 45 && level < 2) { profStepped = true; setQualityLevel(level + 1); toast(`⚙️ Qualidade automática: perfil ${LEVELS[level + 1]} na próxima partida`, 'seu aparelho está com folga'); }
+  } else { profLow = profHigh = 0; }
 }
 // nível 0: tudo ligado · 1: menos partículas e vegetação sem sombra · 2: sem sombras · 3: sem brilho (bloom)
 let vegShadow = null; // árvores/pedras/arbustos instanciados que fazem sombra (a maior parte do custo do passe de sombra)

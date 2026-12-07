@@ -44,7 +44,7 @@ import { campMarks } from '../world/camps.js';
 import { pickDifficulty } from '../meta/chapterdiff.js';
 import { requestMarks, wizHouse } from '../world/village2.js';
 // @imports-end
-import { MOBILE, LEVELS, level, cycleQuality } from '../config.js';
+import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
 import { $, clamp, distXZ } from '../core/util.js';
 import { camera } from '../core/engine.js';
@@ -73,7 +73,7 @@ const nums = []; // números de dano flutuando
 export function setProgress(p, text) { $('loadbar').style.width = Math.round(p * 100) + '%'; if (text !== undefined) $('status').textContent = text && p < 1 ? `${text} ${Math.round(p * 100)}%` : text; }
 export function initMenus(actions) {
   if (!MOBILE) document.body.classList.add('desktop');
-  $('quality').textContent = `Gráficos: ${LEVELS[level]}`;
+  $('quality').textContent = qAuto ? `Gráficos: Automático (${LEVELS[level]})` : `Gráficos: ${LEVELS[level]}`;
   $('quality').onclick = cycleQuality;
   const snd = () => $('sound').textContent = SFX.on ? '🔊 Som' : '🔇 Mudo';
   snd(); $('sound').onclick = () => { setSound(!SFX.on); snd(); };
