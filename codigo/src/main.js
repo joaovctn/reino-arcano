@@ -147,11 +147,11 @@ onCarve(() => { updateGrass(true); refreshGrassGPU(); });
 async function ensureCamera(force = false) {
   if (S.landmarker || (S.noCamera && !force)) return;
   if (settings.noCam && !force) { S.noCamera = true; return; } // "Jogar sem câmera": nem baixa o rastreador
-  for (const id of ['battle', 'free', 'story', 'survival']) $(id).disabled = true;
+  for (const id of ['battle', 'free', 'story', 'survival', 'arena']) $(id).disabled = true;
   setProgress(1, 'Abrindo a câmera e carregando a magia...');
   try { await setupTracking(); setProgress(1, ''); }
   catch (err) { S.noCamera = true; setProgress(1, 'Câmera indisponível (' + err.message + '). Use o teclado ou toque nos ícones.'); }
-  for (const id of ['battle', 'free', 'story', 'survival']) $(id).disabled = false;
+  for (const id of ['battle', 'free', 'story', 'survival', 'arena']) $(id).disabled = false;
 }
 // Liga/desliga a câmera da mão NO MEIO da partida (botão na pausa). Antes só dava no menu.
 // Desligar: para o vídeo (o modelo fica carregado na memória, então religar é rápido), ativa os
@@ -548,7 +548,7 @@ async function boot() {
   setProgress(1, ''); $('loading').classList.add('done');
   window.__reinoBooted = true; // a vigia de carga no index.html sabe que o jogo arrancou
   if (!meta.introSeen && !window.__fakeLandmarks && !navigator.webdriver) playIntro(() => showMenu('Reino Arcano')); // primeira visita: abertura (testes automáticos pulam)
-  for (const id of ['battle', 'free', 'story', 'survival']) $(id).disabled = false;
+  for (const id of ['battle', 'free', 'story', 'survival', 'arena']) $(id).disabled = false;
   // gancho para depuração e testes automáticos — SÓ com ?debug=1 na URL: sem a flag, nada é
   // exposto (antes qualquer visitante da página publicada ganhava killEnemy/spawnEnemy/etc.
   // no console e trapaceava no próprio progresso). Os testes usam a URL com ?debug=1.
