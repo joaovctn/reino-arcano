@@ -11,3 +11,10 @@ export const slashK = (lenFrac, cuts) => Math.min(1, .25 + lenFrac * .9 + cuts *
 // 'cut' corta, 'short' é curto demais, 'not-armed' é com outra magia selecionada.
 export const SLASH_MIN_PX = 70;
 export const slashStroke = (d, armed) => !armed ? 'not-armed' : d <= SLASH_MIN_PX ? 'short' : 'cut';
+// Margens do teste de acerto do Corte (o traço só corta o que ele cruza de verdade).
+// Coisa com caixa (casa, muro) já tem colunas ao longo da largura: usa o raio
+// inteiro. Coisa redonda e grande (morro) tinha só a coluna central e o raio
+// inteiro de margem — um traço no céu perto do morro "cortava" o morro e chovia
+// pedra. Para ela, o alcance usa no máximo 4 m e o plano tolera no máximo 6 m.
+export const slashReachR = (r, boxed) => boxed ? r : Math.min(r, 4);
+export const slashPlaneTol = (r, boxed) => boxed ? r + 1.5 : Math.min(r, 6) + 1.5;

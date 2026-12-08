@@ -35,7 +35,7 @@ import { UNLOCKS, isLocked } from '../meta/grimoire.js';
 import { ALTS, altOf, castAvalanche, castBlackHole, castClone, castEmbers, castIceWall, castPhoenix, castPillars, castPrison, castTempest, castTotem, fireCombos, supernovaState } from './alts.js';
 import { CUTCOL, bigHit, chargeSet, chargeStart, chargeStop, impact, runeBurst } from '../fx/impact.js';
 import { castTimeStop, storeCut, timeStop } from './timestop.js';
-import { slashK, slashStroke } from './slashcalc.js';
+import { slashK, slashPlaneTol, slashReachR, slashStroke } from './slashcalc.js';
 import { updateHorizon } from './horizon.js';
 import { DEFAULT_KEYS, keyLabel, settings, spellKey } from '../core/settings.js';
 import { summonGolem } from './golem.js';
@@ -181,12 +181,15 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(A.direction.clone().cross(B.direction).normalize(), camera.position);
   const side = V().setFromMatrixColumn(camera.matrixWorld, 0);
   // testa colunas de pontos de cada objeto (várias ao longo de muralhas compridas)
-  const hits = (base, r, h, cols) => {
+  // reachR/planeTol: margens do acerto — caixas usam o raio inteiro; redondos
+  // grandes usam as margens limitadas (slashcalc.js), senão o traço no céu
+  // perto de um morro "cortava" o morro e chovia pedra.
+  const hits = (base, r, h, cols, reachR = r, planeTol = r + 1.5) => {
     for (const off of cols) for (let k = 0; k <= 10; k++) {
       const p = V(base.x + off.x, base.y + h * k / 10, base.z + off.z), s = toScreen(p);
       if (!s.front) continue;
-      const reach = Math.abs(toScreen(side.clone().multiplyScalar(r).add(p)).x - s.x) + 10;
-      if (segDist2D(s, a, b) < reach && Math.abs(plane.distanceToPoint(p)) < r + 1.5) return true;
+      const reach = Math.abs(toScreen(side.clone().multiplyScalar(reachR).add(p)).x - s.x) + 10;
+      if (segDist2D(s, a, b) < reach && Math.abs(plane.distanceToPoint(p)) < planeTol) return true;
     }
     return false;
   };
@@ -197,9 +200,11 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
   for (const t of list) {
     if (max && n >= max) break;
     if (t.dead || t.pos.distanceTo(camera.position) > 170) continue;
-    let cols = [V()], r = effR(t);
-    if (t.box && t.box.hw > 4) { const c = Math.cos(t.rot), s = Math.sin(t.rot); cols = [-1, -.5, 0, .5, 1].map(f => V(f * t.box.hw * c, 0, -f * t.box.hw * s)); r = Math.min(r, t.box.hd + 2); }
-    if (hits(t.pos, r, t.height, cols)) { n++; const g = claim(t); cuts += t.height > 6 ? 2 : 1; if (g) { cutGroup(g, t.pos.clone().setY(t.pos.y + t.height / 2), t.pos.y + t.height * .12, plane, effR(t), t.height, t.kind); throwDebris(t, camera.position, .9, debrisForCut(t.height)); dust(t.pos.clone().setY(t.pos.y + t.height * .5), 8, 3, 3); } } // fatiar: as metades voam e os destroços ficam no chão (fx/rubble.js)
+    if (typeof t.take !== 'function') continue; // sem grupo para fatiar (ex.: muro da torre): não corta
+    let cols = [V()], r = effR(t), boxed = false;
+    if (t.box && t.box.hw > 4) { const c = Math.cos(t.rot), s = Math.sin(t.rot); cols = [-1, -.5, 0, .5, 1].map(f => V(f * t.box.hw * c, 0, -f * t.box.hw * s)); r = Math.min(r, t.box.hd + 2); boxed = true; }
+    else if (r > 2) cols = [-1, -.5, 0, .5, 1].map(f => side.clone().multiplyScalar(f * r * .95)); // redondo grande (morro): colunas laterais na direção da câmera
+    if (hits(t.pos, r, t.height, cols, slashReachR(r, boxed), slashPlaneTol(r, boxed))) { n++; const g = claim(t); cuts += t.height > 6 ? 2 : 1; if (g) { cutGroup(g, t.pos.clone().setY(t.pos.y + t.height / 2), t.pos.y + t.height * .12, plane, effR(t), t.height, t.kind); throwDebris(t, camera.position, .9, debrisForCut(t.height)); dust(t.pos.clone().setY(t.pos.y + t.height * .5), 8, 3, 3); } } // fatiar: as metades voam e os destroços ficam no chão (fx/rubble.js)
   }
   for (const e of enemies) if (e.alive && e.pos.distanceTo(camera.position) < 170 && hits(e.pos, e.radius, e.height, [V()])) {
     if (e.huge) { withKind('blade', () => damageEnemy(e, 25 * mods.dmg, camera.position, 0)); continue; } // chefões não partem ao meio
@@ -240,11 +245,10 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
   // polimento final: o corte do vídeo explode em luz — clarão no ponto médio + faíscas ao longo do traço
   flashLight(hitP, '#ffd97a', 900, .25);
   sparks(hitP, 24, SPARK, 12);
-  if (cuts > 0) { // impacto do rework: clarão violeta forte + poeira e destroços ao longo da linha
+  if (cuts > 0) { // impacto do rework: clarão violeta forte + poeira ao longo da linha (o destroço sólido já saiu da coisa cortada, não do ar)
     S.screenFlash = Math.max(S.screenFlash, impactFlash(cuts, Math.hypot(b.x - a.x, b.y - a.y) / Math.max(innerWidth, innerHeight)));
     flashLight(hitP, '#e9d5ff', 1500, .5);
     dust(hitP, 30, 8, 5); smoke(hitP.clone().add(V(0, 2, 0)), 12, 3, 4, 5, .1);
-    throwDebris({ kind: 'prop', pos: hitP, height: 2, mats: [M.stone] }, camera.position, .8, 6);
     sound.crumble(hitP); punch(.02, 1);
     for (const m of [marks[0], marks[(marks.length / 2) | 0], marks[marks.length - 1]]) if (m) dust(V(m.x, heightAt(m.x, m.z) + .3, m.z), 8, 3, 3);
   }

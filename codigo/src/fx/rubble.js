@@ -60,8 +60,11 @@ let KIND = null;
 export function kindOf(m) {
   if (!KIND) KIND = new Map([[M.stone, 'rock'], [M.rock, 'rock'], [M.golem, 'rock'], [M.slate, 'tile'], [M.roof, 'tile'], [M.thatch, 'tile'],
     [M.wood, 'plank'], [M.barn, 'plank'], [M.bark, 'log'], [M.birchBark, 'log'], [M.leaves, 'leaf'], [M.pine, 'leaf'],
-    [M.timber, 'slab'], [M.timberCream, 'slab'], [M.timberOchre, 'slab'], [M.plaster, 'slab']].filter(([m]) => m));
-  return KIND.get(m) || (m && !m.transparent && m.side !== THREE.DoubleSide && m.isMeshStandardMaterial ? 'rock' : null);
+    [M.timber, 'slab'], [M.timberCream, 'slab'], [M.timberOchre, 'slab'], [M.plaster, 'slab'],
+    [M.moundGrass, 'leaf'], [M.moundDirt, 'gravel'], [M.dark, 'rock']].filter(([m]) => m));
+  // desconhecido NÃO é pedra: vira nada (antes qualquer material — grama de
+  // morro, terra, metal escuro, clone de folha — virava lasca de pedra cinza).
+  return KIND.get(m) || null;
 }
 
 // ---------- lotes (um InstancedMesh por forma + material) ----------
@@ -87,7 +90,7 @@ function release(r) {
   r.p.free.push(r.slot); r.dead = true;
 }
 // cria um pedaço. kind: rock/slab/plank/tile/leaf/log/gravel
-export function spawnRubble(kind, mat, pos, vel, size = 1, phys = true, life = rand(7, 11)) {
+export function spawnRubble(kind, mat, pos, vel, size = 1, phys = true, life = rand(5, 8)) {
   if (!GEO) buildGeo();
   const list = GEO[kind] || GEO.rock, geo = list[(rng() * list.length) | 0], p = pool(geo, mat);
   if (!p.free.length) { const old = rubble.find(r => !r.dead && r.p === p); if (old) release(old); else return null; } // lote cheio: recicla o mais antigo
@@ -113,7 +116,9 @@ function slabMat(m) {
 // quanto de cada coisa sai de um material, para um "tamanho" de destruição (1 = casa inteira)
 export function burst(mats, center, spread, height, from, force, amount = 1) {
   const kinds = mats.map(m => [kindOf(m), m]).filter(([k]) => k).map(([k, m]) => [k, k === 'slab' ? slabMat(m) : m]);
-  if (!kinds.length) kinds.push(['rock', M.stone]);
+  // nada mapeável: usa o primeiro material dado com forma de lasca — nunca
+  // inventa pedra (antes vidro/pano/luz virava pedra cinza); sem material, nada.
+  if (!kinds.length) { if (!mats.length) return; kinds.push(['rock', mats[0]]); }
   const budget = Math.max(4, Math.round(26 * amount * (Q.debris >= 150 ? 1 : .6))); // celular/gráfico baixo: menos pedaços
   let n = 0;
   for (let i = 0; i < budget; i++) {

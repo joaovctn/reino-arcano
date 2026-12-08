@@ -19,10 +19,14 @@ import { M } from '../core/materials.js';
 // @exported
 export const pieces = [], debris = [], fallers = [], meteors = [], waves = [], bolts = [], crescents = [], emitters = [], corpses = [];
 export const debrisGeo = new THREE.BoxGeometry(1, 1, 1);
+// Destroço do material certo de cada coisa: árvore solta madeira/folha, morro
+// solta grama/terra. Sem mats, deriva do kind — antes caía sempre em [M.stone],
+// então cortar um morro ao fundo (ou o ar perto dele) chovia pedra cinza.
+const DEBRIS_MATS = { tree: [M.bark, M.leaves], hill: [M.moundGrass, M.moundDirt] };
 export function throwDebris(t, from, force, n) {
   // pedaços com forma de verdade, desenhados em lote (fx/rubble.js); n = quantos cubos saíam antes
   const s = t.kind === 'building' ? 1 : .45;
-  burst(t.mats || [M.stone], t.pos, 2.5 * s + (t.box ? Math.min(t.box.hw, t.box.hd) * .5 : 0), Math.max(1, t.height * .8), from, force, n / 16);
+  burst(t.mats || DEBRIS_MATS[t.kind] || [M.stone], t.pos, 2.5 * s + (t.box ? Math.min(t.box.hw, t.box.hd) * .5 : 0), Math.max(1, t.height * .8), from, force, n / 16);
 }
 export function shatter(t, from, force = 1, burning = false) {
   const g = claim(t); if (!g) return;
@@ -117,7 +121,7 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
           dust(pivot.position.clone().setY(Math.max(floor, pivot.position.y - h * .3)), Math.round(6 + 14 * big), 2 + r, 2 + 3 * big);
           if (big > .4) S.shake = Math.max(S.shake, .25 + .35 * big);
         } });
-      if (q.b) q.life = kind === 'hill' ? 45 : 12; // o topo do morro fica no chão um bom tempo
+      if (q.b) q.life = kind === 'hill' ? 20 : 12; // o topo do morro fica no chão um bom tempo (antes 45 s lotando o campo)
     }
   }
   scene.remove(g);

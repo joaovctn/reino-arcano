@@ -29,6 +29,8 @@ export const M = {
   leaves: std({ map: TEX.leaves, roughness: .85 }),
   pine: std({ map: TEX.pine, roughness: .9 }),
   rock: std({ map: TEX.rock, bumpMap: TEX.rock, bumpScale: 3, roughness: .95 }),
+  moundGrass: std({ color: '#5f8a3a', roughness: .95, map: TEX.ground }), // grama do morro (antes vivia em world/buildings.js)
+  moundDirt: std({ color: '#6b5134', roughness: 1 }), // terra da base do morro
   gold: std({ color: '#e0a93b', metalness: 1, roughness: .25 }),
   lantern: std({ color: '#3a2a10', emissive: '#ffb347', emissiveIntensity: 1.3 }),
   armor: std({ color: '#3d434f', metalness: .85, roughness: .35 }),

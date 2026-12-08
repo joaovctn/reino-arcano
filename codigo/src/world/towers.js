@@ -40,14 +40,14 @@ export function placeBuild(kind) {
     for (let i = -4; i <= 4; i++) {
       const x = p.x + side.x * i * 1.3, z = p.z + side.z * i * 1.3;
       spike(x, z, rand(1.1, 1.5), .08, b.life);
-      b.solids.push(makeThing({ pos: V(x, heightAt(x, z), z), radius: .9, height: 4, kind: 'wall', solid: true, hp: 99 }));
+      b.solids.push(makeThing({ pos: V(x, heightAt(x, z), z), radius: .9, height: 4, kind: 'wall', solid: true, hp: 99, mats: [M.stone] }));
     }
   } else if (kind === 'tower') {
     const g = new THREE.Group(); g.position.copy(p);
     g.add(new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.3, 5, 8), M.stone || M.rock).translateY(2.5));
     const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(.7), new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 3, 7) })); crystal.position.y = 6; g.add(crystal);
     scene.add(g); b.parts.push(g); b.crystal = crystal;
-    b.solids.push(makeThing({ pos: p.clone(), radius: 1.3, height: 6, kind: 'wall', solid: true, hp: 99 }));
+    b.solids.push(makeThing({ pos: p.clone(), radius: 1.3, height: 6, kind: 'wall', solid: true, hp: 99, mats: [M.stone] }));
   } else {
     const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 2.5, 4), transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
     ring.position.copy(p).add(V(0, .15, 0)); scene.add(ring); b.parts.push(ring); b.charges = 3;
