@@ -48,3 +48,12 @@ test('v38.0 integração: updateVisPhys38 em main.js, luzes/ondas em spells.js, 
   assert.match(dest, /onBuildingCracked/);
   assert.match(phy, /spawnWaterImpact/);
 });
+
+test('v38.1 shader GPU grass arredonda F_BURN (+0.5) para celular e markArea usa passo GF*0.5', () => {
+  const gg = fs.readFileSync(new URL('../src/world/grassgpu.js', import.meta.url), 'utf8');
+  const ter = fs.readFileSync(new URL('../src/world/terrain.js', import.meta.url), 'utf8');
+  assert.match(gg, /255\.0 \+ 0\.5/);
+  assert.match(ter, /GF \* \.5/);
+  assert.match(ter, /c\[which\]\.visible = vis/);
+});
+

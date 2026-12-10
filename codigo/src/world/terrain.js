@@ -92,8 +92,8 @@ export function normalAt(i, j, out) {
 export const fidx = (x, z) => clamp(Math.floor((z + HALF) / GF), 0, GN - 1) * GN + clamp(Math.floor((x + HALF) / GF), 0, GN - 1);
 export const flagAt = (x, z) => { const d = dungeonFlag(x, z); return d >= 0 ? d : flags[fidx(x, z)]; }; // dentro da masmorra, as paredes contam como construção
 export function markArea(x, z, r, flag, box) {
-  const reach = box ? Math.hypot(box.hw, box.hd) : r;
-  for (let gz = z - reach; gz <= z + reach; gz += GF) for (let gx = x - reach; gx <= x + reach; gx += GF) {
+  const reach = box ? Math.hypot(box.hw, box.hd) : r, step = GF * .5;
+  for (let gz = z - reach; gz <= z + reach; gz += step) for (let gx = x - reach; gx <= x + reach; gx += step) {
     if (box) {
       const dx = gx - x, dz = gz - z, c = Math.cos(box.rot), s = Math.sin(box.rot);
       if (Math.abs(dx * c - dz * s) > box.hw + 1 || Math.abs(dx * s + dz * c) > box.hd + 1) continue;
@@ -169,9 +169,9 @@ export function initChunks() {
     chunks.push({ cx, cz, x: -HALF + (cx + .5) * CH, z: -HALF + (cz + .5) * CH, hi: null, lo: buildChunk(cx, cz, Q.lodK), hiDirty: false, loDirty: false });
 }
 function rebuild(c, which) {
-  const old = c[which];
+  const old = c[which], vis = old ? old.visible : true;
   if (old) { scene.remove(old); old.geometry.dispose(); }
-  c[which] = buildChunk(c.cx, c.cz, which === 'hi' ? 1 : Q.lodK); c[which + 'Dirty'] = false;
+  c[which] = buildChunk(c.cx, c.cz, which === 'hi' ? 1 : Q.lodK); c[which].visible = vis; c[which + 'Dirty'] = false;
 }
 // no máximo um bloco detalhado novo por quadro: espalha o custo e evita travadas
 // O bloco grosso (lo) pula pontos do terreno; num vale ele pode ficar ACIMA do chão real.
