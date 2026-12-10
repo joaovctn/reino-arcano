@@ -37,6 +37,10 @@ import {
   castAlliedColossus, castArcaneGrapple, castCelestialBow, castCrystalPrison,
   castDimensionalMirror, castSolarEclipse, castZeroGravity
 } from './epic37.js';
+import {
+  castCatapult, castEchoPast, castFlyingSwords, castSurfacePaint,
+  openTouchRunePad, openWarSimulator, startVillageSiege, toggleChaosWheel
+} from './v40.js';
 
 function disposeObj(obj) {
   if (!obj) return;
@@ -303,6 +307,16 @@ export function castExtraSpell(id) {
   else if (id === 'eclipse') castSolarEclipse();
   else if (id === 'prison') castCrystalPrison();
   else if (id === 'colossus') castAlliedColossus();
+  else if (id === 'swords40') castFlyingSwords();
+  else if (id === 'catapult40') castCatapult();
+  else if (id === 'war40') openWarSimulator();
+  else if (id === 'runepad40') openTouchRunePad();
+  else if (id === 'echo40') castEchoPast();
+  else if (id === 'oil40') castSurfacePaint('oil');
+  else if (id === 'mud40') castSurfacePaint('mud');
+  else if (id === 'ice40') castSurfacePaint('ice');
+  else if (id === 'wheel40') toggleChaosWheel();
+  else if (id === 'siege40') startVillageSiege();
 }
 
 export function renderExtraHotbarButtons(mainContainer, secondContainer, useTwoBars) {

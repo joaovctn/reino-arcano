@@ -89,7 +89,18 @@ export const EXTRA_SPELLS = [
   { id: 'avatar', icon: '🔥', name: 'Avatar de Chamas', cat: '🌌 Cósmicos' },
   { id: 'eclipse', icon: '🌑', name: 'Eclipse Solar', cat: '🌌 Cósmicos' },
   { id: 'prison', icon: '💎', name: 'Prisão Cristais', cat: '🌌 Cósmicos' },
-  { id: 'colossus', icon: '🗿', name: 'Colosso Guardião', cat: '🌌 Cósmicos' }
+  { id: 'colossus', icon: '🗿', name: 'Colosso Guardião', cat: '🌌 Cósmicos' },
+  // v40.0 — Sandbox & Caos Épico
+  { id: 'swords40', icon: '⚔️', name: '6 Espadas Halo', cat: '🎪 Sandbox v40' },
+  { id: 'catapult40', icon: '🎯', name: 'Catapulta', cat: '🎪 Sandbox v40' },
+  { id: 'war40', icon: '🚩', name: 'Guerra IA×IA', cat: '🎪 Sandbox v40' },
+  { id: 'runepad40', icon: '✍️', name: 'Desenhar Runa', cat: '🎪 Sandbox v40' },
+  { id: 'echo40', icon: '👻', name: 'Eco Passado', cat: '🎪 Sandbox v40' },
+  { id: 'oil40', icon: '🛢️', name: 'Óleo Explosivo', cat: '🎪 Sandbox v40' },
+  { id: 'mud40', icon: '🟤', name: 'Lama Pegajosa', cat: '🎪 Sandbox v40' },
+  { id: 'ice40', icon: '🧊', name: 'Pista de Gelo', cat: '🎪 Sandbox v40' },
+  { id: 'wheel40', icon: '🎲', name: 'Roleta do Caos', cat: '🎪 Sandbox v40' },
+  { id: 'siege40', icon: '🔔', name: 'Cerco à Vila', cat: '🎪 Sandbox v40' }
 ];
 
 export function toggleExtraBar(list, id, max = EXTRA_SPELLS.length) {

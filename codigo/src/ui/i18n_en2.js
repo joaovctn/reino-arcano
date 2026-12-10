@@ -792,5 +792,22 @@ export const EN2 = {
   'Prisão Cristais': 'Crystal Prison',
   '✅ Todas em 2 barras': '✅ All in 2 bars',
   'Limpar': 'Clear',
-  'Abrir emotes': 'Open emotes'
+  'Abrir emotes': 'Open emotes',
+  // v40.0: 8 Novidades Criativas
+  'Óleo Explosivo': 'Explosive Oil',
+  'Pista de Gelo': 'Ice Rink',
+  'Cerco à Vila': 'Village Siege',
+  'Escolha um confronto épico e assista Time Azul × Time Vermelho lutarem na sua frente!': 'Pick an epic clash and watch Blue Team vs Red Team fight in front of you!',
+  '✍️ Runa Círculo → Onda Arcana!': '✍️ Circle Rune → Arcane Wave!',
+  '✍️ Runa Z → Trovão Duplo!': '✍️ Z Rune → Double Thunder!',
+  '✍️ Runa Triângulo → Meteoro!': '✍️ Triangle Rune → Meteor!',
+  '✍️ Runa Vento → Explosão!': '✍️ Wind Rune → Blast!',
+  '1 1 espalhado no chão!': '1 1 spread on the ground!',
+  '🔔 CERCO À VILA! Defenda o Cristal da praça central por 3 ondas!': '🔔 VILLAGE SIEGE! Defend the square Crystal for 3 waves!',
+  '🎯 LANÇADO PELA CATAPULTA!': '🎯 LAUNCHED BY CATAPULT!',
+  '💀 O Cristal da Vila caiu no Cerco!': '💀 The Village Crystal fell in the Siege!',
+  '🏆 VILA SALVA! +1 💎!': '🏆 VILLAGE SAVED! +1 💎!',
+  'Pulos gigantes em câmera leve!': 'Giant jumps in light gravity!',
+  'Barris explosivos caem do céu!': 'Explosive barrels rain from the sky!',
+  'Tudo 2× mais frenético!': 'Everything 2× more frantic!'
 };

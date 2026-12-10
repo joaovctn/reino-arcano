@@ -65,6 +65,7 @@ import { hasArcana, mirrorSpellWithClones, redirectThroughPortal } from '../worl
 import { checkTreasureDig } from '../world/epic37.js';
 import { pulseSpellLight, spawnWaterImpact } from '../fx/visphys38.js';
 import { triggerVillagerReaction } from '../world/chaos39.js';
+import { igniteOilChain } from '../world/v40.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -97,6 +98,7 @@ export const explode = p => withKind('fire', () => { // meteoro = fogo
   pulseSpellLight(p, '#ff9933', 28, 55, 0.9);
   spawnWaterImpact(p, 1.8);
   triggerVillagerReaction(p, 'panic');
+  igniteOilChain(p);
   const mult = fireCombos(p); // parede de gelo perto → névoa; dentro do buraco negro → supernova (dano ×6)
   mods.dmg *= mult; try { explodeCore(p); } finally { mods.dmg /= mult; }
   if (hasArcana('sol')) { // Carta O Sol: 2 explosões extras quicando
