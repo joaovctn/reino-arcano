@@ -463,5 +463,26 @@ export const EN2 = {
   // inversão do eixo Y e mira por gesto (item 27)
   'Inverter eixo Y (cima vira baixo)': 'Invert Y axis (up becomes down)', 'Sensibilidade da mira por gesto': 'Gesture aim sensitivity',
   // 'mira' entrou na lista do teste de completude e pegou 1 texto antigo sem tradução
-  '🎯 Mira ligada': '🎯 Aim on'
+  '🎯 Mira ligada': '🎯 Aim on',
+  // v27 lote A: alvo travado, diário, barra, portais e névoa
+  '🎯 Alvo travado! Suas magias miradas vão nele · botão direito ou U troca': '🎯 Target locked! Your aimed spells go to it · right-click or U switches',
+  'Nv ${n}': 'Lv ${n}',
+  '📜 Diário de missões': '📜 Quest log', 'Toque num objetivo para rastrear: a bússola no topo aponta para ele.': 'Tap an objective to track it: the compass at the top points to it.',
+  'Nada pendente por aqui. 🎉': 'Nothing pending here. 🎉',
+  'Missão': 'Mission', 'Vila': 'Village', 'Chefe': 'Boss', 'Santuário': 'Shrine', 'Acampamento': 'Camp', 'Portal': 'Portal',
+  'Missão ativa': 'Active mission', ' — volte para receber': ' — come back to claim',
+  'Santuário: ${n}': 'Shrine: ${n}', 'Portal: ${n}': 'Portal: ${n}',
+  '⚙️ Montar a barra de magias': '⚙️ Build your spell bar',
+  '◀ ▶ mudam a ordem · ➖ tira da barra · ➕ põe de volta. Os gestos continuam funcionando para todas.': '◀ ▶ change the order · ➖ removes from the bar · ➕ puts it back. Gestures still work for all spells.',
+  'Na barra principal (${n})': 'On the main bar (${n})', 'Fora da barra (${n})': 'Off the bar (${n})', 'Nenhuma.': 'None.',
+  'Mostrar as que estão fora numa segunda barra': 'Show the others on a second bar', 'Voltar ao padrão': 'Reset to default', 'Pronto': 'Done',
+  'Montar a barra (,)': 'Build the bar (,)',
+  '🌀 Portal liberado: ${n} · abra o mapa (M) e toque nele para viajar': '🌀 Portal unlocked: ${n} · open the map (M) and tap it to travel',
+  '⚔️ Inimigos por perto: não dá para usar o portal agora': '⚔️ Enemies nearby: you can\'t use the portal now',
+  '🌀 Você viajou até: ${n}': '🌀 You traveled to: ${n}',
+  'Explorado: ${n}% · toque num 🌀 liberado para viajar': 'Explored: ${n}% · tap an unlocked 🌀 to travel',
+  'Alvo travado': 'Target lock', 'Portais e névoa do mapa': 'Portals and map fog', 'Diário de missões e barra': 'Quest log and spell bar',
+  'Botão direito do mouse (ou 🎯) trava no inimigo mais perto da mira. U passa para o próximo. Com alvo travado, as magias miradas vão nele, e o quadro no topo mostra vida, nível e a fraqueza. Toque no quadro para soltar.': 'Right mouse button (or 🎯) locks onto the enemy closest to your aim. U switches to the next one. With a locked target, aimed spells go to it, and the frame at the top shows health, level and weakness. Tap the frame to release.',
+  'Cada região tem um círculo de pedras. Chegue perto para liberar o portal. No mapa (M), toque num 🌀 liberado para viajar até ele, fora de combate. O mapa só mostra o terreno por onde você já passou.': 'Each region has a stone circle. Get close to unlock its portal. On the map (M), tap an unlocked 🌀 to travel there, out of combat. The map only shows the land you have already walked through.',
+  'Tecla . (ponto) ou 📜: lista tudo o que falta fazer, do mais perto ao mais longe. Toque num objetivo para rastrear: a bússola no topo aponta para ele. Tecla , (vírgula) ou ⚙️ na barra: escolha quais magias ficam na barra, a ordem e uma segunda barra opcional.': 'Key . (period) or 📜: lists everything left to do, nearest first. Tap an objective to track it: the compass at the top points to it. Key , (comma) or ⚙️ on the bar: choose which spells stay on the bar, their order, and an optional second bar.'
 };

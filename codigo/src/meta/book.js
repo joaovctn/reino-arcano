@@ -134,6 +134,12 @@ export const BOOK = [
     text: 'No celular sem câmera, o lado DIREITO da tela é a sua mão: toque rápido = raio · toque duplo = meteoro · segurar = nevasca · deslizar para cima = onda · para baixo = terremoto · para os lados = tornado · deslizar na diagonal = corte · desenhar círculo, triângulo, Z ou quadrado = runa (cura, pilares, fúria, muralha). Os ícones da barra de baixo e a barra de ações da direita também lançam magias.' }),
   T({ id: 'pad', ch: 'Controles', icon: '🎮', title: 'Controle (gamepad)', open: true,
     text: 'Analógicos: andar e olhar · A pula · B teleporte · X meteoro · Y onda · RT corte · LB escudo · RB tempestade · LT nevasca · direcional: terremoto, raízes, tornados · L3 esquiva · R3 Despertar · Select mapa · Start pausa.' }),
+  T({ id: 'target', ch: 'Controles', icon: '🎯', title: 'Alvo travado',
+    text: 'Botão direito do mouse (ou 🎯) trava no inimigo mais perto da mira. U passa para o próximo. Com alvo travado, as magias miradas vão nele, e o quadro no topo mostra vida, nível e a fraqueza. Toque no quadro para soltar.' }),
+  T({ id: 'portals', ch: 'O mundo', icon: '🌀', title: 'Portais e névoa do mapa',
+    text: 'Cada região tem um círculo de pedras. Chegue perto para liberar o portal. No mapa (M), toque num 🌀 liberado para viajar até ele, fora de combate. O mapa só mostra o terreno por onde você já passou.' }),
+  T({ id: 'questlog', ch: 'Controles', icon: '📜', title: 'Diário de missões e barra', open: true,
+    text: 'Tecla . (ponto) ou 📜: lista tudo o que falta fazer, do mais perto ao mais longe. Toque num objetivo para rastrear: a bússola no topo aponta para ele. Tecla , (vírgula) ou ⚙️ na barra: escolha quais magias ficam na barra, a ordem e uma segunda barra opcional.' }),
   T({ id: 'extras', ch: 'Controles', icon: '🛠️', title: 'Treino, gestos seus e varinha', open: true,
     text: 'Treino de gestos: mostra o quanto o jogo reconhece cada gesto e calibra para a sua mão. Meus gestos: invente um gesto e ligue a qualquer magia. Celular como varinha: leia o QR no PC; gire o celular para mirar, arraste para cortar. No celular sem câmera, a partida fica na horizontal. Configurações: visual Aventura, menos flashes, voz do mestre, jogar sem câmera, gravar melhores momentos. Vibração: botão na pausa.' })
 ];

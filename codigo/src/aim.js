@@ -12,6 +12,7 @@ import { pickAssistTarget } from './magic/targeting.js';
 import { settings } from './core/settings.js';
 import { S, player } from './state.js';
 import { gestureAimPoint } from './core/aimsettings.js';
+import { lockedTarget } from './ui/target.js';
 // @imports-end
 // mira por gesto (item 27): a posição da mão na tela vira o ponto mirado, com sensibilidade
 // própria (gestureSens) e inversão do eixo Y (invertY)
@@ -32,7 +33,7 @@ export function groundHit(r, max = 300) {
 export function aimPoint(s) { Object.assign(lastAim, { x: s.x, y: s.y, t: performance.now() }); const r = rayAt(s.x, s.y), hit = groundHit(r); if (hit) return hit; const p = r.at(120, V()); return p.setY(heightAt(p.x, p.z)); }
 // mira assistida: se tem inimigo perto do ponto, o poder vai nele
 export function assist(p, r = 14) {
-  const t = pickAssistTarget(p, enemies, r);
+  const t = lockedTarget() || pickAssistTarget(p, enemies, r); // alvo travado (Tab/direito) tem prioridade
   return t ? V(t.pos.x, groundY(t.pos.x, t.pos.z), t.pos.z) : p;
 }
 export const reticle = new THREE.Group();

@@ -243,3 +243,9 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
   body:has(#rotatemsg:not(.off)) #hud{top:84px} /* retrato com o aviso "gire o celular" no topo: o status desce */
   #dashbtn,#jumpbtn{bottom:196px!important} /* retrato: os botões ficam acima das barras de vida/mana/XP */
 }
+
+/* v27: segunda barra de magias (ui/hotbar.js) — mesma cara da principal, logo acima dela */
+#spells2{position:fixed;bottom:136px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw;gap:6px;opacity:.92}
+#spells2 .sp{transform:scale(.86)}
+#hbgear{opacity:.6;font-size:18px}
+@media (max-height:500px){#spells2{bottom:116px}#spells2 .sp{transform:scale(.74)}}

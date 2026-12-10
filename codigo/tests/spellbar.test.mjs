@@ -73,7 +73,7 @@ test('mundo: travado, o botão ESQUERDO desenha o traço — o direito não faz 
   const lockedStart = downBlock.indexOf("locked())");
   const lockedBlock = downBlock.slice(lockedStart, downBlock.indexOf('tryLock()'));
   assert.ok(lockedBlock.includes("strokeDown(center(), performance.now(), 'mouse')"), 'o esquerdo travado devia iniciar o traço na seta virtual');
-  assert.ok(!lockedBlock.includes('button === 2'), 'o botão direito travado não pode desenhar o traço');
+  assert.ok(lockedBlock.includes('if (e.button === 2) { lockNearest(); return; }'), 'v27: o direito travado trava o alvo e sai antes do traço');
 });
 
 test('mundo: a rodinha continua só selecionando (não lança)', () => {

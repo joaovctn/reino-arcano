@@ -1,0 +1,84 @@
+// Alvo travado (v27, item 4): como nos MMOs, você escolhe UM inimigo e todas as magias miradas vão nele.
+// @imports-begin
+import * as THREE from 'three';
+import { camera, scene } from '../core/engine.js';
+import { enemies } from '../enemies/enemies.js';
+import { toScreen } from '../aim.js';
+import { sound } from '../core/audio.js';
+import { meta, saveMeta } from '../meta/talents.js';
+import { banner } from './hud.js';
+import { learn } from '../meta/book.js';
+import { S } from '../state.js';
+import { groundY } from '../world/buildings.js';
+import { BEASTS } from '../meta/bestiary.js';
+// @imports-end
+//
+// COMO TRAVAR
+//   botão direito do mouse → trava no inimigo mais perto da mira (clique no vazio solta)
+//   U (ou o botão 🎯 da barra do topo) → passa para o próximo inimigo à frente
+// O QUE MUDA
+//   - um anel vermelho gira no chão embaixo do alvo;
+//   - um quadro no topo mostra nome, nível, vida e a fraqueza (vinda do Diário de criaturas);
+//   - a mira assistida (aim.js assist) passa a mandar a magia no alvo travado, se ele estiver
+//     a até 70 m. Sem alvo travado, tudo funciona como antes.
+// Por que botão direito: ele "não fazia nada" no esquema novo de controles, e clicar com o direito
+// para selecionar é o padrão de muitos MMOs.
+
+export const tgt = { e: null };
+const RANGE = 70;
+let ring = null, frame = null;
+
+const alive = e => e && e.alive && !e.puppet && e.pos;
+export function lockedTarget() {
+  if (!alive(tgt.e) || tgt.e.pos.distanceTo(camera.position) > RANGE + 20) tgt.e = null;
+  return tgt.e;
+}
+// inimigos na frente da câmera, do mais perto da mira para o mais longe
+function candidates() {
+  const out = [];
+  for (const e of enemies) {
+    if (!alive(e) || e.cloak) continue;
+    const s = toScreen(e.pos.clone().setY(e.pos.y + (e.height || 2) * .5));
+    if (!s.front || e.pos.distanceTo(camera.position) > RANGE) continue;
+    out.push({ e, d: Math.hypot(s.x - innerWidth / 2, s.y - innerHeight / 2) });
+  }
+  return out.sort((a, b) => a.d - b.d).map(o => o.e);
+}
+export function lockNearest() {
+  const c = candidates()[0];
+  if (!c) { if (tgt.e) { tgt.e = null; sound.pickup(); } return null; }
+  setTarget(c); return c;
+}
+export function cycleTarget() {
+  const c = candidates(); if (!c.length) { tgt.e = null; return; }
+  const i = c.indexOf(tgt.e); setTarget(c[(i + 1) % c.length]);
+}
+function setTarget(e) {
+  tgt.e = e; sound.pickup();
+  if (!meta.seenTarget) { meta.seenTarget = true; saveMeta(); banner('🎯 Alvo travado! Suas magias miradas vão nele · botão direito ou U troca', 3.5); learn('target'); }
+}
+// nível aproximado do inimigo: a vida máxima cresce com a dificuldade, então serve de régua
+const levelOf = e => Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));
+function ensureUI() {
+  if (ring) return;
+  ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .4, .3), transparent: true, opacity: .85, depthWrite: false, fog: false }));
+  ring.renderOrder = 4; scene.add(ring);
+  frame = document.createElement('div'); frame.id = 'tgtframe';
+  frame.style.cssText = 'position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:46;min-width:220px;max-width:min(320px,70vw);padding:6px 10px;border-radius:10px;background:#1a0b0be0;border:1px solid #f87171;color:#fff;font:12px system-ui;pointer-events:auto;cursor:pointer;display:none';
+  frame.onclick = () => { tgt.e = null; }; // tocar no quadro solta o alvo (celular)
+  document.body.appendChild(frame);
+}
+export function updateTarget(dt, now) {
+  ensureUI();
+  const e = S.playing ? lockedTarget() : null;
+  ring.visible = !!e; frame.style.display = e ? 'block' : 'none';
+  if (!e) return;
+  const r = Math.max(1, (e.radius || 1) * 1.3);
+  ring.position.set(e.pos.x, groundY(e.pos.x, e.pos.z) + .08, e.pos.z); ring.scale.setScalar(r); ring.rotation.y = now / 700;
+  const b = BEASTS[e.type] || ['👾', e.type, '', ''], hp = Math.max(0, e.hp / (e.maxHp || 1));
+  const name = (e.elite ? '⭐ ' : '') + (e.nemesisName || e.label || b[1]);
+  const html = `<div style="display:flex;justify-content:space-between;gap:8px"><b>${b[0]} ${name}</b><span style="opacity:.8">Nv ${levelOf(e)}</span></div>
+    <div style="height:8px;margin:4px 0;border-radius:4px;background:#0006;overflow:hidden"><i style="display:block;height:100%;width:${(hp * 100).toFixed(1)}%;background:linear-gradient(90deg,#ef4444,#f97316)"></i></div>
+    <div style="opacity:.85">${b[3] ? '💡 ' + b[3] : ''}</div>`;
+  if (frame._h !== html) { frame.innerHTML = html; frame._h = html; }
+}

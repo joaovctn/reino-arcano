@@ -10,6 +10,8 @@ import { castForged } from '../magic/forge.js';
 import { S } from '../state.js';
 import { openPotions } from '../world/village2.js';
 import { togglePet } from '../meta/pet.js';
+import { lockNearest, tgt } from './target.js';
+import { toggleQuestLog } from './questlog.js';
 // @imports-end
 // 🌟 Despertar (acende quando a barra está cheia) · ⌛ Tempo · 🗿 Golem · 🐺 Lobo · 🗺️ Mapa · ⚗️ Forja 1-3.
 // Funciona com toque e com clique; no PC cada botão mostra a tecla (aprende-se olhando); no toque, não.
@@ -22,6 +24,8 @@ const BTNS = [
   { id: 'golem', icon: '🗿', key: 'G', show: () => learned('golem'), go: () => castRune('golem') },
   { id: 'wolf', icon: '🐺', key: 'K', show: () => true, go: () => toggleWolf() },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
+  { id: 'target', icon: '🎯', key: 'U', show: () => true, go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
+  { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => toggleQuestLog() },
   { id: 'pet', icon: '🦊', key: 'L', show: () => true, go: () => togglePet() },
   { id: 'potion', icon: '🧪', key: 'P', show: () => Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n), go: () => openPotions() },
   { id: 'f0', icon: '⚗️', key: 'Z', show: () => !!meta.forged?.[0], go: () => castForged(0) },

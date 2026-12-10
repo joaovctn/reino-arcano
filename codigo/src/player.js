@@ -28,6 +28,9 @@ import { scene } from './core/engine.js';
 import { animateRig } from './enemies/rig.js';
 import { applySeatedPose } from './enemies/pose.js';
 import { GLIDE_FALL, glideVy, jumpPress } from './core/jump.js';
+import { cycleTarget, lockNearest } from './ui/target.js';
+import { toggleQuestLog } from './ui/questlog.js';
+import { openHotbarEditor } from './ui/hotbar.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -92,7 +95,8 @@ addEventListener('keydown', e => {
     else if (!SPELL[dn]?.hold && dn !== 'storm') beginCharge(dn); // instantânea: segurar carrega, soltar lança
   }
   if (e.code === 'KeyF') toggleMount();
-  if (e.code === 'KeyU') castDragonBreath(); // sopro de fogo montado no dragão
+  if (e.code === 'KeyU') { if (mount.on) castDragonBreath(); else cycleTarget(); } // montado no dragão: sopro; a pé: troca o alvo travado
+  if (e.code === 'Period') toggleQuestLog(); if (e.code === 'Comma') openHotbarEditor(); // diário de missões / montar a barra
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
   if (e.code === 'KeyX') tryAwaken(); // Q já é o dash
@@ -148,6 +152,7 @@ world.onpointerdown = e => {
   if (e.pointerType === 'mouse' && locked()) { // já travado: botão esquerdo desenha o traço a partir da seta virtual; o direito não faz nada
     // v26: a câmera continua girando enquanto você corta. Guardamos o ponto do mundo bem na mira
     // (30 m à frente); o traço vai desse ponto até a mira atual. Girar = riscar o mundo.
+    if (e.button === 2) { lockNearest(); return; } // direito: trava no inimigo mais perto da mira
     if (e.button === 0) { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); vc = { w0: camera.position.clone().addScaledVector(d, 30) }; strokeDown(center(), performance.now(), 'mouse'); }
     return;
   }
@@ -156,6 +161,7 @@ world.onpointerdown = e => {
   try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
   if (touchOn() && e.pointerType !== 'mouse' && e.clientX >= innerWidth / 2) { touchDown(e); return; } // modo toque: lado direito desenha magias
   const t = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  if (e.pointerType === 'mouse' && e.button === 2) { lockNearest(); return; }
   if (e.pointerType === 'mouse') { if (e.button === 0) strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); } // destravado: esquerdo desenha o traço; o direito não faz nada
   else if (e.clientX < innerWidth / 2) move = t; else look = t;
 };

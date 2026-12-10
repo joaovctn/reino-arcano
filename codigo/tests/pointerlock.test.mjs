@@ -67,7 +67,7 @@ test('primeiro clique no mundo trava o ponteiro (não lança nada)', () => {
 
 test('travado: botão ESQUERDO desenha o traço a partir da seta virtual (centro) — o direito não faz nada', () => {
   assert.ok(downBlock.includes("strokeDown(center(), performance.now(), 'mouse')"), 'o botão esquerdo devia iniciar o traço na seta virtual');
-  assert.ok(!downBlock.includes('e.button === 2'), 'nenhum botão direito pode iniciar o traço');
+  assert.ok(downBlock.includes('if (e.button === 2) { lockNearest(); return; }'), 'v27: o direito trava o alvo e sai antes de qualquer traço');
   assert.ok(upBlock.includes("if (e.button === 0 && vc) { strokeUp(); vc = null; }"), 'soltar o esquerdo devia fechar o traço');
   assert.ok(!upBlock.includes('e.button === 2'), 'nenhum botão direito pode fechar o traço');
   assert.ok(moveBlock.includes('(e.buttons & 1)'), 'o arraste do traço devia seguir o botão esquerdo segurado');

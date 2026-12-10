@@ -82,7 +82,7 @@ function updateRequests(dt) {
     } else say([`${m.who}: ${m.text}!`, `Progresso: ${progress(m)} de ${m.goal}. Volte aqui quando terminar.`]);
   }
 }
-export const requestMarks = () => req.list.filter(r => !r.m?.claimed).map(r => ({ x: r.p.pos.x, z: r.p.pos.z, done: progress(r.m) >= r.m.goal }));
+export const requestMarks = () => req.list.filter(r => !r.m?.claimed).map(r => ({ x: r.p.pos.x, z: r.p.pos.z, done: progress(r.m) >= r.m.goal, text: r.m.text, who: r.m.who, prog: progress(r.m), goal: r.m.goal }));
 
 // ---------- ervas ----------
 export const HERBS = { red: { icon: '🌺', name: 'Flor-de-sangue', col: [4, .5, .6] }, blue: { icon: '💠', name: 'Lírio-de-mana', col: [.6, 1.6, 5] }, green: { icon: '🍃', name: 'Folha-ligeira', col: [.8, 4, 1] } };

@@ -128,7 +128,7 @@ test('player.js: o traço é do botão ESQUERDO — o direito não corta mais', 
   const move = playerSrc.slice(playerSrc.indexOf('world.onpointermove'), playerSrc.indexOf('world.onpointerup'));
   const up = playerSrc.slice(playerSrc.indexOf('world.onpointerup'), playerSrc.indexOf('// ---------- terceira pessoa'));
   assert.ok(down.includes("strokeDown(center(), performance.now(), 'mouse')"), 'o esquerdo travado devia iniciar o traço na seta virtual');
-  assert.ok(!down.includes('e.button === 2'), 'nenhum botão direito pode iniciar o traço no pointerdown');
+  assert.ok(down.includes('e.button === 2) { lockNearest(); return; }'), 'v27: o direito trava o alvo e sai antes de qualquer traço');
   assert.ok(move.includes('(e.buttons & 1)'), 'o arraste do traço devia seguir o botão esquerdo segurado');
   assert.ok(!move.includes('(e.buttons & 2)'), 'o arraste não pode seguir o botão direito');
   assert.ok(up.includes('if (e.button === 0 && vc) { strokeUp(); vc = null; }'), 'soltar o esquerdo travado devia fechar o traço');

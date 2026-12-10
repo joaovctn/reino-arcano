@@ -54,6 +54,7 @@ import { MAX_MUTATORS, MUTATORS } from '../enemies/mutators.js';
 import { gestureVisible } from './gesture.js';
 import { hideQuickbar } from './quickbar.js';
 import { streakLabel } from '../magic/streak.js';
+import { applyHotbar } from './hotbar.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -217,6 +218,7 @@ export function initMenus(actions) {
     el.onpointerup = () => { if (spellCharge.state.id === s.id) releaseCharge(s.id); else releaseSpell(s.id); };
     el.onpointerleave = () => { if (spellCharge.state.id === s.id) cancelCharge(); else releaseSpell(s.id); };
   }
+  applyHotbar(); // barra personalizável (ui/hotbar.js): esconde/reordena/move para a 2ª barra
 }
 export function updateCrystals() { $('talents').textContent = `🌳 Talentos (💎 ${meta.crystals})`; }
 // ---------- telas: história, talentos, placar, fim de partida ----------

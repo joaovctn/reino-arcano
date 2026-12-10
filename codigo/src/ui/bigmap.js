@@ -11,12 +11,15 @@ import { mission } from '../meta/missions.js';
 import { player } from '../state.js';
 import { flatForward } from '../magic/spells.js';
 import { requestMarks, wizHouse } from '../world/village2.js';
+import { PORTALS, fogGrid, fogPercent, portalOn, portals, seen, tryTravelAt } from '../world/travel.js';
+import { tracked } from './questlog.js';
+import { tr } from './i18n.js';
 // @imports-end
 // Reaproveita a mesma imagem do minimapa (getMapBase: o terreno inteiro desenhado uma vez, 256 px)
 // esticada; os marcadores são desenhados por cima a cada abertura. Abre com M, voz "mapa" ou tocando
 // no minimapa. Não pausa o jogo (é rápido de consultar).
 
-let el = null;
+let el = null, fogCv = null;
 const P = (x, z, N) => [(x + HALF) / SIZE * N, (z + HALF) / SIZE * N];
 export function toggleBigMap() {
   if (el && !el.hidden) { el.hidden = true; return; }
@@ -24,13 +27,26 @@ export function toggleBigMap() {
     el = document.createElement('div'); el.id = 'bigmap'; document.body.appendChild(el);
     el.style.cssText = 'position:fixed;inset:0;z-index:72;display:grid;place-items:center;background:#05030fd9';
     el.innerHTML = '<div style="display:block;text-align:center;max-width:94vw"><canvas width="720" height="720" style="display:block;margin:0 auto;width:min(82vmin,720px);height:min(82vmin,720px);border-radius:16px;box-shadow:0 0 40px #000;border:2px solid #6d5bd0"></canvas><div style="color:#ddd;font:13px system-ui;margin-top:8px;max-width:min(82vmin,720px);margin-left:auto;margin-right:auto">🔵 você · ◆ Santuário Antigo · 🏰 acampamento (vermelho: inimigo, azul: seu) · 👑 chefe da região · ⚔ bando · ★ objetivo — M ou toque para fechar</div></div>';
-    el.onclick = () => { el.hidden = true; };
+    // toque no mapa: se caiu perto de um portal liberado, viaja; senão fecha o mapa (como antes)
+    el.onclick = e => {
+      const cv = el.querySelector('canvas'), r = cv.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+        const x = (e.clientX - r.left) / r.width * SIZE - HALF, z = (e.clientY - r.top) / r.height * SIZE - HALF;
+        if (tryTravelAt(x, z)) { el.hidden = true; return; }
+      }
+      el.hidden = true;
+    };
   }
   el.hidden = false; draw();
 }
 function draw() {
   const cv = el.querySelector('canvas'), g = cv.getContext('2d'), N = cv.width, base = getMapBase();
   g.imageSmoothingEnabled = true; if (base) g.drawImage(base, 0, 0, N, N); else { g.fillStyle = '#244'; g.fillRect(0, 0, N, N); }
+  // névoa de guerra (world/travel.js): células nunca vistas ficam escuras. Desenhamos a grade 64×64
+  // num canvas pequeno e esticamos com suavização: as bordas da névoa ficam macias de graça.
+  { const F = fogGrid; fogCv ??= document.createElement('canvas'); fogCv.width = fogCv.height = F; const fg = fogCv.getContext('2d'), img = fg.createImageData(F, F);
+    for (let y = 0; y < F; y++) for (let x = 0; x < F; x++) img.data[(y * F + x) * 4 + 3] = seen(x, y) ? 0 : 225;
+    fg.putImageData(img, 0, 0); g.drawImage(fogCv, 0, 0, N, N); }
   g.textAlign = 'center'; g.textBaseline = 'middle';
   const icon = (x, z, t, size = 22, col) => { const [px, py] = P(x, z, N); g.font = `bold ${size}px system-ui`; if (col) { g.fillStyle = col; } g.lineWidth = 4; g.strokeStyle = '#000a'; g.strokeText(t, px, py); g.fillText(t, px, py); };
   for (const r of REGIONS) { g.fillStyle = '#fff'; icon(r.x, r.z, r.icon, 26, '#fff'); const [px, py] = P(r.x, r.z, N); g.font = 'bold 13px system-ui'; g.strokeText(r.name, px, py + 22); g.fillText(r.name, px, py + 22); if (!meta.regions?.[r.id]) icon(r.x + 40, r.z - 40, '👑', 18, '#fde047'); }
@@ -40,6 +56,9 @@ function draw() {
   for (const r of requestMarks()) icon(r.x, r.z, r.done ? '?' : '!', 22, r.done ? '#fbbf24' : '#fde047');
   if (wizHouse.g) icon(wizHouse.x, wizHouse.z, '🏠', 20, '#fff');
   if (mission.marker) icon(mission.marker.x, mission.marker.z, '★', 24, '#fde047');
+  for (const p of portals()) icon(p.x, p.z, '🌀', portalOn(p.id) ? 24 : 16, '#fff');
+  const tk = tracked(); if (tk) { const [tx, ty] = P(tk.x, tk.z, N); g.strokeStyle = '#fde047'; g.lineWidth = 3; g.beginPath(); g.arc(tx, ty, 20 + 4 * Math.sin(performance.now() / 200), 0, 7); g.stroke(); }
+  g.font = 'bold 14px system-ui'; g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#000a'; const tip = tr(`Explorado: ${fogPercent()}% · toque num 🌀 liberado para viajar`); g.strokeText(tip, N / 2, N - 16); g.fillText(tip, N / 2, N - 16);
   // você: ponto azul com a direção do olhar
   const [px, py] = P(player.x, player.z, N), f = flatForward();
   g.fillStyle = '#38bdf8'; g.beginPath(); g.arc(px, py, 8, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
