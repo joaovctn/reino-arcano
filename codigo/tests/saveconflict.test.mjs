@@ -67,3 +67,25 @@ test('index.html tem os botões de escolha do conflito', () => {
 // Correções da revisão em tempo real (M2, M4).
 test('M2: save antigo mostra "data desconhecida", não 01/01/1970', () => assert.ok(account.includes("tr('data desconhecida')"), 'showConflict devia tratar updatedAt 0'));
 test('M4: save da nuvem aceito também já parseado', () => assert.ok(account.includes("typeof d.json === 'object'"), 'cloudInfo devia aceitar json objeto'));
+
+// M3: relógio do aparelho adiantado ou atrasado não engana a sincronização quando há hash + serverAt
+test('M3: relógio local atrasado ainda sobe o save local se só o local mudou', () => {
+  const local = { updatedAt: 50, legacy: false, hash: 2 };
+  const cloud = { updatedAt: 200, legacy: false, serverAt: '2026-12-10T00:00:00Z' };
+  const last = { updatedAt: 200, hash: 1, serverAt: '2026-12-10T00:00:00Z' };
+  assert.equal(decideSync(local, cloud, last).action, 'local');
+});
+
+test('M3: relógio local adiantado ainda baixa a nuvem se só a nuvem mudou', () => {
+  const local = { updatedAt: 9999, legacy: false, hash: 1 };
+  const cloud = { updatedAt: 200, legacy: false, serverAt: '2026-12-10T01:00:00Z' };
+  const last = { updatedAt: 200, hash: 1, serverAt: '2026-12-10T00:00:00Z' };
+  assert.equal(decideSync(local, cloud, last).action, 'cloud');
+});
+
+test('M3: se nenhum lado mudou (mesmo hash e mesmo serverAt), retorna none', () => {
+  const local = { updatedAt: 50, legacy: false, hash: 1 };
+  const cloud = { updatedAt: 200, legacy: false, serverAt: '2026-12-10T00:00:00Z' };
+  const last = { updatedAt: 200, hash: 1, serverAt: '2026-12-10T00:00:00Z' };
+  assert.equal(decideSync(local, cloud, last).action, 'none');
+});

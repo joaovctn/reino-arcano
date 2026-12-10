@@ -78,12 +78,13 @@ export async function startWandPhone(code) {
 #wpad{height:42vh;margin:10px;border-radius:18px;border:2px dashed #6d5bd0;display:grid;place-items:center;color:#a78bfa;font-weight:700;position:relative}#wgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 10px}
 #wgrid button{height:19vw;max-height:92px;border:0;border-radius:14px;background:#241a4a;color:#fff;font-size:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}#wgrid small{font-size:11px;opacity:.85}#wgrid button.on{background:#7c3aed}#wtop{display:flex;gap:8px;padding:10px;align-items:center}#wtop button{flex:1;padding:10px;border:0;border-radius:10px;background:#3b2a7a;color:#fff;font-size:15px}#wst{padding:0 12px;font-size:13px;color:#fde68a}`;
   document.head.appendChild(st);
-  document.body.innerHTML = `<div id="wtop"><button id="waim">🎯 Mirar com o celular</button><button id="wcen">⊙ Centralizar</button></div><div id="wst">Conectando ao jogo ${code}…</div>
+  document.body.innerHTML = `<div id="wtop"><button id="waim">🎯 Mirar com o celular</button><button id="wcen">⊙ Centralizar</button></div><div id="wst"></div>
     <div id="wpad">Arraste aqui para CORTAR 🗡️</div><div id="wgrid">
     <button data-k="Digit1" title="Meteoro">☄️<small>Meteoro</small></button><button data-k="Digit5" title="Tempestade">⚡<small>Tempestade</small></button><button data-k="Digit6" title="Nevasca">❄️<small>Nevasca</small></button><button data-k="Digit7" title="Escudo">🛡️<small>Escudo</small></button>
     <button data-k="Digit2" title="Onda">💨<small>Onda</small></button><button data-k="Digit3" title="Terremoto">🌋<small>Terremoto</small></button><button data-k="Digit4" title="Tornado">🌪️<small>Tornado</small></button><button data-k="Digit8" title="Teleporte">✨<small>Teleporte</small></button>
     <button data-k="Digit9" title="Raízes">🌿<small>Raízes</small></button><button data-a="hourglass" title="Tempo">⌛<small>Tempo</small></button><button data-a="golem" title="Golem">🗿<small>Golem</small></button><button data-a="awaken" title="Despertar">🌟<small>Despertar</small></button></div>`;
   const status = t => { document.getElementById('wst').textContent = t; };
+  status(`Conectando ao jogo ${code}…`);
   try { await loadPeer(); } catch (e) { status('Erro: ' + e.message); return; }
   const peer = await makePeer(null, p => {
     const c = p.connect('reino-arcano-wand-' + code, { reliable: false }); W.conn = c;
@@ -113,5 +114,9 @@ export async function startWandPhone(code) {
   };
   document.getElementById('wcen').onclick = () => { last = null; };
 }
-export const wandCode = () => new URLSearchParams(location.search).get('wand');
+// aceita só código de sala válido (letras/números): barra tentativa de XSS via ?wand=...
+export const wandCode = () => {
+  const raw = new URLSearchParams(location.search).get('wand');
+  return raw && /^[A-Z0-9]{4,12}$/i.test(raw) ? raw.toUpperCase() : null;
+};
 export const wandMsg = m => onWand(m); // para testes

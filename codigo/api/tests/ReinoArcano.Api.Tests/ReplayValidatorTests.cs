@@ -62,4 +62,35 @@ public class ReplayValidatorTests
     [InlineData(0.5)]   // abaixo de 1 não existe
     public void Estilo_impossivel_e_recusado(double style) =>
         Assert.False(ReplayValidator.Check(R($"[[0,\"w\",1],[2,\"k\",\"knight\",1,{style.ToString(System.Globalization.CultureInfo.InvariantCulture)}]]"), 10, 1, 60).Ok);
+
+    [Fact]
+    public void Combos_rapido_demais_sao_recusados()
+    {
+        var combos = string.Join(",", Enumerable.Range(0, 10).Select(i => $"[5.0{i},\"c\"]"));
+        Assert.False(ReplayValidator.Check(R($"[[0,\"w\",1],{combos}]"), 500, 1, 60).Ok);
+    }
+
+    [Fact]
+    public void Destruicao_rapida_demais_e_recusada()
+    {
+        var breaks = string.Join(",", Enumerable.Range(0, 40).Select(i => $"[5.{i:00},\"d\",\"b\"]"));
+        Assert.False(ReplayValidator.Check(R($"[[0,\"w\",1],{breaks}]"), 1000, 1, 60).Ok);
+    }
+
+    [Fact]
+    public void Ondas_rapido_demais_sao_recusadas()
+    {
+        // tentar pular da onda 1 para a 2 em 0,5 s (exploração para inflar o teto de pontos)
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[0.5,"w",2]]"""), 0, 2, 60).Ok);
+        // com intervalo normal (>= 2 s), passa
+        Assert.True(ReplayValidator.Check(R("""[[0,"w",1],[3.0,"w",2]]"""), 0, 2, 60).Ok);
+    }
+
+    [Fact]
+    public void Evento_nulo_ou_decimal_nao_derruba_servidor()
+    {
+        Assert.False(ReplayValidator.Check(R("""[null]"""), 0, 0, 60).Ok);
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1.5]]"""), 0, 1, 60).Ok);
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[1,"k","knight",1.5]]"""), 10, 1, 60).Ok);
+    }
 }

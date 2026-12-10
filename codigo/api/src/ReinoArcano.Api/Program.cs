@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
@@ -16,6 +17,16 @@ builder.Services.AddDbContext<ScoresDb>(o =>
     // senão, SQLite num arquivo local (bom para desenvolver). O Entity Framework esconde a diferença.
     var cs = builder.Configuration.GetConnectionString("Scores") ?? "Data Source=scores.db";
     if (DbConn.IsPostgres(cs)) o.UseNpgsql(DbConn.ToNpgsql(cs)); else o.UseSqlite(cs);
+});
+
+// Proxy reverso (Render): pega o IP real do jogador (último salto adicionado pelo Render, ForwardLimit = 1),
+// evitando que um atacante bloqueie todos os jogadores no rate limit ou forje X-Forwarded-For.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = 1;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
 });
 
 // CORS: só o site do jogo (e o localhost de desenvolvimento) podem chamar a API pelo navegador.
@@ -41,6 +52,12 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("submit", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = submitLimit, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("save", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("stats", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
 });
 
 // Segredo das fichas de partida: vem da configuração/variável de ambiente (nunca no código!).
@@ -79,6 +96,13 @@ using (var scope = app.Services.CreateScope())
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Scores\" ADD COLUMN IF NOT EXISTS \"Class\" text NULL");
 }
 
+app.UseForwardedHeaders();
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
+    ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    await next();
+});
 app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
@@ -148,7 +172,10 @@ app.MapPost("/api/scores", async (ScoreInput input, ScoresDb db, SessionTokens t
 app.MapPost("/api/auth/register", async (AuthInput input, ScoresDb db, AuthService auth) =>
 {
     if (AuthService.ValidateInput(input) is { } err) return Results.BadRequest(new { error = err });
-    if (await db.Accounts.AnyAsync(a => a.Username == input.Username)) return Results.Conflict(new { error = "Esse nome já está em uso." });
+    // comparação sem diferenciar maiúsculas: no Postgres "Joao" != "joao", e sem isso alguém
+    // poderia registrar "JOAO" e virar admin se "joao" estiver em Admins
+    var lower = input.Username!.ToLowerInvariant();
+    if (await db.Accounts.AnyAsync(a => a.Username.ToLower() == lower)) return Results.Conflict(new { error = "Esse nome já está em uso." });
     var a = new Account { Username = input.Username!, PasswordHash = auth.Hash(input.Password!), CreatedAt = DateTime.UtcNow };
     db.Accounts.Add(a); await db.SaveChangesAsync();
     return Results.Ok(new { token = auth.CreateToken(a), username = a.Username });
@@ -156,7 +183,8 @@ app.MapPost("/api/auth/register", async (AuthInput input, ScoresDb db, AuthServi
 
 app.MapPost("/api/auth/login", async (AuthInput input, ScoresDb db, AuthService auth) =>
 {
-    var a = await db.Accounts.FirstOrDefaultAsync(x => x.Username == input.Username);
+    var lower = (input.Username ?? "").ToLowerInvariant();
+    var a = await db.Accounts.FirstOrDefaultAsync(x => x.Username.ToLower() == lower);
     // mesma mensagem para "não existe" e "senha errada": não entrega quais nomes existem
     if (!auth.Verify(a, input.Password ?? "")) return Results.Json(new { error = "Usuário ou senha inválidos." }, statusCode: 401);
     return Results.Ok(new { token = auth.CreateToken(a!, isAdmin: AdminRules.IsAdmin(admins, a!.Username)), username = a!.Username, admin = AdminRules.IsAdmin(admins, a!.Username) });
@@ -168,7 +196,7 @@ app.MapGet("/api/save", async (ClaimsPrincipal user, ScoresDb db) =>
 {
     var s = await db.Saves.FindAsync(UserId(user));
     return s is null ? Results.NoContent() : Results.Ok(new { json = s.Json, updatedAt = s.UpdatedAt });
-}).RequireAuthorization();
+}).RequireAuthorization().RequireRateLimiting("save");
 
 app.MapPut("/api/save", async (SaveInput input, ClaimsPrincipal user, ScoresDb db) =>
 {
@@ -179,7 +207,7 @@ app.MapPut("/api/save", async (SaveInput input, ClaimsPrincipal user, ScoresDb d
     s.Json = input.Json; s.UpdatedAt = DateTime.UtcNow;
     await db.SaveChangesAsync();
     return Results.Ok(new { updatedAt = s.UpdatedAt });
-}).RequireAuthorization();
+}).RequireAuthorization().RequireRateLimiting("save");
 
 app.MapPost("/api/events", async (EventInput[] batch, ScoresDb db) =>
 {
@@ -206,7 +234,7 @@ app.MapGet("/api/stats", async (ScoresDb db) =>
         byType,
         runeFails
     });
-});
+}).RequireRateLimiting("stats");
 
 // ---------- admin (exige JWT com role=admin) ----------
 var adm = app.MapGroup("/api/admin").RequireAuthorization("admin");
@@ -239,7 +267,7 @@ app.MapGet("/api/stats/heatmap", async (ScoresDb db) =>
     var spells = await db.Events.Where(e => e.Type == "spell_cast" && e.CreatedAt > since && e.Label != null)
         .GroupBy(e => e.Label).Select(g => new { label = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToListAsync();
     return Results.Ok(new { cells, spells });
-});
+}).RequireRateLimiting("stats");
 
 app.MapHub<ScoresHub>("/hubs/scores");
 app.MapHub<CoopHub>("/hubs/coop");

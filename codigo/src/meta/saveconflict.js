@@ -12,16 +12,23 @@ export function readStamped(raw) {
   } catch { /* formato antigo ou inválido */ }
   return null;
 }
-// lastSync: { updatedAt } da última sincronização (ou null, se nunca sincronizou).
+// lastSync: { updatedAt, hash?, serverAt? } da última sincronização (ou null, se nunca sincronizou).
+// Quando hash local e serverAt (horário UTC do servidor) existem, a detecção de mudança NÃO
+// depende do relógio do aparelho (evita erro se o celular estiver adiantado ou atrasado).
 // 'ask' = os dois lados mudaram desde a última sincronização (ou um é do formato antigo):
 // ninguém sabe qual vale — pergunta ao jogador em vez de sobrescrever em silêncio.
 export function decideSync(local, cloud, lastSync) {
   if (!cloud) return { action: 'local', reason: 'no-cloud' };
   if (!local) return { action: 'cloud', reason: 'no-local' };
-  if (local.updatedAt === cloud.updatedAt) return { action: 'none', reason: 'equal' };
   const last = lastSync?.updatedAt ?? 0;
   const newer = local.updatedAt > cloud.updatedAt ? 'local' : 'cloud';
   if (local.legacy || cloud.legacy) return { action: 'ask', reason: 'legacy', newer };
-  if (local.updatedAt > last && cloud.updatedAt > last) return { action: 'ask', reason: 'both-changed', newer };
-  return { action: newer, reason: 'newer-' + newer };
+  const hasHash = local.hash !== undefined && lastSync?.hash !== undefined;
+  const hasServer = !!cloud.serverAt && !!lastSync?.serverAt;
+  if (!hasHash && !hasServer && local.updatedAt === cloud.updatedAt) return { action: 'none', reason: 'equal' };
+  const localChanged = hasHash ? local.hash !== lastSync.hash : local.updatedAt > last;
+  const cloudChanged = hasServer ? cloud.serverAt !== lastSync.serverAt : cloud.updatedAt > last;
+  if (!localChanged && !cloudChanged) return { action: 'none', reason: 'equal' };
+  if (localChanged && cloudChanged) return { action: 'ask', reason: 'both-changed', newer };
+  return localChanged ? { action: 'local', reason: 'newer-local' } : { action: 'cloud', reason: 'newer-cloud' };
 }

@@ -21,20 +21,33 @@ public class CoopRooms
 
     // limite de mensagens repassadas por conexão (janela de 1 s): protege o servidor grátis de abuso
     private readonly ConcurrentDictionary<string, (long Sec, int N)> rate = new();
+    private readonly ConcurrentDictionary<string, (long Sec, int N)> plazaRate = new();
     public const int MaxRelayPerSec = 40;
+    public const int MaxPlazaPerSec = 5; // o jogo manda 2/s na praça; 5/s dá folga sem permitir amplificação
+    public const int MaxRooms = 500;
     public bool AllowRelay(string conn, long nowSec)
     {
         var r = rate.AddOrUpdate(conn, _ => (nowSec, 1), (_, o) => o.Sec == nowSec ? (o.Sec, o.N + 1) : (nowSec, 1));
         return r.N <= MaxRelayPerSec;
     }
-    public void Forget(string conn) => rate.TryRemove(conn, out _);
+    public bool AllowPlaza(string conn, long nowSec)
+    {
+        var r = plazaRate.AddOrUpdate(conn, _ => (nowSec, 1), (_, o) => o.Sec == nowSec ? (o.Sec, o.N + 1) : (nowSec, 1));
+        return r.N <= MaxPlazaPerSec;
+    }
+    public void Forget(string conn) { rate.TryRemove(conn, out _); plazaRate.TryRemove(conn, out _); }
 
     // ---------- v27: PRAÇA ONLINE ----------
     // Quem está na vila entra num grupo "plaza" e vê os outros andando (posição ~2 vezes por segundo).
     // Limite de vagas para o servidor grátis aguentar; quem chega com a praça cheia joga sozinho.
     public const int PlazaMax = 30;
     public readonly ConcurrentDictionary<string, byte> Plaza = new();
-    public bool PlazaAdd(string conn) => Plaza.Count < PlazaMax && Plaza.TryAdd(conn, 0);
+    public bool PlazaAdd(string conn)
+    {
+        if (Plaza.Count >= PlazaMax || !Plaza.TryAdd(conn, 0)) return false;
+        if (Plaza.Count > PlazaMax) { Plaza.TryRemove(conn, out _); return false; } // evita estourar o limite em entrada simultânea
+        return true;
+    }
     public bool PlazaRemove(string conn) => Plaza.TryRemove(conn, out _);
     public bool InPlaza(string conn) => Plaza.ContainsKey(conn);
 
@@ -42,7 +55,7 @@ public class CoopRooms
 
     public bool TryHost(string conn, string code)
     {
-        if (!ValidCode(code) || ByConn.ContainsKey(conn)) return false;
+        if (!ValidCode(code) || ByConn.ContainsKey(conn) || ByCode.Count >= MaxRooms) return false;
         if (!ByCode.TryAdd(code, new Room(conn, null))) return false; // código já em uso
         ByConn[conn] = code; return true;
     }
@@ -83,6 +96,7 @@ public class CoopHub(CoopRooms rooms) : Hub
     public async Task Signal(string payload)
     {
         if (payload is null || payload.Length > MaxSignal) return;
+        if (!rooms.AllowRelay(Context.ConnectionId, DateTimeOffset.UtcNow.ToUnixTimeSeconds())) return;
         var peer = rooms.PeerOf(Context.ConnectionId);
         if (peer is not null) await Clients.Client(peer).SendAsync("signal", payload);
     }
@@ -117,11 +131,11 @@ public class CoopHub(CoopRooms rooms) : Hub
         await Clients.OthersInGroup("plaza").SendAsync("plazaLeft", ShortId);
     }
 
-    // repassa a posição só para quem está na praça; mesmo limite de mensagens do Relay
+    // repassa a posição só para quem está na praça; limite próprio de 5 msg/s (o jogo manda 2/s)
     public async Task PlazaMove(string payload)
     {
         if (payload is null || payload.Length > MaxPlaza || !rooms.InPlaza(Context.ConnectionId)) return;
-        if (!rooms.AllowRelay(Context.ConnectionId, DateTimeOffset.UtcNow.ToUnixTimeSeconds())) return;
+        if (!rooms.AllowPlaza(Context.ConnectionId, DateTimeOffset.UtcNow.ToUnixTimeSeconds())) return;
         await Clients.OthersInGroup("plaza").SendAsync("plazaMove", ShortId, payload);
     }
 

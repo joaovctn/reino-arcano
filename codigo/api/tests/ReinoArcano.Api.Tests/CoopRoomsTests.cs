@@ -52,4 +52,18 @@ public class CoopRoomsTests
         Assert.True(r.AllowRelay("b", 100));  // outro jogador não é afetado
         Assert.True(r.AllowRelay("a", 101));  // segundo novo, contador zera
     }
+
+    [Fact]
+    public void Praca_limita_vagas_e_mensagens_por_segundo()
+    {
+        var r = new CoopRooms();
+        for (int i = 0; i < CoopRooms.PlazaMax; i++) Assert.True(r.PlazaAdd($"p{i}"));
+        Assert.False(r.PlazaAdd("extra")); // praça cheia
+        Assert.True(r.PlazaRemove("p0"));
+        Assert.True(r.PlazaAdd("extra"));  // vaga liberada
+
+        for (int i = 0; i < CoopRooms.MaxPlazaPerSec; i++) Assert.True(r.AllowPlaza("p1", 200));
+        Assert.False(r.AllowPlaza("p1", 200)); // limite próprio da praça (5/s)
+        Assert.True(r.AllowPlaza("p1", 201));
+    }
 }

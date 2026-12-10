@@ -14,21 +14,31 @@ public static class ReplayValidator
         ["knight"] = 10, ["golem"] = 50, ["wisp"] = 15, ["archer"] = 20, ["necro"] = 40, ["skeleton"] = 5, ["assassin"] = 35, ["shaman"] = 30, ["warden"] = 45, ["slime"] = 15, ["slimelet"] = 5, ["bat"] = 6, ["mimic"] = 50, ["specter"] = 45, ["efire"] = 35, ["eice"] = 35, ["estorm"] = 35, ["portal"] = 30,
         ["boss"] = 500, ["dragon"] = 1000, ["lich"] = 500, ["phylactery"] = 30, ["kraken"] = 700, ["tentacle"] = 40
     };
-    public const int MaxEvents = 6000, MaxKillsPerSecond = 25;
+    public const int MaxEvents = 6000, MaxKillsPerSecond = 25, MaxCombosPerSecond = 5, MaxBreaksPerSecond = 30;
+    public const double MinWaveSeconds = 2.0;
     public record Result(bool Ok, long Computed, string? Error);
 
     // Math.round do JavaScript arredonda .5 para cima; o Math.Round do C# usa "arredondamento do banqueiro".
     private static long JsRound(double x) => (long)Math.Floor(x + .5);
 
+    private static bool WithinRate(Queue<double> q, double t, int max)
+    {
+        q.Enqueue(t);
+        while (q.Count > 0 && q.Peek() < t - 1) q.Dequeue();
+        return q.Count <= max;
+    }
+
     public static Result Check(JsonElement[][]? replay, int claimed, int claimedWave, int serverSeconds)
     {
         if (replay is null || replay.Length == 0) return new(false, 0, "Sem replay.");
         if (replay.Length > MaxEvents) return new(false, 0, "Replay grande demais.");
-        long total = 0; double last = 0; int wave = 0; var kills = new Queue<double>();
+        long total = 0; double last = 0, lastWave = -MinWaveSeconds; int wave = 0;
+        var kills = new Queue<double>(); var combos = new Queue<double>(); var breaks = new Queue<double>();
         foreach (var ev in replay)
         {
-            if (ev.Length < 2 || ev[0].ValueKind != JsonValueKind.Number || ev[1].ValueKind != JsonValueKind.String) return new(false, total, "Evento malformado.");
+            if (ev is null || ev.Length < 2 || ev[0].ValueKind != JsonValueKind.Number || ev[1].ValueKind != JsonValueKind.String) return new(false, total, "Evento malformado.");
             var t = ev[0].GetDouble();
+            if (!double.IsFinite(t)) return new(false, total, "Evento malformado.");
             if (t < last - .001) return new(false, total, "Eventos fora de ordem.");
             if (t > serverSeconds + 5) return new(false, total, "Evento depois do fim da partida.");
             last = t;
@@ -36,23 +46,26 @@ public static class ReplayValidator
             {
                 case "k":
                     if (ev.Length < 4 || ev[2].ValueKind != JsonValueKind.String || !Points.TryGetValue(ev[2].GetString()!, out var p)) return new(false, total, "Inimigo desconhecido.");
-                    var combo = ev[3].ValueKind == JsonValueKind.Number ? ev[3].GetInt32() : 0;
+                    if (ev[3].ValueKind != JsonValueKind.Number || !ev[3].TryGetInt32(out var combo)) return new(false, total, "Combo impossível.");
                     if (combo < 1 || combo > 500) return new(false, total, "Combo impossível.");
                     // estilo (variar magias): 1 a 3, sempre em passos de 0,25
                     var style = ev.Length > 4 && ev[4].ValueKind == JsonValueKind.Number ? ev[4].GetDouble() : 1;
-                    if (style < 1 || style > 3 || Math.Abs(style * 4 - Math.Round(style * 4)) > 1e-6) return new(false, total, "Estilo impossível.");
+                    if (!double.IsFinite(style) || style < 1 || style > 3 || Math.Abs(style * 4 - Math.Round(style * 4)) > 1e-6) return new(false, total, "Estilo impossível.");
                     total += JsRound(p * (1 + (combo - 1) * .25) * style);
-                    kills.Enqueue(t); while (kills.Count > 0 && kills.Peek() < t - 1) kills.Dequeue();
-                    if (kills.Count > MaxKillsPerSecond) return new(false, total, "Inimigos derrotados rápido demais.");
+                    if (!WithinRate(kills, t, MaxKillsPerSecond)) return new(false, total, "Inimigos derrotados rápido demais.");
                     break;
-                case "c": total += 50; break;
+                case "c":
+                    if (!WithinRate(combos, t, MaxCombosPerSecond)) return new(false, total, "Combos rápido demais.");
+                    total += 50;
+                    break;
                 case "d":
+                    if (!WithinRate(breaks, t, MaxBreaksPerSecond)) return new(false, total, "Destruição rápida demais.");
                     total += ev.Length > 2 && ev[2].ValueKind == JsonValueKind.String ? ev[2].GetString() switch { "b" => 25, "t" => 2, _ => 1 } : 1;
                     break;
                 case "w":
-                    var n = ev.Length > 2 && ev[2].ValueKind == JsonValueKind.Number ? ev[2].GetInt32() : -1;
-                    if (n != wave + 1) return new(false, total, "Ondas fora de sequência.");
-                    wave = n; break;
+                    if (ev.Length <= 2 || ev[2].ValueKind != JsonValueKind.Number || !ev[2].TryGetInt32(out var n) || n != wave + 1) return new(false, total, "Ondas fora de sequência.");
+                    if (n > 1 && t - lastWave < MinWaveSeconds) return new(false, total, "Ondas rápido demais.");
+                    wave = n; lastWave = t; break;
                 default: return new(false, total, "Tipo de evento desconhecido.");
             }
         }

@@ -45,15 +45,16 @@ export function localSaveInfo() {
   if (!KEYS.some(k => data[k])) return null;
   const meta = readJSON(META_KEY) || {}, h = hashSave(data);
   if (meta.v && meta.hash !== h) { meta.updatedAt = Date.now(); meta.hash = h; writeJSON(META_KEY, meta); }
-  return { updatedAt: meta.v ? (meta.updatedAt || 0) : 0, legacy: !meta.v, data };
+  return { updatedAt: meta.v ? (meta.updatedAt || 0) : 0, legacy: !meta.v, hash: h, data };
 }
 const cloudInfo = async () => {
   const d = await call('/api/save'); if (!d) return null;
+  const serverAt = d.updatedAt || '';
   const stamped = readStamped(d.json);
-  if (stamped) return { updatedAt: stamped.updatedAt, legacy: false, data: stamped.data };
+  if (stamped) return { updatedAt: stamped.updatedAt, serverAt, legacy: false, data: stamped.data };
   // o json pode vir como string (formato atual) ou já parseado (objeto)
-  if (typeof d.json === 'object' && d.json) return { updatedAt: 0, legacy: true, data: d.json };
-  try { return { updatedAt: 0, legacy: true, data: JSON.parse(d.json) }; } catch { return null; }
+  if (typeof d.json === 'object' && d.json) return { updatedAt: 0, serverAt, legacy: true, data: d.json };
+  try { return { updatedAt: 0, serverAt, legacy: true, data: JSON.parse(d.json) }; } catch { return null; }
 };
 // compara os dois lados sem aplicar nada: quem chama decide (e pergunta, se for 'ask')
 export async function checkCloud() {
@@ -62,14 +63,15 @@ export async function checkCloud() {
 }
 const applyCloud = cloud => {
   for (const k of KEYS) if (cloud.data[k]) localStorage.setItem(k, cloud.data[k]);
-  writeJSON(SYNC_KEY, { updatedAt: cloud.updatedAt, side: 'cloud' });
-  writeJSON(META_KEY, { updatedAt: cloud.updatedAt, hash: hashSave(localData()), v: SAVE_VERSION });
+  const h = hashSave(localData());
+  writeJSON(SYNC_KEY, { updatedAt: cloud.updatedAt, serverAt: cloud.serverAt || '', hash: h, side: 'cloud' });
+  writeJSON(META_KEY, { updatedAt: cloud.updatedAt, hash: h, v: SAVE_VERSION });
 };
 export async function cloudSave() {
-  const data = localData(), stamped = stampSave(data);
+  const data = localData(), stamped = stampSave(data), h = hashSave(data);
   const r = await call('/api/save', 'PUT', { json: JSON.stringify(stamped) });
-  writeJSON(SYNC_KEY, { updatedAt: stamped.updatedAt, side: 'local' });
-  writeJSON(META_KEY, { updatedAt: stamped.updatedAt, hash: hashSave(data), v: SAVE_VERSION });
+  writeJSON(SYNC_KEY, { updatedAt: stamped.updatedAt, serverAt: r?.updatedAt || '', hash: h, side: 'local' });
+  writeJSON(META_KEY, { updatedAt: stamped.updatedAt, hash: h, v: SAVE_VERSION });
   return r;
 }
 // { applied } quando carregou, { conflict, local, cloud } quando precisa perguntar
