@@ -533,3 +533,15 @@ export function updateEpic37(dt) {
     camera.lookAt(drone.focus);
   }
 }
+
+export function resetEpic37() {
+  disposeObj(zeroG.mesh); zeroG.mesh = null; zeroG.center = null; zeroG.t = 0;
+  disposeObj(grapple.line); grapple.line = null; grapple.on = false; grapple.target = null;
+  disposeObj(mirror.mesh); mirror.mesh = null; mirror.pos = null; mirror.t = 0;
+  disposeObj(eclipse.mesh); eclipse.mesh = null; eclipse.t = 0;
+  disposeObj(prison.mesh); prison.mesh = null; prison.center = null; prison.t = 0;
+  disposeObj(guardian.mesh); guardian.mesh = null; guardian.pos = null; guardian.t = 0;
+  invincibleUntil = 0;
+  treasure.on = false; treasure.pos = null; if (treasure.hud) treasure.hud.hidden = true;
+  drone.on = false; drone.focus = null; if (drone.bar) drone.bar.hidden = true;
+}

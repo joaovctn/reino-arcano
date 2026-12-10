@@ -34,6 +34,8 @@ function disposeObj(obj) {
 // #1 HALO DE 6 ESPADAS VOADORAS (ESTILO ANIME)
 // ============================================================
 const swords = { list: [], t: 0, fireT: 0, cd: 0, time: 0 };
+const swordGeo = new THREE.ConeGeometry(0.14, 2.2, 4).rotateX(Math.PI / 2);
+const swordMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 4.2, 6.5), fog: false });
 
 export function castFlyingSwords() {
   if (swords.t > 0 && swords.list.length) {
@@ -41,6 +43,7 @@ export function castFlyingSwords() {
     const tgt = aimPoint(center()).clone(); tgt.y = groundY(tgt.x, tgt.z);
     swords.list.forEach((m, i) => {
       setTimeout(() => {
+        if (!S.playing) return;
         beam(tgt.clone().add(V(rv(2.5), 0, rv(2.5))), [2.5, 4.5, 6.5], 28, 0.8, 0.35);
         sparks(tgt, 10, [2.5, 4.5, 6.5], 10);
       }, i * 55);
@@ -54,16 +57,11 @@ export function castFlyingSwords() {
   const now = performance.now();
   if (now - swords.cd < SWORDS_CFG.cd) { banner('⚔️ Espadas Voadoras recarregando...', 1.4); return; }
   swords.cd = now; swords.t = SWORDS_CFG.dur; swords.fireT = 0.4;
-  for (const m of swords.list) disposeObj(m);
+  for (const m of swords.list) scene.remove(m);
   swords.list.length = 0;
   for (let i = 0; i < SWORDS_CFG.count; i++) {
-    const g = new THREE.Group();
-    const blade = new THREE.Mesh(
-      new THREE.ConeGeometry(0.14, 2.2, 4),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 4.2, 6.5), fog: false })
-    );
-    blade.rotation.x = Math.PI / 2;
-    g.add(blade); scene.add(g); swords.list.push(g);
+    const blade = new THREE.Mesh(swordGeo, swordMat);
+    scene.add(blade); swords.list.push(blade);
   }
   sound.perk?.();
   banner('⚔️ HALO DE 6 ESPADAS! Elas atacam sozinhas (aperte de novo pra salva total)!', 2.6);
@@ -207,14 +205,16 @@ function startEchoReplay() {
 // #6 CHÃO VIVO (ÓLEO EXPLOSIVO, LAMA PEGAJOSA, PISTA DE GELO)
 // ============================================================
 const patches = [];
+const patchGeo = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2);
+const patchMats = Object.fromEntries(Object.values(SURFACE_TYPES).map(sp => [
+  sp.id, new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.78, depthWrite: false })
+]));
 
 export function castSurfacePaint(typeId = 'oil') {
   const sp = SURFACE_TYPES[typeId] || SURFACE_TYPES.oil;
   const pt = aimPoint(center()).clone(); pt.y = groundY(pt.x, pt.z) + 0.08;
-  const m = new THREE.Mesh(
-    new THREE.CircleGeometry(sp.r, 24).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: sp.col, transparent: true, opacity: 0.78, depthWrite: false })
-  );
+  const m = new THREE.Mesh(patchGeo, patchMats[sp.id] || patchMats.oil);
+  m.scale.setScalar(sp.r);
   m.position.copy(pt); scene.add(m);
   patches.push({ type: sp.id, x: pt.x, z: pt.z, r: sp.r, mesh: m, t: sp.dur });
   sound.pickup?.();
@@ -226,13 +226,13 @@ export function igniteOilChain(pos) {
   for (const p of patches) {
     if (p.type !== 'oil' || p.done) continue;
     if (Math.hypot(p.x - pos.x, p.z - pos.z) <= p.r + 8) {
-      p.done = true; disposeObj(p.mesh);
+      p.done = true; scene.remove(p.mesh);
       const c = V(p.x, groundY(p.x, p.z), p.z);
       fire(c, 45, 4, 12, 3, 1.3);
       shockRing(c, [6, 2.8, 0.4], 1, 18, 0.65, 0.35);
       withKind('fire', () => hurtArea(c, 14, 24 * mods.dmg, 24, true));
       sound.boom?.(c);
-      setTimeout(() => igniteOilChain(c), 140); // reação em cadeia!
+      setTimeout(() => { if (S.playing) igniteOilChain(c); }, 140); // reação em cadeia!
     }
   }
 }
@@ -329,7 +329,7 @@ export function updateV40(dt) {
         sparks(best.pos, 10, [2.2, 4.2, 6.5], 8); sound.zap?.();
       }
     }
-    if (swords.t <= 0) { for (const m of swords.list) disposeObj(m); swords.list.length = 0; }
+    if (swords.t <= 0) { for (const m of swords.list) scene.remove(m); swords.list.length = 0; }
   }
 
   // #2 Catapulta Arcana
@@ -413,7 +413,7 @@ export function updateV40(dt) {
       if (p.type === 'mud') e.chill = Math.max(e.chill || 0, 0.85);
       else if (p.type === 'ice') { e.pos.x += (e.vel?.x || 2) * dt * 2.2; e.pos.z += (e.vel?.z || 2) * dt * 2.2; }
     }
-    if (p.t <= 0) { disposeObj(p.mesh); p.done = true; }
+    if (p.t <= 0) { scene.remove(p.mesh); p.done = true; }
   }
   prune(patches, p => !p.done);
 
@@ -462,4 +462,16 @@ export function updateV40(dt) {
       }
     }
   }
+}
+
+export function resetV40() {
+  for (const m of swords.list) scene.remove(m);
+  swords.list.length = 0; swords.t = 0;
+  disposeObj(cata.mesh); cata.mesh = null; cata.pos = null; cata.flying = false;
+  warOn = false;
+  disposeObj(echo.ghost); echo.ghost = null; echo.state = 'idle'; echo.frames.length = 0;
+  for (const p of patches) scene.remove(p.mesh);
+  patches.length = 0;
+  wheel.on = false; wheel.rule = null; if (wheel.hud) wheel.hud.hidden = true;
+  stopSiege();
 }

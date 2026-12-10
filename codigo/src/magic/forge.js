@@ -63,12 +63,12 @@ export function castForged(i) {
   if (f.shape === 'orb') { // projétil: partículas voando até a mira (velocidade = distância / 0,35 s) e uma explosão quando chegam
     const from = camera.position.clone().addScaledVector(fwd, 1.5), to = aim.clone(), v = to.clone().sub(from).divideScalar(.35);
     for (let k = 0; k < 40; k++) { const d = rand(0, .3); glow.add(from.x + v.x * d * .1, from.y + v.y * d * .1, from.z + v.z * d * .1, v.x + rv(1.5), v.y + rv(1.5), v.z + rv(1.5), .35, .55, .1, E.col, E.col.map(x => x * .2), 1, 0, 0); }
-    setTimeout(() => { area(to, 5, f, SHAPE_DMG.orb * mods.dmg); bigHit(to, .6, { ink: false, size: 12, runeColor: E.col }); }, 350);
+    setTimeout(() => { if (!S.playing) return; area(to, 5, f, SHAPE_DMG.orb * mods.dmg); bigHit(to, .6, { ink: false, size: 12, runeColor: E.col }); }, 350);
   } else if (f.shape === 'wave') { // cone de 16 m na frente
     for (const e of enemies) if (e.alive) { const v = V(e.pos.x - me.x, 0, e.pos.z - me.z), d = v.length(); if (d < 16 && v.normalize().dot(fwd) > .55) hitOne(e, f, SHAPE_DMG.wave * mods.dmg, me); }
     for (let i = 0; i < 70; i++) { const s = rand(-.6, .6), d = rand(2, 16), dir = V(fwd.x * Math.cos(s) - fwd.z * Math.sin(s), 0, fwd.z * Math.cos(s) + fwd.x * Math.sin(s)); glow.add(me.x + dir.x * 2, me.y + 1, me.z + dir.z * 2, dir.x * d * 2, rand(0, 2), dir.z * d * 2, .5, .5, .1, E.col, E.col.map(x => x * .2), 1, 0, 0); }
   } else if (f.shape === 'rain') { // 5 impactos em volta da mira
-    for (let k = 0; k < 5; k++) setTimeout(() => { const p = aim.clone().add(V(rv(6), 0, rv(6))); p.y = groundY(p.x, p.z); area(p, 3.5, f, SHAPE_DMG.rain * mods.dmg); }, k * 260);
+    for (let k = 0; k < 5; k++) setTimeout(() => { if (!S.playing) return; const p = aim.clone().add(V(rv(6), 0, rv(6))); p.y = groundY(p.x, p.z); area(p, 3.5, f, SHAPE_DMG.rain * mods.dmg); }, k * 260);
   } else if (f.shape === 'ring') { // explosão em anel em volta de você
     area(me, 9, f, SHAPE_DMG.ring * mods.dmg); bigHit(me.clone().setY(me.y + .2), .7, { ground: true, ink: false, size: 22, runeColor: E.col });
   } else { // lança: linha de 32 m que atravessa todos

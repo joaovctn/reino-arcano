@@ -53,7 +53,7 @@ import { applyGear } from './meta/gear.js';
 import { initQuests } from './meta/quests.js';
 import { startLive } from './net/live.js';
 import { RtcConn } from './net/rtc.js';
-import { LEVELS, VERSION, level, qAuto, setQualityLevel } from './config.js';
+import { LEVELS, MOBILE, VERSION, level, qAuto, setQualityLevel } from './config.js';
 import { applyMutators, clearMutators, mutCrystalBonus, resetDirector, updateDirector } from './enemies/director.js';
 import { updateObjectives } from './meta/objectives.js';
 import { altCounts, announceAlts, resetAlts, updateAlts } from './magic/alts.js';
@@ -122,13 +122,14 @@ import { updateContent31 } from './meta/content31.js';
 import { updateLore32 } from './meta/lore32.js';
 import { updateRewind } from './magic/rewind33.js';
 import { updateCinema34 } from './fx/cinema34.js';
-import { applyGrand35Bonuses, updateGrand35 } from './world/grand35.js';
+import { applyGrand35Bonuses, resetGrand35, updateGrand35 } from './world/grand35.js';
 import { duelDbg, duelHooks, openDuelPicker, startDuel, stopDuel, updateDuel } from './world/duel.js';
-import { updateEpic36 } from './world/epic36.js';
-import { updateEpic37 } from './world/epic37.js';
-import { triggerAvalanche, updateVisPhys38 } from './fx/visphys38.js';
-import { updateChaos39 } from './world/chaos39.js';
-import { updateV40 } from './world/v40.js';
+import { resetEpic36, updateEpic36 } from './world/epic36.js';
+import { resetEpic37, updateEpic37 } from './world/epic37.js';
+import { initVisPhys38, resetVisPhys38, triggerAvalanche, updateVisPhys38 } from './fx/visphys38.js';
+import { resetChaos39, updateChaos39 } from './world/chaos39.js';
+import { resetV40, updateV40 } from './world/v40.js';
+import { stepPerfAdapt } from './core/enginecalc.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -217,7 +218,7 @@ function prepare(mode) {
   loadPhysics(); // baixa o motor de física em segundo plano na primeira partida
   if (mode !== 'free') toggleAR(false);
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena(); stopDuel();
-  clearEnemies(); resetSpells(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); stat('games', 1);
+  clearEnemies(); resetSpells(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
   applyTalents(); applyEvolutions(); applyGear(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, torre e final da Centelha
   startMusic(); // a voz NÃO liga sozinha no início da partida: só quando o jogador ativa nas Configurações (antes, com settings.voice salvo, cada partida tentava ligar o microfone e, bloqueado, mostrava o banner gigante no meio do jogo)
@@ -304,7 +305,7 @@ function updateArena(dt) {
   else arena.dummyHp = Math.max(0, arenaDummy.hp);
   if ((arenaBarT -= dt) <= 0) { arenaBarT = .25; const b = $('arenabar'); if (b) { b.hidden = false; b.textContent = `🎯 DPS (5s): ${arenaDps(arena, performance.now()).toFixed(0)} · Total: ${Math.round(arena.total)} · ${Math.floor(arenaElapsed(arena, performance.now()))}s · Alvo: ${Math.round(arena.dummyHp)}/${ARENA_HP} HP`; } }
 }
-function quit() { clearMutators(); stopArena(); stopDuel(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
+function quit() { clearMutators(); stopArena(); stopDuel(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {
   nemesisOnDeath(); // quem te derrotou vira (ou fica mais forte como) nêmesis (meta/nemesis.js)
@@ -345,19 +346,12 @@ function adapt() {
   if (fpsClock < 1) return;
   perf.fps = S.fps = frames / fpsClock; frames = 0; fpsT0 = t;
   const r = getRatio(), max = Math.min(devicePixelRatio, Q.ratio);
-  // Escada de ajuste: primeiro a resolução (mais barato de perceber), depois os efeitos.
-  // Para subir de volta exige 5 medições boas seguidas — senão ficaria piscando entre níveis.
-  if (perf.fps < 28 && ++bad >= 2) { // 2 segundos ruins seguidos (1 só pode ser um engasgo isolado)
-    good = 0; bad = 0;
-    if (r > .55) setRatio(Math.max(.55, r - .15));
-    else if (perf.tier < 3) setTier(perf.tier + 1);
-  } else if (perf.fps >= 28) bad = 0;
-  if (perf.fps <= 52) good = 0;
-  else if (++good >= 5) {
-    good = 0;
-    if (perf.tier > 0) setTier(perf.tier - 1); else if (r < max) setRatio(Math.min(max, r + .1));
-  }
-  adaptProfile(r, max);
+  // v41.0: DRS mais responsivo (enginecalc.js) — baixa a resolução suavemente antes de sacrificar sombras/bloom
+  const res = stepPerfAdapt({ fps: perf.fps, ratio: r, maxRatio: max, tier: perf.tier, bad, good, mobile: MOBILE });
+  bad = res.bad; good = res.good;
+  if (res.changedRatio) setRatio(res.ratio);
+  if (res.changedTier) setTier(res.tier);
+  adaptProfile(res.ratio, max);
 }
 // ---------- perfil automático: troca o PERFIL (Baixo/Médio/Alto) entre partidas ----------
 // O ajuste acima mexe em resolução e efeitos na hora. Mas tem aparelho que nem assim aguenta
@@ -573,7 +567,7 @@ async function boot() {
   if (shouldAutoCalm(settings.calm, matchMedia('(prefers-reduced-motion: reduce)').matches)) { settings.calm = true; saveSettings(); toast('🕶️ Modo calmo ativado', 'seu sistema pede menos movimento — dá para desligar em Configurações'); }
   applyAccess(); wrapCaptions(); prefetchTracking();
   rebuildBatches(); updatePlayer(0); updateTerrain(); updateTrees(); updateGrass(true); updateDayNight(0);
-  warmUp(); setTimeout(warmEnemies, 1200); // depois que o menu aparece
+  initVisPhys38(); warmUp(); setTimeout(warmEnemies, 1200); // depois que o menu aparece
   console.log('mundo gerado em', Math.round(performance.now() - t0), 'ms');
   setProgress(1, ''); $('loading').classList.add('done');
   window.__reinoBooted = true; // a vigia de carga no index.html sabe que o jogo arrancou

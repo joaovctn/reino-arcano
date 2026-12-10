@@ -22,6 +22,8 @@ import { near } from '../world/things.js';
 import { damageEnemy, enemies } from '../enemies/enemies.js';
 import { sound } from '../core/audio.js';
 import { burst } from './rubble.js';
+import { MOBILE } from '../config.js';
+import { spellLightPoolSize } from '../core/enginecalc.js';
 import { M } from '../core/materials.js';
 
 function disposeObj(obj) {
@@ -31,12 +33,13 @@ function disposeObj(obj) {
 }
 
 // ============================================================
-// #2 POOL DE LUZES DINÂMICAS COLORIDAS NAS MAGIAS (zero recompilação de shader)
+// #2 POOL DE LUZES DINÂMICAS COLORIDAS NAS MAGIAS (pré-alocado no boot: zero recompilação de shader!)
 // ============================================================
 const lightPool = [];
-function ensureLightPool() {
+export function initVisPhys38() {
   if (lightPool.length) return;
-  for (let i = 0; i < SPELL_LIGHT_POOL; i++) {
+  const n = spellLightPoolSize(MOBILE);
+  for (let i = 0; i < n; i++) {
     const l = new THREE.PointLight('#ffffff', 0, 42, 1.5);
     l.visible = false;
     scene.add(l);
@@ -46,7 +49,7 @@ function ensureLightPool() {
 
 export function pulseSpellLight(pos, color = '#ffaa44', intensity = 18, dist = 42, dur = 0.6) {
   if (!pos) return;
-  ensureLightPool();
+  initVisPhys38();
   // pega luz livre ou a que está quase apagando
   let slot = lightPool.find(s => s.t <= 0);
   if (!slot) slot = lightPool.reduce((a, b) => a.t < b.t ? a : b);
@@ -63,6 +66,8 @@ export function pulseSpellLight(pos, color = '#ffaa44', intensity = 18, dist = 4
 // ============================================================
 let auroraGroup = null;
 const shootingStars = [];
+const starGeo = new THREE.BoxGeometry(0.45, 0.45, 14);
+const starMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.5, 4), fog: false });
 let starTimer = 3.5;
 
 function ensureAurora() {
@@ -232,10 +237,7 @@ export function updateVisPhys38(dt) {
     if (starTimer <= 0 && shootingStars.length < 3) {
       starTimer = rand(3.0, 7.5);
       const sx = player.x + rv(180), sy = rand(120, 175), sz = player.z - rand(110, 220);
-      const line = new THREE.Mesh(
-        new THREE.BoxGeometry(0.45, 0.45, 14),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.5, 4), fog: false })
-      );
+      const line = new THREE.Mesh(starGeo, starMat);
       line.position.set(sx, sy, sz);
       const vel = V(rand(-75, 75), rand(-35, -18), rand(25, 65));
       line.lookAt(sx + vel.x, sy + vel.y, sz + vel.z);
@@ -245,7 +247,7 @@ export function updateVisPhys38(dt) {
   }
   for (const st of shootingStars) {
     st.t -= dt; st.mesh.position.addScaledVector(st.vel, dt);
-    if (st.t <= 0) { disposeObj(st.mesh); st.done = true; }
+    if (st.t <= 0) { scene.remove(st.mesh); st.done = true; }
   }
   prune(shootingStars, s => !s.done);
 
@@ -354,4 +356,14 @@ export function updateVisPhys38(dt) {
   for (const f of flags38) {
     f.cloth.rotation.y = windAng + flagFlutterAngle(time38, windField.strength, f.phase);
   }
+}
+
+export function resetVisPhys38() {
+  for (const s of lightPool) { s.t = 0; s.light.intensity = 0; s.light.visible = false; }
+  for (const st of shootingStars) scene.remove(st.mesh);
+  shootingStars.length = 0;
+  for (const b of boulders) scene.remove(b.mesh);
+  boulders.length = 0;
+  for (const r of waterRipples) { scene.remove(r.mesh); r.mesh.material.dispose(); }
+  waterRipples.length = 0;
 }

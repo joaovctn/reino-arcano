@@ -10,7 +10,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
-import { Q, level } from '../config.js';
+import { MOBILE, Q, level } from '../config.js';
+import { bloomResolution, shadowStride } from './enginecalc.js';
 import { $, V } from './util.js';
 
 // O WebGL pode falhar ao abrir (muitas abas do jogo abertas, driver da placa
@@ -25,18 +26,18 @@ try {
   renderer = new THREE.WebGLRenderer({ canvas: $('world'), antialias: !Q.bloom, powerPreference: 'high-performance' });
   renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // comprime luz forte como uma câmera de cinema
-  renderer.toneMappingExposure = .62;
+  renderer.toneMappingExposure = .64;
   renderer.shadowMap.enabled = Q.shadow > 0;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // sombras redesenhadas a cada 2 quadros: o mapa de sombra desenha a cena inteira de novo (vista do sol),
-  // então isso corta quase metade desse custo. A 30 vezes por segundo a diferença não aparece.
+  // sombras redesenhadas a cada 2-3 quadros: o mapa de sombra desenha a cena inteira de novo (vista do sol),
+  // então isso corta metade ou mais desse custo sem perda perceptível.
   renderer.shadowMap.autoUpdate = false;
   renderer.localClippingEnabled = true; // necessário para o corte dimensional
 } catch (err) { rendererError = err; }
 let shadowTick = 0;
 
 export const scene = new THREE.Scene();
-export const camera = new THREE.PerspectiveCamera(70, 1, .1, 3200);
+export const camera = new THREE.PerspectiveCamera(70, 1, .25, 3200); // near 0.25: 2.5x mais precisão no z-buffer (menos z-fighting no celular)
 camera.rotation.order = 'YXZ';
 
 // ---------- céu físico ----------
@@ -88,7 +89,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 // ===== Visual Aventura 3D (estilo Zelda: Breath of the Wild) =====
 // Funciona em TODOS os níveis gráficos (inclusive Baixo/celular, sem precisar de pós-processamento):
 //  1) Cel-shading macio em 3 faixas na luz direta do sol (pintura limpa, sem degradê barrento)
-//  2) Sombras azuladas/arejadas (nunca preto chapado, igual às sombras de Hyrule)
+//  2) Sombras azuladas/arejadas + rebote quente do chão (nunca preto chapado, igual às sombras de Hyrule)
 //  3) Rim light (contorno luminoso nas bordas do mago, árvores, casas e morros contra a luz)
 export const zeldaStyle = { value: 1 };
 for (const k of Object.keys(THREE.ShaderLib)) {
@@ -99,15 +100,16 @@ THREE.ShaderChunk.lights_pars_begin = 'uniform float zeldaStyle;\n' + THREE.Shad
 THREE.ShaderChunk.lights_fragment_end += `
 if ( zeldaStyle > 0.01 ) {
   float dLum = dot( reflectedLight.directDiffuse, vec3( 0.299, 0.587, 0.114 ) );
-  float cel = mix( 0.14, 0.62, smoothstep( 0.09, 0.21, dLum ) );
-  cel = mix( cel, 1.10, smoothstep( 0.50, 0.66, dLum ) );
+  float cel = mix( 0.15, 0.64, smoothstep( 0.09, 0.21, dLum ) );
+  cel = mix( cel, 1.12, smoothstep( 0.50, 0.66, dLum ) );
   vec3 toonDirect = reflectedLight.directDiffuse * ( cel / max( dLum, 0.001 ) );
   reflectedLight.directDiffuse = mix( reflectedLight.directDiffuse, toonDirect, 0.62 * zeldaStyle );
-  vec3 coolLift = diffuseColor.rgb * vec3( 0.07, 0.12, 0.21 ) * ( 1.0 - smoothstep( 0.0, 0.45, dLum ) );
-  reflectedLight.indirectDiffuse += coolLift * zeldaStyle;
-  float rim = pow( 1.0 - clamp( dot( normal, geometryViewDir ), 0.0, 1.0 ), 2.6 );
-  float rimMask = smoothstep( -0.15, 0.65, normal.y ) * ( 0.35 + 0.65 * smoothstep( 0.05, 0.5, dLum ) );
-  reflectedLight.directDiffuse += ( diffuseColor.rgb * 0.6 + vec3( 0.4, 0.44, 0.32 ) ) * rim * rimMask * 0.65 * zeldaStyle;
+  vec3 coolLift = diffuseColor.rgb * vec3( 0.075, 0.13, 0.22 ) * ( 1.0 - smoothstep( 0.0, 0.45, dLum ) );
+  vec3 warmBounce = diffuseColor.rgb * vec3( 0.06, 0.045, 0.02 ) * smoothstep( 0.35, 0.85, dLum );
+  reflectedLight.indirectDiffuse += ( coolLift + warmBounce ) * zeldaStyle;
+  float rim = pow( 1.0 - clamp( dot( normal, geometryViewDir ), 0.0, 1.0 ), 2.5 );
+  float rimMask = smoothstep( -0.15, 0.65, normal.y ) * ( 0.38 + 0.62 * smoothstep( 0.05, 0.5, dLum ) );
+  reflectedLight.directDiffuse += ( diffuseColor.rgb * 0.58 + vec3( 0.46, 0.44, 0.30 ) ) * rim * rimMask * 0.68 * zeldaStyle;
 }
 `;
 
@@ -183,11 +185,14 @@ const GradeShader = {
         float L2 = dot(col, vec3(.299, .587, .114));
         col = mix(vec3(L2), col, 1.0 + .28 * style); // saturação viva (verdes de Hyrule, céu azul, dourados)
         col += (vec3(.065, .04, -.035) * smoothstep(.42, 1.0, L2) + vec3(-.03, .012, .065) * (1.0 - smoothstep(.0, .48, L2))) * style; // luz quente, sombra azulada
-        // contorno sutil nas silhuetas fortes (realça personagens e construções sem poluir)
-        vec2 px = vec2(1.0 / 960.0, 1.0 / 540.0);
-        float e1 = abs(L2 - dot(texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb, vec3(.299, .587, .114)));
-        float e2 = abs(L2 - dot(texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb, vec3(.299, .587, .114)));
+        // contorno sutil nas silhuetas fortes + micro-nitidez (reaproveita os mesmos 2 samples sem custo extra de textura!)
+        vec2 px = vec2(1.0 / 1280.0, 1.0 / 720.0);
+        vec3 n1 = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
+        vec3 n2 = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
+        float e1 = abs(L2 - dot(n1, vec3(.299, .587, .114)));
+        float e2 = abs(L2 - dot(n2, vec3(.299, .587, .114)));
         float edge = smoothstep(.11, .28, e1 + e2);
+        col += clamp((c.rgb - (n1 + n2) * .5) * .16, -.05, .05) * style; // realce sutil de nitidez (CAS leve)
         col = mix(col, col * vec3(.58, .55, .64), edge * .28 * style);
       }
       { float ls = dot(col, vec3(.299, .587, .114)); col = mix(col, vec3(ls) * vec3(.72, .9, 1.3), still * .85); } // tempo parado: azulado e quase sem cor
@@ -221,7 +226,7 @@ if (Q.bloom && renderer) {
       float safe(float x){ return x < 48.0 ? max(x, 0.0) : (x >= 48.0 ? 48.0 : 0.0); }
       void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(safe(c.r), safe(c.g), safe(c.b), 1.0); }`
   }));
-  composer.addPass(bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .55, .4, 2.6)); // limiar alto: só magia brilha
+  composer.addPass(bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .55, .45, 2.5)); // limiar alto: só magia brilha; em meia resolução fica mais macio e 4x mais leve
   composer.addPass(new OutputPass());
   composer.addPass(grade);
   if (Q.fxaa) { fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa); } // suaviza serrilhado sem custo de MSAA
@@ -235,6 +240,8 @@ export function resize() {
   if (!renderer) return; // sem WebGL não há nada para redimensionar (o boot já abortou com erro)
   renderer.setSize(innerWidth, innerHeight, false);
   composer?.setPixelRatio(ratio); composer?.setSize(innerWidth, innerHeight);
+  // v41.0: bloom em meia resolução (4x menos pixels no desfoque = enorme ganho de GPU e halo mais cinematográfico!)
+  if (bloom) { const br = bloomResolution(innerWidth, innerHeight, ratio); bloom.setSize(br.w, br.h); }
   fxaa?.material.uniforms.resolution.value.set(1 / (innerWidth * ratio), 1 / (innerHeight * ratio));
   for (const c of [camera, handCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   resizeHooks.forEach(fn => fn(ratio));
@@ -243,9 +250,8 @@ addEventListener('resize', resize);
 export const shadowCalm = { on: false, last: new THREE.Vector3(), lastY: 0 };
 export function render() {
   if (!renderer) return; // sem WebGL não há quadro para desenhar (o boot já abortou com erro)
-  // sombra: redesenhada a cada 2 quadros; com a câmera parada e nada se mexendo perto, a cada 6
-  // (shadowCalm é ligado pelo laço principal). A sombra é um segundo desenho da cena inteira.
-  if (renderer.shadowMap.enabled && shadowTick++ % (shadowCalm.on ? 6 : 2) === 0) renderer.shadowMap.needsUpdate = true;
+  // sombra: redesenhada a cada 2 quadros (3 no celular); com a câmera parada e nada perto, a cada 6 (8 no celular)
+  if (renderer.shadowMap.enabled && shadowTick++ % shadowStride(shadowCalm.on, MOBILE) === 0) renderer.shadowMap.needsUpdate = true;
   if (composer) { if (handPass) handPass.enabled = !S.intro && !S.cine; composer.render(); return; } // abertura: sem a mão 3D
   renderer.autoClear = true; renderer.render(scene, camera);
   if (!S.intro && !S.cine) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(handScene, handCam); }

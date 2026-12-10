@@ -367,10 +367,10 @@ export function notifyCast(id) {
   if (!combo) { const sp = SPELL[id] || ALTS[id]; spellPop(sp.icon, sp.name); return null; } // ALTS: variantes do Grimório
   spellPop(combo.icon, 'Combo: ' + combo.name, true); sound.perk(); S.score += 50; recCombo();
   { const g = V(player.x, groundY(player.x, player.z), player.z); shockRing(g, [5, 4, 1.2], 1, 30, .8, .4); punch(.022, 1.2); S.screenFlash = Math.max(S.screenFlash, .5); }
-  if (combo.id === 'rain') { const base = aimPoint({ x: innerWidth / 2, y: innerHeight / 2 }); for (let i = 0; i < 6; i++) setTimeout(() => launchMeteor(base.clone().add(V(rv(18), 0, rv(18)))), i * 220); }
+  if (combo.id === 'rain') { const base = aimPoint({ x: innerWidth / 2, y: innerHeight / 2 }); for (let i = 0; i < 6; i++) setTimeout(() => { if (S.playing) launchMeteor(base.clone().add(V(rv(18), 0, rv(18)))); }, i * 220); }
   if (combo.id === 'glacial') frost.t = 5;
   if (combo.id === 'burn') for (const e of enemies) if (e.alive && e.rootT > 0) { e.burnT = 6; e.burnTick = 0; }
-  if (combo.id === 'thorns') { const c = V(player.x, 0, player.z); [7, 13, 19].forEach((r, i) => setTimeout(() => thornRing(c, r), i * 180)); }
+  if (combo.id === 'thorns') { const c = V(player.x, 0, player.z); [7, 13, 19].forEach((r, i) => setTimeout(() => { if (S.playing) thornRing(c, r); }, i * 180)); }
   return combo;
 }
 function nova(p) {
@@ -494,13 +494,13 @@ export function castMeteor(target) {
   cd.meteor = now0() + SPELL.meteor.cd;
   notifyCast('meteor'); launchMeteor(target); shareCast('meteor', target); applyCharge(target, 18, 14, 'fire');
   dangers.push({ x: target.x, z: target.z, r: 20, t: 1.5 });
-  if (mods.meteors > 1) setTimeout(() => launchMeteor(target.clone().add(V(rv(10), 0, rv(10)))), 350);
+  if (mods.meteors > 1) setTimeout(() => { if (S.playing) launchMeteor(target.clone().add(V(rv(10), 0, rv(10)))); }, 350);
 }
 export function castWave() {
   if (!ready('wave') || !spend('wave')) return;
   cd.wave = now0() + SPELL.wave.cd; notifyCast('wave'); shareCast('wave', V(player.x, 0, player.z)); shockwave(); applyCharge(V(player.x, groundY(player.x, player.z), player.z), 25, 6, 'force');
   bigHit(V(player.x, groundY(player.x, player.z) + .2, player.z), .55, { ground: true, size: 26, ink: false, runeColor: [.6, 1.4, 2.4], sound: false });
-  if (mods.echo) setTimeout(shockwave, 600);
+  if (mods.echo) setTimeout(() => { if (S.playing) shockwave(); }, 600);
 }
 export function castQuake() {
   if (altOf('quake') === 'blackhole') return castBlackHole(assist(aimPoint(center())));
@@ -1077,6 +1077,7 @@ export function castRune(name, screenPt) {
     for (let i = 0; i < 60; i++) glow.add(g.x + rv(4), g.y + rand(0, 1), g.z + rv(4), rv(1), rand(2, 6), rv(1), rand(1, 1.8), .35, .1, [1.2, 5, 1.6], [.2, 1, .3], 1, .5, -1);
   } else if (name === 'triangle') {
     for (let i = 0; i < 5; i++) setTimeout(() => {
+      if (!S.playing) return;
       const a = i / 5 * Math.PI * 2, p = V(target.x + Math.cos(a) * 5, 0, target.z + Math.sin(a) * 5); p.y = heightAt(p.x, p.z);
       beam(p, [6, 2, .5], 35, 2.2, .9); fire(p, 20, 2, 4, 4, .9); embers(p, 15, 2); igniteArea(p, 3, 3);
       for (const e of enemies) if (e.alive && distXZ(e.pos, p) < 5) react(e, 'fire', p);
@@ -1087,7 +1088,7 @@ export function castRune(name, screenPt) {
   } else if (name === 'zigzag') {
     const list = enemies.filter(e => e.alive && !e.cloak && distXZ(e.pos, player) < 55).sort((a, b) => distXZ(a.pos, player) - distXZ(b.pos, player)).slice(0, 8);
     if (!list.length) strike(target);
-    list.forEach((e, i) => setTimeout(() => { if (e.alive) strike(e.pos.clone()); }, i * 120));
+    list.forEach((e, i) => setTimeout(() => { if (S.playing && e.alive) strike(e.pos.clone()); }, i * 120));
     punch(.01, .4);
   } else if (name === 'square') {
     const f = flatForward(), side = V(-f.z, 0, f.x), c = V(player.x, 0, player.z).addScaledVector(f, 9);

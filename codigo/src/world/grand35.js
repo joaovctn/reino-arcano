@@ -555,3 +555,13 @@ export function updateGrand35(dt) {
   // #4 Anel rúnico da Cidadela Nv 3 girando
   if (towerRing) towerRing.rotation.z += dt * 0.8;
 }
+
+export function resetGrand35() {
+  for (const a of starAsteroids) {
+    scene.remove(a.rock); scene.remove(a.warn);
+    a.rock?.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    a.warn?.geometry?.dispose?.(); a.warn?.material?.dispose?.();
+  }
+  starAsteroids.length = 0;
+  if (photoBar) photoBar.hidden = true;
+}

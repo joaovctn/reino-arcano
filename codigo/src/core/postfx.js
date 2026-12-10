@@ -12,7 +12,9 @@ import { weather } from './weather.js';
 import { Lensflare, LensflareElement } from 'three/addons/objects/Lensflare.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
-const N = level === 2 ? 40 : 24;
+import { godRaySamples } from './enginecalc.js';
+
+const N = godRaySamples(level, MOBILE);
 export const rays = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, sun: { value: new THREE.Vector2(.5, .5) }, strength: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -20,10 +22,13 @@ export const rays = new ShaderPass({
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       if (strength <= .001) { gl_FragColor = c; return; }
-      vec2 d = (vUv - sun) * (.85 / ${N}.0), uv = vUv; float decay = 1.0; vec3 acc = vec3(0.0);
-      for (int i = 0; i < ${N}; i++) { uv -= d; vec3 s = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb; acc += min(s, vec3(3.0)) * max(0.0, dot(s, vec3(.3, .59, .11)) - 1.7) * decay; decay *= .94; }
+      vec2 d = (vUv - sun) * (.85 / ${N}.0);
+      // v41.0: dithering por pixel elimina faixas (banding) nos raios de sol usando 30-42% menos leituras de textura
+      float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+      vec2 uv = vUv - d * jitter; float decay = 1.0; vec3 acc = vec3(0.0);
+      for (int i = 0; i < ${N}; i++) { uv -= d; vec3 s = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb; acc += min(s, vec3(3.0)) * max(0.0, dot(s, vec3(.3, .59, .11)) - 1.7) * decay; decay *= .93; }
       float nearSun = exp(-length((vUv - sun) * vec2(1.6, 1.0)) * 2.5); // os feixes nascem perto do sol
-      gl_FragColor = vec4(c.rgb + acc * strength * nearSun * (1.2 / ${N}.0) * vec3(1.0, .88, .7), c.a);
+      gl_FragColor = vec4(c.rgb + acc * strength * nearSun * (1.25 / ${N}.0) * vec3(1.0, .88, .7), c.a);
     }`
 });
 let flareLight = null;
@@ -47,14 +52,14 @@ export function setupPostFx() {
   lf.addElement(new LensflareElement(hexT, 70, .45)); lf.addElement(new LensflareElement(ringT, 120, .7)); lf.addElement(new LensflareElement(hexT, 50, .9)); lf.addElement(new LensflareElement(ringT, 200, 1.1));
   flareLight.add(lf); scene.add(flareLight); flareLight.userData.keepAR = false;
 }
-const tmp = new THREE.Vector3();
+const tmp = new THREE.Vector3(), tmpFwd = new THREE.Vector3();
 export function updatePostFx() {
   if (!composer) return;
   const up = sunDir.y > .02 && !S.dungeon && !S.ar;
   tmp.copy(camera.position).addScaledVector(sunDir, 3000);
   if (flareLight) { flareLight.position.copy(tmp); flareLight.visible = up && weather.k.cloud < .6; }
   // posição do sol na tela (0..1) e força dos raios: de frente para o sol, de dia e com pouca nuvem
-  const fwd = camera.getWorldDirection(new THREE.Vector3()), facing = fwd.dot(sunDir);
+  const facing = camera.getWorldDirection(tmpFwd).dot(sunDir);
   tmp.project(camera);
   rays.uniforms.sun.value.set(tmp.x * .5 + .5, tmp.y * .5 + .5);
   const s = up ? Math.max(0, facing) ** 1.5 * Math.min(1, sunDir.y * 6) * (1 - weather.k.cloud * .8) * (1 - weather.k.fog * .5) : 0;

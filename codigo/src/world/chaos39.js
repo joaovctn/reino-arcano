@@ -52,12 +52,17 @@ function disposeObj(obj) {
 // #1 KATAMARI ARCANO (BOLA GIGANTE DE DESTROÇOS)
 // ============================================================
 const kat = { on: false, mesh: null, pos: null, r: 2.2, t: 0, absorbed: 0, cd: 0 };
+const katCoreGeo = new THREE.IcosahedronGeometry(1, 1);
+const katCoreMat = new THREE.MeshStandardMaterial({ color: '#4f46e5', emissive: new THREE.Color(1.4, 0.9, 3.6), roughness: 0.4 });
+const katStubGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
+const katTreeMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.8 });
+const katStoneMat = new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.9 });
 
 export function castKatamari() {
   if (kat.on && kat.mesh) {
     // Detona o Katamari agora!
     const p = kat.pos.clone();
-    disposeObj(kat.mesh); kat.mesh = null; kat.on = false;
+    scene.remove(kat.mesh); kat.mesh = null; kat.on = false;
     shockRing(p, [6, 3.8, 1.0], 2, kat.r * 3.5, 0.9, 0.45);
     withKind('quake', () => hurtArea(p, kat.r * 3.2, (16 + kat.absorbed * 4) * mods.dmg, 36, true));
     applyBlast(p, kat.r * 4, 45, 0.9);
@@ -71,11 +76,8 @@ export function castKatamari() {
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); dir.y = 0; dir.normalize();
   kat.pos = V(player.x + dir.x * 7, groundY(player.x + dir.x * 7, player.z + dir.z * 7) + kat.r, player.z + dir.z * 7);
   const g = new THREE.Group();
-  const core = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1, 1),
-    new THREE.MeshStandardMaterial({ color: '#4f46e5', emissive: new THREE.Color(1.4, 0.9, 3.6), roughness: 0.4 })
-  );
-  g.add(core); g.scale.setScalar(kat.r); g.position.copy(kat.pos);
+  g.add(new THREE.Mesh(katCoreGeo, katCoreMat));
+  g.scale.setScalar(kat.r); g.position.copy(kat.pos);
   scene.add(g); kat.mesh = g;
   sound.wave?.();
   banner('⚽ KATAMARI ARCANO! Role pelo mapa grudando tudo e aperte de novo pra explodir!', 2.8);
@@ -414,10 +416,7 @@ export function updateChaos39(dt) {
         kat.r = katamariGrow(kat.r, 0.38);
         kat.absorbed++;
         kat.mesh.scale.setScalar(kat.r);
-        const stub = new THREE.Mesh(
-          new THREE.BoxGeometry(0.35, 0.35, 0.35),
-          new THREE.MeshStandardMaterial({ color: t.kind === 'tree' ? '#16a34a' : '#a8a29e' })
-        );
+        const stub = new THREE.Mesh(katStubGeo, t.kind === 'tree' ? katTreeMat : katStoneMat);
         stub.position.set(rv(0.9), rv(0.9), rv(0.9)).normalize().multiplyScalar(0.92);
         kat.mesh.add(stub);
         sound.pickup?.();
@@ -530,5 +529,21 @@ export function updateChaos39(dt) {
       applyBlast(p, 18, 14, 0.3);
       dust(p, 8, 4, 2);
     }
+  }
+}
+
+export function resetChaos39() {
+  if (kat.mesh) { scene.remove(kat.mesh); kat.mesh = null; }
+  kat.on = false; kat.pos = null; kat.t = 0; kat.absorbed = 0;
+  disposeObj(bubble.mesh); bubble.mesh = null; bubble.center = null; bubble.t = 0;
+  possess.on = false; possess.target = null; possess.t = 0; possess.origPos = null;
+  shrunk.clear(); bouncy.clear();
+  for (const b of bubbles) b.el.remove();
+  bubbles.length = 0;
+  disposeObj(upside.chest); upside.chest = null; upside.chestPos = null; upside.t = 0;
+  if (mic.on) {
+    mic.on = false;
+    try { mic.stream?.getTracks().forEach(t => t.stop()); mic.ctx?.close(); } catch { /* ok */ }
+    mic.stream = mic.ctx = mic.analyser = null;
   }
 }

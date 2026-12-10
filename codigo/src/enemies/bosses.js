@@ -139,8 +139,8 @@ function updateLich(e, dt, now) {
   e.arms[1].rotation.x = -.6 + Math.sin(now / 300) * .2;
   if (e.cdT <= 0) {
     if (ph === 1) { e.cdT = 2.4; e.arms[1].rotation.x = -2.2; for (let i = 0; i < 3; i++) soulBolt(e, e.pos.clone().add(V(0, 3, 0))); sound.shoot?.(); }
-    if (ph === 2) { e.cdT = 4.5; const c = V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z); shockRing(c, [2, 4, 7], 1, 16, 1, .4); setTimeout(() => { if (distXZ(c, player) < 16 && !stats.shield) damagePlayer(10); }, 550); for (let i = 0; i < 2; i++) soulBolt(e, e.pos.clone().add(V(0, 3, 0))); }
-    if (ph === 3) { e.cdT = 3.2; for (let i = 0; i < 6; i++) setTimeout(() => telegraph(player.x + rv(6), player.z + rv(6), 3, .9, 10), i * 220); }
+    if (ph === 2) { e.cdT = 4.5; const c = V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z); shockRing(c, [2, 4, 7], 1, 16, 1, .4); setTimeout(() => { if (S.playing && e.alive && distXZ(c, player) < 16 && !stats.shield) damagePlayer(10); }, 550); for (let i = 0; i < 2; i++) soulBolt(e, e.pos.clone().add(V(0, 3, 0))); }
+    if (ph === 3) { e.cdT = 3.2; for (let i = 0; i < 6; i++) setTimeout(() => { if (S.playing && e.alive) telegraph(player.x + rv(6), player.z + rv(6), 3, .9, 10); }, i * 220); }
   }
   if (e.special <= 0) {
     if (ph === 1 || ph === 2) { e.special = 10; for (let i = 0; i < 3; i++) { const s = spawnEnemy('skeleton', { x: e.pos.x + rv(8), z: e.pos.z + rv(8) }); if (s) { s.rise = 1; s.pos.y -= s.height; } } }
