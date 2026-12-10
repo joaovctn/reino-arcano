@@ -16,7 +16,10 @@ import { animateWizard, buildWizard } from '../net/coop.js';
 const LORE = [
   'Há mil anos, o Reino Arcano era protegido pela Pedra das Marés. Quando ela rachou, a magia vazou para o mundo.',
   'Quem consegue moldar essa magia com as mãos vira mago. Você é o primeiro em muito tempo.',
-  'O Lich quer a magia para si, o Kraken desperta com ela, e o dragão... o dragão só quer voltar a dormir.'
+  'O Lich quer a magia para si, o Kraken desperta com ela, e o dragão... o dragão só quer voltar a dormir.',
+  'Vou te contar o segredo: a Pedra não rachou por acidente. Malakor — meu melhor amigo há mil anos — tentou vencer a morte. Foi assim que ele virou o Lich.',
+  'Ignis, o dragão, jurou proteger o mundo e absorve a dor da rachadura há séculos. E o Pântano Sombrio já foi a nossa capital real antes de afundar.',
+  'Você carrega a Centelha Intacta. Procure as 12 Crônicas Perdidas espalhadas pelo reino para descobrir a verdade inteira antes de enfrentar o Titã.'
 ];
 const BRIEF = {
   1: 'Os cavaleiros sombrios marcham para a vila. Segure três ondas e mostre a eles quem protege este lugar.',

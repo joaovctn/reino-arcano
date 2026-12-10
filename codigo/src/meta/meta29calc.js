@@ -17,7 +17,8 @@ export const TITLES = [
   { id: 'scholar', name: 'Sábio das Ruínas', check: (m) => (m?.ruins?.length || 0) >= 3 },
   { id: 'chef', name: 'Mestre Cuca', check: (m) => (m?.cooked || 0) >= 3 },
   { id: 'rush', name: 'Lenda do Boss Rush', check: (m) => (m?.bossRushBest || 0) > 0 },
-  { id: 'sand', name: 'Herói das Areias', check: (m) => !!m?.act2Done }
+  { id: 'sand', name: 'Herói das Areias', check: (m) => !!m?.act2Done },
+  { id: 'lorekeeper', name: 'Guardião da Memória', check: (m) => (m?.lore?.length || 0) >= 12 }
 ];
 
 export function unlockedTitles(meta, stats) {

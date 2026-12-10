@@ -60,6 +60,7 @@ import { armTouchSlash, slashTouch } from './touch.js';
 import { triggerPlunge } from '../magic/combat29.js';
 import { startBossRush } from '../meta/meta29.js';
 import { content31HudLines, openArenaTrialsModal, startDesertAct2 } from '../meta/content31.js';
+import { openLoreCodex, showPrologue } from '../meta/lore32.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -108,7 +109,7 @@ export function initMenus(actions) {
   $('wizbtn').onclick = () => openWizard(); // classe e visual (meta/wizard.js)
   $('questbtn').onclick = () => { renderQuests(); $('questov').hidden = false; };
   $('book').onclick = () => $('grimoire').hidden = false;
-  $('story').onclick = () => { renderStory(actions); $('storyov').hidden = false; };
+  $('story').onclick = () => { const open = () => { renderStory(actions); $('storyov').hidden = false; }; if (!meta.seenPrologue) showPrologue(open); else open(); };
   $('talents').onclick = () => { renderTalents(); $('talentsov').hidden = false; };
   $('board').onclick = () => { renderBoard('boardlist'); $('boardov').hidden = false; };
   $('tutbtn').onclick = () => actions.tutorial();
@@ -161,6 +162,7 @@ export function initMenus(actions) {
   $('bossrushbtn').onclick = () => { actions.start('free'); setTimeout(() => startBossRush(), 250); };
   if ($('trialbtn')) $('trialbtn').onclick = () => openArenaTrialsModal(() => actions.start('battle'));
   if ($('act2btn')) $('act2btn').onclick = () => { actions.start('free'); setTimeout(() => startDesertAct2(), 250); };
+  if ($('lorebtn')) $('lorebtn').onclick = () => openLoreCodex();
   $('mutstart').onclick = () => { $('mutov').hidden = true; const list = [...document.querySelectorAll('#mutlist .mut.on')].map(b => b.dataset.m); if (mutCoop) chooseCoopMode('battle', list); else actions.start('battle', list); };
   $('coopbtn').onclick = () => { $('coopov').hidden = false; wakeApi(); }; // já acorda o servidor enquanto a pessoa digita o código
   $('evobtn').onclick = () => { renderEvolutions(); $('evoov').hidden = false; };
