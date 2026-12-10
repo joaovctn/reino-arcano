@@ -61,6 +61,7 @@ import { pulseHeatWave } from '../fx/graphics30.js';
 import { steerTornadoVel } from './rewind33calc.js';
 import { registerSmokingCrater, spawnSlashFissure, triggerFovPunch } from '../fx/cinema34.js';
 import { checkElementalFusions, domainBlastMul } from '../world/grand35.js';
+import { hasArcana, mirrorSpellWithClones, redirectThroughPortal } from '../world/epic36.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -75,6 +76,8 @@ export const tailMat = new THREE.ShaderMaterial({
 });
 export const meteorMat = std({ color: '#2b1a12', map: TEX.lava, emissive: new THREE.Color(3.5, 1.2, .25), emissiveMap: TEX.lava, roughness: .9 });
 export function launchMeteor(target) {
+  target = redirectThroughPortal(target);
+  mirrorSpellWithClones('meteor', target);
   const rock = new THREE.Mesh(meteorGeo, meteorMat); rock.scale.setScalar(5);
   const start = camera.position.clone().lerp(target, .25).add(V(rv(40), 170, rv(40)));
   rock.position.copy(start); scene.add(rock);
@@ -89,6 +92,13 @@ export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { r
 export const explode = p => withKind('fire', () => { // meteoro = fogo
   const mult = fireCombos(p); // parede de gelo perto → névoa; dentro do buraco negro → supernova (dano ×6)
   mods.dmg *= mult; try { explodeCore(p); } finally { mods.dmg /= mult; }
+  if (hasArcana('sol')) { // Carta O Sol: 2 explosões extras quicando
+    for (let i = 0; i < 2; i++) setTimeout(() => {
+      const q = p.clone().add(V(rv(12), 0, rv(12))); q.y = groundY(q.x, q.z);
+      shockRing(q, [6, 3.2, 0.6], 1, 16, 0.6, 0.35); fire(q, 24, 3, 8, 2.5, 1.0);
+      hurtArea(q, 10, 8 * mods.dmg, 14, true);
+    }, (i + 1) * 260);
+  }
 });
 function explodeCore(p) {
   // supernova (fireCombos marcou o ponto): explosão muito maior — anéis de choque
@@ -172,6 +182,8 @@ export function zigzag(from, to, segs, jitter) {
 }
 export const tube = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), pts.length * 3, r, 5, false);
 export function strike(target) {
+  target = redirectThroughPortal(target);
+  mirrorSpellWithClones('strike', target);
   const top = target.clone().add(V(rv(18), 80, rv(18))), main = zigzag(top, target, 16, 8), geos = [tube(main, .35)];
   for (let b = 0; b < 3; b++) { const s = main[rand(3, 11) | 0]; geos.push(tube(zigzag(s, s.clone().add(V(rv(16), -rand(10, 24), rv(16))), 7, 3), .14)); }
   const mesh = new THREE.Mesh(mergeGeometries(geos), boltMat); geos.forEach(g => g.dispose());
@@ -189,6 +201,12 @@ export function strike(target) {
   for (let i = 0; i < 14; i++) glow.add(target.x, target.y + .5, target.z, rv(5), rand(6, 16), rv(5), rand(.3, .6), .3, .05, ELEC, [.5, .6, 1.5], 1, .2, 12);
 }
 export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Corte do Horizonte usa 20, os mais perto)
+  const midPt = aimPoint({ x: (a.x + b.x) * .5, y: (a.y + b.y) * .5 });
+  mirrorSpellWithClones('slash', midPt);
+  if (hasArcana('torre') && midPt) { // Carta A Torre: corte abre pilar de fogo no impacto
+    beam(midPt, [5.5, 2.0, 0.4], 38, 3.2, 0.7); fire(midPt, 24, 3, 10, 2.5, 1.0);
+    withKind('fire', () => hurtArea(midPt, 10, 9 * mods.dmg, 12, true));
+  }
   const A = rayAt(a.x, a.y), B = rayAt(b.x, b.y);
   Object.assign(lastSlash, { a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y }, t: performance.now() }); // pontos fracos
   const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(A.direction.clone().cross(B.direction).normalize(), camera.position);

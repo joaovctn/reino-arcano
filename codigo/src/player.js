@@ -46,6 +46,7 @@ import { aimPoint } from './aim.js';
 import { triggerRewind } from './magic/rewind33.js';
 import { openSupremesModal, togglePhotoMode35 } from './world/grand35.js';
 import { duelPlayerDown } from './world/duel.js';
+import { isBeamClashActive, openEpic36Modal, tapBeamClash } from './world/epic36.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -118,6 +119,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') castBlackHole(aimPoint(center()), true); // Singularidade (Buraco Negro)
   if (e.code === 'KeyB') triggerRewind(); // Voltar no Tempo (Rewind)
   if (e.code === 'KeyN') openSupremesModal(); // Poderes Supremos
+  if (e.code === 'KeyO') openEpic36Modal(); // Arsenal Épico v36
+  if (e.code === 'Space' && isBeamClashActive()) { e.preventDefault(); tapBeamClash(); return; }
   if (e.code === 'F9') togglePhotoMode35(); // Modo Foto Cinematográfico
   if (e.code === 'KeyK') toggleWolf(); // lobo espectral
   if (e.code === 'KeyM') toggleBigMap(); // mapa grande

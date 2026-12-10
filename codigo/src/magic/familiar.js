@@ -31,6 +31,7 @@ export function updateFamiliar(dt, now) {
   const fresh = !fam.g || !fam.g.visible;
   if (!fam.g) build();
   fam.g.visible = true;
+  fam.g.scale.setScalar(.55 + (lvl - 1) * .22); // evolui visualmente conforme sobe de nível
   // flutua acima e à direita da câmera, com um balanço suave (a mola deixa o movimento orgânico)
   const want = V(1.25, .55 + Math.sin(now / 420) * .15, -3).applyMatrix4(camera.matrixWorld);
   if (fresh) fam.pos.copy(want); else fam.pos.lerp(want, 1 - Math.pow(.002, dt));

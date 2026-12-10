@@ -16,6 +16,7 @@ import { castBlackHole } from '../magic/alts.js';
 import { aimPoint } from '../aim.js';
 import { triggerRewind } from '../magic/rewind33.js';
 import { openSupremesModal, togglePhotoMode35 } from '../world/grand35.js';
+import { openEpic36Modal } from '../world/epic36.js';
 // @imports-end
 // 🌟 Despertar (acende quando a barra está cheia) · ⌛ Tempo · 🗿 Golem · 🐺 Lobo · 🗺️ Mapa · ⚗️ Forja 1-3.
 // Funciona com toque e com clique; no PC cada botão mostra a tecla (aprende-se olhando); no toque, não.
@@ -27,6 +28,7 @@ const BTNS = [
   { id: 'singularity', icon: '🕳️', key: 'V', show: () => true, go: () => castBlackHole(aimPoint(center()), true) },
   { id: 'rewind', icon: '⏳', key: 'B', show: () => true, go: () => triggerRewind() },
   { id: 'supremes', icon: '⚡', key: 'N', show: () => true, go: () => openSupremesModal() },
+  { id: 'epic36', icon: '🌀', key: 'O', show: () => true, go: () => openEpic36Modal() },
   { id: 'photo35', icon: '📸', key: 'F9', show: () => true, go: () => togglePhotoMode35() },
   { id: 'hourglass', icon: '⌛', key: 'T', show: () => learned('hourglass'), go: () => castRune('hourglass') },
   { id: 'golem', icon: '🗿', key: 'G', show: () => learned('golem'), go: () => castRune('golem') },

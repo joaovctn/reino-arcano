@@ -7,7 +7,7 @@ import { scene } from '../core/engine.js';
 import { groundY } from './buildings.js';
 import { learn } from '../meta/book.js';
 import { tgt } from '../ui/target.js';
-import { clearEnemies, spawnEnemy } from '../enemies/enemies.js';
+import { clearEnemies, damageEnemy, spawnEnemy } from '../enemies/enemies.js';
 import { S, player, stats } from '../state.js';
 import { animateWizard, buildWizard } from '../net/coop.js';
 import { banner } from '../ui/hud.js';
@@ -16,6 +16,7 @@ import { dust, glow, sparks } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { damagePlayer } from '../player.js';
 import { shockRing } from '../fx/spellfx.js';
+import { isBeamClashActive, triggerBeamClash } from './epic36.js';
 // @imports-end
 //
 // COMO É
@@ -226,7 +227,12 @@ function updateShots(dt, d) {
   for (const s of D.shots) {
     const step = s.F.speed * dt; s.mesh.position.addScaledVector(s.dir, step); s.left -= step;
     if (Math.random() < .7) glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(.5), rv(.5), rv(.5), .4, .3, .05, [4, 1.4, .3], [1, .2, .05], 1, .1, 0);
-    const p = s.mesh.position, near = Math.hypot(player.x - p.x, player.z - p.z) < 1.3, ground = p.y <= groundY(p.x, p.z) + .2;
+    const p = s.mesh.position, distP = Math.hypot(player.x - p.x, player.z - p.z), near = distP < 1.3, ground = p.y <= groundY(p.x, p.z) + .2;
+    if ((player.castT || 0) > 0.32 && distP < 18 && distP > 3 && !isBeamClashActive() && s.e?.alive) {
+      disposeMesh(s.mesh); s.done = true;
+      triggerBeamClash(s.e.pos, () => { if (s.e?.alive) damageEnemy(s.e, 14, player, 18); });
+      continue;
+    }
     if (near || ground || s.left <= 0) {
       const dd = Math.hypot(player.x - p.x, player.z - p.z), n = splash(s.F.dmg, dd, s.F.r) * s.d.dmgMul;
       if (n > 0) hurt(n, s.e);

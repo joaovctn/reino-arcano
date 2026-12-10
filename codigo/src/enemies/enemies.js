@@ -49,6 +49,7 @@ import { consumeFlurryMult, markIncomingThreat, tryParryShot } from '../magic/co
 import { cookBuff } from '../meta/meta29.js';
 import { emitTrail } from '../fx/graphics30.js';
 import { domainDmgMul } from '../world/grand35.js';
+import { avatarDmgMul, hasArcana } from '../world/epic36.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -377,7 +378,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (!e.alive) return;
   if (varietyGuard(e)) return; // harpia (só raio), escavador enterrado (só terremoto)
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
-  if (dmg > 0) dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul(); // Flurry Rush (2×), fogueira e Expansão de Domínio (2,2×)
+  if (dmg > 0) dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1); // Flurry Rush, fogueira, Domínio, Avatar e Carta A Morte
   // clima: chuva fortalece o raio, sol fortalece o fogo... (core/weatherfx.js)
   if (timeStop.t > 0 && !e.puppet) { storeHit(e, dmg, from, knock, area); return; } // aplicado quando o tempo voltar
   dmg *= combatMul(e) * classMul(hitKind.k); noteElement(e, hitKind.k); // classMul: escola do mago (meta/wizard.js) // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
