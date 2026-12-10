@@ -60,3 +60,11 @@ test('v37.0 integração: loop em main.js, Espelho no Duelo, Eclipse no dano, Te
   assert.match(sp, /checkTreasureDig/);
   assert.match(e36, /openEpic37Modal/);
 });
+
+test('v37.1 árvores cortadas não flutuam: corte diagonal cai com gravidade e colisor compacto deita no chão', () => {
+  const dest = fs.readFileSync(new URL('../src/fx/destruction.js', import.meta.url), 'utf8');
+  assert.match(dest, /kind === 'tree' \? cut\.normal\.y < -\.65/);
+  assert.match(dest, /floor - h \* \.34/);
+  assert.match(dest, /h \* \.16/);
+});
+

@@ -114,18 +114,20 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
     }
     const pivot = new THREE.Group(); pivot.position.copy(center); copy.position.sub(center); pivot.add(copy);
     scene.add(pivot); pivot.updateMatrixWorld(true);
-    const lower = cut.normal.y < -.25;
+    // Árvores: só fixa o toco de baixo se o corte for quase horizontal (n.y < -0.65); corte diagonal ou alto faz cair tudo!
+    const lower = kind === 'tree' ? cut.normal.y < -.65 : cut.normal.y < -.25;
+    const pieceFloor = (kind === 'tree' && !lower) ? floor - h * .34 : floor;
     pieces.push({ pivot, origPos: center.clone(), own, cap, cut, live, fixed: lower, glowT: 1, cool: CAP_COOL[kind] || capCool,
-      v: cut.normal.clone().multiplyScalar(lower ? 0 : (kind === 'tree' ? 2.8 : 5)).add(V(0, lower ? 0 : (kind === 'tree' ? 1.0 : 2), 0)),
-      spin: lower ? V() : V(cut.normal.z, 0, -cut.normal.x).multiplyScalar(kind === 'tree' ? .45 : (cut.normal.y > .25 ? .7 : 1.2)),
-      floor, inverse: pivot.matrixWorld.clone().invert(), life: 9, mats, r, h, src: g });
+      v: cut.normal.clone().multiplyScalar(lower ? 0 : (kind === 'tree' ? 2.4 : 5)).add(V(0, lower ? 0 : (kind === 'tree' ? .4 : 2), 0)),
+      spin: lower ? V() : V(cut.normal.z, 0, -cut.normal.x).multiplyScalar(kind === 'tree' ? 1.15 : (cut.normal.y > .25 ? .7 : 1.2)),
+      floor: pieceFloor, inverse: pivot.matrixWorld.clone().invert(), life: 9, mats, r, h, src: g });
     const q = pieces[pieces.length - 1];
-    if (!lower) { // a metade que se solta ganha um corpo físico (caixa do lado de cima/fora do corte)
-      const n = cut.normal, k = Math.min(r, h) * .35;
-      const half = kind === 'tree' ? V(Math.max(.65, r * 1.6), Math.max(1.2, h * .34), Math.max(.65, r * 1.6)) : V(r * .6, Math.max(.3, h * .3), r * .6);
-      const vel = kind === 'tree' ? away(center).multiplyScalar(1.8).addScaledVector(n, .9) : away(center).multiplyScalar(2.5).addScaledVector(n, 1.2);
-      const spin = q.spin.clone().multiplyScalar(kind === 'tree' ? .22 : .35);
-      q.b = addBox(pivot, { half, offset: V(n.x * k, n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel, spin, mass: kind === 'tree' ? 1.4 : 1.5, buoyant: kind === 'tree',
+    if (!lower) { // a metade que se solta ganha um corpo físico (caixa compacta para a copa cair e deitar no chão sem flutuar)
+      const n = cut.normal, k = Math.min(r, h) * (kind === 'tree' ? .22 : .35);
+      const half = kind === 'tree' ? V(Math.max(.55, r * .85), Math.max(.65, h * .16), Math.max(.55, r * .85)) : V(r * .6, Math.max(.3, h * .3), r * .6);
+      const vel = kind === 'tree' ? away(center).multiplyScalar(2.4).addScaledVector(n, 1.1).add(V(0, -1.2, 0)) : away(center).multiplyScalar(2.5).addScaledVector(n, 1.2);
+      const spin = q.spin.clone().multiplyScalar(kind === 'tree' ? .85 : .35);
+      q.b = addBox(pivot, { half, offset: V(n.x * k, kind === 'tree' ? h * .12 : n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel, spin, mass: kind === 'tree' ? 1.6 : 1.5, buoyant: kind === 'tree',
         // ao bater no chão: sempre levanta poeira; árvores soltam folhas em vez de virar cubos de pedra
         onLand: (b, sp) => {
           if (h > 5 && kind !== 'hill' && kind !== 'tree' && sp > 9) { crumble(q, sp); return; }
