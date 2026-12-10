@@ -2,7 +2,7 @@
 // @imports-begin
 import { awaken, tryAwaken } from '../magic/power.js';
 import { learned } from '../world/ancient.js';
-import { castRune } from '../magic/spells.js';
+import { castRune, center } from '../magic/spells.js';
 import { toggleWolf, wolf } from '../world/mount.js';
 import { toggleBigMap } from './bigmap.js';
 import { meta } from '../meta/talents.js';
@@ -12,6 +12,9 @@ import { openPotions } from '../world/village2.js';
 import { togglePet } from '../meta/pet.js';
 import { lockNearest, tgt } from './target.js';
 import { toggleQuestLog } from './questlog.js';
+import { castBlackHole } from '../magic/alts.js';
+import { aimPoint } from '../aim.js';
+import { triggerRewind } from '../magic/rewind33.js';
 // @imports-end
 // 🌟 Despertar (acende quando a barra está cheia) · ⌛ Tempo · 🗿 Golem · 🐺 Lobo · 🗺️ Mapa · ⚗️ Forja 1-3.
 // Funciona com toque e com clique; no PC cada botão mostra a tecla (aprende-se olhando); no toque, não.
@@ -20,6 +23,8 @@ import { toggleQuestLog } from './questlog.js';
 let el = null, tick = 0;
 const BTNS = [
   { id: 'awaken', icon: '🌟', key: 'X', show: () => true, go: () => tryAwaken() },
+  { id: 'singularity', icon: '🕳️', key: 'V', show: () => true, go: () => castBlackHole(aimPoint(center()), true) },
+  { id: 'rewind', icon: '⏳', key: 'B', show: () => true, go: () => triggerRewind() },
   { id: 'hourglass', icon: '⌛', key: 'T', show: () => learned('hourglass'), go: () => castRune('hourglass') },
   { id: 'golem', icon: '🗿', key: 'G', show: () => learned('golem'), go: () => castRune('golem') },
   { id: 'wolf', icon: '🐺', key: 'K', show: () => true, go: () => toggleWolf() },

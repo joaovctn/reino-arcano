@@ -10,6 +10,8 @@ import { dungeonCollide } from './dungeon.js';
 import { recBreak } from '../meta/replay.js';
 import { dropStatic } from '../fx/physics.js';
 import { stat } from '../meta/stats.js';
+import { recordDestroyedThing } from '../magic/rewind33.js';
+import { restoreTree } from './vegetation.js';
 // @imports-end
 // @exported
 export const things = [], HASH = new Map(), HC = 20, buildings = [];
@@ -76,10 +78,27 @@ export function claim(t) {
   if (t.dead) return null;
   if (typeof t.take !== 'function') return null; // sem grupo para fatiar (ex.: muro da torre): não destrói nem quebra
   t.dead = true; stat('destroyed', 1); // contador para os contratos do modo Livre
+  recordDestroyedThing(t);
   const i = things.indexOf(t); if (i >= 0) { things[i] = things[things.length - 1]; things.pop(); }
   hashRemove(t); t.onDestroy?.(); dropStatic(t); // a caixa de colisão da física sai junto
   S.score += t.kind === 'building' ? 25 : t.kind === 'tree' ? 2 : 1; recBreak(t.kind);
   return t.take();
+}
+export function restoreThing(t) {
+  if (!t || !t.dead) return false;
+  t.dead = false;
+  t.hp = t.kind === 'building' ? 3 : 1;
+  t.loose = null;
+  if (t.tr) restoreTree(t.tr);
+  else if (t.parts && t.cell != null) {
+    const bb = batches.get(t.cell);
+    if (bb) { bb.things.add(t); bb.dirty = true; }
+  } else if (t.group && !t.group.parent) {
+    scene.add(t.group);
+  }
+  things.push(t);
+  hashAdd(t);
+  return true;
 }
 // colisão: empurra um círculo para fora de caixas (casas, muros) e círculos (árvores, torres)
 export function pushOut(p, pr) {

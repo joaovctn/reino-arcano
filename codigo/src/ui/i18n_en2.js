@@ -628,5 +628,9 @@ export const EN2 = {
   'Guardião da Memória': 'Keeper of Memory',
   'Ignis, o dragão, jurou proteger o mundo e absorve a dor da rachadura há séculos. E o Pântano Sombrio já foi a nossa capital real antes de afundar.': 'Ignis the dragon swore to protect the world and has absorbed the rift\'s pain for centuries. And the Shadow Swamp was once our royal capital before it sank.',
   'Você carrega a Centelha Intacta. Procure as 12 Crônicas Perdidas espalhadas pelo reino para descobrir a verdade inteira antes de enfrentar o Titã.': 'You carry the Unbroken Spark. Seek the 12 Lost Chronicles scattered across the realm to uncover the full truth before facing the Titan.',
-  '📜 Crônicas do Reino': '📜 Kingdom Chronicles'
+  '📜 Crônicas do Reino': '📜 Kingdom Chronicles',
+  // v33.0: Voltar no Tempo (Rewind)
+  '⏳ Nada destruído para rebobinar ainda!': '⏳ Nothing destroyed to rewind yet!',
+  '⏳ Voltando no tempo... reconstruindo o mundo!': '⏳ Rewinding time... rebuilding the world!',
+  '✨ Tempo restaurado!': '✨ Time restored!'
 };

@@ -58,6 +58,7 @@ import { arcChainLightning, detonateBarrelsNear, markShieldRaised, tryFlurryRush
 import { hitExplore29 } from '../world/explore29.js';
 import { cutGrassAt, flashSpellLight } from '../fx/visual29.js';
 import { pulseHeatWave } from '../fx/graphics30.js';
+import { steerTornadoVel } from './rewind33calc.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -823,12 +824,19 @@ export function updateSpells(dt, now) {
   // ---- tornados ----
   for (const t of tornados) {
     t.life -= dt;
-    t.vel.applyAxisAngle(UP, Math.sin(now / 900) * .4 * dt);
+    // v33.0: tornado guiado suavemente para onde você está mirando (como no vídeo)
+    const aim = aimPoint(center());
+    if (aim) {
+      const nv = steerTornadoVel(t.pos.x, t.pos.z, t.vel.x, t.vel.z, aim.x, aim.z, 13, dt);
+      t.vel.x = nv.x; t.vel.z = nv.z;
+    } else {
+      t.vel.applyAxisAngle(UP, Math.sin(now / 900) * .4 * dt);
+    }
     t.pos.addScaledVector(t.vel, dt); t.pos.x = clamp(t.pos.x, -EDGE, EDGE); t.pos.z = clamp(t.pos.z, -EDGE, EDGE);
     t.pos.y = groundY(t.pos.x, t.pos.z);
     const k = Math.min(1, t.life, t.max - t.life);
-    t.mesh.position.copy(t.pos); t.mesh.rotation.y += dt * 5; t.mesh.material.uniforms.time.value = now / 1000; t.mesh.material.uniforms.opacity.value = k;
-    applyVortex(t.pos, 22, 32, dt); // #1: tornado puxa e gira destroços reais do Rapier
+    t.mesh.position.copy(t.pos); t.mesh.rotation.y += dt * 5.5; t.mesh.material.uniforms.time.value = now / 1000; t.mesh.material.uniforms.opacity.value = k;
+    applyVortex(t.pos, 28, 42, dt); // puxa e gira destroços reais do Rapier
     dangers.push({ x: t.pos.x, z: t.pos.z, r: 12, t: .2 });
     for (let i = 0; i < 6; i++) { const h = rand(0, 38), a = rand(0, 7), rr = 1.5 + h * .22; smk.add(t.pos.x + Math.cos(a) * rr, t.pos.y + h, t.pos.z + Math.sin(a) * rr, -Math.sin(a) * 14, 3, Math.cos(a) * 14, rand(1, 2), 2.5, 7, [.36, .31, .25], [.3, .27, .22], .5 * k, .5, 0); }
     for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1, rr = rand(5, 9); dust(V(t.pos.x + Math.cos(a) * rr, t.pos.y, t.pos.z + Math.sin(a) * rr), 1, 1, 3); }
@@ -842,19 +850,20 @@ export function updateSpells(dt, now) {
       if (!e.alive || e.held) continue;
       const dx = t.pos.x - e.pos.x, dz = t.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
       if (e.huge) continue;
-      if (d < 6) { e.air = true; e.vel.set(-dz / d * 9 + dx / d * 2, e.type === 'golem' ? 4 : 9, dx / d * 9 + dz / d * 2); if (t.dmgT <= 0) withKind('wind', () => damageEnemy(e, 1.5 * mods.dmg, t.pos, 0, true)); }
-      else if (d < 20) e.knock.addScaledVector(V(dx / d, 0, dz / d), 14 * dt);
+      if (d < 7) { e.air = true; e.vel.set(-dz / d * 10 + dx / d * 2, e.type === 'golem' ? 5 : 10, dx / d * 10 + dz / d * 2); if (t.dmgT <= 0) withKind('wind', () => damageEnemy(e, 1.5 * mods.dmg, t.pos, 0, true)); }
+      else if (d < 24) e.knock.addScaledVector(V(dx / d, 0, dz / d), 16 * dt);
     }
     if (t.dmgT <= 0) t.dmgT = .5;
-    for (const o of near(t.pos.x, t.pos.z, 7)) {
-      if (o.dead || distXZ(o.pos, t.pos) - effR(o) > 5) continue;
+    for (const o of near(t.pos.x, t.pos.z, 9)) {
+      if (o.dead || distXZ(o.pos, t.pos) - effR(o) > 6) continue;
       if (o.kind === 'building') { if ((o.hp -= 2 * dt) <= 0) shatter(o, t.pos, 1.5); continue; }
       const g2 = claim(o); if (g2) t.orbit.push({ g: g2, a: rand(0, 7), r: rand(4, 8), y: 1, spin: V(rv(4), rv(4), rv(4)), thing: o });
     }
     for (const s of sheep) if (s.alive && distXZ(s.pos, t.pos) < 7) hurtArea(s.pos, 1, 0, 10);
     for (const o of t.orbit) { o.a += dt * 3; o.y = Math.min(o.y + dt * 6, 28); o.g.position.set(t.pos.x + Math.cos(o.a) * o.r, t.pos.y + o.y, t.pos.z + Math.sin(o.a) * o.r); o.g.rotation.x += o.spin.x * dt; o.g.rotation.z += o.spin.z * dt; }
     if (t.life <= 0) {
-      for (const o of t.orbit) thrown.push({ h: { g: o.g, thing: o.thing, spin: o.spin }, vel: V(Math.cos(o.a) * 18, 6, Math.sin(o.a) * 18), life: 6 });
+      applyBlast(t.pos, 34, 30, .9); // no fim joga destroços e inimigos para todos os lados!
+      for (const o of t.orbit) thrown.push({ h: { g: o.g, thing: o.thing, spin: o.spin }, vel: V(Math.cos(o.a) * 24, 9, Math.sin(o.a) * 24), life: 6 });
       scene.remove(t.mesh); t.mesh.material.dispose();
     }
   }

@@ -14,13 +14,19 @@ import { groundY } from '../world/buildings.js';
 import { implode, punch, shockRing } from '../fx/spellfx.js';
 import { damageEnemy, enemies, hurtArea, shots } from '../enemies/enemies.js';
 import { popNumber } from '../ui/hud.js';
-import { bolts } from '../fx/destruction.js';
+import { bolts, shatter, topple } from '../fx/destruction.js';
 import { fire, glow, smk, sparks } from '../fx/particles.js';
 import { stat } from '../meta/stats.js';
 import { SUPERNOVA_CARVE_DEPTH, SUPERNOVA_CARVE_R, SUPERNOVA_MARK_R, SUPERNOVA_RADIUS, SUPERNOVA_TOPPLE_RADIUS, supernovaLabel, supernovaTrigger } from './supernova.js';
 import { toast } from '../meta/achievements.js';
 import { bigHit, inkFrame, runeBurst } from '../fx/impact.js';
 import { aimPoint, assist } from '../aim.js';
+import { pulseHeatWave } from '../fx/graphics30.js';
+import { applyBlast, applyVortex } from '../fx/physics.js';
+import { near } from '../world/things.js';
+import { singularityForce } from './rewind33calc.js';
+import { carve } from '../world/terrain.js';
+import { detonateBarrelsNear } from './combat29.js';
 // @imports-end
 // Assim dá para montar um estilo de mago (gelo controla, fogo explode, raio encadeia, arcano engana)
 // sem decorar gestos novos. Os combos entre estilos estão no fim do arquivo.
@@ -143,12 +149,16 @@ export function castClone() {
 }
 const holeMat = new THREE.MeshBasicMaterial({ color: '#000000' });
 const holeRing = new THREE.MeshBasicMaterial({ color: new THREE.Color(2, .8, 4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-export function castBlackHole(target) {
-  if (!pay('blackhole')) return;
-  const p = target.clone().add(V(0, 2.5, 0));
-  const core = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), holeMat); core.position.copy(p); scene.add(core);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.3, 2.4, 48), holeRing); ring.position.copy(p); scene.add(ring);
-  live.holes.push({ p, core, ring, life: 3.5 }); sound.implode(p); S.shake = .8; inkFrame(.05, '#05010d', '#d8b4fe');
+const diskMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 2.3, .55), side: THREE.DoubleSide, transparent: true, opacity: .88, blending: THREE.AdditiveBlending, depthWrite: false });
+export function castBlackHole(target, free = false) {
+  if (!free && !pay('blackhole')) return;
+  const p = target.clone().add(V(0, 5.2, 0));
+  const core = new THREE.Mesh(new THREE.SphereGeometry(2.6, 28, 18), holeMat); core.position.copy(p); scene.add(core);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.9, 5.6, 56), holeRing); ring.position.copy(p); scene.add(ring);
+  const disk = new THREE.Mesh(new THREE.RingGeometry(3.2, 8.2, 56).rotateX(Math.PI / 2 - .28), diskMat); disk.position.copy(p); scene.add(disk);
+  live.holes.push({ p, core, ring, disk, life: 4.4, max: 4.4, ripT: 0 });
+  sound.implode(p); S.shake = 1.4; inkFrame(.06, '#05010d', '#fde68a');
+  pulseHeatWave(p, .38, 1.15);
 }
 // ---------- variantes da escola de Terra (item 29) ----------
 export function castPillars(target) {
@@ -221,21 +231,54 @@ export function updateAlts(dt, now) {
     decoy.life -= dt; decoy.g.rotation.y += dt; decoy.g.children.forEach(m => { m.material.opacity = .35 + Math.sin(now / 120) * .2; });
     if (decoy.life <= 0) { decoy.alive = false; scene.remove(decoy.g); decoy.g.traverse(o => o.geometry?.dispose()); decoy.g.children[0].material.dispose(); implode(V(decoy.x, decoy.y + 1, decoy.z), [1.5, 1, 3], 20, 2); }
   }
-  // buraco negro: puxa, gira partículas para dentro e implode no fim
+  // Singularidade (buraco negro épico estilo Small Magic): puxa inimigos, destroços, árvores e casas e explode em cratera
   for (const h of live.holes) {
-    h.life -= dt; h.ring.lookAt(camera.position); h.ring.rotation.z += dt * 4;
-    const k = Math.min(1, (3.5 - h.life) * 3); h.core.scale.setScalar(k * (1 + Math.sin(now / 60) * .05)); h.ring.scale.setScalar(k);
-    for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28, d = rand(6, 14), q = h.p.clone().add(V(Math.cos(a) * d, rv(3), Math.sin(a) * d)); const v = h.p.clone().sub(q).multiplyScalar(2.5); glow.add(q.x, q.y, q.z, v.x, v.y, v.z, .4, .35, .05, [2, .8, 4], [.6, .2, 1.2], 1, 0, 0); }
+    h.life -= dt; h.ring.lookAt(camera.position); h.ring.rotation.z += dt * 4.5;
+    if (h.disk) h.disk.rotation.y += dt * 5.2;
+    const k = Math.min(1, ((h.max || 4.4) - h.life) * 2.6);
+    const pulse = 1 + Math.sin(now / 55) * .06;
+    h.core.scale.setScalar(k * pulse); h.ring.scale.setScalar(k * pulse); if (h.disk) h.disk.scale.setScalar(k);
+    applyVortex(h.p, 36, 52, dt); // puxa destroços reais do Rapier em espiral
+    pulseHeatWave(h.p, .34, .75);
+    // arranca árvores e destroça construções perto da singularidade
+    if ((h.ripT -= dt) <= 0) {
+      h.ripT = .32;
+      for (const t of near(h.p.x, h.p.z, 24)) {
+        if (t.dead || t.kind === 'hill') continue;
+        if (distXZ(t.pos, h.p) < 22) {
+          if (t.kind === 'tree') topple(t, h.p, 12); else shatter(t, h.p, 1.3);
+        }
+      }
+    }
+    for (let i = 0; i < 8; i++) {
+      const a = Math.random() * 6.28, d = rand(8, 22), q = h.p.clone().add(V(Math.cos(a) * d, rv(6), Math.sin(a) * d));
+      const v = h.p.clone().sub(q).multiplyScalar(2.8);
+      glow.add(q.x, q.y, q.z, v.x, v.y, v.z, rand(.35, .75), .4, .05, i % 2 ? [4.2, 2.2, .5] : [2.2, .8, 4.4], [.6, .2, 1.2], 1, 0, 0);
+    }
     for (const e of enemies) {
       if (!e.alive || e.huge) continue;
       const dx = h.p.x - e.pos.x, dz = h.p.z - e.pos.z, d = Math.hypot(dx, dz);
-      if (d < 18 && d > .8) { const pull = 14 * (1 - d / 18) + 3; e.pos.x += dx / d * pull * dt; e.pos.z += dz / d * pull * dt; e.stun = Math.max(e.stun, .2); }
+      if (d < 34 && d > .8) {
+        const f = singularityForce(d, 34);
+        e.pos.x += (dx / d * f.pull - dz / d * f.swirl) * dt;
+        e.pos.z += (dz / d * f.pull + dx / d * f.swirl) * dt;
+        e.stun = Math.max(e.stun, .25);
+      }
     }
     if (h.life <= 0) {
       scene.remove(h.core, h.ring); h.core.geometry.dispose(); h.ring.geometry.dispose();
-      withKind('arcane', () => hurtArea(h.p, 6, 4 * mods.dmg, 16)); shockRing(V(h.p.x, groundY(h.p.x, h.p.z), h.p.z), [3, 1.5, 5], 1, 14, .6, .3);
-      for (let i = 0; i < 40; i++) glow.add(h.p.x, h.p.y, h.p.z, rv(20), rv(14), rv(20), rand(.4, .8), .5, .1, [3, 1.4, 5], [.8, .3, 1.4], 1, .5, 10);
-      S.screenFlash = .4; bigHit(h.p, .9, { colors: ['#05010d', '#e9d5ff'], runeColor: [1.6, .7, 2.6], sound: false });
+      if (h.disk) { scene.remove(h.disk); h.disk.geometry.dispose(); }
+      const gp = V(h.p.x, groundY(h.p.x, h.p.z), h.p.z);
+      withKind('arcane', () => hurtArea(h.p, 16, 14 * mods.dmg, 28, true));
+      applyBlast(h.p, 56, 38, .85);
+      carve([{ x: gp.x, z: gp.z, r: 12, depth: 4.2, burn: 1 }]);
+      detonateBarrelsNear(gp, 24);
+      pulseHeatWave(h.p, .5, 1.4);
+      shockRing(gp, [4.5, 2.5, .8], 2, 34, .85, .45);
+      shockRing(gp, [2.6, 1.0, 5.2], 1, 22, .6, .35);
+      for (let i = 0; i < 60; i++) glow.add(h.p.x, h.p.y, h.p.z, rv(28), rv(20), rv(28), rand(.5, 1.1), .65, .1, i % 2 ? [4.5, 2.4, .6] : [3, 1.2, 5.2], [.8, .3, 1.4], 1, .5, 10);
+      sound.boom(gp); S.shake = Math.max(S.shake, 2.2); S.screenFlash = .65;
+      bigHit(h.p, 1.35, { colors: ['#05010d', '#fde68a'], runeColor: [2.4, 1.2, 3.6], sound: false });
     }
   }
   prune(live.holes, h => h.life > 0);

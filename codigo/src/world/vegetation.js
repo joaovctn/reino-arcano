@@ -123,7 +123,7 @@ export function plantTrees() {
   for (const tr of trees) {
     tr.m = new THREE.Matrix4().compose(V(tr.x, tr.y, tr.z), q.setFromAxisAngle(UP, tr.rot), V(tr.s, tr.s, tr.s));
     const T = TREE[tr.type];
-    tr.thing = makeThing({ kind: 'tree', pos: V(tr.x, tr.y, tr.z), radius: T.r * tr.s, height: T.h * tr.s, hp: 1, mats: [T.bark, T.leaf], take: () => takeTree(tr) });
+    tr.thing = makeThing({ kind: 'tree', pos: V(tr.x, tr.y, tr.z), radius: T.r * tr.s, height: T.h * tr.s, hp: 1, mats: [T.bark, T.leaf], tr, take: () => takeTree(tr) });
   }
 }
 // árvores perto usam o modelo detalhado; longe, o simples
@@ -145,6 +145,10 @@ export function updateTrees() {
     tm.hiT.count = tm.hiL.count = h; if (tm.hiC) tm.hiC.count = h; tm.loT.count = tm.loL.count = l; tm.far.count = f;
     for (const im of Object.values(tm)) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   }
+}
+export function restoreTree(tr) {
+  if (!tr) return;
+  tr.dead = false; tr.group = null; treeDirty = true;
 }
 export function takeTree(tr) {
   if (tr.group) return tr.group;

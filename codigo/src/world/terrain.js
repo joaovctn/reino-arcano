@@ -197,6 +197,29 @@ export function updateTerrain(now) {
 const burnt = [.0089, .0065, .0049]; // marrom queimado em cor linear
 const carveHooks = [];
 export const onCarve = fn => carveHooks.push(fn);
+const carvedBackup = new Map(); // k -> { h, r, g, b, chunks }
+const carvedChunks = new Set();
+export const hasCarvedTerrain = () => carvedBackup.size > 0;
+export function clearCarvedBackup() { carvedBackup.clear(); carvedChunks.clear(); }
+export function healTerrain(frac = 1) {
+  if (!carvedBackup.size) return;
+  const f = Math.max(0, Math.min(1, frac));
+  for (const [k, orig] of carvedBackup) {
+    heights[k] += (orig.h - heights[k]) * f;
+    colors[k * 3] += (orig.r - colors[k * 3]) * f;
+    colors[k * 3 + 1] += (orig.g - colors[k * 3 + 1]) * f;
+    colors[k * 3 + 2] += (orig.b - colors[k * 3 + 2]) * f;
+  }
+  if (f >= 0.99) {
+    for (let i = 0; i < flags.length; i++) flags[i] &= ~F_BURN;
+  }
+  for (const id of carvedChunks) {
+    const ch = chunks[id];
+    if (!ch) continue;
+    if (ch.hi) rebuild(ch, 'hi');
+    ch.loDirty = true;
+  }
+}
 export function carve(list) {
   const touched = new Set();
   for (const c of list) {
@@ -207,12 +230,13 @@ export function carve(list) {
       const x = -HALF + i * STEP, z = -HALF + j * STEP, q = Math.hypot(x - c.x, z - c.z) / c.r;
       if (q > 1.5) continue;
       const k = j * G1 + i;
+      if (!carvedBackup.has(k)) carvedBackup.set(k, { h: heights[k], r: colors[k * 3], g: colors[k * 3 + 1], b: colors[k * 3 + 2] });
       heights[k] += q < 1 ? -c.depth * (1 - q * q) : c.depth * .3 * Math.sin((q - 1) / .5 * Math.PI); // buraco + borda
       const b = Math.max(0, 1 - q * .8) * (c.burn || 0);
       for (let e = 0; e < 3; e++) colors[k * 3 + e] += (burnt[e] - colors[k * 3 + e]) * b;
     }
     for (let cx = Math.floor((i0 - 1) / CELLS); cx <= Math.floor((i1 + 1) / CELLS); cx++) for (let cz = Math.floor((j0 - 1) / CELLS); cz <= Math.floor((j1 + 1) / CELLS); cz++)
-      if (cx >= 0 && cz >= 0 && cx < NC && cz < NC) touched.add(cz * NC + cx);
+      if (cx >= 0 && cz >= 0 && cx < NC && cz < NC) { touched.add(cz * NC + cx); carvedChunks.add(cz * NC + cx); }
     if ((c.burn || 0) > .3) markArea(c.x, c.z, c.r * 1.1, F_BURN);
   }
   // cratera grande: refaz já; pequena: refaz aos poucos (um bloco por quadro)

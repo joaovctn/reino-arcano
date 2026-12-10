@@ -41,6 +41,9 @@ import { rand } from './core/math.js';
 import { waterSplash } from './fx/physics.js';
 import { cookBuff } from './meta/meta29.js';
 import { combat29, landPlunge } from './magic/combat29.js';
+import { castBlackHole } from './magic/alts.js';
+import { aimPoint } from './aim.js';
+import { triggerRewind } from './magic/rewind33.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -110,6 +113,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
   if (e.code === 'KeyX') tryAwaken(); // Q já é o dash
+  if (e.code === 'KeyV') castBlackHole(aimPoint(center()), true); // Singularidade (Buraco Negro)
+  if (e.code === 'KeyB') triggerRewind(); // Voltar no Tempo (Rewind)
   if (e.code === 'KeyK') toggleWolf(); // lobo espectral
   if (e.code === 'KeyM') toggleBigMap(); // mapa grande
   if (e.code === 'KeyP') openPotions(); // poções (world/village2.js)
