@@ -6,9 +6,9 @@ import { D, MOBILE } from './config.js';
 import { castDragonBreath, mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
 import { dungeon } from './world/dungeon.js';
 import { clampInsideDungeon } from './world/dungeonrules.js';
-import { touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
+import { armTouchSlash, slashTouch, touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
 import { pad } from './ui/access.js';
-import { buildWizard, duelRound, sendPing } from './net/coop.js';
+import { animateWizard, buildWizard, duelRound, sendPing } from './net/coop.js';
 import { banner } from './ui/hud.js';
 import { DEFAULT_KEYS, clampTouchScale, keyLabel, saveSettings, settings, spellKey } from './core/settings.js';
 import { canReleaseCursor, shouldPauseOnUnlock, worldClickRelocks } from './core/controls.js';
@@ -32,6 +32,7 @@ import { cycleTarget, lockNearest } from './ui/target.js';
 import { toggleQuestLog } from './ui/questlog.js';
 import { openHotbarEditor } from './ui/hotbar.js';
 import { applyLook, onLook } from './meta/wizard.js';
+import { touchZoneAction } from './ui/touchlogic.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -160,11 +161,14 @@ world.onpointerdown = e => {
   if (e.pointerType === 'mouse' && worldClickRelocks({ locked: locked(), cursorFree })) { cursorFree = false; tryLock(); return; } // cursor solto (Tab): o clique só trava de novo — não lança, não desenha, não gira a câmera (Q-101)
   if (e.pointerType === 'mouse' && !MOBILE && S.playing && !S.paused) tryLock();
   try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
-  if (touchOn() && e.pointerType !== 'mouse' && e.clientX >= innerWidth / 2) { touchDown(e); return; } // modo toque: lado direito desenha magias
   const t = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
   if (e.pointerType === 'mouse' && e.button === 2) { lockNearest(); return; }
-  if (e.pointerType === 'mouse') { if (e.button === 0) strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); } // destravado: esquerdo desenha o traço; o direito não faz nada
-  else if (e.clientX < innerWidth / 2) move = t; else look = t;
+  if (e.pointerType === 'mouse') { if (e.button === 0) strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); return; } // destravado: esquerdo desenha o traço; o direito não faz nada
+  // celular sem câmera: esquerda = movimento (joystick), direita = câmera livre, Corte armado = riscar na tela
+  const zone = touchZoneAction({ clientX: e.clientX, width: innerWidth, slashArmed: slashTouch.armed, legacyGesture: touchOn() });
+  if (zone === 'slash') { slashTouch.id = e.pointerId; strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'touch'); return; }
+  if (zone === 'legacy') { touchDown(e); return; }
+  if (zone === 'move') move = t; else look = t;
 };
 world.onpointermove = e => {
   if (photoLook?.id === e.pointerId) { orbitBy(photoMode, e.clientX - photoLook.x, e.clientY - photoLook.y); photoLook.x = e.clientX; photoLook.y = e.clientY; return; } // modo foto: arrastar orbita
@@ -181,20 +185,22 @@ world.onpointermove = e => {
     return;
   }
   if (e.pointerType === 'mouse') { cursorPos.x = e.clientX; cursorPos.y = e.clientY; }
-  if (e.pointerType !== 'mouse' && e.clientX >= innerWidth / 2) { cursorPos.x = e.clientX; cursorPos.y = e.clientY; }
+  if (slashTouch.id === e.pointerId) { strokeMove({ x: e.clientX, y: e.clientY }, performance.now()); return; }
   if (move?.id === e.pointerId) { move.x = e.clientX; move.y = e.clientY; }
   if (touchMove(e)) return;
   if (look?.id === e.pointerId) {
-    const sens = e.pointerType === 'mouse' ? .0045 : .006;
+    const sens = e.pointerType === 'mouse' ? .0045 : .0065;
     player.yaw -= (e.clientX - look.x) * sens;
-    player.pitch = clamp(player.pitch - yInv(settings.invertY) * (e.clientY - look.y) * sens * .7, -1.2, 1.1); // Y invertido (item 27)
+    player.pitch = clamp(player.pitch - yInv(settings.invertY) * (e.clientY - look.y) * sens * .75, -1.2, 1.1); // Y invertido (item 27)
     look.x = e.clientX; look.y = e.clientY;
+    cursorPos.x = innerWidth / 2; cursorPos.y = innerHeight / 2; // no celular, a mira fica sempre no centro
   }
   if (e.pointerType === 'mouse' && (e.buttons & 1)) strokeMove({ x: e.clientX, y: e.clientY }, performance.now());
 };
 world.onpointerup = world.onpointercancel = e => {
   if (photoLook?.id === e.pointerId) photoLook = null;
   if (e.pointerType === 'mouse' && locked()) { if (e.button === 0 && vc) { strokeUp(); vc = null; } return; }
+  if (slashTouch.id === e.pointerId) { strokeUp(); slashTouch.id = null; armTouchSlash(false); return; }
   touchUp(e);
   if (move?.id === e.pointerId) move = null;
   if (look?.id === e.pointerId) look = null;
@@ -221,16 +227,13 @@ function updateAvatar(dt) {
   myAvatar.position.set(player.x, gy + player.jump + (player.fly || 0) + (player.ride || 0), player.z);
   myAvatar.rotation.y = player.yaw + Math.PI; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
   const mounted = mount.on || wolf.on; // Parte B, item 3: montado não há corrida — o mago senta
-  const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), mv = mounted ? 0 : Math.min(1, sp / 6), u = myAvatar.userData;
-  u.ph += dt * 7 * Math.min(1.5, mv * 1.5);
-  const sw = Math.sin(u.ph) * .7 * mv;
-  u.rig.legs[0].rotation.x = sw; u.rig.legs[1].rotation.x = -sw; u.rig.arms[0].rotation.x = -sw * .7;
-  animateRig({ rig: u.rig, swing: 0, phase: 0 }, sw, mv, dt);
+  const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
+  player.castT = Math.max(0, (player.castT || 0) - dt);
+  animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: player.castT });
   if (mounted) applySeatedPose(u.rig);
-  if (u.orb) u.orb.scale.setScalar(1 + .12 * Math.sin(performance.now() / 280)); // orbe do cajado pulsa
   // luz quente do orbe: o mago brilha no entardecer e à noite, como a mão dourada do vídeo
   if (!u.orbLight) { u.orbLight = new THREE.PointLight('#ffb347', 0, 9, 1.8); u.orbLight.position.set(.45, 2.1, .15); myAvatar.add(u.orbLight); }
-  u.orbLight.intensity = 2 + .8 * Math.sin(performance.now() / 280);
+  u.orbLight.intensity = 2 + .8 * Math.sin(performance.now() / 280) + (player.castT > 0 ? 2.5 : 0);
 }
 
 export function updatePlayer(dt) {
@@ -243,7 +246,7 @@ export function updatePlayer(dt) {
     if (keys.KeyD || keys.ArrowRight) s++;
     if (keys.KeyA || keys.ArrowLeft) s--;
     if (pad.active && (pad.x || pad.y)) { s = pad.x; f = -pad.y; speed = 12; } // analógico do controle
-    if (move) { const joy = 60 * clampTouchScale(settings.touchScale); s = clamp((move.x - move.x0) / joy, -1, 1); f = clamp((move.y0 - move.y) / joy, -1, 1); speed = 14; if (touchOn()) { player.yaw -= s * 2.2 * dt; s = 0; } } // modo toque: joystick gira
+    if (move) { const joy = 60 * clampTouchScale(settings.touchScale); s = clamp((move.x - move.x0) / joy, -1, 1); f = clamp((move.y0 - move.y) / joy, -1, 1); speed = 14; if (touchOn()) { player.yaw -= s * 2.2 * dt; s = 0; } } // modo gestos antigo: joystick gira; no padrão: anda em 360° e o lado direito gira a câmera
     // ☝️ só o indicador: anda para frente; a posição da mão na tela vira a câmera
     if (S.hand && S.hand.gesture === 'point') { f = 1; speed = 9; player.yaw -= (S.hand.pts[8].x / innerWidth - .5) * 2.4 * dt; }
   }

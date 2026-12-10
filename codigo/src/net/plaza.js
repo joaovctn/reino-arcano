@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { API_URL } from '../config.js';
 import { settings } from '../core/settings.js';
 import { S, player } from '../state.js';
-import { buildWizard, coop } from './coop.js';
+import { animateWizard, buildWizard, coop } from './coop.js';
 import { PLAZA_RADIUS, parsePlaza } from './plazacalc.js';
 import { loadSignalR } from './rtc.js';
 import { scene } from '../core/engine.js';
@@ -73,7 +73,9 @@ export function updatePlaza(dt) {
   for (const [id, g] of P.ghosts) {
     if (now - g.seen > 6000) { drop(id); continue; }
     const p = g.w.position, k = Math.min(1, dt * 6), dx = g.tx - p.x, dz = g.tz - p.z;
-    p.x += dx * k; p.z += dz * k; p.y = groundY(p.x, p.z); g.w.rotation.y = g.r;
+    const sp = Math.hypot(dx * k, dz * k) / Math.max(dt, 1e-3);
+    p.x += dx * k; p.z += dz * k; p.y = groundY(p.x, p.z); g.w.rotation.y = g.r + Math.PI;
+    animateWizard(g.w, { speed: sp, dt });
     const s = toScreen(tmpV.set(p.x, p.y + 2.6, p.z));
     g.tag.style.display = s.front ? 'block' : 'none'; g.tag.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-100%)`;
   }

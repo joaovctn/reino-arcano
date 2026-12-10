@@ -2,7 +2,7 @@
 // @imports-begin
 import { tracking } from '../hand/tracking.js';
 import { D, cycleDifficulty } from '../config.js';
-import { RUNES, SPELL, castRoots, cd, dash, pressSpell, queued, releaseSpell, rune, selectHint, selected, style } from '../magic/spells.js';
+import { RUNES, SPELL, castRoots, cd, dash, pressSpell, queued, releaseSpell, rune, selectHint, selectSpell, selected, style } from '../magic/spells.js';
 import { BUFFS, buff } from '../world/extras.js';
 import { enterPhotoMode, exitPhotoMode, requestPhoto } from './photo.js';
 import { renderAchievements } from '../meta/achievements.js';
@@ -56,6 +56,7 @@ import { hideQuickbar } from './quickbar.js';
 import { streakLabel } from '../magic/streak.js';
 import { applyHotbar } from './hotbar.js';
 import { CLASSES, openWizard } from '../meta/wizard.js';
+import { armTouchSlash, slashTouch } from './touch.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -213,7 +214,13 @@ export function initMenus(actions) {
     el.onpointerdown = e => {
       e.stopPropagation(); if (!S.playing || S.paused) return;
       // instantânea: segurar o ícone carrega, soltar lança (mais forte se segurou);
-      // de segurar, Corte e Telecinese: comportamento de antes.
+      // no celular, tocar em Corte arma o risco na tela (risque onde quiser e pronto).
+      if (s.id === 'slash' && (e.pointerType !== 'mouse' || MOBILE)) {
+        const next = !slashTouch.armed;
+        selectSpell('slash'); armTouchSlash(next);
+        banner(next ? '✂️ Modo Corte ligado: risque na tela para cortar!' : '✂️ Modo Corte desligado', 2.2);
+        return;
+      }
       if (s.hold || s.id === 'storm' || s.id === 'slash' || s.id === 'grab') { if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash') : 'Telecinese: pinça parada sobre o alvo', 2.5); return; }
       beginCharge(s.id);
     };

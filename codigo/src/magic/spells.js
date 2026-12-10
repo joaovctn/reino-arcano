@@ -317,6 +317,7 @@ export function styleBreak(reason) {
   style.list = []; style.mult = 1; style.t = 0;
 }
 export function notifyCast(id) {
+  player.castT = .42; // dispara a animação de erguer o cajado na terceira pessoa
   styleCast(id); mCast(id); countCast(id); elementHand(id); learn('spell:' + id); // Livro do Aprendiz
   const now = performance.now(), combo = COMBOS.find(c => c.b === id && lastCast.id === c.a && now - lastCast.t < 2500);
   lastCast = combo ? { id: null, t: 0 } : { id, t: now }; stat('casts', 1); if (combo) stat('combos', 1);

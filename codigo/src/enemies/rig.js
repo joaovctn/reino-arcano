@@ -83,27 +83,38 @@ export function humanoid(spec, helpers) {
 // e dobra joelhos/cotovelos de forma coerente com o balanço das coxas e dos braços.
 export function animateRig(e, sw, moving, dt) {
   const r = e.rig; if (!r) return;
-  const k = Math.min(1, moving);
+  const k = Math.min(1, Math.max(0, moving));
   for (let i = 0; i < 2; i++) {
     const thigh = r.legs[i].rotation.x;
-    // o joelho dobra quando a perna vai para trás (fase de "recolher" o passo) + um pouco sempre
-    r.knees[i].rotation.x = .08 + Math.max(0, thigh) * 1.25 * k + (r.crouch || 0) * 1.6;
+    // joelho dobra suave no recuo e um pouco também no apoio (tira o jeito duro de boneco)
+    r.knees[i].rotation.x = .12 + Math.max(0, thigh) * 1.35 * k + Math.max(0, -thigh) * .25 * k + (r.crouch || 0) * 1.6;
   }
-  if (e.swing <= 0) for (let i = 0; i < 2; i++) r.elbows[i].rotation.x = -(.25 + Math.max(0, -r.arms[i].rotation.x) * .7);
-  else r.elbows[1].rotation.x = -.3; // braço do golpe estica
-  // respiração e balanço do tronco ao andar
   const t = performance.now() / 1000 + (e.phase || 0);
+  const idleArm = Math.sin(t * 2.0) * .04 * (1 - k);
+  if (e.swing <= 0) {
+    for (let i = 0; i < 2; i++) {
+      r.elbows[i].rotation.x = -(.28 + Math.max(0, -r.arms[i].rotation.x) * .78 + (1 - k) * .08);
+      if (k < .05) r.arms[i].rotation.x = (r.arms[i].rotation.x || 0) * .85 + (i === 0 ? idleArm : -idleArm);
+    }
+  } else {
+    // golpe: dobra o cotovelo na preparação e estica no impacto
+    const s = Math.min(1, e.swing);
+    r.elbows[1].rotation.x = -.25 - Math.sin(s * Math.PI) * .65;
+  }
+  // respiração, inclinação natural para frente ao correr e balanço do tronco
   const drop = (r.crouch || 0) * .32; // agachado: quadril desce para os pés continuarem no chão
+  const bounce = (1 - Math.cos(Math.min(1, Math.abs(sw) / .7) * Math.PI)) * .035 * k;
   for (const L of r.legs) L.position.y = L.userData.y0 - drop;
-  r.torso.position.y = r.torso.userData.y0 - drop + Math.sin(t * 2.2) * .012 + Math.abs(sw) * .04 * k;
-  r.torso.rotation.x = (r.crouch || 0) * .5;
-  r.torso.rotation.y = sw * .12 * k;
-  r.head.rotation.y = -sw * .1 * k;
+  r.torso.position.y = r.torso.userData.y0 - drop + Math.sin(t * 2.4) * .016 * (1 - k * .5) + bounce;
+  r.torso.rotation.x = (r.crouch || 0) * .5 + .14 * k + (e.swing > 0 ? Math.sin(Math.min(1, e.swing) * Math.PI) * .2 : 0);
+  r.torso.rotation.y = sw * .22 * k;
+  r.torso.rotation.z = -sw * .06 * k; // leve jogo de ombro no passo
+  r.head.rotation.y = -sw * .16 * k + Math.sin(t * 1.1) * .05 * (1 - k);
   // reação ao golpe: tronco e cabeça jogados para trás, braços abrem
   if (e.hitT > 0) {
     e.hitT -= dt; const h = Math.max(0, e.hitT / .35);
     r.torso.rotation.x -= h * .65; r.head.rotation.x = -h * .45; r.arms[0].rotation.z = -h * .7; r.arms[1].rotation.z = h * .7; r.elbows[0].rotation.x = r.elbows[1].rotation.x = -h * .9;
-  } else { r.head.rotation.x = 0; r.arms[0].rotation.z = r.arms[1].rotation.z = 0; }
+  } else { r.head.rotation.x = -.06 * k; r.arms[0].rotation.z = -.08 - k * .06; r.arms[1].rotation.z = .08 + k * .06; }
   // defesa: braço do escudo sobe na frente do peito
   if (e.blockT > 0) { e.blockT -= dt; r.arms[0].rotation.x = -1.3; r.arms[0].rotation.y = .55; r.elbows[0].rotation.x = -1.15; }
   else r.arms[0].rotation.y = 0;

@@ -136,9 +136,11 @@ function buildPeople() {
     // aldeão no mesmo esqueleto articulado dos inimigos (joelhos, cotovelos, mãos)
     const g = new THREE.Group(), pants = i % 2 ? M.hide : tunic;
     const part = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !!Q.shadow; parent.add(m); return m; };
-    const rig = humanoid({ mats: { torso: tunic, arm: tunic, leg: pants, boot: M.hide, head: skin, hand: skin }, s: .92 + (i % 4) * .03, bulk: .95 + (i % 3) * .08, robe: i % 4 === 1 ? tunic : null }, { g, part });
+    const rig = humanoid({ mats: { torso: tunic, arm: tunic, leg: pants, boot: M.hide, head: skin, hand: skin }, s: .92 + (i % 4) * .03, bulk: .95 + (i % 3) * .08 }, { g, part });
     const legs = rig.legs;
-    part(lathe('vtunic', [[.21, .5], [.25, .15], [.28, -.15]]), tunic, 0, 0, 0, rig.torso); // barra da túnica
+    part(lathe('vtunic', [[.21, .42], [.24, .16], [.26, -.08]]), tunic, 0, .02, 0, rig.torso); // túnica curta na cintura (pernas livres)
+    const vbelt = part(new THREE.TorusGeometry(.21, .024, 6, 16), M.hide, 0, .08, 0, rig.torso); vbelt.rotation.x = Math.PI / 2;
+    if (i % 2 === 0) part(lathe('vshawl', [[.14, .22], [.27, .14], [.31, .04]]), M.hide, 0, .44, 0, rig.torso); // xale nos ombros
     if (i % 3 === 0) { part(lathe('vhat', [[0, .2], [.12, .17], [.15, .05], [.27, .03], [.27, 0]]), M.hide, 0, .08, 0, rig.head); } // chapéu de aba
     else part(new THREE.SphereGeometry(.165, 16, 10, 0, Math.PI * 2, 0, Math.PI * .55), i % 2 ? M.hide : M.dark, 0, .02, -.01, rig.head); // cabelo
     for (const x of [-1, 1]) part(ball(.018), M.dark, x * .055, .03, .145, rig.head);
@@ -176,7 +178,11 @@ function updatePeople(dt) {
       const a = rand(0, 7), d = rand(0, p.home.r); p.target = { x: p.home.x + Math.cos(a) * d, z: p.home.z + Math.sin(a) * d };
     }
     if (dir) {
-      p.pos.x += dir.x * speed * dt; p.pos.z += dir.z * speed * dt; p.g.rotation.y = Math.atan2(dir.x, dir.z);
+      p.pos.x += dir.x * speed * dt; p.pos.z += dir.z * speed * dt;
+      // giro suave em vez de estalar de um ângulo para o outro
+      const want = Math.atan2(dir.x, dir.z);
+      let diff = want - p.g.rotation.y; while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
+      p.g.rotation.y += diff * Math.min(1, dt * 8);
       if (Math.hypot(p.pos.x - p.home.x, p.pos.z - p.home.z) > p.home.r * 1.6) p.target = { x: p.home.x, z: p.home.z }, p.flee = 0;
     }
     pushOut(p.pos, .4); p.pos.y = groundY(p.pos.x, p.pos.z);
@@ -185,7 +191,7 @@ function updatePeople(dt) {
     p.rig.arms[0].rotation.x = -sw * .6; p.rig.arms[1].rotation.x = sw * .6;
     { // animar o esqueleto custa: longe (> 60 m) anima 1 quadro a cada 3; muito longe (> 150 m) nem anima
       const dd = distXZ(p.pos, player); p.animAcc = (p.animAcc || 0) + dt;
-      if (dd < 60 || (dd < 150 && (p.animTick = ((p.animTick || 0) + 1) % 3) === 0)) { animateRig(p, sw, speed ? 1 : 0, p.animAcc); p.animAcc = 0; }
+      if (dd < 60 || (dd < 150 && (p.animTick = ((p.animTick || 0) + 1) % 3) === 0)) { animateRig(p, sw, speed ? Math.min(1, speed / 4) : 0, p.animAcc); p.animAcc = 0; }
     }
     if (p.cheer > 0) { // comemorando: pula e balança os braços para cima, virado para você
       p.cheer -= dt; const j = Math.abs(Math.sin(p.cheer * 7 + p.phase)); p.pos.y += j * .45; p.g.rotation.y = Math.atan2(player.x - p.pos.x, player.z - p.pos.z);

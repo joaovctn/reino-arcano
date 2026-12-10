@@ -54,7 +54,7 @@ test('coop.js: a posição recebida aplica a montaria no peer', () => {
 });
 test('coop.js: o avatar remoto senta quando montado e mostra a montaria', () => {
   assert.ok(coop.includes('const mounted = (peer.mount || MOUNT_NONE) !== MOUNT_NONE'), 'o avatar remoto devia detectar montado');
-  assert.ok(coop.includes('const mv = mounted ? 0 : Math.min(1, sp / 6)'), 'montado, a corrida do avatar remoto devia zerar');
+  assert.ok(coop.includes('animateWizard(a, { speed: mounted ? 0 : sp, dt, mounted'), 'montado, a corrida do avatar remoto devia zerar');
   assert.ok(coop.includes('if (mounted) applySeatedPose(u.rig);'), 'o avatar remoto devia sentar');
   assert.ok(coop.includes('syncPeerMount(peer, r, sp, dt)'), 'o modelo da montaria devia sincronizar todo quadro');
   assert.ok(coop.includes("peer.mount === MOUNT_WOLF ? .9 : 0"), 'no lobo, o avatar devia ficar 0,9 m acima do chão');

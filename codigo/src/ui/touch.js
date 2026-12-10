@@ -11,7 +11,15 @@ import { closedness, recognize } from '../magic/runes.js';
 //   deslizar na diagonal → corte · desenhar círculo, triângulo, Z ou quadrado → runa
 // No modo toque, o joystick da esquerda gira a câmera em vez de andar de lado.
 const T = { id: null, pts: [], t0: 0, lastTap: 0, held: false };
-export const touchOn = () => settings.touch || (S.noCamera && matchMedia('(pointer: coarse)').matches);
+// Modo gestos antigo (lado direito desenha runas): agora só liga se a pessoa escolher nas configurações.
+// Por padrão no celular sem câmera: esquerda anda (joystick), direita gira a câmera, e o botão Corte arma o risco.
+export const touchOn = () => !!settings.touch;
+export const slashTouch = { armed: false, id: null };
+export function armTouchSlash(on) {
+  slashTouch.armed = !!on;
+  if (!on) slashTouch.id = null;
+  if (typeof document !== 'undefined') document.getElementById('sp-slash')?.classList.toggle('armed', slashTouch.armed);
+}
 export function touchDown(e) {
   Object.assign(T, { id: e.pointerId, pts: [{ x: e.clientX, y: e.clientY, t: performance.now() }], t0: performance.now(), held: false });
   rune.pts = [{ x: e.clientX, y: e.clientY, t: performance.now() }];

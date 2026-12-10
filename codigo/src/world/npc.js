@@ -11,6 +11,7 @@ import { meta } from '../meta/talents.js';
 import { settings } from '../core/settings.js';
 import { lang, tr } from '../ui/i18n.js';
 import { villageRequests } from '../meta/quests.js';
+import { animateWizard, buildWizard } from '../net/coop.js';
 // @imports-end
 const LORE = [
   'Há mil anos, o Reino Arcano era protegido pela Pedra das Marés. Quando ela rachou, a magia vazou para o mundo.',
@@ -30,18 +31,20 @@ const BRIEF = {
   10: 'A curandeira precisa chegar à vila do noroeste. Ela só anda com você por perto.',
   11: 'Os três guardiões das regiões vêm juntos à vila. É a batalha final.'
 };
-export const npc = { g: null, pos: { x: 6, z: 14 }, near: false, greeted: false };
+export const npc = { g: null, pos: { x: 6, z: 14 }, near: false, greeted: false, stars: [] };
 function build() {
-  const g = new THREE.Group(), robe = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: .85 }), skin = new THREE.MeshStandardMaterial({ color: '#d6a27a', roughness: .8 }), beard = new THREE.MeshStandardMaterial({ color: '#e5e7eb', roughness: 1 }), star = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.6, .8) });
-  g.add(new THREE.Mesh(new THREE.ConeGeometry(.55, 1.8, 12), robe).translateY(.9));
-  g.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 12, 10), skin).translateY(1.9));
-  g.add(new THREE.Mesh(new THREE.ConeGeometry(.18, .6, 10), beard).rotateX(Math.PI).translateY(-1.65).translateZ(.12));
-  const hat = new THREE.Mesh(new THREE.ConeGeometry(.32, .9, 12), robe); hat.position.set(0, 2.35, 0); hat.rotation.z = .2; g.add(hat);
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .04, 16), robe).translateY(2.02));
-  for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(.05), star); s.position.set(Math.cos(i * 1.3) * .28, 2.2 + i * .07, Math.sin(i * 1.3) * .28); g.add(s); }
-  const staff = new THREE.Mesh(new THREE.CylinderGeometry(.03, .04, 2.2, 6), M.wood); staff.position.set(.45, 1.1, .1); g.add(staff);
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(.12, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 2.5, 5) })); orb.position.set(.45, 2.25, .1); g.add(orb);
-  g.position.set(npc.pos.x, groundY(npc.pos.x, npc.pos.z), npc.pos.z); scene.add(g); npc.g = g; npc.orb = orb;
+  // v28: Aldric agora usa o esqueleto articulado de mago (em vez do cone estático), com manto azul-real e estrelas
+  const g = buildWizard(), u = g.userData;
+  u.robe.color.set('#1e3a8a'); u.hat.color.set('#1e3a8a'); u.capeMat?.color.set('#172554');
+  u.orb.material.color.setRGB(1.5, 2.5, 5);
+  const starMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.6, .8) });
+  npc.stars = [];
+  for (let i = 0; i < 5; i++) {
+    const s = new THREE.Mesh(new THREE.OctahedronGeometry(.05), starMat);
+    s.position.set(Math.cos(i * 1.3) * .36, 2.15 + i * .06, Math.sin(i * 1.3) * .36);
+    g.add(s); npc.stars.push(s);
+  }
+  g.position.set(npc.pos.x, groundY(npc.pos.x, npc.pos.z), npc.pos.z); scene.add(g); npc.g = g; npc.orb = u.orb;
 }
 // caixa de diálogo com efeito de máquina de escrever e botões de escolha
 const dlg = { lines: [], i: 0, shown: 0, choices: null, after: null };
@@ -84,7 +87,16 @@ export function updateNpc(dt, now) {
   npc.orb.material.color.setRGB(1.5 + Math.sin(now / 300) * .5, 2.5, 5);
   const d = Math.hypot(player.x - npc.pos.x, player.z - npc.pos.z), active = S.playing && S.mode === 'free' && !S.dungeon && !mission.cur;
   npc.g.visible = !S.dungeon && !S.ar;
-  if (d < 25) npc.g.rotation.y = Math.atan2(player.x - npc.pos.x, player.z - npc.pos.z);
+  if (d < 25) {
+    const want = Math.atan2(player.x - npc.pos.x, player.z - npc.pos.z);
+    let diff = want - npc.g.rotation.y; while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
+    npc.g.rotation.y += diff * Math.min(1, dt * 5);
+  }
+  animateWizard(npc.g, { speed: 0, dt, castT: dialogOpen() ? .22 + Math.sin(now / 350) * .12 : 0 });
+  for (let i = 0; i < npc.stars.length; i++) {
+    const a = now / 900 + i * 1.26;
+    npc.stars[i].position.set(Math.cos(a) * .38, 2.18 + Math.sin(a * 2) * .06, Math.sin(a) * .38);
+  }
   npc.cool = Math.max(0, (npc.cool || 0) - dt);
   if (active && d < 3.5 && !dialogOpen() && npc.cool <= 0) {
     if (!npc.greeted) { npc.greeted = true; say(['Ah, finalmente! Eu sou Aldric, mestre dos magos deste reino.', 'Sinto a magia nas suas mãos. Venha falar comigo sempre que precisar.'], null, menu); }

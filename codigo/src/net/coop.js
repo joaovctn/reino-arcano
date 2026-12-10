@@ -325,10 +325,10 @@ function handleData(d, peer) {
   if (Array.isArray(d.hit) && coop.host) { const dmg = num(d.hit[1], 0, 1000), knock = num(d.hit[2] ?? 0, -60, 60), e = enemies.find(o => o.netId === d.hit[0] && o.alive); if (e && dmg !== null && knock !== null) damageEnemy(e, dmg, sender?.avatar?.position || e.pos, knock, true); }
   const hurt = num(d.hurt, 0, 100); if (hurt) damagePlayer(hurt); // dano vindo do amigo: número, com teto por mensagem
   if (d.lost) { const n = performance.now(); if (n - lastLostAt > 2000) { lastLostAt = n; duelRound(true); } } // derrota aceita no máximo 1× a cada 2 s (o teleporte da rodada leva 2,5 s)
-  if (typeof d.gear === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.gear) && sender?.avatar) sender.avatar.userData.robe.color.set(d.gear); // cor da capa do amigo: só hex #RRGGBB
+  if (typeof d.gear === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.gear) && sender?.avatar) { sender.avatar.userData.robe.color.set(d.gear); sender.avatar.userData.capeMat?.color.set(d.gear).multiplyScalar(.72); } // cor da capa do amigo: só hex #RRGGBB
   // v27: visual do mago do amigo (criação do mago). Só aceita cores #RRGGBB — nunca outro texto vindo da rede.
   if (d.look && typeof d.look === 'object' && sender?.avatar) { const u = sender.avatar.userData, hex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
-    if (hex(d.look.skin)) u.skin?.color.set(d.look.skin); if (hex(d.look.hat)) u.hat?.color.set(d.look.hat); if (hex(d.look.robe)) u.robe?.color.set(d.look.robe);
+    if (hex(d.look.skin)) u.skin?.color.set(d.look.skin); if (hex(d.look.hat)) u.hat?.color.set(d.look.hat); if (hex(d.look.robe)) { u.robe?.color.set(d.look.robe); u.capeMat?.color.set(d.look.robe).multiplyScalar(.72); }
     if (hex(d.look.orb) && u.orb) { const c = new THREE.Color(d.look.orb); u.orb.material.color.setRGB(c.r * 4, c.g * 4, c.b * 4); } }
   // comunicação rápida (item 6): ping no mundo e emotes — validados, como o resto.
   // Ping de cada remetente vale no máximo 1× por segundo (anti-spam).
@@ -338,6 +338,7 @@ function handleData(d, peer) {
   if (CASTS.includes(d.c) && Array.isArray(d.t)) {
     const tx = num(d.t[0], -1000, 1000), ty = num(d.t[1], -100, 1000), tz = num(d.t[2], -1000, 1000);
     if (tx === null || ty === null || tz === null) return;
+    if (sender?.avatar?.userData) sender.avatar.userData.castT = .42;
     const t = V(tx, ty, tz); noteCoopCast({ kind: d.c, from: sender?.name || 'amigo', at: performance.now(), p: t }); // o lançamento do amigo conta para o combo
     replaying = true;
     if (coop.mode === 'duel') duelHit(d.c, t);
@@ -362,54 +363,107 @@ function buildAvatar(peer) {
   scene.add(g); peer.avatar = g;
 }
 export function buildWizard() {
-  // o mago: mesmo esqueleto articulado dos inimigos, com túnica, chapéu de aba, barba e cajado.
-  // Usado para o amigo no coop e para o PRÓPRIO jogador na câmera em terceira pessoa (player.js).
-  // Visual refeito (polimento): rosto com olhos/nariz/sobrancelha/bigode, chapéu de aba curvada
-  // com faixa e estrela, manto de ombros, gola, cinto, emblema, punhos dourados, barra na bainha
-  // e cajado com anéis — para parecer um mago de verdade, não um cone com barba.
+  // v28: mago de batalha articulado — sem o "cone" rígido que escondia as pernas.
+  // Calça e botas visíveis andando, ombreiras/manto detalhado, faixa frontal, capa solta que
+  // esvoaça ao correr/planar e cajado esculpido segurado na diagonal (erguido ao lançar magias).
   const g = new THREE.Group();
-  const robe = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .8 }); // violeta arcano (a capa equipada recolore)
-  const robeDark = new THREE.MeshStandardMaterial({ color: '#3d1e63', roughness: .85 });
-  const hat = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .8 }); // v27: material próprio para a criação do mago poder trocar a cor
-  const trim = new THREE.MeshStandardMaterial({ color: '#e0a93b', metalness: 1, roughness: .3 });
+  const robe = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .75 }); // violeta arcano (a capa equipada recolore)
+  const robeDark = new THREE.MeshStandardMaterial({ color: '#2b1647', roughness: .85 });
+  const hat = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .78 }); // v27: material próprio para a criação do mago
+  const trim = new THREE.MeshStandardMaterial({ color: '#e0a93b', metalness: .9, roughness: .28 });
+  const leather = new THREE.MeshStandardMaterial({ color: '#3b2416', roughness: .8 });
   const skin = new THREE.MeshStandardMaterial({ color: '#d6a27a', roughness: .6 });
   const beard = new THREE.MeshStandardMaterial({ color: '#e5e2da', roughness: .9 });
   const dark = new THREE.MeshStandardMaterial({ color: '#1a1210', roughness: .4 });
   const part = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  const rig = humanoid({ mats: { torso: robe, arm: robe, leg: robe, boot: M.hide, head: skin, hand: skin }, robe, bulk: 1.05 }, { g, part });
-  // --- rosto (antes era só uma bola com barba) ---
+  // sem `robe` no humanoid: pernas livres e articuladas com calça escura e botas de couro
+  const rig = humanoid({ mats: { torso: robe, arm: robe, leg: robeDark, boot: leather, head: skin, hand: skin }, bulk: 1.04 }, { g, part });
+  // --- rosto ---
   const head = rig.head;
-  for (const s of [-1, 1]) { // olhos, sobrancelha e bigode
+  for (const s of [-1, 1]) {
     part(new THREE.SphereGeometry(.022, 10, 8), dark, s * .058, .035, .14, head);
-    const brow = part(new THREE.BoxGeometry(.055, .012, .012), dark, s * .06, .075, .145, head); brow.rotation.z = -s * .22;
+    const brow = part(new THREE.BoxGeometry(.055, .013, .014), dark, s * .06, .075, .145, head); brow.rotation.z = -s * .2;
     const mo = part(new THREE.SphereGeometry(.032, 10, 8), beard, s * .038, -.048, .165, head); mo.scale.set(1.7, .55, .6); mo.rotation.z = -s * .35;
   }
-  const nose = part(new THREE.ConeGeometry(.02, .06, 8), skin, 0, -.005, .155, head); nose.rotation.x = Math.PI / 2 + .35; // nariz
-  part(lathe('wizbeard', [[.12, .03], [.135, -.06], [.115, -.16], [.08, -.26], [.035, -.33], [0, -.35]], 16), beard, 0, -.05, .06, head); // barba cheia
-  part(new THREE.SphereGeometry(.02, 10, 8), trim, 0, -.4, .075, head); // conta dourada na ponta da barba
-  // --- chapéu: aba que curva para cima na borda, faixa dourada e estrela na ponta ---
-  part(lathe('wizhat', [[0, .68], [.05, .56], [.09, .4], [.13, .22], [.17, .1], [.26, .05], [.36, .03], [.42, .05], [.43, .08]], 28), hat, 0, .08, 0, head).rotation.z = .08;
-  part(new THREE.CylinderGeometry(.15, .175, .07, 20), trim, 0, .14, 0, head);
-  const star = part(new THREE.BoxGeometry(.07, .018, .018), trim, 0, .79, 0, head); star.rotation.z = .08; star.rotation.y = Math.PI / 4;
-  const star2 = part(new THREE.BoxGeometry(.07, .018, .018), trim, 0, .79, 0, head); star2.rotation.z = .08; star2.rotation.y = -Math.PI / 4;
-  // --- túnica: manto de ombros, gola, cinto, emblema, punhos e barra na bainha ---
-  part(lathe('wizmantle', [[.06, .32], [.28, .2], [.4, .02], [.43, -.08]], 20), robeDark, 0, .5, 0, rig.torso);
-  const collar = part(new THREE.TorusGeometry(.15, .025, 8, 24), trim, 0, .6, 0, rig.torso); collar.rotation.x = Math.PI / 2;
-  const belt = part(new THREE.TorusGeometry(.235, .028, 8, 24), trim, 0, .08, 0, rig.torso); belt.rotation.x = Math.PI / 2;
-  part(new THREE.CircleGeometry(.07, 24), trim, 0, .38, .205, rig.torso); // emblema dourado no peito
-  const em1 = part(new THREE.BoxGeometry(.05, .014, .008), trim, 0, .38, .212, rig.torso); em1.rotation.z = Math.PI / 4;
-  const em2 = part(new THREE.BoxGeometry(.05, .014, .008), trim, 0, .38, .212, rig.torso); em2.rotation.z = -Math.PI / 4;
-  for (const h of rig.hands) { const cuff = part(new THREE.TorusGeometry(.075, .018, 8, 20), trim, 0, 0, 0, h); cuff.rotation.x = Math.PI / 2; } // punho dourado
-  const hem = part(new THREE.TorusGeometry(.45, .022, 8, 28), trim, 0, .09, 0); hem.rotation.x = Math.PI / 2; // barra dourada na bainha
-  // --- cajado: anéis dourados e orbe com anel ---
-  part(new THREE.CylinderGeometry(.025, .03, 1.9, 8), M.wood, 0, .25, .1, rig.hands[1]);
-  for (const y of [.5, 1.0]) part(new THREE.CylinderGeometry(.038, .04, .05, 10), trim, 0, y, .1, rig.hands[1]);
-  const orb = part(new THREE.SphereGeometry(.12, 18, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2, .6) }), 0, 1.25, .1, rig.hands[1]);
-  const orbRing = part(new THREE.TorusGeometry(.15, .014, 8, 28), trim, 0, 1.25, .1, rig.hands[1]); orbRing.rotation.set(1.1, 0, .3);
-  rig.arms[1].rotation.x = -.35;
-  skinRig(g, rig, [orb]);
-  g.userData = { rig, orb, robe, hat, skin, ph: 0, lastX: null, lastZ: null };
+  const nose = part(new THREE.ConeGeometry(.02, .06, 8), skin, 0, -.005, .155, head); nose.rotation.x = Math.PI / 2 + .35;
+  part(lathe('wizbeard', [[.115, .03], [.13, -.06], [.11, -.16], [.075, -.25], [.03, -.32], [0, -.34]], 16), beard, 0, -.05, .06, head);
+  part(new THREE.SphereGeometry(.02, 10, 8), trim, 0, -.39, .075, head);
+  // --- chapéu: aba curvada, faixa dourada e ponta inclinada com estrela ---
+  part(lathe('wizhat', [[0, .66], [.05, .54], [.09, .38], [.13, .22], [.17, .1], [.26, .05], [.36, .03], [.42, .05], [.43, .08]], 28), hat, 0, .08, 0, head).rotation.z = .12;
+  part(new THREE.CylinderGeometry(.152, .176, .065, 20), trim, 0, .14, 0, head);
+  const star = part(new THREE.OctahedronGeometry(.045), trim, -.06, .74, 0, head); star.scale.set(1, 1.3, .5);
+  // --- túnica de batalha: ombreiras, gola, cinto com gema, abas frontais e cano das botas ---
+  part(lathe('wizmantle', [[.08, .28], [.28, .19], [.38, .05], [.4, -.04]], 20), robeDark, 0, .48, 0, rig.torso);
+  for (const s of [-1, 1]) {
+    const sh = part(new THREE.SphereGeometry(.12, 12, 8), robe, s * .29, .58, 0, rig.torso); sh.scale.set(1.15, .75, 1.05);
+    const shTrim = part(new THREE.TorusGeometry(.11, .016, 6, 16), trim, s * .29, .55, 0, rig.torso); shTrim.rotation.x = Math.PI / 2; shTrim.rotation.y = s * .25;
+  }
+  const collar = part(new THREE.TorusGeometry(.155, .024, 8, 24), trim, 0, .6, 0, rig.torso); collar.rotation.x = Math.PI / 2;
+  const belt = part(new THREE.TorusGeometry(.225, .032, 8, 24), leather, 0, .08, 0, rig.torso); belt.rotation.x = Math.PI / 2;
+  part(new THREE.BoxGeometry(.09, .08, .04), trim, 0, .08, .22, rig.torso); // fivela dourada
+  part(new THREE.OctahedronGeometry(.03), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 2.5, 4.5) }), 0, .08, .245, rig.torso);
+  // aba frontal da túnica (move junto com o tronco, deixando as pernas livres)
+  const tabard = part(new THREE.BoxGeometry(.22, .44, .035), robe, 0, -.16, .185, rig.torso); tabard.rotation.x = -.08;
+  part(new THREE.BoxGeometry(.23, .035, .04), trim, 0, -.37, .2, rig.torso);
+  part(new THREE.CircleGeometry(.065, 24), trim, 0, .38, .205, rig.torso);
+  for (const h of rig.hands) { const cuff = part(new THREE.TorusGeometry(.072, .018, 8, 20), trim, 0, .02, 0, h); cuff.rotation.x = Math.PI / 2; }
+  for (const k of rig.knees) { const bt = part(new THREE.CylinderGeometry(.082, .078, .05, 12), trim, 0, -.22, 0, k); bt.castShadow = false; } // detalhe da bota
+  // --- capa solta nas costas (pivô nos ombros: balança ao correr, pular e planar) ---
+  const cape = new THREE.Group(); cape.position.set(0, .58, -.16); rig.torso.add(cape);
+  const capeMat = new THREE.MeshStandardMaterial({ color: '#431d6b', roughness: .82, side: THREE.DoubleSide });
+  const capeGeo = new THREE.CylinderGeometry(.24, .44, 1.18, 12, 1, true, Math.PI * .68, Math.PI * .64);
+  capeGeo.translate(0, -.58, .04);
+  const capeMesh = part(capeGeo, capeMat, 0, 0, 0, cape); capeMesh.castShadow = true;
+  // --- cajado esculpido segurado na diagonal (não fica pendurado feio de lado) ---
+  const staff = new THREE.Group();
+  staff.position.set(.02, -.02, .08);
+  staff.rotation.set(.58, 0, -.12);
+  rig.hands[1].add(staff);
+  part(new THREE.CylinderGeometry(.024, .032, 1.85, 8), M.wood, 0, .22, 0, staff);
+  part(new THREE.CylinderGeometry(.032, .032, .26, 8), leather, 0, -.02, 0, staff); // empunhadura de couro onde a mão segura
+  for (const y of [.48, .92]) part(new THREE.CylinderGeometry(.04, .042, .045, 10), trim, 0, y, 0, staff);
+  // cabeçote em meia-lua dourada segurando o orbe flutuante
+  const crook = part(new THREE.TorusGeometry(.16, .022, 8, 18, Math.PI * 1.35), trim, 0, 1.18, 0, staff); crook.rotation.z = -Math.PI * .18;
+  const orb = part(new THREE.OctahedronGeometry(.11, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2, .6) }), 0, 1.2, 0, staff);
+  const orbRing = part(new THREE.TorusGeometry(.165, .014, 8, 24), trim, 0, 1.2, 0, staff); orbRing.rotation.set(1.1, 0, .3);
+  rig.arms[1].rotation.x = -.65; rig.elbows[1].rotation.x = -.65;
+  skinRig(g, rig, [orb, orbRing, capeMesh, crook]);
+  g.userData = { rig, orb, orbRing, cape, capeMat, staff, robe, hat, skin, ph: 0, castT: 0, lastX: null, lastZ: null };
   return g;
+}
+// Animação completa do mago (terceira pessoa, coop, praça e Aldric):
+// corrida solta, respiração no idle, cajado em posição natural que sobe ao conjurar e capa ao vento.
+export function animateWizard(g, { speed = 0, dt = .016, mounted = false, air = false, gliding = false, castT = 0 } = {}) {
+  const u = g?.userData; if (!u?.rig) return;
+  const mv = mounted ? 0 : Math.min(1, speed / 6);
+  u.ph += dt * (4.5 + mv * 5.2) * (mv > .05 ? 1 : 0);
+  const sw = Math.sin(u.ph) * .72 * mv;
+  u.rig.legs[0].rotation.x = sw; u.rig.legs[1].rotation.x = -sw;
+  u.rig.arms[0].rotation.x = -sw * .8;
+  animateRig({ rig: u.rig, swing: 0, phase: u.ph0 || 0 }, sw, mv, dt);
+  const t = performance.now() / 1000;
+  // braço direito segura o cajado na diagonal à frente (e ergue ao lançar magia!)
+  const cast = Math.min(1, Math.max(0, castT / .42));
+  const castArc = Math.sin(cast * Math.PI);
+  u.rig.arms[1].rotation.x = -.58 - mv * .15 + Math.sin(u.ph) * .16 * mv + Math.sin(t * 2.1) * .04 - castArc * .95;
+  u.rig.arms[1].rotation.z = .12 + castArc * .18;
+  u.rig.elbows[1].rotation.x = -.62 + castArc * .42;
+  if (air && !mounted) { // no ar / planando: joelhos recolhidos e braços equilibrando
+    u.rig.legs[0].rotation.x = -.45; u.rig.legs[1].rotation.x = .25;
+    u.rig.knees[0].rotation.x = .95; u.rig.knees[1].rotation.x = .75;
+    u.rig.arms[0].rotation.z = gliding ? -.85 : -.4;
+    if (gliding) u.rig.arms[1].rotation.z = .55;
+  }
+  if (u.cape) { // capa esvoaça para trás conforme velocidade, pulo e vento
+    const want = .12 + mv * .62 + (air ? .45 : 0) + (gliding ? .35 : 0) + Math.sin(t * (3 + mv * 6)) * (.05 + mv * .08);
+    u.cape.rotation.x += (want - u.cape.rotation.x) * Math.min(1, dt * 10);
+  }
+  if (u.orb) {
+    u.orb.scale.setScalar(1 + .12 * Math.sin(t * 3.6) + castArc * .45);
+    u.orb.rotation.y = t * (1.2 + castArc * 6);
+  }
+  if (u.orbRing) { u.orbRing.rotation.z = t * (1.8 + castArc * 8); }
+  if (mounted) applySeatedPose(u.rig);
 }
 // ===== interpolação com atraso (v24.6) =====
 // Pela rede as posições chegam "aos trancos": às vezes 3 juntas, às vezes nenhuma por 300 ms
@@ -478,12 +532,9 @@ export function updateCoop(dt) {
       const u = a.userData, lx = u.lastX ?? a.position.x, lz = u.lastZ ?? a.position.z, sp = Math.hypot(a.position.x - lx, a.position.z - lz) / Math.max(dt, 1e-3);
       u.lastX = a.position.x; u.lastZ = a.position.z;
       const mounted = (peer.mount || MOUNT_NONE) !== MOUNT_NONE; // Parte B, item 4: montado não anda — senta, como o jogador local
-      const mv = mounted ? 0 : Math.min(1, sp / 6); u.ph += dt * 7 * Math.min(1.5, mv * 1.5);
-      const sw = Math.sin(u.ph) * .7 * mv; u.rig.legs[0].rotation.x = sw; u.rig.legs[1].rotation.x = -sw; u.rig.arms[0].rotation.x = -sw * .7;
-      animateRig({ rig: u.rig, swing: 0, phase: 0 }, sw, mv, dt);
-      if (mounted) applySeatedPose(u.rig);
+      u.castT = Math.max(0, (u.castT || 0) - dt);
+      animateWizard(a, { speed: mounted ? 0 : sp, dt, mounted, air: r.fly > .4, castT: u.castT });
       syncPeerMount(peer, r, sp, dt);
-      if (u.orb) u.orb.scale.setScalar(1 + .12 * Math.sin(performance.now() / 280)); // orbe do cajado pulsa
       const o = u.orb.getWorldPosition(tmpOrb);
       if (Math.random() < .3) glow.add(o.x, o.y, o.z, rv(.3), rand(0, 1), rv(.3), .5, .3, .05, [4, 2, .6], [1, .3, 0], 1, 0, 0);
     }

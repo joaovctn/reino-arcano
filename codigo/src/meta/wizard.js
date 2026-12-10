@@ -51,7 +51,7 @@ export function applyLook(w) {
   try {
     if (L.skin) u.skin?.color.set(L.skin);
     if (L.hat) u.hat?.color.set(L.hat);
-    if (L.robe) u.robe?.color.set(L.robe);
+    if (L.robe) { u.robe?.color.set(L.robe); u.capeMat?.color.set(L.robe).multiplyScalar(.72); }
     const orb = L.orb || cls()?.orb; if (orb && u.orb) { const c = new THREE.Color(orb); u.orb.material.color.setRGB(c.r * 4, c.g * 4, c.b * 4); }
   } catch { /* modelo antigo sem algum material */ }
 }
