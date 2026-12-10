@@ -144,6 +144,10 @@ export function initGrassGPU() {
       vertexShader: VERT, fragmentShader: FRAG, fog: true, side: THREE.DoubleSide
     });
     mat.uniforms.time = windU; // mesmo relógio de vento das árvores
+    // UniformsUtils.merge CLONA texturas e vetores: sem isto o material guardava uma CÓPIA de hTex/fTex,
+    // e o refreshGrassGPU() (que marca needsUpdate no original) nunca chegava à GPU — a grama ficava na
+    // altura antiga em cima das crateras e não sumia no chão queimado. Mesma coisa com a onda (wave).
+    mat.uniforms.hTex.value = gpuGrass.hTex; mat.uniforms.fTex.value = gpuGrass.fTex; mat.uniforms.wave.value = grassWaveU;
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -1;
     scene.add(mesh); gpuGrass.rings.push({ mesh, mat, ring, N, k: 1, want: 1 }); // k: quanto do raio está ligado (0 a 1)
     inner = ring.R * .62; // o anel de fora começa onde o de dentro já está sumindo
