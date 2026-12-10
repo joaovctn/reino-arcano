@@ -20,6 +20,7 @@ import { rewindRubble, rubble } from '../fx/rubble.js';
 import { clearDecals, clearFires } from '../world/extras.js';
 import { tornados } from './spells.js';
 import { live } from './alts.js';
+import { hasStarAsteroids } from '../world/grand35.js';
 // @imports-end
 // Depois de destruir árvores, casas e abrir crateras com Meteoro/Supernova/Singularidade/Corte,
 // acionar Voltar no Tempo rebobina tudo de trás pra frente:
@@ -40,7 +41,7 @@ export function recordDestroyedThing(t) {
 
 export function triggerRewind() {
   if (!S.playing || S.paused || rewindState.active) return false;
-  if (!destroyedLog.length && !hasCarvedTerrain() && !fallers.length && !pieces.length && !rubble.length && !emitters.length && !meteors.length) {
+  if (!destroyedLog.length && !hasCarvedTerrain() && !fallers.length && !pieces.length && !rubble.length && !emitters.length && !meteors.length && !hasStarAsteroids()) {
     banner('⏳ Nada destruído para rebobinar ainda!', 1.8);
     return false;
   }

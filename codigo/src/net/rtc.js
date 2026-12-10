@@ -35,7 +35,10 @@ export class RtcConn {
     // FILA: cada mensagem só é processada depois da anterior terminar. Sem isso, um candidato que
     // chega enquanto a oferta ainda está sendo aplicada é recusado ("sem descrição remota") e se perde.
     this.q = Promise.resolve();
-    hub.on('signal', p => { this.q = this.q.then(() => this.onSignal(JSON.parse(p))); });
+    hub.on('signal', p => {
+      let m; try { m = JSON.parse(p); } catch { return; }
+      this.q = this.q.then(() => this.onSignal(m));
+    });
     hub.on('peerLeft', () => this.fire('close'));
   }
   useRelay(why) {

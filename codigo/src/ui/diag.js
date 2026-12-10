@@ -10,6 +10,7 @@ import { banner } from './hud.js';
 import { VERSION } from '../config.js';
 import { memWatch, perf, sysErr } from '../main.js';
 // @imports-end
+import { GPU as GPU_INFO } from '../config.js';
 // classificador usa (com o limite de cada um). Serve para ajustar o jogo com dados reais.
 // O botão "Copiar dados" copia um resumo em texto para você colar e me mandar.
 export const diag = { on: false };
@@ -49,6 +50,6 @@ export function updateDiag(dt) {
   $('diaginfo').innerHTML = html;
 }
 export function copyDiag() {
-  const txt = JSON.stringify({ versao: VERSION, gpu: GPU, calib, sens: settings.sens, rate: Math.round(tracking.rate), delegate: tracking.delegate, ua: navigator.userAgent, fps: Math.round(perf.fps), nivelGrafico: perf.tier, erros: sysErr, memoria: memWatch.samples.slice(-12), amostras: hist.slice(-30) });
+  const txt = JSON.stringify({ versao: VERSION, gpu: GPU_INFO, calib, sens: settings.sens, rate: Math.round(tracking.rate), delegate: tracking.delegate, ua: navigator.userAgent, fps: Math.round(perf.fps), nivelGrafico: perf.tier, erros: sysErr, memoria: memWatch.samples.slice(-12), amostras: hist.slice(-30) });
   navigator.clipboard?.writeText(txt).then(() => banner('Dados copiados! Cole na conversa', 2.5)).catch(() => prompt('Copie o texto:', txt));
 }

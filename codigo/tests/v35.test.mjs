@@ -62,3 +62,23 @@ test('v35.1 Rewind total, Expansão de Domínio 2,2×/1,6× e Asteroide das Estr
   assert.match(g35, /starAsteroids/);
   assert.match(en, /domainDmgMul/);
 });
+
+test('v35.3 auditoria de segurança e bugs: SW ancorado, RTC JSON protegido, CSPRNG, toast ativo, GPU importado e disposal', () => {
+  const sw = fs.readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+  const rtc = fs.readFileSync(new URL('../src/net/rtc.js', import.meta.url), 'utf8');
+  const wand = fs.readFileSync(new URL('../src/net/wand.js', import.meta.url), 'utf8');
+  const coop = fs.readFileSync(new URL('../src/net/coop.js', import.meta.url), 'utf8');
+  const ach = fs.readFileSync(new URL('../src/meta/achievements.js', import.meta.url), 'utf8');
+  const diag = fs.readFileSync(new URL('../src/ui/diag.js', import.meta.url), 'utf8');
+  const duel = fs.readFileSync(new URL('../src/world/duel.js', import.meta.url), 'utf8');
+  assert.match(sw, /\^\(cdn\\\.jsdelivr\\\.net\|storage\\\.googleapis\\\.com\|unpkg\\\.com\)\$/);
+  assert.match(rtc, /try \{ m = JSON\.parse\(p\); \} catch/);
+  assert.match(wand, /crypto\.getRandomValues/);
+  assert.match(wand, /\$\{esc\(url\)\}/);
+  assert.match(coop, /crypto\.getRandomValues/);
+  assert.match(ach, /\n\s*el\.classList\.remove\('go'\)/);
+  assert.match(diag, /import \{ GPU as GPU_INFO \} from '\.\.\/config\.js'/);
+  assert.match(duel, /disposeMesh/);
+  assert.match(duel, /onCancel/);
+});
+

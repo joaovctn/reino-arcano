@@ -49,7 +49,8 @@ export function toast(title, sub) {
 }
 function showNext() {
   const el = $('toast'), q = queue[0]; if (!q) return;
-  el.innerHTML = `<b>${esc(q.title)}</b><span>${esc(q.sub ?? "")}</span>`; // escapado: o placar ao vivo traz nomes digitados por outros jogadores (XSS) el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
+  el.innerHTML = `<b>${esc(q.title)}</b><span>${esc(q.sub ?? "")}</span>`; // escapado: o placar ao vivo traz nomes digitados por outros jogadores (XSS)
+  el.classList.remove('go'); void el.offsetWidth; el.classList.add('go');
   setTimeout(() => { queue.shift(); showNext(); }, 3200);
 }
 export function renderAchievements() {

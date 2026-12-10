@@ -63,7 +63,7 @@ const ICE = [
 ];
 // TURN extra opcional (Open Relay da Metered, 20 GB/mês grátis): quem tiver uma chave coloca nas opções do cooperativo
 async function iceServers() {
-  const key = (localStorage.getItem('reino-turnkey') || '').trim();
+  let key = ''; try { key = (localStorage.getItem('reino-turnkey') || '').trim(); } catch { /* modo privado */ }
   if (!key) return ICE;
   try { const r = await fetch(`https://openrelayproject.metered.ca/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`); if (r.ok) return [...ICE, ...await r.json()]; } catch { /* sem a chave extra, segue com os padrões */ }
   return ICE;
@@ -101,7 +101,7 @@ export async function hostRoom() {
   closeCoop();
   // código de 6 letras (24^6 ≈ 191 milhões): com 4 eram só ~330 mil e o prefixo do PeerJS é
   // público — varrer códigos até achar uma sala aberta era viável
-  coop.code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join('');
+  { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ', b = new Uint8Array(6); crypto.getRandomValues(b); coop.code = Array.from(b, x => a[x % a.length]).join(''); }
   // 1ª opção: a sua API como sinalização (mais estável). Se não der, cai para o PeerJS.
   if (API_URL) {
     status('Criando sala no servidor do jogo... (se ele estava dormindo, leva até 1 min)');

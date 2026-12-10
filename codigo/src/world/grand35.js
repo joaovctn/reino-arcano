@@ -129,6 +129,7 @@ export const domainDmgMul = () => domainState.t > 0 ? 2.2 : 1;
 export const domainBlastMul = () => domainState.t > 0 ? 1.6 : 1;
 const supremeCd = {};
 const starAsteroids = [];
+export const hasStarAsteroids = () => starAsteroids.length > 0;
 
 export function castDomainExpansion() {
   const now = performance.now();
@@ -499,10 +500,15 @@ export function updateGrand35(dt) {
   }
 
   // #2b Asteroide das Estrelas (queda colossal + impacto apocalíptico; sobe de volta se Rewind estiver ativo!)
+  const disposeAst = a => {
+    scene.remove(a.rock, a.warn);
+    a.rock.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    a.warn.geometry?.dispose?.(); a.warn.material?.dispose?.();
+  };
   for (const a of starAsteroids) {
     if (rewindState.active) {
       a.t -= dt * 2.5;
-      if (a.t <= 0) { scene.remove(a.rock, a.warn); a.done = true; continue; }
+      if (a.t <= 0) { disposeAst(a); a.done = true; continue; }
     } else {
       a.t += dt;
     }
@@ -514,7 +520,7 @@ export function updateGrand35(dt) {
     fire(a.rock.position, 6, 4, 10, 4.5, 1.1);
     if (u >= 1 && !rewindState.active) {
       a.done = true;
-      scene.remove(a.rock, a.warn);
+      disposeAst(a);
       const p = a.target, dm = domainBlastMul();
       carve([{ x: p.x, z: p.z, r: 30 * dm, depth: 10.5 * dm, burn: 1 }]);
       mark(p, 28 * dm, 40); igniteArea(p, 38 * dm, 24);

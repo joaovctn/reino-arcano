@@ -7,6 +7,7 @@ import { clamp } from '../core/math.js';
 import { SPELL, castRune, cd, notifyCast, now0, ready, slash, spend } from '../magic/spells.js';
 import { tryAwaken } from '../magic/power.js';
 import { qrcode } from './qrcode.js';
+import { esc } from '../ui/hud.js';
 // @imports-end
 // Conexão: a mesma do cooperativo (WebRTC direto, apresentado pelo servidor gratuito do PeerJS).
 // O PC cria a "sala" reino-arcano-wand-CÓDIGO e mostra um QR com o endereço ?wand=CÓDIGO.
@@ -23,7 +24,7 @@ export async function openWandHost() {
   if (!el) { el = document.createElement('div'); el.id = 'wandov'; document.body.appendChild(el); }
   el.style.cssText = 'position:fixed;inset:8vh 50% auto auto;transform:translateX(50%);z-index:77;width:min(420px,94vw);padding:18px;border-radius:16px;background:rgba(14,10,30,.96);border:1px solid #6d5bd0;color:#fff;font:14px/1.45 system-ui;text-align:center';
   el.hidden = false;
-  if (!W.code) W.code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); // 6 letras, como o coop (4 era espaço varrível)
+  if (!W.code) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ', b = new Uint8Array(6); crypto.getRandomValues(b); W.code = Array.from(b, x => a[x % a.length]).join(''); } // 6 letras via CSPRNG
   const url = `${location.origin}${location.pathname}?wand=${W.code}`;
   // QR gerado LOCALMENTE: antes a imagem vinha da api.qrserver.com com a URL completa (com o
   // código da sala, que é a única "senha" da varinha) na query — vazava para um terceiro toda
@@ -31,7 +32,7 @@ export async function openWandHost() {
   const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
   el.innerHTML = `<b style="font-size:19px">📱 Celular como varinha</b><div style="opacity:.8;margin:6px 0 10px">Aponte a câmera do celular para o código (ou abra o endereço). Gire o celular para mirar, arraste para cortar e toque nas magias.</div>
     <img alt="QR code" width="220" height="220" style="background:#fff;border-radius:10px;padding:8px" src="${qr.createDataURL(5, 10)}">
-    <div style="margin:8px 0;font:700 26px monospace;letter-spacing:.2em">${W.code}</div><div style="font-size:12px;opacity:.6;word-break:break-all">${url}</div>
+    <div style="margin:8px 0;font:700 26px monospace;letter-spacing:.2em">${W.code}</div><div style="font-size:12px;opacity:.6;word-break:break-all">${esc(url)}</div>
     <div id="wandst" style="margin:10px 0;color:#fde68a">${W.conn?.open ? '✅ Celular conectado' : 'Preparando…'}</div><button id="wandclose" style="width:100%">Fechar</button>`;
   el.querySelector('#wandclose').onclick = () => { el.hidden = true; };
   const st = t => { const s = document.getElementById('wandst'); if (s) s.textContent = t; };
@@ -109,7 +110,8 @@ export async function startWandPhone(code) {
   const onOri = e => { if (!on || e.alpha == null) return; if (last) send({ t: 'look', dy: wrap(e.alpha - last.a), dp: (e.beta - last.b) * -1 }); last = { a: e.alpha, b: e.beta }; };
   document.getElementById('waim').onclick = async () => {
     try { if (typeof DeviceOrientationEvent?.requestPermission === 'function' && await DeviceOrientationEvent.requestPermission() !== 'granted') { status('Sem permissão para o sensor de movimento.'); return; } } catch { /* Android não pede */ }
-    on = !on; last = null; addEventListener('deviceorientation', onOri);
+    on = !on; last = null;
+    if (on) addEventListener('deviceorientation', onOri); else removeEventListener('deviceorientation', onOri);
     document.getElementById('waim').textContent = on ? '🎯 Mira ligada' : '🎯 Mirar com o celular';
   };
   document.getElementById('wcen').onclick = () => { last = null; };

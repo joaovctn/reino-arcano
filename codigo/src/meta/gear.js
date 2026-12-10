@@ -85,8 +85,8 @@ export function renderGear() {
   $('gearslots').innerHTML = Object.keys(SLOT).map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${SLOT[s]}</big><small>vazio</small></div>`).join('') + setHtml + fuseHtml;
   $('gearinv').innerHTML = meta.inv.length ? meta.inv.map(it => `<div class="ginv">${cell(it, 'on')}${compare(it)}<button class="alt sell" data-id="${it.id}">vender ${RARITY[it.rar].sell} 💎</button></div>`).join('') : '<p class="small">Derrote inimigos no modo batalha para encontrar itens (chefes sempre deixam um).</p>';
   for (const b of document.querySelectorAll('#gearov [data-act]')) b.onclick = () => {
-    if (b.dataset.act === 'on') { const i = meta.inv.findIndex(x => x.id === b.dataset.id), it = meta.inv[i]; meta.inv.splice(i, 1); if (e[it.slot]) meta.inv.push(e[it.slot]); e[it.slot] = it; }
-    else { const it = Object.values(e).find(x => x?.id === b.dataset.id); e[it.slot] = null; meta.inv.push(it); }
+    if (b.dataset.act === 'on') { const i = meta.inv.findIndex(x => x.id === b.dataset.id); if (i < 0) return; const it = meta.inv[i]; meta.inv.splice(i, 1); if (e[it.slot]) meta.inv.push(e[it.slot]); e[it.slot] = it; }
+    else { const it = Object.values(e).find(x => x?.id === b.dataset.id); if (!it) return; e[it.slot] = null; meta.inv.push(it); }
     saveMeta(); gearLook(); renderGear();
   };
   for (const b of document.querySelectorAll('#gearov [data-fuse]')) b.onclick = () => {
@@ -96,6 +96,6 @@ export function renderGear() {
     toast('⚒️ Fusão concluída!', `${SLOT[res.item.slot]} ${res.item.name} (${RARITY[res.item.rar].name})`);
     renderGear();
   };
-  for (const b of document.querySelectorAll('#gearov .sell')) b.onclick = () => { const i = meta.inv.findIndex(x => x.id === b.dataset.id); meta.crystals += RARITY[meta.inv[i].rar].sell; meta.inv.splice(i, 1); saveMeta(); renderGear(); };
+  for (const b of document.querySelectorAll('#gearov .sell')) b.onclick = () => { const i = meta.inv.findIndex(x => x.id === b.dataset.id); if (i < 0) return; meta.crystals += RARITY[meta.inv[i].rar].sell; meta.inv.splice(i, 1); saveMeta(); renderGear(); };
   renderShop(); // mercador do dia (meta/rep.js)
 }

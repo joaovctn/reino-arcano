@@ -38,7 +38,7 @@ const readJSON = k => { try { return JSON.parse(localStorage.getItem(k) || 'null
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignora */ } };
 // hash barato do save local: muda sempre que qualquer parte do progresso muda
 const hashSave = data => { const s = KEYS.map(k => data[k] || '').join('|'); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
-const localData = () => { const data = {}; for (const k of KEYS) data[k] = localStorage.getItem(k); return data; };
+const localData = () => { const data = {}; for (const k of KEYS) { try { data[k] = localStorage.getItem(k); } catch { data[k] = null; } } return data; };
 // carimbo do save local; legacy = nunca foi carimbado (idade desconhecida, não confia no relógio)
 export function localSaveInfo() {
   const data = localData();
@@ -62,7 +62,7 @@ export async function checkCloud() {
   return { ...decideSync(local, cloud, readJSON(SYNC_KEY)), local, cloud };
 }
 const applyCloud = cloud => {
-  for (const k of KEYS) if (cloud.data[k]) localStorage.setItem(k, cloud.data[k]);
+  for (const k of KEYS) if (typeof cloud.data?.[k] === 'string') { try { localStorage.setItem(k, cloud.data[k]); } catch { /* ignora */ } }
   const h = hashSave(localData());
   writeJSON(SYNC_KEY, { updatedAt: cloud.updatedAt, serverAt: cloud.serverAt || '', hash: h, side: 'cloud' });
   writeJSON(META_KEY, { updatedAt: cloud.updatedAt, hash: h, v: SAVE_VERSION });

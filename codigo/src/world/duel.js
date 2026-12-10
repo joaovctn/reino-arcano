@@ -40,7 +40,7 @@ export const duelOn = () => D.on;
 export const duelDbg = D; // só para testes (window.__reino com ?debug)
 
 // ---------- escolha do rival ----------
-export function openDuelPicker(onPick) {
+export function openDuelPicker(onPick, onCancel) {
   let el = document.getElementById('duelpick');
   if (!el) { el = document.createElement('div'); el.id = 'duelpick'; el.className = 'overlay'; document.body.appendChild(el); }
   const rec = meta.duel || {};
@@ -49,7 +49,7 @@ export function openDuelPicker(onPick) {
     <button class="alt" id="duelback">Voltar</button>`;
   el.hidden = false;
   for (const b of el.querySelectorAll('[data-d]')) b.onclick = () => { el.hidden = true; onPick(b.dataset.d); };
-  el.querySelector('#duelback').onclick = () => { el.hidden = true; };
+  el.querySelector('#duelback').onclick = () => { el.hidden = true; onCancel?.(); };
 }
 
 // ---------- partida ----------
@@ -70,7 +70,8 @@ export function stopDuel() {
   D.on = false; clearShots(); if (D.ring) D.ring.visible = false; if (D.hud) D.hud.hidden = true; if (D.bubble) D.bubble.visible = false;
   D.e = null; tgt.e = null;
 }
-function clearShots() { for (const s of [...D.shots, ...D.zones, ...D.fx]) scene.remove(s.mesh); D.shots.length = D.zones.length = D.fx.length = 0; D.tele = null; }
+function disposeMesh(m) { if (!m) return; scene.remove(m); m.geometry?.dispose?.(); m.material?.dispose?.(); }
+function clearShots() { for (const s of [...D.shots, ...D.zones, ...D.fx]) disposeMesh(s.mesh); D.shots.length = D.zones.length = D.fx.length = 0; D.tele = null; }
 function placeRound() {
   clearShots(); clearEnemies();
   Object.assign(player, { x: ARENA.x, z: ARENA.z + 15, yaw: 0, rooted: 0, pushX: 0, pushZ: 0 }); player.lastX = player.x; player.lastZ = player.z;
@@ -117,7 +118,7 @@ function matchOver() {
     <button class="mode" id="duelagain"><i>🔁</i><b>Revanche</b></button><button class="alt" id="duelother">Outro rival</button><button class="alt" id="duelquit">Voltar ao menu</button>`;
   el.hidden = false; S.paused = true;
   el.querySelector('#duelagain').onclick = () => { el.hidden = true; S.paused = false; startDuel(D.diffId); };
-  el.querySelector('#duelother').onclick = () => { el.hidden = true; openDuelPicker(id => { S.paused = false; startDuel(id); }); };
+  el.querySelector('#duelother').onclick = () => { el.hidden = true; openDuelPicker(id => { S.paused = false; startDuel(id); }, () => { el.hidden = false; }); };
   el.querySelector('#duelquit').onclick = () => { el.hidden = true; S.paused = false; stopDuel(); duelHooks.quit?.(); };
 }
 export const duelHooks = { quit: null }; // main.js liga o "voltar ao menu"
@@ -230,7 +231,7 @@ function updateShots(dt, d) {
       const dd = Math.hypot(player.x - p.x, player.z - p.z), n = splash(s.F.dmg, dd, s.F.r) * s.d.dmgMul;
       if (n > 0) hurt(n, s.e);
       sparks(p.clone(), 22, [4, 1.5, .3], 8); shockRing(p.clone(), [4, 1.5, .3], .4, s.F.r, .35); sound.boom?.();
-      scene.remove(s.mesh); s.done = true;
+      disposeMesh(s.mesh); s.done = true;
     }
   }
   for (const z of D.zones) {
@@ -238,9 +239,9 @@ function updateShots(dt, d) {
     if (z.t <= 0) {
       if (Math.hypot(player.x - z.x, player.z - z.z) < z.F.r) { hurt(z.F.dmg * z.d.dmgMul, z.e); player.rooted = Math.max(player.rooted || 0, z.F.root); banner('❄️ Preso no gelo!', .9); }
       for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28; glow.add(z.x + Math.cos(a) * z.F.r * .8, groundY(z.x, z.z) + .5, z.z + Math.sin(a) * z.F.r * .8, 0, rand(2, 5), 0, .5, .5, .1, [1.5, 2.6, 4], [.4, .8, 1.4], 1, .2, 0); }
-      scene.remove(z.mesh); z.done = true;
+      disposeMesh(z.mesh); z.done = true;
     }
   }
-  for (const f of D.fx) if ((f.t -= dt) <= 0) { scene.remove(f.mesh); f.done = true; }
+  for (const f of D.fx) if ((f.t -= dt) <= 0) { disposeMesh(f.mesh); f.done = true; }
   for (const L of [D.shots, D.zones, D.fx]) for (let i = L.length - 1; i >= 0; i--) if (L[i].done) L.splice(i, 1);
 }
