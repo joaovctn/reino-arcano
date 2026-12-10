@@ -2,6 +2,7 @@
 // Chaves com ${...} viram "modelos" automaticamente (veja i18n.js): o pedaço variável
 // é capturado e reaproveitado na frase em inglês, na posição em que aparece lá.
 export const EN2 = {
+  '⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status': '⭐ Level ${lvl.level} · ${lvl.statPoints ?? 0} status point(s)',
   // clima, batalha e chefes
   '☀️ Céu limpo: fogo +20%': '☀️ Clear sky: fire +20%', '🎁 Bênção: ${p.name}': '🎁 Blessing: ${p.name}', 'Um dragão surge no céu!': 'A dragon appears in the sky!',
   'O Titã Partido': 'The Broken Titan', 'O Lich ergue suas filactérias! Quebre os cristais': 'The Lich raises his phylacteries! Break the crystals', 'O Kraken sobe à superfície!': 'The Kraken rises to the surface!', 'Redemoinho! Fique longe da água': 'Whirlpool! Stay away from the water',

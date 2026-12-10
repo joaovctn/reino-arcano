@@ -580,6 +580,14 @@ export function strokeMove(p, now) {
     if (ptr.pts.length > 2 && slashArmed() && ready('slash')) { chargeStart(); chargeSet(Math.min(1, Math.sqrt(d2(ptr.pts[0], p)) / (Math.max(innerWidth, innerHeight) * .45))); }
   }
 }
+// v26: traço "varrendo a câmera" (mouse travado). O início do traço fica preso ao ponto do MUNDO
+// onde você clicou; o fim é a mira (centro). Girar a câmera com o botão apertado risca o mundo.
+export function strokeSweep(a, b, now) {
+  if (!ptr.active) return;
+  ptr.pts[0] = a;
+  strokeMove(b, now);
+  if (!ptr.still && !ptr.held) { ptr.pts = [a, b]; S.stroke = ptr.pts; }
+}
 export function strokeUp() {
   chargeStop();
   if (!ptr.active) return;

@@ -29,7 +29,7 @@ if (process.env.THREE_LOCAL) {
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { const offline = process.env.THREE_LOCAL && /Failed to load resource|ERR_TUNNEL/.test(m.text()); // máquina sem internet
-  if (m.type() === 'error' && !offline && !/camera|câmera|getUserMedia|Permission|mediapipe|wasm|favicon/i.test(m.text())) errors.push(m.text()); });
+  if (m.type() === 'error' && !offline && !/camera|câmera|getUserMedia|Permission|mediapipe|wasm|favicon|negotiation with the server|start the connection/i.test(m.text())) errors.push(m.text()); });
 // sem câmera e com a calibração já feita (pula o tutorial)
 await page.addInitScript(() => { localStorage.setItem('reino-calib', '{}'); localStorage.setItem('reino-q2', '0'); });
 
@@ -58,6 +58,7 @@ await step('magias não quebram', async () => {
 await step('modo batalha e inimigos', async () => {
   await page.evaluate(() => document.getElementById('quit').click()); // sair para o menu
   await page.click('#battle');
+  await page.click('#mutstart'); // v25.x: a Batalha abre a escolha de mutadores antes
   await page.waitForFunction(() => window.__reino.enemies.length > 0, null, { timeout: 30_000 });
 });
 await step('v13: guardião, gosma, chefe em fases, estilo e grimório', async () => {

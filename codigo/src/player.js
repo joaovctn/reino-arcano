@@ -1,7 +1,7 @@
 // Jogador: controles (teclado, mouse, toque), movimento, dano e mana.
 // @imports-begin
 import * as THREE from 'three';
-import { SPELL, SPELLS, beginCharge, cancelCharge, castRune, dash, pressSpell, releaseCharge, selectHint, selectSpell, selected, spellCharge, styleBreak } from './magic/spells.js';
+import { SPELL, SPELLS, beginCharge, cancelCharge, castRune, dash, pressSpell, releaseCharge, selectHint, selectSpell, selected, spellCharge, strokeSweep, styleBreak } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
 import { castDragonBreath, mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
 import { dungeon } from './world/dungeon.js';
@@ -146,7 +146,9 @@ document.addEventListener('pointerlockchange', () => {
 world.onpointerdown = e => {
   if (photoMode.on) { photoLook = { id: e.pointerId, x: e.clientX, y: e.clientY }; return; } // modo foto: arrastar gira a câmera
   if (e.pointerType === 'mouse' && locked()) { // já travado: botão esquerdo desenha o traço a partir da seta virtual; o direito não faz nada
-    if (e.button === 0) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }
+    // v26: a câmera continua girando enquanto você corta. Guardamos o ponto do mundo bem na mira
+    // (30 m à frente); o traço vai desse ponto até a mira atual. Girar = riscar o mundo.
+    if (e.button === 0) { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); vc = { w0: camera.position.clone().addScaledVector(d, 30) }; strokeDown(center(), performance.now(), 'mouse'); }
     return;
   }
   if (e.pointerType === 'mouse' && worldClickRelocks({ locked: locked(), cursorFree })) { cursorFree = false; tryLock(); return; } // cursor solto (Tab): o clique só trava de novo — não lança, não desenha, não gira a câmera (Q-101)
@@ -160,14 +162,14 @@ world.onpointerdown = e => {
 world.onpointermove = e => {
   if (photoLook?.id === e.pointerId) { orbitBy(photoMode, e.clientX - photoLook.x, e.clientY - photoLook.y); photoLook.x = e.clientX; photoLook.y = e.clientY; return; } // modo foto: arrastar orbita
   if (e.pointerType === 'mouse' && locked()) {
-    if (vc) { // desenhando: a seta virtual anda pelo movimento do mouse e a câmera fica parada
-      vc.x = clamp(vc.x + e.movementX, 0, innerWidth); vc.y = clamp(vc.y + e.movementY, 0, innerHeight);
-      cursorPos.x = vc.x; cursorPos.y = vc.y;
-      strokeMove({ ...vc }, performance.now());
-    } else {
-      cursorPos.x = innerWidth / 2; cursorPos.y = innerHeight / 2; // travado e sem traço: a mira é o centro
-      player.yaw -= e.movementX * MOUSE_SENS * (settings.mouseSens || 1);
-      player.pitch = clamp(player.pitch - yInv(settings.invertY) * e.movementY * MOUSE_SENS * (settings.mouseSens || 1), -1.2, 1.1); // Y invertido (item 27)
+    cursorPos.x = innerWidth / 2; cursorPos.y = innerHeight / 2; // travado: a mira é sempre o centro
+    player.yaw -= e.movementX * MOUSE_SENS * (settings.mouseSens || 1);
+    player.pitch = clamp(player.pitch - yInv(settings.invertY) * e.movementY * MOUSE_SENS * (settings.mouseSens || 1), -1.2, 1.1); // Y invertido (item 27)
+    if (vc) { // traçando: a câmera gira normalmente e o traço liga o ponto inicial (no mundo) à mira
+      const a = vc.w0.clone().project(camera); // posição do ponto inicial na tela (-1..1)
+      const behind = a.z > 1;                  // virou mais de 90°: o ponto ficou atrás da câmera
+      const sx = clamp((behind ? -a.x : a.x) * .5 + .5, 0, 1) * innerWidth, sy = clamp((behind ? a.y : -a.y) * .5 + .5, 0, 1) * innerHeight;
+      strokeSweep({ x: sx, y: sy }, center(), performance.now());
     }
     return;
   }
@@ -286,7 +288,7 @@ export function updatePlayer(dt) {
   } else if (tp) {
     updateAvatar(dt);
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
-    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), dist = 6;
+    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), dist = innerWidth < innerHeight ? 8.5 : 6; // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
     const cx = player.x - fx * dist, cz = player.z - fz * dist;
     const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, groundY(cx, cz) + .5);
     camera.position.set(cx + rv(S.shake) * .3, cy + rv(S.shake) * .3, cz);

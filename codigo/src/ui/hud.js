@@ -475,7 +475,7 @@ export function updateHud(dt, now) {
     $('hpbar').classList.toggle('low', hp < 30);
     // barra de XP (Parte B, item 1): nível, progresso para o próximo e pontos de status
     const xneed = xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, (lvl.xp || 0) / xneed));
-    $('xp').style.width = xfrac * 100 + '%'; $('xpl').textContent = lvl.level; $('xpp').textContent = lvl.statPoints ?? 0;
+    $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`; // um texto só: a barra é flex e jogava fora os espaços entre os <b>
     if (S.playing && hp < 30 && !lowHpCap) { lowHpCap = true; showCaption('❤️ Vida baixa!'); } else if (hp > 35) lowHpCap = false; }
   $('mpbar').classList.toggle('flash', (S.noMana = Math.max(0, (S.noMana || 0) - dt)) > 0);
   $('hurt').style.opacity = Math.max(stats.hurtT * 1.2, S.mode === 'battle' && stats.hp < stats.maxHp * .3 ? .25 + Math.sin(now / 200) * .1 : 0);

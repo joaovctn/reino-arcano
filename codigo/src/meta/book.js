@@ -161,7 +161,10 @@ function showCard(id) {
   }
   B.showing = true; earn(0, 3);
   const full = textOf(e) || '', short = full.length > 95 ? full.slice(0, 92).replace(/\s+\S*$/, '') + '…' : full;
-  card.innerHTML = `<div style="font-size:11px;color:#86efac">📗 NOVO NO LIVRO · +3 💎 · toque para ler</div><b style="font-size:15px">${titleOf(e)}</b><div style="opacity:.85;margin-top:2px">${short}</div>`;
+  // celular (tela baixa ou estreita): cartão compacto, só o título, num lugar que não cobre o status
+  const phone = innerHeight < 500 || innerWidth < 600, portrait = innerWidth < 600;
+  Object.assign(card.style, portrait ? { top: 'auto', bottom: '260px', width: '78vw' } : phone ? { top: '62px', bottom: 'auto', width: 'min(300px,34vw)' } : { top: '62px', bottom: 'auto', width: 'min(360px,50vw)' });
+  card.innerHTML = `<div style="font-size:11px;color:#86efac">📗 NOVO NO LIVRO · +3 💎 · toque para ler</div><b style="font-size:15px">${titleOf(e)}</b>` + (phone ? '' : `<div style="opacity:.85;margin-top:2px">${short}</div>`);
   card.style.opacity = 1; card.hidden = false;
   clearTimeout(card.t); card.t = setTimeout(() => { card.style.opacity = 0; setTimeout(() => { B.showing = false; }, 3500); }, 7500);
 }

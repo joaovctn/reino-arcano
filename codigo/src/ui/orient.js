@@ -36,7 +36,7 @@ export async function enterLandscape() {
 #rotatemsg i{font-style:normal;font-size:28px;animation:rot 1.6s ease-in-out infinite}@keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 #rotatemsg button{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid #fff6;background:transparent;color:#fff;font-size:16px;line-height:1;cursor:pointer}`;
     document.head.appendChild(style);
-    const m = document.createElement('div'); m.id = 'rotatemsg'; m.innerHTML = '<i>📱</i><span>Gire o celular para a horizontal<small style="display:block;font-weight:400;opacity:.7;font-size:13px">O jogo sem câmera fica melhor deitado</small></span><button type="button" aria-label="Fechar">✕</button>'; m.addEventListener('click', dismissRotateMsg); document.body.appendChild(m);
+    const m = document.createElement('div'); m.id = 'rotatemsg'; m.innerHTML = '<i>📱</i><span>Gire o celular para a horizontal<small style="display:block;font-weight:400;opacity:.7;font-size:13px">O jogo sem câmera fica melhor deitado</small></span><button type="button" aria-label="Fechar">✕</button>'; m.addEventListener('click', dismissRotateMsg); document.body.appendChild(m); setTimeout(() => m.classList.add('off'), 9000); // some sozinho: não fica cobrindo o status para sempre
   } else {
     const m = document.getElementById('rotatemsg');
     if (m) m.classList.remove('off');

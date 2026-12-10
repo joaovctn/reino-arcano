@@ -236,3 +236,10 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
 #menu .chip{font-size:13px;padding:7px 12px;border-radius:20px;background:#ffffff10}
 #menu .mkeys{opacity:.6;margin:0}
 @media (max-width:720px){#menu .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .msecs{grid-template-columns:1fr}#menu .mode small{display:none}}
+/* v26: celular — nada pode se sobrepor (pente fino) */
+@media (max-height:500px){#hud{max-width:30vw}} /* paisagem: as linhas de status não entram embaixo do cartão do Livro */
+@media (max-width:600px){
+  #hud{max-width:52vw}
+  body:has(#rotatemsg:not(.off)) #hud{top:84px} /* retrato com o aviso "gire o celular" no topo: o status desce */
+  #dashbtn,#jumpbtn{bottom:196px!important} /* retrato: os botões ficam acima das barras de vida/mana/XP */
+}

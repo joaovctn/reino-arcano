@@ -117,11 +117,11 @@ const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
 test('HUD: barra de XP com nível e pontos de status', () => {
-  assert.ok(html.includes('id="xpbar"') && html.includes('id="xpl"') && html.includes('id="xpp"'), 'falta a barra de XP no HTML');
+  assert.ok(html.includes('id="xpbar"') && html.includes('id="xplab"'), 'falta a barra de XP no HTML');
   assert.ok(html.includes('ponto(s) de status'), 'a barra devia mostrar os pontos de status');
   assert.ok(css.includes('#bars .xp'), 'falta o estilo da barra de XP');
   assert.ok(hud.includes("$('xp').style.width"), 'updateHud devia atualizar a barra de XP');
-  assert.ok(hud.includes("$('xpl').textContent = lvl.level"), 'updateHud devia mostrar o nível');
-  assert.ok(hud.includes("$('xpp').textContent = lvl.statPoints"), 'updateHud devia mostrar os pontos de status');
+  assert.ok(hud.includes("$('xplab').textContent = `⭐ Nível ${lvl.level}"), 'updateHud devia mostrar o nível');
+  assert.ok(hud.includes("${lvl.statPoints ?? 0} ponto(s) de status"), 'updateHud devia mostrar os pontos de status');
   assert.ok(hud.includes('talentCap(lv)') && hud.includes('TALENT_MAX_LEVEL'), 'a tela de Talentos devia usar teto e máximo novos');
 });
