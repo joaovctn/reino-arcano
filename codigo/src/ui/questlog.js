@@ -6,7 +6,7 @@ import { REGIONS } from '../world/regions.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { ANCIENT, learned } from '../world/ancient.js';
 import { campMarks } from '../world/camps.js';
-import { PORTALS, portalOn, portals } from '../world/travel.js';
+import { portalOn, portals } from '../world/travel.js';
 import { S, player } from '../state.js';
 import { flatForward } from '../magic/spells.js';
 import { FACTIONS, nextAt, rankName, rankOf } from '../meta/rep.js';

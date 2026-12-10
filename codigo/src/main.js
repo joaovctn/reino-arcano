@@ -428,7 +428,7 @@ function sys(name, fn) {
   try { fn(); sysTime[name] = (sysTime[name] || 0) * .9 + (performance.now() - t0) * .1; if (st && st.n > 0) st.n -= .02; }
   catch (err) {
     const s = sysErr[name] ??= { n: 0, off: 0, total: 0, last: '' };
-    s.n++; s.total++; s.last = String(err?.message || err).slice(0, 160);
+    s.n++; s.total++; s.last = String(err?.message || err).slice(0, 160); s.where = String(err?.stack || '').split('\n').slice(1, 3).join(' | ').slice(0, 200); // onde quebrou (ajuda no diagnóstico)
     if (s.total === 1) { console.warn(`[sistema ${name}]`, err); track('error', name.slice(0, 24)); toast(`⚠️ Falha em "${name}"`, 'O jogo continua; mande o diagnóstico se repetir'); }
     if (s.n >= 5) { s.n = 0; s.off = performance.now() + 10000; }
   }

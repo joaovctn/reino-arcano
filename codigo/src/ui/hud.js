@@ -33,7 +33,7 @@ import { deleteProfile, hasCalib, profileList, profileName, switchProfile } from
 import { wakeApi } from '../net/rtc.js';
 import { ALTS, altHow, altOf, supernovaLabelNow } from '../magic/alts.js';
 import { mods } from '../state.js';
-import { CUT, CUTCOL, impact } from '../fx/impact.js';
+import { CUTCOL, impact } from '../fx/impact.js';
 import { composer } from '../core/engine.js';
 import { ancientMarks } from '../world/ancient.js';
 import { startNgPlus } from '../meta/ngplus.js';
