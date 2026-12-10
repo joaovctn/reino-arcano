@@ -1,6 +1,6 @@
 // Ciclo de dia e noite: posição do sol, cor do céu e da névoa, estrelas e luzes acesas à noite.
 // @imports-begin
-import { fogSun } from './engine.js';
+import { fogSun, zeldaStyle } from './engine.js';
 import { settings } from './settings.js';
 // @imports-end
 import * as THREE from 'three';
@@ -52,14 +52,18 @@ export function updateDayNight(dt) {
   const fog = scene.fog;
   fog.color.copy(fogNight).lerp(fogDay, k).lerp(fogDusk, dusk * .7);
   fog.density = fogDensityFor(k);
-  if (settings.visual === 'aventura') { // perspectiva atmosférica: o longe fica azul-claro (sensação de mundo enorme)
-    fog.color.lerp(fogAdv.copy(fogNight).lerp(fogAdvDay, k), .7 * k); fog.density *= 1.35;
-    sun.intensity *= 1.08; sun.color.lerp(sunWarm, .12 * k);
+  const adv = settings.visual === 'aventura';
+  zeldaStyle.value = adv ? 1 : 0;
+  if (adv) { // perspectiva atmosférica estilo Hyrule: céu azulado, luz quente e sombras arejadas
+    fog.color.lerp(fogAdv.copy(fogNight).lerp(fogAdvDay, k), .75 * k); fog.density *= 1.3;
+    sun.intensity *= 1.12; sun.color.lerp(sunWarm, .14 * k);
+    ambient.color.set('#a8d4ff'); ambient.groundColor.set('#4c6838');
+    ambient.intensity = Math.max(ambient.intensity, .32 * k);
   }
-  grade.uniforms.style.value = settings.visual === 'aventura' ? 1 : 0;
+  grade.uniforms.style.value = adv ? 1 : 0;
   // brilho da neblina contra o sol: dourado forte no entardecer, suave ao meio-dia, nada de noite
   { const a = fogSunAmount(elev, k, dusk); fogSun.dir.x = sunDir.x; fogSun.dir.y = sunDir.y; fogSun.dir.z = sunDir.z; fogSun.col.x = 1.0 * a; fogSun.col.y = .72 * a; fogSun.col.z = .42 * a; }
-  renderer.toneMappingExposure = exposureFor(k);
+  renderer.toneMappingExposure = exposureFor(k) * (adv ? 1 + .08 * k : 1);
   starMat.opacity = clamp(1 - k * 1.6, 0, 1);
   stars.position.set(player.x, 0, player.z);
   M.lantern.emissiveIntensity = lerp(.6, 3.5, day.night);

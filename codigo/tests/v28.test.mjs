@@ -37,3 +37,10 @@ test('v28 celular: player.js usa touchZoneAction e desarma slashTouch ao soltar'
   assert.ok(player.includes('touchZoneAction('), 'player.js deve usar touchZoneAction');
   assert.ok(player.includes('armTouchSlash(false)'), 'corte no toque deve desarmar ao soltar o dedo');
 });
+
+test('v28.1 visual Zelda: engine.js aplica cel-shading 3D + rim light e daynight sincroniza zeldaStyle', () => {
+  const engine = readFileSync(new URL('../src/core/engine.js', import.meta.url), 'utf8');
+  const dn = readFileSync(new URL('../src/core/daynight.js', import.meta.url), 'utf8');
+  assert.ok(engine.includes('export const zeldaStyle') && engine.includes('lights_fragment_end'), 'cel-shading 3D deve estar em engine.js');
+  assert.ok(dn.includes('zeldaStyle.value = adv ? 1 : 0'), 'daynight.js deve sincronizar zeldaStyle com Visual Aventura');
+});

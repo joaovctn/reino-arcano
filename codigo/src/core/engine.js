@@ -82,6 +82,32 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, fogFactor);
 #endif`;
 
+// ===== Visual Aventura 3D (estilo Zelda: Breath of the Wild) =====
+// Funciona em TODOS os níveis gráficos (inclusive Baixo/celular, sem precisar de pós-processamento):
+//  1) Cel-shading macio em 3 faixas na luz direta do sol (pintura limpa, sem degradê barrento)
+//  2) Sombras azuladas/arejadas (nunca preto chapado, igual às sombras de Hyrule)
+//  3) Rim light (contorno luminoso nas bordas do mago, árvores, casas e morros contra a luz)
+export const zeldaStyle = { value: 1 };
+for (const k of Object.keys(THREE.ShaderLib)) {
+  const u = THREE.ShaderLib[k].uniforms;
+  if (u?.ambientLightColor) u.zeldaStyle = zeldaStyle;
+}
+THREE.ShaderChunk.lights_pars_begin = 'uniform float zeldaStyle;\n' + THREE.ShaderChunk.lights_pars_begin;
+THREE.ShaderChunk.lights_fragment_end += `
+if ( zeldaStyle > 0.01 ) {
+  float dLum = dot( reflectedLight.directDiffuse, vec3( 0.299, 0.587, 0.114 ) );
+  float cel = mix( 0.14, 0.62, smoothstep( 0.09, 0.21, dLum ) );
+  cel = mix( cel, 1.10, smoothstep( 0.50, 0.66, dLum ) );
+  vec3 toonDirect = reflectedLight.directDiffuse * ( cel / max( dLum, 0.001 ) );
+  reflectedLight.directDiffuse = mix( reflectedLight.directDiffuse, toonDirect, 0.62 * zeldaStyle );
+  vec3 coolLift = diffuseColor.rgb * vec3( 0.07, 0.12, 0.21 ) * ( 1.0 - smoothstep( 0.0, 0.45, dLum ) );
+  reflectedLight.indirectDiffuse += coolLift * zeldaStyle;
+  float rim = pow( 1.0 - clamp( dot( normal, geometryViewDir ), 0.0, 1.0 ), 2.6 );
+  float rimMask = smoothstep( -0.15, 0.65, normal.y ) * ( 0.35 + 0.65 * smoothstep( 0.05, 0.5, dLum ) );
+  reflectedLight.directDiffuse += ( diffuseColor.rgb * 0.6 + vec3( 0.4, 0.44, 0.32 ) ) * rim * rimMask * 0.65 * zeldaStyle;
+}
+`;
+
 // o céu vira "ambiente": ilumina e reflete nos materiais. É refeito de tempos em tempos (dia/noite).
 const pmrem = renderer ? new THREE.PMREMGenerator(renderer) : null;
 const envScene = new THREE.Scene(); envScene.add(sky.clone());
@@ -124,13 +150,16 @@ const GradeShader = {
       vec3 col = (c.rgb - .5) * contrast + .5;
       float l = dot(col, vec3(.299, .587, .114)); col = mix(vec3(l), col, saturation) * tint;
       col = cmat * col; // correção para daltonismo (identidade = sem mudança)
-      if (style > .01) { // visual Aventura (estilo pintado, tipo Zelda BotW)
-        float L = dot(col, vec3(.299, .587, .114));
-        float band = (floor(L * 3.0) + smoothstep(.0, 1.0, fract(L * 3.0)) * .6 + .2) / 3.0; // 3 faixas de luz com borda macia
-        col *= mix(1.0, band / max(L, .02), .35 * style);                                     // mistura só 35%: pintura, não desenho chapado
+      if (style > .01) { // visual Aventura (estilo pintado, tipo Zelda BotW — complementa o cel-shading 3D)
         float L2 = dot(col, vec3(.299, .587, .114));
-        col = mix(vec3(L2), col, 1.0 + .22 * style);                                           // cores mais vivas
-        col += (vec3(.06, .03, -.04) * smoothstep(.45, 1.0, L2) + vec3(-.035, .0, .055) * (1.0 - smoothstep(.0, .45, L2))) * style; // luz dourada, sombra azulada
+        col = mix(vec3(L2), col, 1.0 + .28 * style); // saturação viva (verdes de Hyrule, céu azul, dourados)
+        col += (vec3(.065, .04, -.035) * smoothstep(.42, 1.0, L2) + vec3(-.03, .012, .065) * (1.0 - smoothstep(.0, .48, L2))) * style; // luz quente, sombra azulada
+        // contorno sutil nas silhuetas fortes (realça personagens e construções sem poluir)
+        vec2 px = vec2(1.0 / 960.0, 1.0 / 540.0);
+        float e1 = abs(L2 - dot(texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb, vec3(.299, .587, .114)));
+        float e2 = abs(L2 - dot(texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb, vec3(.299, .587, .114)));
+        float edge = smoothstep(.11, .28, e1 + e2);
+        col = mix(col, col * vec3(.58, .55, .64), edge * .28 * style);
       }
       { float ls = dot(col, vec3(.299, .587, .114)); col = mix(col, vec3(ls) * vec3(.72, .9, 1.3), still * .85); } // tempo parado: azulado e quase sem cor
       col *= mix(vec3(1.0), vec3(.5, .4, .48) * (1.0 + .5 * smoothstep(.6, 1.0, dot(col, vec3(.33)))), dark); // céu escurece; o que brilha continua brilhando
