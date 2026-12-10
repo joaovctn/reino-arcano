@@ -29,6 +29,15 @@ public class CoopRooms
     }
     public void Forget(string conn) => rate.TryRemove(conn, out _);
 
+    // ---------- v27: PRAÇA ONLINE ----------
+    // Quem está na vila entra num grupo "plaza" e vê os outros andando (posição ~2 vezes por segundo).
+    // Limite de vagas para o servidor grátis aguentar; quem chega com a praça cheia joga sozinho.
+    public const int PlazaMax = 30;
+    public readonly ConcurrentDictionary<string, byte> Plaza = new();
+    public bool PlazaAdd(string conn) => Plaza.Count < PlazaMax && Plaza.TryAdd(conn, 0);
+    public bool PlazaRemove(string conn) => Plaza.TryRemove(conn, out _);
+    public bool InPlaza(string conn) => Plaza.ContainsKey(conn);
+
     public static bool ValidCode(string? code) => code is { Length: 4 } && code.All(c => c is >= 'A' and <= 'Z');
 
     public bool TryHost(string conn, string code)
@@ -90,8 +99,35 @@ public class CoopHub(CoopRooms rooms) : Hub
         if (peer is not null) await Clients.Client(peer).SendAsync("relay", payload);
     }
 
+    // ---------- v27: praça online ----------
+    public const int MaxPlaza = 400; // nome + posição + cores: cabe folgado
+    private string ShortId => Context.ConnectionId.Length > 8 ? Context.ConnectionId[..8] : Context.ConnectionId;
+
+    public async Task<bool> PlazaJoin()
+    {
+        if (!rooms.PlazaAdd(Context.ConnectionId)) return rooms.InPlaza(Context.ConnectionId);
+        await Groups.AddToGroupAsync(Context.ConnectionId, "plaza");
+        return true;
+    }
+
+    public async Task PlazaLeave()
+    {
+        if (!rooms.PlazaRemove(Context.ConnectionId)) return;
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, "plaza");
+        await Clients.OthersInGroup("plaza").SendAsync("plazaLeft", ShortId);
+    }
+
+    // repassa a posição só para quem está na praça; mesmo limite de mensagens do Relay
+    public async Task PlazaMove(string payload)
+    {
+        if (payload is null || payload.Length > MaxPlaza || !rooms.InPlaza(Context.ConnectionId)) return;
+        if (!rooms.AllowRelay(Context.ConnectionId, DateTimeOffset.UtcNow.ToUnixTimeSeconds())) return;
+        await Clients.OthersInGroup("plaza").SendAsync("plazaMove", ShortId, payload);
+    }
+
     public override async Task OnDisconnectedAsync(Exception? e)
     {
+        if (rooms.PlazaRemove(Context.ConnectionId)) await Clients.Group("plaza").SendAsync("plazaLeft", ShortId);
         rooms.Forget(Context.ConnectionId);
         var other = rooms.Leave(Context.ConnectionId);
         if (other is not null) await Clients.Client(other).SendAsync("peerLeft");

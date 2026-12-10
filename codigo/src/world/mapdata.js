@@ -6,7 +6,8 @@ import { fbm } from './noise.js';
 // @exported
 export const SIZE = 2000, HALF = SIZE / 2, EDGE = 860;
 export const LAKE = { x: -360, z: 230, r: 115 };
-export const VOLCANO = { x: -620, z: 620, r: 280 }; // Costa Vulcânica (item 28): centro e raio da 4ª região — regions.js, o shader do chão e os passos usam este mesmo ponto
+export const VOLCANO = { x: -620, z: 620, r: 280 };
+export const DESERT = { x: 700, z: 0, r: 210 }; // v27: Deserto de Areia Rubra (5ª região) — regions.js, o shader do chão e a grama usam este ponto // Costa Vulcânica (item 28): centro e raio da 4ª região — regions.js, o shader do chão e os passos usam este mesmo ponto
 export const RIVERS = [
   { pts: [[-880, -820], [-720, -600], [-620, -350], [-490, -160], [-435, 40], [-395, 150]], w: 16, into: true },
   { pts: [[-255, 320], [-140, 430], [40, 520], [260, 600], [520, 690], [900, 770]], w: 22 }

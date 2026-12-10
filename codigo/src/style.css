@@ -253,3 +253,4 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
 /* v27: comparação de itens na mochila e no mercador */
 .cmp{display:block;font-style:normal;font-size:11px;opacity:.85;text-align:center}.cmp.up{color:#4ade80}.cmp.down{color:#f87171}
 #wizprev{position:static;inset:auto;width:240px;height:260px;touch-action:auto}
+.plazatag{position:fixed;left:0;top:0;z-index:12;pointer-events:none;padding:1px 7px;border-radius:999px;background:#140e2bb0;color:#e9d5ff;font:600 12px system-ui;white-space:nowrap}

@@ -39,7 +39,7 @@ const STEPS = [10, 30, 70, 150, 300];
 meta.mastery ??= {};
 export const masteryLvl = id => { const n = meta.mastery[id] || 0; let l = 0; while (l < 5 && n >= STEPS[l]) l++; return l; };
 export const masteryCost = id => (1 - .04 * masteryLvl(id)) * (awaken.t > 0 ? 0 : 1);
-export const masteryCd = id => (1 - .03 * masteryLvl(id)) / (awaken.t > 0 ? 3 : 1);
+export const masteryCd = id => (1 - .03 * masteryLvl(id)) * (mods.cdMul || 1) / (awaken.t > 0 ? 3 : 1); // cdMul: Elixir da Tormenta (meta/professions.js)
 export function countCast(id) {
   if (!SPELL[id]) return;
   const before = masteryLvl(id); meta.mastery[id] = (meta.mastery[id] || 0) + 1;

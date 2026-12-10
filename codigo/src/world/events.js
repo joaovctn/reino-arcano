@@ -22,10 +22,12 @@ import { ROAD_SEGS } from './mapdata.js';
 import { toast } from '../meta/achievements.js';
 import { coop, peers } from '../net/coop.js';
 import { connectedPeers } from '../net/peers.js';
-import { WORLD_BOSS_TIMEOUT_S, bossSpawnPoint, bossStats, worldBossSpec } from './worldboss.js';
+import { WORLD_BOSS_TIMEOUT_S, bossSpawnPoint, bossStats, raidSpec, raidWeekKey, worldBossSpec } from './worldboss.js';
 import { addXp } from '../meta/progress.js';
 import { battle } from '../enemies/battle.js';
 import { beam, shockRing } from '../fx/spellfx.js';
+import { weekKey } from '../core/seed.js';
+import { SLOT, rollItem } from '../meta/gear.js';
 // @imports-end
 export const EVENTS = {
   invasion: { icon: '⚔️', name: 'Invasão na vila', desc: 'Inimigos atacam a vila! Derrote todos.' },
@@ -64,7 +66,7 @@ function start(id) {
   }
   if (id === 'golden') { const e = spawnEnemy('wisp', { x: player.x + rv(30), z: player.z + rv(30) }); if (e) { e.golden = true; e.speed *= 1.6; e.hp = e.maxHp = 3; e.mats.forEach(m => m.emissive?.setRGB(2, 1.6, .3)); e.g.scale.setScalar(1.3); ev.mobs.push(e); } }
   if (id === 'worldboss') { // chefe de mundo: no coop, o Colosso Ancião (maior, mais difícil, mais forte)
-    const players = coop.on ? connectedPeers(peers).length + 1 : 1, spec = worldBossSpec(players);
+    const players = coop.on ? connectedPeers(peers).length + 1 : 1, spec = ev.raidSpec || worldBossSpec(players); ev.raidSpec = null; // raide semanal usa a ficha dele
     const at = bossSpawnPoint(player.x, player.z, rand(0, Math.PI * 2));
     const b = spawnEnemy('boss', at);
     if (b) { const s = bossStats(b.maxHp, b.dmg, spec); b.hp = b.maxHp = s.hp; b.dmg = s.dmg; b.g.scale.multiplyScalar(spec.scale); b.radius *= spec.scale; b.height *= spec.scale; b.worldBoss = true; b.bossLabel = spec.name; battle.boss = b; ev.boss = b; ev.spec = spec; ev.mobs.push(b); // a barra grande do chefe (HUD) mostra o chefe de mundo, com o nome certo (Colosso do Mundo / Ancião)
@@ -94,6 +96,13 @@ function end(win, reward = 0) {
   if (ev.boss && battle.boss === ev.boss) battle.boss = null; // a barra grande do chefe some com ele
   ev.cur = null; ev.next = rand(45, 75); mission.text = ''; mission.marker = null; mission.bar = null; // antes 90-180 s: o modo Livre ficava parado demais
   ev.boss = null; ev.spec = null; // chefe de mundo: limpa a referência ao derrotar ou ao acabar
+}
+// v27: chefe da semana — chamado pelo Diário. Só no modo livre, sem outro evento rolando, uma vez por semana.
+export const raidReady = () => meta.raidWeek !== raidWeekKey();
+export function startRaid() {
+  if (ev.cur || S.mode !== 'free' || S.dungeon || !S.playing) return 'busy';
+  if (!raidReady()) return 'done';
+  ev.raidSpec = raidSpec(raidWeekKey()); start('worldboss'); return 'ok';
 }
 export function stopEvent() { if (ev.cur) end(false); }
 let festivalToasted = ''; // avisa a festa uma vez por sessão
@@ -151,7 +160,12 @@ export function updateEvents(dt) {
     mission.text = b?.alive ? `${spec.name}: ${Math.ceil(Math.max(0, b.hp))} de vida` : '👑 Chefe de mundo derrotado!';
     mission.marker = b?.alive ? { x: b.pos.x, z: b.pos.z } : null;
     mission.bar = b?.alive ? { label: spec.name, frac: Math.max(0, b.hp / b.maxHp) } : null; // barra de vida do chefe (como a da caravana)
-    if (b && !b.alive) { end(true, spec.crystals); addXp(spec.xp); banner(`👑 ${spec.name} derrotado! +${spec.crystals} 💎 · +${spec.xp} XP`, 4); }
+    if (b && !b.alive) {
+      if (spec.raid) { // chefe da semana: marca a semana como feita e dá um item épico garantido
+        meta.raidWeek = raidWeekKey(); if (meta.inv.length < 24) { const it = rollItem(null, 2); meta.inv.push(it); toast(`${SLOT[it.slot]} ${it.name}`, 'Épico · recompensa do chefe da semana'); } saveMeta();
+      }
+      end(true, spec.crystals); addXp(spec.xp); banner(`👑 ${spec.name} derrotado! +${spec.crystals} 💎 · +${spec.xp} XP`, 4);
+    }
     else if (ev.t > WORLD_BOSS_TIMEOUT_S) { banner('👑 O Colosso sumiu na névoa...', 2.5); end(false); }
   }
 }

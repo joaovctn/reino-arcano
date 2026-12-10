@@ -12,7 +12,7 @@ import { setWeather, weather } from '../core/weather.js';
 import { sound } from '../core/audio.js';
 import { V } from '../core/util.js';
 import { hurtArea, spawnEnemy } from '../enemies/enemies.js';
-import { VOLCANO } from './mapdata.js';
+import { DESERT, VOLCANO } from './mapdata.js';
 import { damagePlayer } from '../player.js';
 import { shockRing } from '../fx/spellfx.js';
 import { glow, smoke } from '../fx/particles.js';
@@ -26,7 +26,9 @@ export const REGIONS = [
   { id: 'snow', name: 'Picos Gelados', icon: '🏔️', x: -540, z: -640, r: 300, weather: 'snow', types: ['skeleton', 'warden', 'golem', 'wisp'], boss: 'boss', bossName: 'Colosso de Gelo', reward: 40 },
   { id: 'swamp', name: 'Pântano Sombrio', icon: '🐸', x: 600, z: 620, r: 280, weather: 'fog', types: ['slime', 'necro', 'skeleton', 'wisp'], boss: 'lich', bossName: 'Lich do Pântano', reward: 40 },
   { id: 'forest', name: 'Floresta Antiga', icon: '🌲', x: 640, z: -620, r: 280, weather: 'cloudy', types: ['assassin', 'archer', 'shaman', 'knight'], boss: 'dragon', bossName: 'Dragão da Floresta', reward: 50 },
-  { id: 'volcano', name: 'Costa Vulcânica', icon: '🌋', x: VOLCANO.x, z: VOLCANO.z, r: VOLCANO.r, weather: 'cloudy', types: ['efire', 'golem', 'shaman', 'wisp'], boss: 'boss', bossName: 'Colosso de Magma', reward: 50 }
+  { id: 'volcano', name: 'Costa Vulcânica', icon: '🌋', x: VOLCANO.x, z: VOLCANO.z, r: VOLCANO.r, weather: 'cloudy', types: ['efire', 'golem', 'shaman', 'wisp'], boss: 'boss', bossName: 'Colosso de Magma', reward: 50 },
+  // v27: 5ª região, no leste. Clima limpo e quente; o guardião é um colosso de arenito
+  { id: 'desert', name: 'Deserto de Areia Rubra', icon: '🏜️', x: DESERT.x, z: DESERT.z, r: DESERT.r, weather: 'clear', types: ['assassin', 'archer', 'golem', 'efire'], boss: 'boss', bossName: 'Colosso das Areias', reward: 60 }
 ];
 export const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // região onde (x, z) está e com que força (1 no centro, some na borda)

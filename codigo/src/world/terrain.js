@@ -119,11 +119,13 @@ terrainMat.onBeforeCompile = sh => {
       float kSwamp = 1.0 - smoothstep(180.0, 280.0, distance(vWP.xz, vec2(600.0, 620.0)));
       float kForest = 1.0 - smoothstep(180.0, 280.0, distance(vWP.xz, vec2(640.0, -620.0)));
       float kVolc = 1.0 - smoothstep(180.0, 280.0, distance(vWP.xz, vec2(-620.0, 620.0))); // Costa Vulcânica (item 28): basalto escuro
+      float kDesert = 1.0 - smoothstep(130.0, 210.0, distance(vWP.xz, vec2(700.0, 0.0))); // v27: Deserto de Areia Rubra (mapdata DESERT)
       float flatK = 1.0 - vRock;                                     // neve não gruda em rocha íngreme
       float snowCover = clamp(max(kSnow * (.55 + .45 * smoothstep(5.0, 40.0, vWP.y)), snowK) * flatK, 0.0, 1.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .6, .35) + vec3(.06, .07, .03), kSwamp * .8);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.6, .78, .55), kForest * .7);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.32, .3, .36) + vec3(.05, .02, .01), kVolc * .85);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .62, .4) * (.8 + .4 * diffuseColor.g), kDesert * .9); // areia avermelhada (mantém um pouco do relevo)
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), snowCover);`);
 };
 

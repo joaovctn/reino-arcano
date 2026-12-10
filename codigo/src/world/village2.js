@@ -23,6 +23,7 @@ import { Q } from '../config.js';
 import { M } from '../core/materials.js';
 import { achCount } from '../meta/achievements.js';
 import { mergeStatic } from '../core/merge.js';
+import { openProfessions } from '../meta/professions.js';
 // @imports-end
 //
 // PEDIDOS EM PESSOA — os 2 pedidos do dia (meta/quests.js) agora têm dono andando pela vila.
@@ -161,11 +162,12 @@ export function openPotions() {
     <button data-b="${k}" ${meta.herbs[k] < COST || meta.potions[k] >= MAXP ? 'disabled' : ''}>Fazer (${COST} ${HERBS[k].icon})</button>
     <button data-d="${k}" ${meta.potions[k] ? '' : 'disabled'}>Beber</button></div>`;
   el.innerHTML = `<b style="font-size:20px">🧪 Poções</b><p style="margin:6px 0 4px;opacity:.8">Ervas brilhantes nascem pelo mapa no modo Livre e na História. Junte ${COST} iguais para fazer uma poção (até ${MAXP} de cada).</p>`
-    + Object.keys(POTIONS).map(row).join('') + '<button id="potClose" style="width:100%;margin-top:10px">Fechar</button>';
+    + Object.keys(POTIONS).map(row).join('') + '<button id="potProf" style="width:100%;margin-top:10px">⚒️ Profissões: elixires e encantamento</button><button id="potClose" style="width:100%;margin-top:6px">Fechar</button>';
   el.hidden = false;
   for (const b of el.querySelectorAll('[data-b]')) b.onclick = () => { brew(b.dataset.b); openPotions(); };
   for (const b of el.querySelectorAll('[data-d]')) b.onclick = () => { if (drink(b.dataset.d)) el.hidden = true; else openPotions(); };
   el.querySelector('#potClose').onclick = () => { el.hidden = true; };
+  el.querySelector('#potProf').onclick = () => { el.hidden = true; openProfessions(); };
 }
 
 // ---------- Casa do Mago ----------

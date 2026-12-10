@@ -2,7 +2,7 @@
 // @imports-begin
 import * as THREE from 'three';
 import { addThing, batches, blocked, effR } from './things.js';
-import { EDGE, FIELDS, F_BUILD, F_FIELD, F_ROAD, F_WATER, HALF, LAKE, PASTURE, RIVERS, ROAD_SEGS, SITES, WATER, forestN, roadDist } from './mapdata.js';
+import { DESERT, EDGE, FIELDS, F_BUILD, F_FIELD, F_ROAD, F_WATER, HALF, LAKE, PASTURE, RIVERS, ROAD_SEGS, SITES, WATER, forestN, roadDist } from './mapdata.js';
 import { barn, boats, bridge, cart, castle, chimneys, church, house, mound, spinners, stall, walkSurfaces, watchtower, well, windmill } from './buildings.js';
 import { pick, rand, rv } from '../core/math.js';
 import { KINDS, initGrass, plantTrees, trees } from './vegetation.js';
@@ -110,6 +110,7 @@ export function buildWorld() {
     if (!(fn > .5 || Math.random() < .05) || h > 105 || blocked(x, z, 4)) continue;
     if (SITES.slice(0, 6).some(s => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
     if (Math.hypot(x - PASTURE.x, z - PASTURE.z) < PASTURE.r + 4) continue;
+    { const dd = Math.hypot(x - DESERT.x, z - DESERT.z) / DESERT.r; if (dd < 1 && Math.random() > dd * dd * .6) continue; } // v27: deserto quase sem árvores (só na borda)
     if (Math.abs(heightAt(x + 2, z) - heightAt(x - 2, z)) > 3.2) continue;
     const type = h > 45 ? (Math.random() < .85 ? 'pine' : 'birch') : pick(['pine', 'oak', 'oak', 'birch']);
     const color = new THREE.Color().setHSL(type === 'pine' ? rand(.28, .36) : type === 'birch' ? rand(.22, .28) : rand(.22, .3), rand(.35, .55), rand(.85, 1.1) * (type === 'birch' ? 1.15 : 1)); // copas mais vivas e amareladas, como na referência

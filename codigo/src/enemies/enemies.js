@@ -42,6 +42,7 @@ import { areaHit } from '../world/dungeon2.js';
 import { arena, arenaHit } from '../magic/arena.js';
 import { classMul } from '../meta/wizard.js';
 import { repKill } from '../meta/rep.js';
+import { chainKill } from '../world/chain.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -416,7 +417,7 @@ export function killEnemy(e, from, force, silentBody = false) {
   if (mods.vamp) stats.hp = Math.min(stats.maxHp, stats.hp + mods.vamp);
   tokens.delete(e);
   if (!e.huge && !e.fly && e.type !== 'skeleton') { graves.push({ x: e.pos.x, z: e.pos.z, t: performance.now() }); if (graves.length > 20) graves.shift(); }
-  sound.die(e.pos); regionKill(e); repKill(e); villageKill(e); gearDrop(e); stat('kill_' + e.type, 1);
+  sound.die(e.pos); regionKill(e); repKill(e); chainKill(); villageKill(e); gearDrop(e); stat('kill_' + e.type, 1);
   if (e.elite) { meta.crystals += 5; saveMeta(); stat('elites', 1); popAt(e, e.height + 1, '+5 💎', '#fde047'); if (e.elite === 'explosiva') eliteBlast(e); }
   if (e.type === 'mimic') { const got = earn(0, 8); popAt(e, 2, `+${got} 💎`, '#fde047'); }
   if (e.type === 'slime' && !e.puppet) for (const s of [-1, 1]) { const c = spawnEnemy('slimelet', { x: e.pos.x + s * 1.2, z: e.pos.z + rv(1) }); if (c) { c.knock.set(s * 6, 5, 0); c.cdT = 1; } }

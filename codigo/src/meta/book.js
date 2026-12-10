@@ -144,6 +144,10 @@ export const BOOK = [
     text: 'Menu → 🧙 Criar mago: escolha a escola (Piromante, Criomante, Tempestuoso ou Druida) e as cores do seu mago. A escola dá +20% de dano nos elementos dela, −15% de mana nas magias dela e um bônus passivo. Todas as magias continuam funcionando.' }),
   T({ id: 'rep', ch: 'Progresso', icon: '🤝', title: 'Reputação e mercador', when: () => Object.values(meta.rep || {}).some(v => v > 0),
     text: 'A Vila, a Floresta e o Pântano lembram de você. Pedidos da vila e inimigos derrotados em cada região sobem a reputação. Cada patamar dá 10 💎; a Vila dá desconto no Mercador do dia (Menu → 🎒), e Floresta e Pântano liberam mantos épicos a partir de Honrado.' }),
+  T({ id: 'companion', ch: 'O mundo', icon: '🧑‍🎓', title: 'Praça, aprendizes e chefe da semana', open: true,
+    text: 'Na vila (modo Livre), você vê outros jogadores que também estão lá, em tempo real. No Diário (.): contrate um aprendiz (Brasa ataca com fogo, Geada deixa lento, Folha cura) por 15 💎 para a partida, e chame o chefe da semana — bem mais forte, uma vez por semana, com item épico garantido.' }),
+  T({ id: 'chain', ch: 'O mundo', icon: '★', title: 'O Cristal Roubado', open: true,
+    text: 'O Velho Ozan e a Capitã Lira, na vila, têm uma história para você, com uma escolha que muda a recompensa. Siga pelo Diário (.). Há também uma 5ª região no leste: o Deserto de Areia Rubra, com o Colosso das Areias.' }),
   T({ id: 'extras', ch: 'Controles', icon: '🛠️', title: 'Treino, gestos seus e varinha', open: true,
     text: 'Treino de gestos: mostra o quanto o jogo reconhece cada gesto e calibra para a sua mão. Meus gestos: invente um gesto e ligue a qualquer magia. Celular como varinha: leia o QR no PC; gire o celular para mirar, arraste para cortar. No celular sem câmera, a partida fica na horizontal. Configurações: visual Aventura, menos flashes, voz do mestre, jogar sem câmera, gravar melhores momentos. Vibração: botão na pausa.' })
 ];

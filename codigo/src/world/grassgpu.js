@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Q, level } from '../config.js';
 import { camera, scene, sun } from '../core/engine.js';
 import { G, G1, STEP, flags, heights } from './terrain.js';
-import { F_BUILD, F_BURN, F_FIELD, F_ROAD, F_WATER, GF, GN, HALF } from './mapdata.js';
+import { DESERT, F_BUILD, F_BURN, F_FIELD, F_ROAD, F_WATER, GF, GN, HALF } from './mapdata.js';
 import { REGIONS } from './regions.js';
 import { player } from '../state.js';
 import { windU } from '../core/materials.js';
@@ -75,7 +75,9 @@ const VERT = /* glsl */`
     // tufos bem atrás da câmera viram tamanho zero: a placa não gasta pintando o que você não vê
     // (com folga de 4 m e ângulo de 120°, para nada "nascer" na borda da tela ao girar)
     vec2 toW = w - cameraPosition.xz; float behind = (d > 4.0 && dot(toW, fwd) < -.5 * d) ? 1.0 : 0.0;
-    float scl = (blocked > .5 || vField > .5 || d < inner || d > R || behind > .5) ? 0.0 : fade * (.75 + hsh(cell + 3.1) * .7);
+    // v27: no Deserto a grama vai rareando até sumir (sorteio por tufo contra a distância do centro)
+    float desert = 1.0 - smoothstep(${Math.round(DESERT.r * .55)}.0, ${DESERT.r}.0, distance(w, vec2(${DESERT.x}.0, ${DESERT.z}.0)));
+    float scl = (blocked > .5 || vField > .5 || d < inner || d > R || behind > .5 || hsh(cell + 2.3) < desert) ? 0.0 : fade * (.75 + hsh(cell + 3.1) * .7);
     float rot = hsh(cell + 9.7) * 6.2832, cr = cos(rot), sr = sin(rot);
     vec3 p = position; p.xz = mat2(cr, -sr, sr, cr) * p.xz;
     float hgt = (.26 + hsh(cell + 5.5) * .32) * scl; // 26 a 58 cm: na altura do joelho

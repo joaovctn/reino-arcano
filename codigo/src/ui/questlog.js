@@ -10,6 +10,11 @@ import { PORTALS, portalOn, portals } from '../world/travel.js';
 import { S, player } from '../state.js';
 import { flatForward } from '../magic/spells.js';
 import { FACTIONS, nextAt, rankName, rankOf } from '../meta/rep.js';
+import { chainObjective } from '../world/chain.js';
+import { raidReady, startRaid } from '../world/events.js';
+import { APPRENTICES, HIRE_COST, companionOn, hireCompanion } from '../world/companion.js';
+import { banner } from './hud.js';
+import { openProfessions } from '../meta/professions.js';
 // @imports-end
 //
 // O jogo já tinha muitos objetivos espalhados (pedidos da vila, santuários antigos, guardiões das regiões,
@@ -22,6 +27,7 @@ import { FACTIONS, nextAt, rankName, rankOf } from '../meta/rep.js';
 
 export function objectives() {
   const out = [];
+  { const c = chainObjective(); if (c) out.push(c); } // história da vila (world/chain.js)
   if (mission.marker) out.push({ id: 'mission', icon: '★', cat: 'Missão', name: mission.text || 'Missão ativa', x: mission.marker.x, z: mission.marker.z });
   for (const r of requestMarks()) out.push({ id: 'req:' + r.text, icon: r.done ? '❓' : '❗', cat: 'Vila', name: (r.who ? r.who + ': ' : '') + r.text + (r.done ? ' — volte para receber' : ` (${r.prog}/${r.goal})`), x: r.x, z: r.z });
   for (const R of REGIONS) if (!meta.regions?.[R.id]) out.push({ id: 'reg:' + R.id, icon: R.icon, cat: 'Chefe', name: `${R.bossName} — ${R.name}`, x: R.x, z: R.z });
@@ -50,11 +56,19 @@ function render() {
     <div style="display:flex;gap:6px;margin:8px 0">${Object.entries(FACTIONS).map(([id, f]) => { const r = rankOf(id), v = meta.rep[id] || 0, nx = nextAt(r), lo = [0, 100, 300, 700, 1500][r];
       return `<div style="flex:1;padding:6px;border-radius:10px;background:#ffffff10;text-align:center"><b>${f.icon} ${f.name}</b><br><small>${rankName(r)}</small>
       <div style="height:5px;margin-top:4px;border-radius:3px;background:#0006;overflow:hidden"><i style="display:block;height:100%;width:${nx ? Math.round((v - lo) / (nx - lo) * 100) : 100}%;background:#a78bfa"></i></div></div>`; }).join('')}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 8px">
+      <button id="qlraid" ${raidReady() && S.mode === 'free' ? '' : 'disabled'} style="flex:1">👑 Chefe da semana${raidReady() ? '' : ' ✔'}</button>
+      <button id="qlprof" style="flex:1">⚒️ Profissões</button>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">${companionOn() ? '<span style="opacity:.8">🧑‍🎓 Você já tem um aprendiz nesta partida.</span>' : Object.entries(APPRENTICES).map(([id, a]) => `<button data-hire="${id}" style="flex:1" ${S.playing ? '' : 'disabled'}>${a.icon} Contratar ${a.name} · ${HIRE_COST} 💎</button>`).join('')}</div>
     <p style="opacity:.75;margin:6px 0 10px">Toque num objetivo para rastrear: a bússola no topo aponta para ele.</p>
     ${list.length ? list.map(o => `<div class="ql" data-id="${encodeURIComponent(o.id)}" style="display:flex;gap:8px;align-items:center;padding:8px;margin:4px 0;border-radius:10px;cursor:pointer;background:${o.id === meta.track ? '#7c3aed88' : '#ffffff10'}">
       <span style="font-size:20px">${o.icon}</span><span style="flex:1"><small style="opacity:.65">${o.cat}</small><br>${o.name}</span><span style="opacity:.8">${dist(o)} m</span></div>`).join('') : '<p>Nada pendente por aqui. 🎉</p>'}
   </div>`;
   el.querySelector('#qlx').onclick = () => { el.hidden = true; };
+  el.querySelector('#qlraid').onclick = () => { const r = startRaid(); if (r === 'ok') el.hidden = true; else banner(r === 'done' ? '👑 Você já venceu o chefe desta semana. Volta segunda!' : '👑 Só no modo Livre, sem outro evento acontecendo', 2.5); };
+  el.querySelector('#qlprof').onclick = () => { el.hidden = true; openProfessions(); };
+  for (const b of el.querySelectorAll('[data-hire]')) b.onclick = () => { const r = hireCompanion(b.dataset.hire); if (r === 'poor') banner(`Faltam cristais (${HIRE_COST} 💎)`, 2); else if (r === 'ok') el.hidden = true; render(); };
   for (const d of el.querySelectorAll('.ql')) d.onclick = () => { const id = decodeURIComponent(d.dataset.id); meta.track = meta.track === id ? null : id; saveMeta(); render(); };
 }
 // bússola: seta que gira conforme a direção do objetivo em relação ao seu olhar
