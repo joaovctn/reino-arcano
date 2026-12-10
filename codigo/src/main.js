@@ -122,6 +122,7 @@ import { updateContent31 } from './meta/content31.js';
 import { updateLore32 } from './meta/lore32.js';
 import { updateRewind } from './magic/rewind33.js';
 import { updateCinema34 } from './fx/cinema34.js';
+import { applyGrand35Bonuses, updateGrand35 } from './world/grand35.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -212,7 +213,7 @@ function prepare(mode) {
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena();
   clearEnemies(); resetSpells(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
-  applyTalents(); applyEvolutions(); applyGear(); applyClass(); // talentos e evoluções valem em toda partida
+  applyTalents(); applyEvolutions(); applyGear(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, torre e final da Centelha
   startMusic(); // a voz NÃO liga sozinha no início da partida: só quando o jogador ativa nas Configurações (antes, com settings.voice salvo, cada partida tentava ligar o microfone e, bloqueado, mostrava o banner gigante no meio do jogo)
   track('session_start', mode);
   Object.assign(S, { mode, playing: true, paused: false, score: 0, kills: 0, combo: 0 });
@@ -470,7 +471,7 @@ export function stepWorld(dt, real, now) {
     updateMusic(real, !S.playing || S.tutorial ? 0 : battle.boss ? 1 : Math.min(1, n / 3));
   });
   sys('ambiente', () => { updateAmbient(dt, now); updateVisual29(dt); updateGraphics30(dt); updateCinema34(dt); }); sys('física', () => updatePhysics(dt)); sys('destruição', () => updateDestruction(dt)); sys('partículas', () => updateFx(dt));
-  if (S.playing && !S.paused) sys('v29', () => { updateCombat29(dt); updateExplore29(dt, now); updateMeta29(dt); updateContent31(dt); updateLore32(dt); updateRewind(dt); });
+  if (S.playing && !S.paused) sys('v29', () => { updateCombat29(dt); updateExplore29(dt, now); updateMeta29(dt); updateContent31(dt); updateLore32(dt); updateRewind(dt); updateGrand35(dt); });
   sys('regiões', () => { updateRegions(dt, now); survivalTick(); }); sys('céu', () => { updateDayNight(dt); updateBloodMoon(dt); updateWeatherFx(dt); updateSky(dt, now); updateWeather(dt); updateWater(dt); });
   // estes rodam mesmo com o jogo pausado (o diálogo do Aldric pausa o jogo e precisa continuar escrevendo)
   if (S.playing && !S.paused) sys('elementos', () => updateElements(dt));

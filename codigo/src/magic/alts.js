@@ -77,7 +77,7 @@ function pay(id) {
   const c = a.cost * mods.cost; if (stats.mp < c) { sound.nomana(); return false; } stats.mp -= c;
   cd[id] = now0() + a.cd; notifyCast(id); return true;
 }
-const live = { walls: [], zones: [], totems: [], clouds: [], holes: [], fogs: [], phoenix: null };
+export const live = { walls: [], zones: [], totems: [], clouds: [], holes: [], fogs: [], phoenix: null };
 export const decoy = { alive: false, x: 0, z: 0, y: 0, radius: 1, hit() {} };
 
 // ---------- GELO ----------

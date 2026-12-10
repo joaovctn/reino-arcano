@@ -1,0 +1,471 @@
+// A Grande Expansão do Reino Arcano (v35.0):
+// @imports-begin
+import * as THREE from 'three';
+import { meta, saveMeta } from '../meta/talents.js';
+import { PHOTO_FILTERS, SKY_ISLAND, SKY_PORTAL, SPARK_ENDINGS, SUPREME_POWERS, TOWER_LEVELS, TOWER_SPOT, canUpgradeTower, detectFusion, endingBonuses, photoCamPos, skyIslandReached, supremeReady, towerBonuses } from './grand35calc.js';
+import { camera, grade, scene } from '../core/engine.js';
+import { groundY } from './buildings.js';
+import { banner, updateCrystals } from '../ui/hud.js';
+import { sound } from '../core/audio.js';
+import { S, mods, player, stats } from '../state.js';
+import { registerSmokingCrater, triggerFovPunch } from '../fx/cinema34.js';
+import { shockRing } from '../fx/spellfx.js';
+import { center, launchMeteorAt, quakes, slash, tornados, withKind } from '../magic/spells.js';
+import { aimPoint } from '../aim.js';
+import { impact } from '../fx/impact.js';
+import { near } from './things.js';
+import { V, distXZ } from '../core/util.js';
+import { topple } from '../fx/destruction.js';
+import { fire } from '../fx/particles.js';
+import { enemies, hurtArea } from '../enemies/enemies.js';
+import { applyBlast } from '../fx/physics.js';
+import { flagAt } from './terrain.js';
+import { F_WATER, WATER } from './mapdata.js';
+import { M } from '../core/materials.js';
+import { rand, rv } from '../core/math.js';
+import { live } from '../magic/alts.js';
+// @imports-end
+// #1 Ilha Flutuante da Pedra das Marés + Escolha Final da Centelha (2 Finais)
+// #2 Poderes Supremos (Expansão de Domínio · Mil Lâminas · Asteroide das Estrelas)
+// #3 Fusão Elemental Física no Cenário (Tornado de Fogo · Nova Criogênica · Água Eletrificada · Mini-Vulcão)
+// #4 Sua Torre do Mago Evoluível na Vila (3 estágios + troféus)
+// #5 Modo Foto Cinematográfico (congela cena + órbita livre + filtros + PNG)
+
+meta.ending ??= null;
+meta.towerLv ??= 0;
+
+// ---------- #1 A Ilha Flutuante da Pedra das Marés ----------
+let islandBuilt = false, tideStone = null, tideRing = null, skyPortalRing = null;
+const satRocks = [];
+let endingModalShown = false;
+
+function buildSkyIsland() {
+  islandBuilt = true;
+  const g = new THREE.Group();
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 });
+  const grassMat = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.85 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.7, roughness: 0.3 });
+
+  // base rochosa flutuante (cone invertido + platô gramado)
+  const base = new THREE.Mesh(new THREE.ConeGeometry(SKY_ISLAND.r, 26, 10), rockMat);
+  base.rotation.x = Math.PI; base.position.y = -13; g.add(base);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(SKY_ISLAND.r * 0.98, SKY_ISLAND.r * 0.94, 2.2, 12), grassMat);
+  top.position.y = -0.8; g.add(top);
+
+  // 6 pilares antigos em círculo
+  const pilGeo = new THREE.CylinderGeometry(0.65, 0.8, 7.5, 6);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const p = new THREE.Mesh(pilGeo, rockMat);
+    p.position.set(Math.cos(a) * 14, 3.7, Math.sin(a) * 14);
+    g.add(p);
+  }
+
+  // A Pedra das Marés gigante e rachada flutuando no centro
+  const stoneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 3.8, 5.2) });
+  tideStone = new THREE.Mesh(new THREE.OctahedronGeometry(4.2, 0), stoneMat);
+  tideStone.position.y = 8.5; g.add(tideStone);
+  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 3.2, 0.8), transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  tideRing = new THREE.Mesh(new THREE.RingGeometry(5.6, 6.4, 48).rotateX(Math.PI / 2 - 0.35), ringMat);
+  tideRing.position.y = 8.5; g.add(tideRing);
+
+  // pedras satélites levitando em volta
+  for (let i = 0; i < 8; i++) {
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1.8 + (i % 3)), rockMat);
+    const a = (i / 8) * Math.PI * 2;
+    m.userData = { a, r: SKY_ISLAND.r + 7 + (i % 3) * 4, y0: -2 + (i % 4) * 3 };
+    g.add(m); satRocks.push(m);
+  }
+  g.position.set(SKY_ISLAND.x, SKY_ISLAND.y, SKY_ISLAND.z);
+  scene.add(g);
+
+  // Portal de feixe de luz na margem do lago para subir até a Ilha Flutuante
+  const py = groundY(SKY_PORTAL.x, SKY_PORTAL.z);
+  const portalG = new THREE.Group();
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.4, 120, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.4, 5.0), transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = 60; portalG.add(beam);
+  skyPortalRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 8, 28).rotateX(Math.PI / 2), goldMat);
+  skyPortalRing.position.y = 0.25; portalG.add(skyPortalRing);
+  portalG.position.set(SKY_PORTAL.x, py, SKY_PORTAL.z);
+  scene.add(portalG);
+}
+
+export function openSparkEndingModal() {
+  let ov = document.getElementById('end35ov');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'end35ov'; ov.className = 'overlay'; document.body.appendChild(ov);
+  }
+  ov.hidden = false;
+  ov.innerHTML = `<div style="max-width:460px;margin:0 auto">
+    <small style="letter-spacing:2px;color:#fde047">CÂMARA DA PEDRA DAS MARÉS</small>
+    <h2>✨ A Escolha da Centelha</h2>
+    <p class="small">Você chegou ao coração rachado do Reino Arcano. Escolha o destino da Pedra das Marés:</p>
+    <div style="display:flex;flex-direction:column;gap:10px;margin:12px 0">
+      ${Object.values(SPARK_ENDINGS).map(e => `<button class="alt" data-end="${e.id}" style="${meta.ending === e.id ? 'outline:2px solid #fde047' : ''}">${e.icon} <b>${e.name}</b><br><small>${e.desc}</small></button>`).join('')}
+    </div>
+    <button class="alt" id="end35close">Voltar</button>
+  </div>`;
+  for (const b of ov.querySelectorAll('[data-end]')) b.onclick = () => {
+    meta.ending = b.dataset.end;
+    meta.crystals += 50;
+    saveMeta(); updateCrystals();
+    const e = SPARK_ENDINGS[meta.ending];
+    ov.hidden = true;
+    sound.win?.();
+    S.screenFlash = 0.8;
+    banner(`${e.icon} Final escolhido: ${e.name}! (${e.title})`, 4.5);
+  };
+  ov.querySelector('#end35close').onclick = () => { ov.hidden = true; };
+}
+
+// ---------- #2 Poderes Supremos (Expansão de Domínio · Mil Lâminas · Asteroide) ----------
+export const domainState = { t: 0, mesh: null, center: new THREE.Vector3() };
+const supremeCd = {};
+
+export function castDomainExpansion() {
+  const now = performance.now();
+  if (!supremeReady(supremeCd.domain, now, 28000)) { banner('☀️ Expansão de Domínio recarregando...', 1.5); return; }
+  supremeCd.domain = now;
+  domainState.t = 10;
+  domainState.center.set(player.x, groundY(player.x, player.z), player.z);
+  if (!domainState.mesh) {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 2.2, 4.2), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, wireframe: false });
+    domainState.mesh = new THREE.Mesh(new THREE.SphereGeometry(34, 32, 20), mat);
+    scene.add(domainState.mesh);
+  }
+  domainState.mesh.position.copy(domainState.center);
+  domainState.mesh.visible = true;
+  stats.mp = 100;
+  S.screenFlash = 0.55; S.shake = 1.2;
+  triggerFovPunch(7, 0.8);
+  shockRing(domainState.center, [4.5, 3.5, 1.2], 2, 36, 1.0, 0.45);
+  sound.wave?.(); sound.perk?.();
+  banner('☀️ EXPANSÃO DE DOMÍNIO! Mana infinita e inimigos em câmera lenta (10s)!', 3.5);
+}
+
+export function castThousandBlades() {
+  const now = performance.now();
+  if (!supremeReady(supremeCd.blades, now, 22000)) { banner('🗡️ Mil Lâminas recarregando...', 1.5); return; }
+  supremeCd.blades = now;
+  const W = innerWidth, H = innerHeight;
+  const cuts = [
+    [{ x: W * .15, y: H * .25 }, { x: W * .85, y: H * .75 }],
+    [{ x: W * .85, y: H * .25 }, { x: W * .15, y: H * .75 }],
+    [{ x: W * .10, y: H * .50 }, { x: W * .90, y: H * .50 }],
+    [{ x: W * .50, y: H * .15 }, { x: W * .50, y: H * .85 }],
+    [{ x: W * .20, y: H * .80 }, { x: W * .80, y: H * .20 }],
+    [{ x: W * .08, y: H * .42 }, { x: W * .92, y: H * .58 }]
+  ];
+  banner('🗡️ MIL LÂMINAS DO HORIZONTE!', 2.4);
+  cuts.forEach(([a, b], i) => setTimeout(() => {
+    if (!S.playing || S.paused) return;
+    slash(a, b, 10);
+    if (i === cuts.length - 1) { S.hitStop = 0.14; triggerFovPunch(8, 0.9); }
+  }, i * 115));
+}
+
+export function castStarAsteroid() {
+  const now = performance.now();
+  if (!supremeReady(supremeCd.asteroid, now, 35000)) { banner('☄️ Asteroide das Estrelas recarregando...', 1.5); return; }
+  supremeCd.asteroid = now;
+  const pt = aimPoint(center());
+  impact.darkT = Math.max(impact.darkT || 0, 2.8);
+  launchMeteorAt(pt);
+  setTimeout(() => {
+    if (!S.playing) return;
+    for (const t of near(pt.x, pt.z, 85)) {
+      if (!t.dead && t.kind === 'tree' && distXZ(t.pos, pt) < 82) topple(t, pt, 18);
+    }
+    triggerFovPunch(10, 0.95);
+    registerSmokingCrater(pt.x, pt.z, 26, 28);
+  }, 1450);
+  banner('☄️ ASTEROIDE DAS ESTRELAS CONVOCADO!', 3);
+}
+
+export function openSupremesModal() {
+  let ov = document.getElementById('supov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'supov'; ov.className = 'overlay'; document.body.appendChild(ov); }
+  const now = performance.now();
+  ov.hidden = false;
+  ov.innerHTML = `<h2>⚡ Poderes Supremos</h2>
+    <div style="display:flex;flex-direction:column;gap:8px;max-width:360px;margin:10px auto">
+      ${SUPREME_POWERS.map(p => {
+        const ok = supremeReady(supremeCd[p.id], now, p.cd);
+        return `<button class="alt" data-sup="${p.id}" ${ok ? '' : 'disabled'}>${p.icon} <b>${p.name}</b><br><small>${p.desc}</small></button>`;
+      }).join('')}
+    </div>
+    <button class="alt" id="supclose">Fechar</button>`;
+  for (const b of ov.querySelectorAll('[data-sup]')) b.onclick = () => {
+    ov.hidden = true;
+    const id = b.dataset.sup;
+    if (id === 'domain') castDomainExpansion();
+    else if (id === 'blades') castThousandBlades();
+    else if (id === 'asteroid') castStarAsteroid();
+  };
+  ov.querySelector('#supclose').onclick = () => { ov.hidden = true; };
+}
+
+// ---------- #3 Fusão Elemental Física no Cenário ----------
+export function checkElementalFusions(elem, pos) {
+  if (!pos) return;
+  // 1) Fogo + Tornado → Tornado de Fogo!
+  if (elem === 'fire') {
+    for (const t of tornados) {
+      const f = detectFusion('fire', 'tornado', distXZ(pos, t.pos), 22);
+      if (f && !t.flaming) {
+        t.flaming = true; t.life += 2.5;
+        fire(t.pos, 70, 5, 16, 3.5, 1.3);
+        withKind('fire', () => hurtArea(t.pos, f.radius, f.dmg * mods.dmg, 20, true));
+        banner(`${f.icon} Fusão Elemental: ${f.name}!`, 2.5);
+        sound.boom?.(t.pos);
+      }
+    }
+    // 4) Fogo + Pilar/Terra perto → Mini-Vulcão!
+    if (quakes.length > 0) {
+      const f = detectFusion('earth', 'fire', 5, 20);
+      if (f) {
+        fire(pos, 60, 4, 14, 3, 1.2);
+        applyBlast(pos, 26, 22, 0.9);
+        banner(`${f.icon} Fusão Elemental: ${f.name}!`, 2.2);
+      }
+    }
+  }
+  // 2) Gelo + Singularidade → Nova Criogênica!
+  if (elem === 'ice') {
+    for (const h of live.holes) {
+      const f = detectFusion('ice', 'hole', distXZ(pos, h.p), 24);
+      if (f && !h.cryo) {
+        h.cryo = true;
+        withKind('ice', () => hurtArea(h.p, f.radius, f.dmg * mods.dmg, 18, true));
+        shockRing(V(h.p.x, groundY(h.p.x, h.p.z), h.p.z), [1.2, 3.4, 5.2], 2, 26, 0.7, 0.4);
+        banner(`${f.icon} Fusão Elemental: ${f.name}!`, 2.5);
+        sound.freeze?.(h.p);
+      }
+    }
+  }
+  // 3) Raio + Água do Lago → Água Eletrificada!
+  if (elem === 'bolt' && (flagAt(pos.x, pos.z) & F_WATER)) {
+    const f = detectFusion('bolt', 'water', 0, 20);
+    if (f) {
+      withKind('bolt', () => hurtArea(pos, f.radius, f.dmg * mods.dmg, 12, true));
+      shockRing(V(pos.x, WATER + 0.2, pos.z), [1.5, 3.2, 5.8], 2, 30, 0.75, 0.4);
+      banner(`${f.icon} Fusão Elemental: ${f.name}!`, 2.5);
+    }
+  }
+}
+
+// ---------- #4 Torre do Mago Evoluível na Vila ----------
+let towerGroup = null, towerRing = null, towerBuiltLv = -1;
+function rebuildWizardTower() {
+  const lv = meta.towerLv || 0;
+  if (towerBuiltLv === lv && towerGroup) return;
+  towerBuiltLv = lv;
+  if (towerGroup) { scene.remove(towerGroup); towerGroup = null; towerRing = null; }
+  const g = new THREE.Group();
+  const y = groundY(TOWER_SPOT.x, TOWER_SPOT.z);
+  const stoneMat = M.stone || new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.85 });
+  const roofMat = M.slate || new THREE.MeshStandardMaterial({ color: '#3b2a6e', roughness: 0.6 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.8, roughness: 0.25 });
+
+  // fundação (sempre visível para o jogador saber onde fica sua Torre)
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.4, 1.2, 10), stoneMat);
+  base.position.y = 0.6; base.castShadow = base.receiveShadow = true; g.add(base);
+
+  if (lv >= 1) {
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.4, 7.5, 10), stoneMat);
+    body.position.y = 4.6; body.castShadow = body.receiveShadow = true; g.add(body);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.8, 4.2, 10), roofMat);
+    roof.position.y = 10.4; roof.castShadow = true; g.add(roof);
+  }
+  if (lv >= 2) {
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.4, 9.5, 10), stoneMat);
+    upper.position.y = 13.0; upper.castShadow = true; g.add(upper);
+    const roof2 = new THREE.Mesh(new THREE.ConeGeometry(3.8, 5.2, 10), roofMat);
+    roof2.position.y = 20.2; roof2.castShadow = true; g.add(roof2);
+    const cry = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 3.6, 5.2) }));
+    cry.position.y = 24.5; g.add(cry);
+  }
+  if (lv >= 3) {
+    towerRing = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.22, 8, 40).rotateX(Math.PI / 2 - 0.22),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 3.2, 0.8), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    towerRing.position.y = 24.5; g.add(towerRing);
+    // 3 pedestais de troféu na frente da Cidadela
+    for (let i = -1; i <= 1; i++) {
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 1.4, 8), goldMat);
+      ped.position.set(i * 2.4, 0.7, 5.8); g.add(ped);
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: new THREE.Color(i < 0 ? 4 : 1.5, i === 0 ? 3.5 : 1.5, i > 0 ? 5 : 1) }));
+      orb.position.set(i * 2.4, 1.85, 5.8); g.add(orb);
+    }
+  }
+  g.position.set(TOWER_SPOT.x, y, TOWER_SPOT.z);
+  scene.add(g);
+  towerGroup = g;
+}
+
+export function openWizardTowerModal() {
+  let ov = document.getElementById('towov');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'towov'; ov.className = 'overlay'; document.body.appendChild(ov); }
+  const lv = meta.towerLv || 0;
+  const next = TOWER_LEVELS[lv];
+  ov.hidden = false;
+  ov.innerHTML = `<div style="max-width:400px;margin:0 auto">
+    <h2>🏰 Minha Torre Arcana (Nv ${lv}/3)</h2>
+    <p class="small">Sua torre na colina da Vila dá bônus permanentes e exibe seus troféus. 💎 ${meta.crystals}</p>
+    <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0;text-align:left">
+      ${TOWER_LEVELS.map(t => `<div style="padding:8px;border-radius:8px;background:#0f172acc;border:1px solid ${lv >= t.lv ? '#4ade80' : '#334155'}">
+        <b>${lv >= t.lv ? '✅' : '🔒'} Nv ${t.lv} · ${t.name}</b><br><small>${t.desc}</small>
+      </div>`).join('')}
+    </div>
+    <div class="row" style="gap:8px;justify-content:center">
+      ${next ? `<button id="towup" ${canUpgradeTower(lv, meta.crystals) ? '' : 'disabled'}>⬆️ Evoluir (${next.cost} 💎)</button>` : '<button disabled>🏆 Torre no Máximo!</button>'}
+      <button class="alt" id="towclose">Fechar</button>
+    </div>
+  </div>`;
+  const up = ov.querySelector('#towup');
+  if (up) up.onclick = () => {
+    if (!canUpgradeTower(meta.towerLv || 0, meta.crystals)) return;
+    meta.crystals -= next.cost;
+    meta.towerLv = (meta.towerLv || 0) + 1;
+    saveMeta(); updateCrystals(); rebuildWizardTower();
+    sound.win?.();
+    banner(`🏰 Torre evoluída para Nv ${meta.towerLv}: ${next.name}!`, 3.5);
+    openWizardTowerModal();
+  };
+  ov.querySelector('#towclose').onclick = () => { ov.hidden = true; };
+}
+
+// ---------- #5 Modo Foto Cinematográfico (Congela Cena + Órbita Livre + Filtros + PNG) ----------
+export const photoMode35 = { on: false, yaw: 0, pitch: 0.25, dist: 14, filterIdx: 0, target: new THREE.Vector3(), savedPos: new THREE.Vector3(), savedQuat: new THREE.Quaternion(), dragging: false, lx: 0, ly: 0 };
+let photoBar = null;
+
+function ensurePhotoBar() {
+  if (photoBar || typeof document === 'undefined') return;
+  photoBar = document.createElement('div');
+  photoBar.id = 'photobar35';
+  photoBar.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:none;gap:8px;z-index:60;background:#0b1020dd;padding:8px 14px;border-radius:999px;border:1px solid #ffffff33';
+  photoBar.innerHTML = '<button class="alt" id="ph35shot">📸 Salvar Foto PNG</button><button class="alt" id="ph35flt">🎨 Filtro: Natural</button><button class="alt" id="ph35exit">❌ Sair</button>';
+  document.body.appendChild(photoBar);
+  photoBar.querySelector('#ph35shot').onclick = () => {
+    const cv = document.getElementById('world');
+    if (!cv) return;
+    const a = document.createElement('a');
+    a.download = 'reino-arcano-foto.png';
+    a.href = cv.toDataURL('image/png');
+    a.click();
+    banner('📸 Foto cinematográfica salva!', 2);
+  };
+  photoBar.querySelector('#ph35flt').onclick = () => {
+    photoMode35.filterIdx = (photoMode35.filterIdx + 1) % PHOTO_FILTERS.length;
+    const f = PHOTO_FILTERS[photoMode35.filterIdx];
+    photoBar.querySelector('#ph35flt').textContent = `🎨 Filtro: ${f.name}`;
+    if (grade?.uniforms) {
+      grade.uniforms.contrast.value = f.contrast;
+      grade.uniforms.saturation.value = f.sat;
+      grade.uniforms.tint.value.set(...f.tint);
+    }
+  };
+  photoBar.querySelector('#ph35exit').onclick = () => togglePhotoMode35();
+  addEventListener('pointerdown', e => { if (!photoMode35.on || e.target.closest('#photobar35')) return; photoMode35.dragging = true; photoMode35.lx = e.clientX; photoMode35.ly = e.clientY; });
+  addEventListener('pointermove', e => {
+    if (!photoMode35.on || !photoMode35.dragging) return;
+    photoMode35.yaw -= (e.clientX - photoMode35.lx) * 0.008;
+    photoMode35.pitch = Math.max(-0.2, Math.min(1.2, photoMode35.pitch + (e.clientY - photoMode35.ly) * 0.006));
+    photoMode35.lx = e.clientX; photoMode35.ly = e.clientY;
+    const p = photoCamPos(photoMode35.target.x, photoMode35.target.y, photoMode35.target.z, photoMode35.yaw, photoMode35.pitch, photoMode35.dist);
+    camera.position.set(p.x, p.y, p.z);
+    camera.lookAt(photoMode35.target);
+  });
+  addEventListener('pointerup', () => { photoMode35.dragging = false; });
+}
+
+export function togglePhotoMode35() {
+  ensurePhotoBar();
+  photoMode35.on = !photoMode35.on;
+  S.paused = photoMode35.on;
+  const hw = document.getElementById('hudwrap');
+  const qb = document.getElementById('quickbar');
+  if (photoMode35.on) {
+    photoMode35.savedPos.copy(camera.position);
+    photoMode35.savedQuat.copy(camera.quaternion);
+    photoMode35.target.set(player.x, groundY(player.x, player.z) + player.jump + 2, player.z);
+    photoMode35.yaw = player.yaw; photoMode35.pitch = 0.28; photoMode35.dist = 14;
+    if (hw) hw.style.display = 'none';
+    if (qb) qb.style.display = 'none';
+    if (photoBar) photoBar.style.display = 'flex';
+  } else {
+    camera.position.copy(photoMode35.savedPos);
+    camera.quaternion.copy(photoMode35.savedQuat);
+    if (hw) hw.style.display = '';
+    if (qb) qb.style.display = '';
+    if (photoBar) photoBar.style.display = 'none';
+  }
+}
+
+export function applyGrand35Bonuses() {
+  const tb = towerBonuses(meta.towerLv || 0);
+  mods.manaRegen *= tb.manaMul;
+  mods.dmg *= tb.dmgMul;
+  if (tb.hpAdd) { stats.maxHp += tb.hpAdd; stats.hp = stats.maxHp; }
+  const eb = endingBonuses(meta.ending);
+  if (eb) {
+    mods.dmg *= eb.dmgMul;
+    mods.manaRegen *= eb.manaMul;
+    mods.armor = (mods.armor || 1) * eb.armorMul;
+  }
+}
+
+export function updateGrand35(dt) {
+  if (!islandBuilt && S.playing && !S.dungeon) buildSkyIsland();
+  if (S.playing && !S.dungeon) rebuildWizardTower();
+
+  // #1 Ilha Flutuante: animar Pedra das Marés, pedras satélites e portal do lago
+  if (tideStone) {
+    tideStone.rotation.y += dt * 0.6;
+    tideStone.position.y = 8.5 + Math.sin(performance.now() * 0.002) * 0.7;
+    if (tideRing) tideRing.rotation.z -= dt * 0.9;
+    for (const r of satRocks) {
+      r.userData.a += dt * 0.18;
+      r.position.set(Math.cos(r.userData.a) * r.userData.r, r.userData.y0 + Math.sin(r.userData.a * 2) * 1.4, Math.sin(r.userData.a) * r.userData.r);
+      r.rotation.y += dt * 0.4;
+    }
+    if (skyPortalRing) skyPortalRing.rotation.z += dt * 1.4;
+    // Portal na margem do lago sobe você direto para a Ilha Flutuante!
+    if (S.playing && !S.paused && !S.dungeon && Math.hypot(player.x - SKY_PORTAL.x, player.z - SKY_PORTAL.z) < 3.4 && player.jump < 10) {
+      player.x = SKY_ISLAND.x; player.z = SKY_ISLAND.z + 12;
+      player.jump = SKY_ISLAND.y - groundY(player.x, player.z) + 2;
+      player.vy = 0;
+      sound.blink?.();
+      banner('🌌 Você ascendeu à Ilha Flutuante da Pedra das Marés!', 3.5);
+    }
+    // Chegar perto da Pedra das Marés lá em cima abre a Escolha da Centelha
+    const py = groundY(player.x, player.z) + player.jump;
+    if (S.playing && !S.paused && skyIslandReached(player.x, py, player.z)) {
+      if (!endingModalShown) { endingModalShown = true; openSparkEndingModal(); }
+    } else {
+      endingModalShown = false;
+    }
+  }
+
+  // #2 Expansão de Domínio ativa
+  if (domainState.t > 0) {
+    domainState.t = Math.max(0, domainState.t - dt);
+    stats.mp = 100;
+    if (domainState.mesh) {
+      domainState.mesh.rotation.y += dt * 0.35;
+      domainState.mesh.material.opacity = Math.min(0.24, domainState.t * 0.15);
+      if (domainState.t <= 0) domainState.mesh.visible = false;
+    }
+    for (const e of enemies) {
+      if (e.alive && distXZ(e.pos, domainState.center) < 34) e.stun = Math.max(e.stun || 0, 0.12);
+    }
+  }
+
+  // #3 Tornado de Fogo ativo solta chamas contínuas
+  for (const t of tornados) {
+    if (t.flaming && Math.random() < dt * 12) fire(t.pos.clone().add(V(rv(3), rand(1, 14), rv(3))), 2, 1.5, 4, 2, 0.7);
+  }
+
+  // #4 Anel rúnico da Cidadela Nv 3 girando
+  if (towerRing) towerRing.rotation.z += dt * 0.8;
+}

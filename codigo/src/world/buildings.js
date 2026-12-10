@@ -9,6 +9,8 @@ import { KINDS } from './vegetation.js';
 import { heightAt } from './terrain.js';
 import { WATER, nearLake } from './mapdata.js';
 import { dungeonGround } from './dungeon.js';
+import { SKY_ISLAND } from './grand35calc.js';
+import { player } from '../state.js';
 // @imports-end
 // @exported
 export const chimneys = [], spinners = [], boats = [];
@@ -208,6 +210,7 @@ export function groundY(x, z) {
     const dx = x - s.x, dz = z - s.z, c = Math.cos(s.rot), sn = Math.sin(s.rot);
     if (Math.abs(dx * c - dz * sn) < s.hw && Math.abs(dx * sn + dz * c) < s.hd) h = Math.max(h, s.y);
   }
+  if (Math.hypot(x - SKY_ISLAND.x, z - SKY_ISLAND.z) < SKY_ISLAND.r - 1 && (player.jump || 0) > 65) h = Math.max(h, SKY_ISLAND.y + .3);
   return h;
 }
 

@@ -44,6 +44,7 @@ import { combat29, landPlunge } from './magic/combat29.js';
 import { castBlackHole } from './magic/alts.js';
 import { aimPoint } from './aim.js';
 import { triggerRewind } from './magic/rewind33.js';
+import { openSupremesModal, togglePhotoMode35 } from './world/grand35.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -115,6 +116,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyX') tryAwaken(); // Q já é o dash
   if (e.code === 'KeyV') castBlackHole(aimPoint(center()), true); // Singularidade (Buraco Negro)
   if (e.code === 'KeyB') triggerRewind(); // Voltar no Tempo (Rewind)
+  if (e.code === 'KeyN') openSupremesModal(); // Poderes Supremos
+  if (e.code === 'F9') togglePhotoMode35(); // Modo Foto Cinematográfico
   if (e.code === 'KeyK') toggleWolf(); // lobo espectral
   if (e.code === 'KeyM') toggleBigMap(); // mapa grande
   if (e.code === 'KeyP') openPotions(); // poções (world/village2.js)
