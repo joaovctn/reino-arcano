@@ -63,6 +63,7 @@ import { registerSmokingCrater, spawnSlashFissure, triggerFovPunch } from '../fx
 import { checkElementalFusions, domainBlastMul } from '../world/grand35.js';
 import { hasArcana, mirrorSpellWithClones, redirectThroughPortal } from '../world/epic36.js';
 import { checkTreasureDig } from '../world/epic37.js';
+import { pulseSpellLight, spawnWaterImpact } from '../fx/visphys38.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -92,6 +93,8 @@ export function launchMeteor(target) {
 export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { return fn(); } finally { hitKind.k = prev; } }
 export const explode = p => withKind('fire', () => { // meteoro = fogo
   checkTreasureDig(p);
+  pulseSpellLight(p, '#ff9933', 28, 55, 0.9);
+  spawnWaterImpact(p, 1.8);
   const mult = fireCombos(p); // parede de gelo perto → névoa; dentro do buraco negro → supernova (dano ×6)
   mods.dmg *= mult; try { explodeCore(p); } finally { mods.dmg /= mult; }
   if (hasArcana('sol')) { // Carta O Sol: 2 explosões extras quicando
@@ -186,6 +189,8 @@ export const tube = (pts, r) => new THREE.TubeGeometry(new THREE.CatmullRomCurve
 export function strike(target) {
   target = redirectThroughPortal(target);
   mirrorSpellWithClones('strike', target);
+  pulseSpellLight(target, '#7dd3fc', 24, 48, 0.45);
+  spawnWaterImpact(target, 1.0);
   const top = target.clone().add(V(rv(18), 80, rv(18))), main = zigzag(top, target, 16, 8), geos = [tube(main, .35)];
   for (let b = 0; b < 3; b++) { const s = main[rand(3, 11) | 0]; geos.push(tube(zigzag(s, s.clone().add(V(rv(16), -rand(10, 24), rv(16))), 7, 3), .14)); }
   const mesh = new THREE.Mesh(mergeGeometries(geos), boltMat); geos.forEach(g => g.dispose());

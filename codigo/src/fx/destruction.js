@@ -18,6 +18,7 @@ import { M } from '../core/materials.js';
 import { waterLevelAt } from '../world/mapdata.js';
 import { treeCrushDamage } from './physicscalc.js';
 import { damageEnemy, enemies } from '../enemies/enemies.js';
+import { onBuildingCracked } from './visphys38.js';
 // @imports-end
 // @exported
 export const pieces = [], debris = [], fallers = [], meteors = [], waves = [], bolts = [], crescents = [], emitters = [], corpses = [];
@@ -58,7 +59,7 @@ export function topple(t, from, life = 9) { // life: quanto tempo a árvore caí
 export function hitThings(p, radius, dmg, how) {
   for (const t of near(p.x, p.z, radius)) {
     if (t.dead || distXZ(t.pos, p) - effR(t) > radius) continue;
-    if ((t.hp -= dmg) > 0) { dust(t.pos.clone().setY(t.pos.y + t.height * .5), 2, 2, 2); continue; }
+    if ((t.hp -= dmg) > 0) { dust(t.pos.clone().setY(t.pos.y + t.height * .5), 2, 2, 2); onBuildingCracked(t, p); continue; }
     if (how === 'bolt' && t.kind === 'tree') shatter(t, p, .6, true); else shatter(t, p, 1);
   }
 }

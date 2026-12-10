@@ -9,6 +9,7 @@ import { waterLevelAt } from '../world/mapdata.js';
 import { dust, glow } from './particles.js';
 import { weather } from '../core/weather.js';
 import { damageEnemy, enemies } from '../enemies/enemies.js';
+import { spawnWaterImpact } from './visphys38.js';
 // @imports-end
 // Como funciona:
 //   • O Rapier vem junto do jogo (public/libs/rapier.es.js, com o .wasm ao lado — o .js busca o
@@ -124,6 +125,7 @@ export function waterSplash(x, z, mass = 1, vy = -10) {
   const sp = splashPower(mass, vy);
   if (!sp.count) return;
   const wy = waterLevelAt(x, z);
+  spawnWaterImpact(V(x, wy, z), Math.min(2, mass * .6));
   for (let i = 0; i < sp.count; i++) {
     const a = Math.random() * Math.PI * 2, spd = 1.5 + Math.random() * (sp.push * .35);
     glow.add(x + Math.cos(a) * .6, wy + .15, z + Math.sin(a) * .6, Math.cos(a) * spd, 2.5 + Math.random() * (sp.push * .45), Math.sin(a) * spd, .65 + Math.random() * .4, .55, .15, [.85, .95, 1.1], [.4, .6, .8], .75, .4, 14);
