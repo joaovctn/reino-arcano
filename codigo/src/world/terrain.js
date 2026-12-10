@@ -237,11 +237,11 @@ export function carve(list) {
     }
     for (let cx = Math.floor((i0 - 1) / CELLS); cx <= Math.floor((i1 + 1) / CELLS); cx++) for (let cz = Math.floor((j0 - 1) / CELLS); cz <= Math.floor((j1 + 1) / CELLS); cz++)
       if (cx >= 0 && cz >= 0 && cx < NC && cz < NC) { touched.add(cz * NC + cx); carvedChunks.add(cz * NC + cx); }
-    if ((c.burn || 0) > .3) markArea(c.x, c.z, c.r * 1.1, F_BURN);
+    if ((c.burn || 0) > .3) markArea(c.x, c.z, c.r * 1.35, F_BURN);
   }
-  // cratera grande: refaz já; pequena: refaz aos poucos (um bloco por quadro)
+  // cratera grande: refaz hi e lo já (evita a malha verde antiga de lo flutuar sobre a cratera no celular)
   const big = list.some(c => c.r > 6);
-  for (const id of touched) { const ch = chunks[id]; if (ch.hi) { if (big) rebuild(ch, 'hi'); else ch.hiDirty = true; } ch.loDirty = true; }
+  for (const id of touched) { const ch = chunks[id]; if (ch.hi) { if (big) rebuild(ch, 'hi'); else ch.hiDirty = true; } if (big) rebuild(ch, 'lo'); else ch.loDirty = true; }
   carveHooks.forEach(fn => fn(list));
 }
 export { SIZE };

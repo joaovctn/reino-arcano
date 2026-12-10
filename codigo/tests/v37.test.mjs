@@ -68,3 +68,14 @@ test('v37.1 árvores cortadas não flutuam: corte diagonal cai com gravidade e c
   assert.match(dest, /h \* \.16/);
 });
 
+test('v37.2 cratera sem gramado flutuando: rebuild lo imediato, F_BURN expandido e flores atualizadas no carve', () => {
+  const ter = fs.readFileSync(new URL('../src/world/terrain.js', import.meta.url), 'utf8');
+  const veg = fs.readFileSync(new URL('../src/world/vegetation.js', import.meta.url), 'utf8');
+  const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(ter, /c\.r \* 1\.35, F_BURN/);
+  assert.match(ter, /if \(big\) rebuild\(ch, 'lo'\)/);
+  assert.match(veg, /flagAt\(x, z\) & F_BURN/);
+  assert.match(main, /refreshFlowers\(\)/);
+});
+
+

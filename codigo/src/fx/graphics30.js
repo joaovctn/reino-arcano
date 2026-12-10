@@ -164,6 +164,7 @@ function scatterFlowers(cx, cz) {
   flowerMesh.instanceMatrix.needsUpdate = true;
   if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
 }
+export function refreshFlowers() { if (flowerMesh) scatterFlowers(player.x, player.z); }
 
 // ---------- #9 Rastros de luz (Trails) no cajado, asas e projéteis ----------
 const SPELL_TRAIL_COL = {

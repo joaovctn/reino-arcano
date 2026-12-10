@@ -117,7 +117,7 @@ import { updateVisual29 } from './fx/visual29.js';
 import { updateCombat29 } from './magic/combat29.js';
 import { updateExplore29 } from './world/explore29.js';
 import { updateMeta29 } from './meta/meta29.js';
-import { updateGraphics30 } from './fx/graphics30.js';
+import { refreshFlowers, updateGraphics30 } from './fx/graphics30.js';
 import { updateContent31 } from './meta/content31.js';
 import { updateLore32 } from './meta/lore32.js';
 import { updateRewind } from './magic/rewind33.js';
@@ -165,7 +165,7 @@ export function showError(where, err) {
 addEventListener('error', e => showError('página', e.error || e.message));
 addEventListener('unhandledrejection', e => showError('carregamento', e.reason));
 onResize(r => { resizeParticles(r, camera, handCam, handFx); resizeOverlay(); });
-onCarve(() => { updateGrass(true); refreshGrassGPU(); });
+onCarve(() => { updateGrass(true); refreshGrassGPU(); refreshFlowers(); });
 
 // ---------- partidas ----------
 async function ensureCamera(force = false) {

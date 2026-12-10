@@ -21,6 +21,7 @@ import { clearDecals, clearFires } from '../world/extras.js';
 import { tornados } from './spells.js';
 import { live } from './alts.js';
 import { hasStarAsteroids } from '../world/grand35.js';
+import { refreshFlowers } from '../fx/graphics30.js';
 // @imports-end
 // Depois de destruir árvores, casas e abrir crateras com Meteoro/Supernova/Singularidade/Corte,
 // acionar Voltar no Tempo rebobina tudo de trás pra frente:
@@ -137,6 +138,7 @@ export function updateRewind(dt) {
     healTerrain(1);
     clearCarvedBackup();
     refreshGrassGPU();
+    refreshFlowers();
     for (const q of pieces) q.life = Math.min(q.life, 0.01);
     for (const f of fallers) f.life = Math.min(f.life, 0.01);
     if (grade?.uniforms?.still) grade.uniforms.still.value = 0;

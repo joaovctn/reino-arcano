@@ -208,7 +208,7 @@ export function updateGrass(force) {
     const field = f & F_FIELD, n = field ? Q.grassN + 2 : Q.grassN;
     for (let k = 0; k < n; k++) {
       const x = gx + hash(gx * .37 + k * 1.7, gz * .53 - k * 2.3) * GF, z = gz + hash(gx * .91 - k, gz * .17 + k * 3.1) * GF, h = heightAt(x, z);
-      if (Math.abs(heightAt(x + 1, z) - heightAt(x - 1, z)) > 1.2 || h > 100) continue;
+      if ((flagAt(x, z) & F_BURN) || Math.abs(heightAt(x + 1, z) - heightAt(x - 1, z)) > 1.2 || h > 100) continue;
       const s = .7 + hash(x, z) * .8, r = hash(z, x) * 7;
       m.compose(sv.set(x, h, z), q.setFromAxisAngle(UP, r), V(s, s * (.8 + hash(x + 1, z) * .5), s));
       if (field) { wheat.setMatrixAt(nw, m); col.setHSL(.11 + hash(x, z + 3) * .03, .5, .9 + hash(x + 2, z) * .2); wheat.setColorAt(nw++, col); }
