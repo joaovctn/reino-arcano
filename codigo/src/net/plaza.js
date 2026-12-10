@@ -13,6 +13,9 @@ import { banner } from '../ui/hud.js';
 import { savedName } from '../meta/leaderboard.js';
 import { meta } from '../meta/talents.js';
 import { toScreen } from '../aim.js';
+import { PLAZA_EMOTES } from '../meta/content31calc.js';
+import { CLASSES } from '../meta/wizard.js';
+import { lvl } from '../meta/progress.js';
 // @imports-end
 //
 // COMO FUNCIONA
@@ -45,28 +48,52 @@ async function connect() {
   } catch { P.failT = performance.now() + 60000; } // API dormindo ou fora: tenta de novo em 1 min
   P.connecting = false;
 }
+let myEmote = '', myEmoteUntil = 0, emoteBar = null;
+function ensureEmoteBar() {
+  if (emoteBar || typeof document === 'undefined') return;
+  emoteBar = document.createElement('div');
+  emoteBar.id = 'plazaemotes';
+  emoteBar.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);display:none;gap:6px;z-index:8;background:#0e1222bb;padding:4px 8px;border-radius:999px;border:1px solid #ffffff28;pointer-events:auto';
+  for (const [id, icon] of Object.entries(PLAZA_EMOTES)) {
+    const b = document.createElement('button');
+    b.textContent = icon;
+    b.title = id;
+    b.style.cssText = 'background:transparent;border:0;font-size:18px;cursor:pointer;padding:2px 4px';
+    b.onclick = () => { myEmote = id; myEmoteUntil = performance.now() + 3500; P.sendT = 0; banner(`${icon} Emote enviado na praça!`, 1.4); };
+    emoteBar.appendChild(b);
+  }
+  document.body.appendChild(emoteBar);
+}
+function formatTag(d) {
+  const c = d.cls && CLASSES[d.cls] ? `${CLASSES[d.cls].icon} ` : '';
+  const em = d.emote && PLAZA_EMOTES[d.emote] ? ` ${PLAZA_EMOTES[d.emote]}` : '';
+  return `${c}${d.name} · Nv ${d.lv || 1}${em}`;
+}
 function onMove(id, payload) {
   const d = parsePlaza(payload); if (!d) return;
   let g = P.ghosts.get(id);
   if (!g) {
     if (P.ghosts.size >= 30) return;
     const w = buildWizard(); scene.add(w); w.position.set(d.x, groundY(d.x, d.z), d.z);
-    const tag = document.createElement('div'); tag.className = 'plazatag'; tag.textContent = d.name; document.body.appendChild(tag);
+    const tag = document.createElement('div'); tag.className = 'plazatag'; tag.textContent = formatTag(d); document.body.appendChild(tag);
     g = { w, tag, tx: d.x, tz: d.z, r: d.r, seen: 0 }; P.ghosts.set(id, g);
     if (P.ghosts.size === 1) banner('👥 Outro mago chegou na praça da vila!', 2.5);
   }
-  g.tx = d.x; g.tz = d.z; g.r = d.r; g.seen = performance.now(); g.tag.textContent = d.name;
+  g.tx = d.x; g.tz = d.z; g.r = d.r; g.seen = performance.now(); g.tag.textContent = formatTag(d);
   const u = g.w.userData; try { if (d.look.skin) u.skin.color.set(d.look.skin); if (d.look.hat) u.hat.color.set(d.look.hat); if (d.look.robe) u.robe.color.set(d.look.robe); } catch { /* ok */ }
 }
 function drop(id) { const g = P.ghosts.get(id); if (!g) return; scene.remove(g.w); g.tag.remove(); P.ghosts.delete(id); }
 function clearGhosts() { for (const id of [...P.ghosts.keys()]) drop(id); }
 export function updatePlaza(dt) {
   const want = wantPlaza();
+  ensureEmoteBar();
+  if (emoteBar) emoteBar.style.display = want ? 'flex' : 'none';
+  if (myEmote && performance.now() > myEmoteUntil) myEmote = '';
   if (want && !P.hub) connect();
   if (P.hub && want !== P.inside) { P.inside = want; P.hub.invoke(want ? 'PlazaJoin' : 'PlazaLeave').catch(() => { /* ok */ }); if (!want) clearGhosts(); }
   if (P.inside && (P.sendT -= dt) <= 0) {
     P.sendT = .5;
-    const msg = JSON.stringify({ n: savedName() || 'Mago', x: +player.x.toFixed(1), z: +player.z.toFixed(1), r: +player.yaw.toFixed(2), l: meta.look || {} });
+    const msg = JSON.stringify({ n: savedName() || 'Mago', x: +player.x.toFixed(1), z: +player.z.toFixed(1), r: +player.yaw.toFixed(2), l: meta.look || {}, c: meta.cls || '', lv: lvl.level || 1, e: myEmote });
     P.hub.invoke('PlazaMove', msg).catch(() => { /* ok */ });
   }
   const now = performance.now();

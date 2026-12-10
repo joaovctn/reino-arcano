@@ -9,6 +9,7 @@ import { sound } from '../core/audio.js';
 import { $ } from '../core/util.js';
 import { boughtToday, buyOffer, rankOf, shopOffers } from './rep.js';
 import { updateCrystals } from '../ui/hud.js';
+import { activeSetBonuses, canFuse, fuseThreeItems } from './content31calc.js';
 // @imports-end
 //   cajado → dano das magias      anel → mana (custo menor / recupera mais)      capa → vida e defesa
 // A capa muda a cor da manga do seu braço (e do mago que seu amigo vê no cooperativo);
@@ -26,6 +27,15 @@ export function applyGear() {
   if (e.staff) mods.dmg *= 1 + e.staff.v * .08;
   if (e.ring) { mods.cost *= 1 - e.ring.v * .06; mods.manaRegen *= 1 + e.ring.v * .1; }
   if (e.cloak) { stats.maxHp += Math.round(e.cloak.v * 12); stats.hp = stats.maxHp; mods.armor = (mods.armor || 1) * (1 - e.cloak.v * .05); }
+  // v31.0: bônus de conjunto (2 ou 3 peças iguais)
+  for (const { set, count } of activeSetBonuses(e)) {
+    const k = count >= 3 ? 3 : 2;
+    if (set['dmg' + k]) mods.dmg *= set['dmg' + k];
+    if (set['armor' + k]) mods.armor = (mods.armor || 1) * set['armor' + k];
+    if (set['mana' + k]) mods.manaRegen *= set['mana' + k];
+    if (set['cost' + k]) mods.cost *= set['cost' + k];
+    if (set['hp' + k]) { stats.maxHp += set['hp' + k]; stats.hp = stats.maxHp; }
+  }
   gearLook();
 }
 export function gearLook() {
@@ -66,12 +76,25 @@ function renderShop() {
 }
 export function renderGear() {
   const e = meta.eq, cell = (it, act) => it ? `<button class="gear r${it.rar}" data-act="${act}" data-id="${it.id}"><big>${SLOT[it.slot]}</big><b>${it.name}</b><small>${describe(it)}</small></button>` : '';
-  $('gearslots').innerHTML = Object.keys(SLOT).map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${SLOT[s]}</big><small>vazio</small></div>`).join('');
+  const sets = activeSetBonuses(e);
+  const setHtml = sets.length ? `<div class="small" style="width:100%;text-align:center;color:#fde047;margin-top:4px">${sets.map(s => `${s.set.icon} <b>Conjunto ${s.set.name} (${s.count}/3)</b>: ${s.count >= 3 ? s.set.bonus3 : s.set.bonus2}`).join(' · ')}</div>` : '';
+  const fuseHtml = `<div style="width:100%;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px">
+    <button class="alt" data-fuse="0" ${canFuse(meta.inv, 0) ? '' : 'disabled'}>⚒️ Fundir 3 Comuns → Raro</button>
+    <button class="alt" data-fuse="1" ${canFuse(meta.inv, 1) ? '' : 'disabled'}>⚒️ Fundir 3 Raros → Épico</button>
+  </div>`;
+  $('gearslots').innerHTML = Object.keys(SLOT).map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${SLOT[s]}</big><small>vazio</small></div>`).join('') + setHtml + fuseHtml;
   $('gearinv').innerHTML = meta.inv.length ? meta.inv.map(it => `<div class="ginv">${cell(it, 'on')}${compare(it)}<button class="alt sell" data-id="${it.id}">vender ${RARITY[it.rar].sell} 💎</button></div>`).join('') : '<p class="small">Derrote inimigos no modo batalha para encontrar itens (chefes sempre deixam um).</p>';
   for (const b of document.querySelectorAll('#gearov [data-act]')) b.onclick = () => {
     if (b.dataset.act === 'on') { const i = meta.inv.findIndex(x => x.id === b.dataset.id), it = meta.inv[i]; meta.inv.splice(i, 1); if (e[it.slot]) meta.inv.push(e[it.slot]); e[it.slot] = it; }
     else { const it = Object.values(e).find(x => x?.id === b.dataset.id); e[it.slot] = null; meta.inv.push(it); }
     saveMeta(); gearLook(); renderGear();
+  };
+  for (const b of document.querySelectorAll('#gearov [data-fuse]')) b.onclick = () => {
+    const res = fuseThreeItems(meta.inv, +b.dataset.fuse, rollItem);
+    if (!res) return;
+    meta.inv = res.inv; saveMeta(); sound.perk?.();
+    toast('⚒️ Fusão concluída!', `${SLOT[res.item.slot]} ${res.item.name} (${RARITY[res.item.rar].name})`);
+    renderGear();
   };
   for (const b of document.querySelectorAll('#gearov .sell')) b.onclick = () => { const i = meta.inv.findIndex(x => x.id === b.dataset.id); meta.crystals += RARITY[meta.inv[i].rar].sell; meta.inv.splice(i, 1); saveMeta(); renderGear(); };
   renderShop(); // mercador do dia (meta/rep.js)

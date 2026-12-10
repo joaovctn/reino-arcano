@@ -26,12 +26,13 @@ export const CLASSES = {
   ice: { icon: '❄️', name: 'Criomante', kinds: ['ice', 'water'], spells: ['ice', 'shield', 'blink'], passive: '−12% de dano recebido', orb: '#7dd3fc' },
   storm: { icon: '⚡', name: 'Tempestuoso', kinds: ['bolt', 'wind', 'blade'], spells: ['storm', 'tornado', 'slash'], passive: '+25% de mana recuperada', orb: '#c4b5fd' },
   nature: { icon: '🌿', name: 'Druida', kinds: ['nature', 'earth'], spells: ['roots', 'heal', 'pillar', 'rockfall', 'spikes', 'quake'], passive: 'recupera vida devagar (1 por segundo)', orb: '#4ade80' },
+  earth: { icon: '🪨', name: 'Geomante', kinds: ['earth', 'force'], spells: ['quake', 'pillar', 'rockfall', 'spikes', 'wave'], passive: '+35 de vida máxima e −10% de dano recebido', orb: '#d97706' },
 };
 export const LOOKS = {
   skin: ['#f1c7a5', '#d6a27a', '#b07a52', '#8a5a3b', '#5e3b25'],
-  hat: ['#5b2a86', '#1e3a8a', '#7f1d1d', '#14532d', '#111827', '#ca8a04'],
-  robe: ['#5b2a86', '#1e40af', '#991b1b', '#166534', '#1f2937', '#e5e7eb'],
-  orb: ['#ff8a1f', '#7dd3fc', '#c4b5fd', '#4ade80', '#f472b6', '#fde047'],
+  hat: ['#5b2a86', '#1e3a8a', '#7f1d1d', '#14532d', '#111827', '#ca8a04', '#9a3412'],
+  robe: ['#5b2a86', '#1e40af', '#991b1b', '#166534', '#1f2937', '#e5e7eb', '#b45309'],
+  orb: ['#ff8a1f', '#7dd3fc', '#c4b5fd', '#4ade80', '#f472b6', '#fde047', '#d97706'],
 };
 meta.look ??= {};
 const cls = () => CLASSES[meta.cls] || null;
@@ -42,6 +43,7 @@ export const classCost = id => cls()?.spells.includes(id) ? .85 : 1;
 export function applyClass() {
   if (meta.cls === 'ice') mods.armor = (mods.armor || 1) * .88;
   if (meta.cls === 'storm') mods.manaRegen *= 1.25;
+  if (meta.cls === 'earth') { stats.maxHp += 35; stats.hp = stats.maxHp; mods.armor = (mods.armor || 1) * .9; }
 }
 export function updateClass(dt) {
   if (meta.cls === 'nature' && S.playing && !S.paused && stats.hp > 0 && stats.hp < stats.maxHp) stats.hp = Math.min(stats.maxHp, stats.hp + dt);

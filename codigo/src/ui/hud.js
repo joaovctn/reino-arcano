@@ -59,6 +59,7 @@ import { CLASSES, openWizard } from '../meta/wizard.js';
 import { armTouchSlash, slashTouch } from './touch.js';
 import { triggerPlunge } from '../magic/combat29.js';
 import { startBossRush } from '../meta/meta29.js';
+import { content31HudLines, openArenaTrialsModal, startDesertAct2 } from '../meta/content31.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -158,6 +159,8 @@ export function initMenus(actions) {
   $('dungeonbtn').onclick = () => actions.dungeon();
   $('endlessbtn').onclick = () => actions.endless();
   $('bossrushbtn').onclick = () => { actions.start('free'); setTimeout(() => startBossRush(), 250); };
+  if ($('trialbtn')) $('trialbtn').onclick = () => openArenaTrialsModal(() => actions.start('battle'));
+  if ($('act2btn')) $('act2btn').onclick = () => { actions.start('free'); setTimeout(() => startDesertAct2(), 250); };
   $('mutstart').onclick = () => { $('mutov').hidden = true; const list = [...document.querySelectorAll('#mutlist .mut.on')].map(b => b.dataset.m); if (mutCoop) chooseCoopMode('battle', list); else actions.start('battle', list); };
   $('coopbtn').onclick = () => { $('coopov').hidden = false; wakeApi(); }; // já acorda o servidor enquanto a pessoa digita o código
   $('evobtn').onclick = () => { renderEvolutions(); $('evoov').hidden = false; };
@@ -473,6 +476,7 @@ export function updateHud(dt, now) {
   if (weather.k.rain > .45) lines.push('🌧️ Chuva: raio +50%, fogo −40%, inimigos molhados'); else if (weather.k.fog > .5) lines.push('🌫️ Neblina: arqueiros erram mais');
   if (settings.fps) lines.push(`${Math.round(S.fps || 0)} FPS`);
   { const ft = freeplayText(); if (ft) lines.push(ft); } // contrato do modo Livre
+  for (const l of content31HudLines()) lines.push(l); // v31.0: Desafios da Arena e Ato 2 no Deserto
   if (S.playing && (awaken.meter > 0 || awaken.t > 0)) lines.push(awaken.t > 0 ? `✨ DESPERTAR ${Math.ceil(awaken.t)}s` : awaken.meter >= 100 ? (matchMedia('(pointer: coarse)').matches ? '⚡ Despertar: toque 🌟' : '⚡ DESPERTAR PRONTO (X)') : `⚡ Despertar ${Math.floor(awaken.meter)}%`);
   if (S.playing) lines.push(supernovaLabelNow()); // recarga da supernova (2 min) sempre visível em jogo
   if (S.playing && furyOn()) lines.push(`🔥 FÚRIA ARCANA ${furyLeftS()}s · +50% de dano`); // fúria ativa
