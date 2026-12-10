@@ -17,6 +17,7 @@ import { rand, rv } from '../core/math.js';
 import { damagePlayer } from '../player.js';
 import { shockRing } from '../fx/spellfx.js';
 import { isBeamClashActive, triggerBeamClash } from './epic36.js';
+import { checkMirrorReflect } from './epic37.js';
 // @imports-end
 //
 // COMO É
@@ -228,6 +229,7 @@ function updateShots(dt, d) {
     const step = s.F.speed * dt; s.mesh.position.addScaledVector(s.dir, step); s.left -= step;
     if (Math.random() < .7) glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(.5), rv(.5), rv(.5), .4, .3, .05, [4, 1.4, .3], [1, .2, .05], 1, .1, 0);
     const p = s.mesh.position, distP = Math.hypot(player.x - p.x, player.z - p.z), near = distP < 1.3, ground = p.y <= groundY(p.x, p.z) + .2;
+    if (checkMirrorReflect(p, s.F.dmg * s.d.dmgMul, s.e)) { disposeMesh(s.mesh); s.done = true; continue; }
     if ((player.castT || 0) > 0.32 && distP < 18 && distP > 3 && !isBeamClashActive() && s.e?.alive) {
       disposeMesh(s.mesh); s.done = true;
       triggerBeamClash(s.e.pos, () => { if (s.e?.alive) damageEnemy(s.e, 14, player, 18); });

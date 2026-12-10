@@ -32,6 +32,7 @@ import { shatter } from '../fx/destruction.js';
 import { clearFires } from './extras.js';
 import { animateWizard, buildWizard } from '../net/coop.js';
 import { mount, toggleMount } from './mount.js';
+import { openEpic37Modal } from './epic37.js';
 
 function disposeObj(obj) {
   if (!obj) return;
@@ -479,7 +480,8 @@ export function openEpic36Modal() {
     ['skyrace', '🪁', skyRace.on ? 'Parar Corrida Aérea' : 'Corrida de Dragão', '10 anéis no céu com medalhas'],
     ['arch', '🧱', 'Modo Arquiteto', 'Construa e destrua fortalezas'],
     ['arcana', '🃏', 'Cartas Arcanas', `Tarô modificador (${activeArcana().length}/${MAX_ARCANA})`],
-    ['fish', '🎣', 'Pesca Arcana', 'Pesque runas ou a Serpente do Lago']
+    ['fish', '🎣', 'Pesca Arcana', 'Pesque runas ou a Serpente do Lago'],
+    ['v37', '🌌', 'Poderes Cósmicos v37', 'Gravidade Zero, Gancho, Eclipse, Drone e +6!']
   ];
   ov.innerHTML = `<h2>🌀 Arsenal Épico v36</h2>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;max-width:540px;margin:10px auto">
@@ -499,6 +501,7 @@ export function openEpic36Modal() {
     else if (id === 'arch') openArchitectModal();
     else if (id === 'arcana') openArcanaModal();
     else if (id === 'fish') castFishingLine();
+    else if (id === 'v37') openEpic37Modal();
   };
   ov.querySelector('#e36close').onclick = () => { ov.hidden = true; };
   ov.hidden = false;

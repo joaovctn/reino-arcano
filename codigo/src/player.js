@@ -47,6 +47,7 @@ import { triggerRewind } from './magic/rewind33.js';
 import { openSupremesModal, togglePhotoMode35 } from './world/grand35.js';
 import { duelPlayerDown } from './world/duel.js';
 import { isBeamClashActive, openEpic36Modal, tapBeamClash } from './world/epic36.js';
+import { isSymphonyInvincible, openEpic37Modal } from './world/epic37.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -120,6 +121,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB') triggerRewind(); // Voltar no Tempo (Rewind)
   if (e.code === 'KeyN') openSupremesModal(); // Poderes Supremos
   if (e.code === 'KeyO') openEpic36Modal(); // Arsenal Épico v36
+  if (e.code === 'KeyI') openEpic37Modal(); // Poderes Cósmicos v37
   if (e.code === 'Space' && isBeamClashActive()) { e.preventDefault(); tapBeamClash(); return; }
   if (e.code === 'F9') togglePhotoMode35(); // Modo Foto Cinematográfico
   if (e.code === 'KeyK') toggleWolf(); // lobo espectral
@@ -368,6 +370,7 @@ export function updatePlayer(dt) {
 export function damagePlayer(n, src) {
   noteHitter(src); // para saber quem te derrotou (meta/nemesis.js)
   if (!(S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel || S.mode === 'duel') || !S.playing) return; // 'duel' = duelo contra o computador (world/duel.js)
+  if (isSymphonyInvincible()) return;
   if (player.invuln > 0) { perfectDodge(src); return; } // golpe no começo do dash = esquiva perfeita (magic/combat2.js)
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); return;

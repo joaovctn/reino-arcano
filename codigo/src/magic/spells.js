@@ -62,6 +62,7 @@ import { steerTornadoVel } from './rewind33calc.js';
 import { registerSmokingCrater, spawnSlashFissure, triggerFovPunch } from '../fx/cinema34.js';
 import { checkElementalFusions, domainBlastMul } from '../world/grand35.js';
 import { hasArcana, mirrorSpellWithClones, redirectThroughPortal } from '../world/epic36.js';
+import { checkTreasureDig } from '../world/epic37.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -90,6 +91,7 @@ export function launchMeteor(target) {
 // marca o elemento da magia enquanto ela causa dano (elementais leem isso) e sempre desmarca
 export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { return fn(); } finally { hitKind.k = prev; } }
 export const explode = p => withKind('fire', () => { // meteoro = fogo
+  checkTreasureDig(p);
   const mult = fireCombos(p); // parede de gelo perto → névoa; dentro do buraco negro → supernova (dano ×6)
   mods.dmg *= mult; try { explodeCore(p); } finally { mods.dmg /= mult; }
   if (hasArcana('sol')) { // Carta O Sol: 2 explosões extras quicando
