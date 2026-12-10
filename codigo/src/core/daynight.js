@@ -54,11 +54,11 @@ export function updateDayNight(dt) {
   fog.density = fogDensityFor(k);
   const adv = settings.visual === 'aventura';
   zeldaStyle.value = adv ? 1 : 0;
-  if (adv) { // perspectiva atmosférica estilo Hyrule: céu azulado, luz quente e sombras arejadas
-    fog.color.lerp(fogAdv.copy(fogNight).lerp(fogAdvDay, k), .75 * k); fog.density *= 1.3;
-    sun.intensity *= 1.12; sun.color.lerp(sunWarm, .14 * k);
+  if (adv) { // v34.0: iluminação limpa e nítida (menos névoa lavada perto, sol mais definido, sombras arejadas)
+    fog.color.lerp(fogAdv.copy(fogNight).lerp(fogAdvDay, k), .75 * k); fog.density *= .82;
+    sun.intensity *= 1.18; sun.color.lerp(sunWarm, .12 * k);
     ambient.color.set('#a8d4ff'); ambient.groundColor.set('#4c6838');
-    ambient.intensity = Math.max(ambient.intensity, .32 * k);
+    ambient.intensity = Math.max(ambient.intensity, .30 * k);
   }
   grade.uniforms.style.value = adv ? 1 : 0;
   // brilho da neblina contra o sol: dourado forte no entardecer, suave ao meio-dia, nada de noite

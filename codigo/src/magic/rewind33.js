@@ -15,6 +15,7 @@ import { restoreThing } from '../world/things.js';
 import { glow } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { refreshGrassGPU } from '../world/grassgpu.js';
+import { clearSmokingCraters, triggerFovPunch } from '../fx/cinema34.js';
 // @imports-end
 // Depois de destruir árvores, casas e abrir crateras com Meteoro/Supernova/Singularidade/Corte,
 // acionar Voltar no Tempo rebobina tudo de trás pra frente:
@@ -42,6 +43,8 @@ export function triggerRewind() {
   rewindState.active = true;
   rewindState.t = 0;
   rewindState.restored = 0;
+  clearSmokingCraters();
+  triggerFovPunch(-5, .75);
   // anel temporal contraindo para dentro + flash azul-dourado
   const p = V(player.x, groundY(player.x, player.z) + .4, player.z);
   shockRing(p, [1.2, 3.6, 5.5], 45, 2, 1.4, .45);

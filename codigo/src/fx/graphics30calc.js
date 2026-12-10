@@ -54,11 +54,11 @@ export function postFxPreset(mode = 'cinema', dayK = 1, rain = 0, dusk = 0) {
   }
   const soft = mode === 'soft' ? 0.55 : 1.0;
   const night = 1 - dayK;
-  const contrast = 1.0 + (0.09 + 0.05 * rain + 0.04 * night) * soft;
-  const saturation = 1.0 + (0.14 - 0.12 * rain + 0.08 * dusk - 0.05 * night) * soft;
-  const vig = (0.28 + 0.08 * night + 0.06 * rain) * soft;
-  const grain = (0.014 + 0.01 * night) * soft;
-  const bloomStr = (0.48 + 0.18 * night + 0.10 * dusk) * soft;
-  const bloomThr = 2.65 - 0.25 * night;
+  const contrast = 1.0 + (0.12 + 0.05 * rain + 0.04 * night) * soft;
+  const saturation = 1.0 + (0.18 - 0.12 * rain + 0.08 * dusk - 0.05 * night) * soft;
+  const vig = (0.24 + 0.08 * night + 0.06 * rain) * soft;
+  const grain = (0.011 + 0.008 * night) * soft;
+  const bloomStr = (0.60 + 0.18 * night + 0.10 * dusk) * soft;
+  const bloomThr = 2.35 - 0.20 * night;
   return { contrast, saturation, vig, grain, bloomStr, bloomThr };
 }

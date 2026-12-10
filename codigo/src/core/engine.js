@@ -75,8 +75,8 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   float fd = fogDensity * (.4 + .9 * hk) * vFogDepth;
   float fogFactor = 1.0 - exp(-fd * fd);
   float sunAmt = pow(max(dot(normalize(wDir), fogSunDir), 0.0), 7.0);
-  // #8 perspectiva atmosférica: montanhas e torres distantes ganham tom azul-celeste suave no horizonte
-  float aerial = smoothstep(80.0, 620.0, vFogDepth) * 0.42;
+  // #8 perspectiva atmosférica: montanhas e torres distantes ganham tom azul-celeste suave no horizonte (perto fica super nítido!)
+  float aerial = smoothstep(130.0, 720.0, vFogDepth) * 0.42;
   vec3 aerialTint = mix(fogColor, fogColor * vec3(0.86, 0.96, 1.18) + vec3(0.04, 0.08, 0.14), aerial);
   vec3 fc = aerialTint + fogSunCol * sunAmt;
 #else
@@ -145,11 +145,22 @@ export const handCam = new THREE.PerspectiveCamera(50, 1, .1, 100);
 // ---------- pós-processamento ----------
 // correção de cor: um pouco mais de contraste e saturação, mais vinheta nas bordas
 const GradeShader = {
-  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, heat: { value: new THREE.Vector4(.5, .5, .2, 0) }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
+  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, heat: { value: new THREE.Vector4(.5, .5, .2, 0) }, lens: { value: new THREE.Vector4(.5, .5, .2, 0) }, speedLines: { value: 0 }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; uniform vec4 heat; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; uniform vec4 heat; uniform vec4 lens; uniform float speedLines; varying vec2 vUv;
     void main() {
       vec2 uv = vUv;
+      float einstein = 0.0;
+      // v34.0 #2: lente gravitacional da Singularidade (curva o cenário em volta do buraco negro)
+      if (lens.w > .01) {
+        vec2 lv = (uv - lens.xy) * vec2(1.5, 1.0);
+        float ld = length(lv);
+        if (ld < lens.z && ld > .002) {
+          float pull = pow(1.0 - ld / lens.z, 2.2) * lens.w;
+          uv -= (lv / ld) * pull * .085;
+          einstein = smoothstep(.18, .42, ld / lens.z) * (1.0 - smoothstep(.42, .68, ld / lens.z)) * lens.w;
+        }
+      }
       // #5 distorção de calor ao redor de explosões, meteoros e fogo intenso
       if (heat.w > .01) {
         float hd = length((uv - heat.xy) * vec2(1.4, 1.0));
@@ -157,9 +168,15 @@ const GradeShader = {
         uv.x += sin(uv.y * 55.0 + time * 26.0) * .0065 * hm;
         uv.y += cos(uv.x * 48.0 - time * 22.0) * .005 * hm;
       }
-      vec4 c = texture2D(tDiffuse, uv);
-      if (aberr > .0005) { vec2 d = (uv - .5) * aberr; c.r = texture2D(tDiffuse, uv + d).r; c.b = texture2D(tDiffuse, uv - d).b; } // cores separadas nas bordas
+      vec4 c = texture2D(tDiffuse, clamp(uv, .001, .999));
+      if (aberr > .0005) { vec2 d = (uv - .5) * aberr; c.r = texture2D(tDiffuse, clamp(uv + d, .001, .999)).r; c.b = texture2D(tDiffuse, clamp(uv - d, .001, .999)).b; } // cores separadas nas bordas
       vec3 col = (c.rgb - .5) * contrast + .5;
+      col += vec3(.95, .72, .38) * einstein * .55; // anel de Einstein dourado em volta da Singularidade
+      if (speedLines > .01) { // v34.0 #8: linhas radiais de velocidade estilo anime nas bordas
+        vec2 sv = vUv - .5; float ang = atan(sv.y, sv.x); float rad = length(sv * vec2(1.3, 1.0));
+        float ray = pow(abs(sin(ang * 36.0 + time * 18.0)), 14.0);
+        col += vec3(.92, .96, 1.0) * ray * smoothstep(.34, .78, rad) * speedLines * .45;
+      }
       float l = dot(col, vec3(.299, .587, .114)); col = mix(vec3(l), col, saturation) * tint;
       col = cmat * col; // correção para daltonismo (identidade = sem mudança)
       if (style > .01) { // visual Aventura (estilo pintado, tipo Zelda BotW — complementa o cel-shading 3D)

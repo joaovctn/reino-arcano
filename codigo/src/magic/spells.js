@@ -59,6 +59,7 @@ import { hitExplore29 } from '../world/explore29.js';
 import { cutGrassAt, flashSpellLight } from '../fx/visual29.js';
 import { pulseHeatWave } from '../fx/graphics30.js';
 import { steerTornadoVel } from './rewind33calc.js';
+import { registerSmokingCrater, spawnSlashFissure, triggerFovPunch } from '../fx/cinema34.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -131,7 +132,7 @@ function explodeCore(p) {
     else if (d < TR) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
   }
   withKind('fire', () => hurtArea(p, R, 14 * mods.dmg, 26, true)); scare(p, nova ? 160 : 80);
-  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); detonateBarrelsNear(p, nova ? 30 : 14); hitExplore29(p, 'fire', 14); pulseHeatWave(p, nova ? .45 : .24, nova ? 1.3 : .85); // #1/#5 explosão, barris, ruínas e distorção de calor
+  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); detonateBarrelsNear(p, nova ? 30 : 14); hitExplore29(p, 'fire', 14); pulseHeatWave(p, nova ? .45 : .24, nova ? 1.3 : .85); registerSmokingCrater(p.x, p.z, nova ? 24 : 13, nova ? 26 : 18); triggerFovPunch(nova ? 9 : 5, nova ? .9 : .5); // #1/#5/#7 explosão, cratera fumegante e FOV punch
   if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
   for (let i = 0; i < 6; i++) emitters.push({ p: p.clone().add(V(rv(11), 0, rv(11))), life: rand(5, 10), spread: 2.5 });
@@ -231,7 +232,8 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
       for (let j = 0; j < 4; j++) glow.add(hit.x, hit.y + .3, hit.z, rv(2), rand(2, 7), rv(2), rand(.5, 1.2), 1.2, .2, CUT, [.2, .8, 1.5], 1, 1, 4);
     }
   }
-  if (marks.length) carve(marks);
+  if (marks.length) { carve(marks); spawnSlashFissure(marks); } // #9 fenda incandescente no chão
+  S.hitStop = Math.max(S.hitStop || 0, cuts > 0 ? .09 : .04); triggerFovPunch(4.5, .45); // #4 pausa dramática no corte
   if (mods.slashFire) marks.forEach((m, i) => i % 2 || (emitters.push({ p: V(m.x, heightAt(m.x, m.z), m.z), life: rand(3, 6), spread: 1.2 }), ignite(m.x, m.z)));
   const mid = rayAt((a.x + b.x) / 2, (a.y + b.y) / 2), ang = Math.atan2(-(b.y - a.y), b.x - a.x);
   const halfAng = Math.hypot(b.x - a.x, b.y - a.y) / 2 / (innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
@@ -1141,7 +1143,7 @@ export function dash(dirX = 0, dirZ = 0) {
   player.pushX = f.x * 38; player.pushZ = f.z * 38; player.invuln = Math.max(player.invuln, .45);
   const p = V(player.x, groundY(player.x, player.z) + 1, player.z);
   for (let i = 0; i < 26; i++) glow.add(p.x + rv(.6), p.y + rv(.8), p.z + rv(.6), -f.x * rand(6, 14), rand(0, 2), -f.z * rand(6, 14), rand(.25, .5), .35, .05, [2.2, 2.8, 4], [.4, .6, 1.2], 1, .5, 0);
-  dust(V(p.x, p.y - 1, p.z), 6, 1.5, 2); punch(.004, .35); sound.blink(); vibrate(25);
+  dust(V(p.x, p.y - 1, p.z), 6, 1.5, 2); punch(.004, .35); triggerFovPunch(5, .6); sound.blink(); vibrate(25);
 }
 
 // ======================= cristais de gelo =======================
