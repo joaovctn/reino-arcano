@@ -57,6 +57,8 @@ import { streakLabel } from '../magic/streak.js';
 import { applyHotbar } from './hotbar.js';
 import { CLASSES, openWizard } from '../meta/wizard.js';
 import { armTouchSlash, slashTouch } from './touch.js';
+import { triggerPlunge } from '../magic/combat29.js';
+import { startBossRush } from '../meta/meta29.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -82,7 +84,7 @@ import { vibrationOn, setVibration } from './feedback.js';
 const fx = $('fx'), g2d = fx.getContext('2d');
 const NAMES = { pinch: '🤏 Pinça', fist: '✊ Meteoro', open: '✋ Pronto (empurre, bata ou varra)', bolt: '✌️ Tempestade', point: '☝️ Andando', thumb: '👍 Escudo', horns: '🤘 Nevasca', three: '✨ Teleporte', shaka: '🤙 Raízes', none: '✨' };
 let bannerT = 0;
-let breathBtn = null; // botão do sopro de fogo (só montado no dragão)
+let breathBtn = null, plungeBtn = null; // botões de ação (sopro montado / ataque aéreo no ar)
 let jumpBtn = null; // botão de pulo (só no celular: segurar plana com o manto)
 let compassT = 0; // bússola (item 20): ~4 atualizações por segundo, não a cada quadro
 const nums = []; // números de dano flutuando
@@ -129,10 +131,16 @@ export function initMenus(actions) {
   $('phototake').onclick = e => { e.stopPropagation(); requestPhoto(); };
   $('photoexit').onclick = e => { e.stopPropagation(); exitPhotoMode(); };
   $('mountbtn').onclick = e => { e.stopPropagation(); toggleMount(); };
+  // v29: sopro de fogo sai de cima do botão de pousar (#mountbtn) e fica alinhado à esquerda do pulo
   breathBtn = document.createElement('button'); breathBtn.id = 'breathbtn'; breathBtn.title = 'Sopro de fogo (U)'; breathBtn.textContent = '🔥';
-  breathBtn.style.cssText = 'position:fixed;right:16px;bottom:170px;width:58px;height:58px;padding:0;border-radius:50%;background:#7c2d12cc;font-size:26px;box-shadow:0 0 0 2px #fdba7466;z-index:12;display:none';
+  breathBtn.style.cssText = 'position:fixed;right:160px;bottom:96px;width:58px;height:58px;padding:0;border-radius:50%;background:#7c2d12cc;font-size:26px;box-shadow:0 0 0 2px #fdba7466;z-index:12;display:none';
   breathBtn.onclick = e => { e.stopPropagation(); castDragonBreath(); };
   document.body.appendChild(breathBtn);
+  // v29: ataque aéreo (só aparece no ar a pé — nunca sobrepõe o sopro nem o botão de pousar)
+  plungeBtn = document.createElement('button'); plungeBtn.id = 'plungebtn'; plungeBtn.title = 'Ataque aéreo'; plungeBtn.textContent = '💥';
+  plungeBtn.style.cssText = 'position:fixed;right:160px;bottom:96px;width:58px;height:58px;padding:0;border-radius:50%;background:#7e22cecc;font-size:26px;box-shadow:0 0 0 2px #e9d5ff88;z-index:12;display:none';
+  plungeBtn.onclick = e => { e.stopPropagation(); triggerPlunge(); };
+  document.body.appendChild(plungeBtn);
   jumpBtn = document.createElement('button'); jumpBtn.id = 'jumpbtn'; jumpBtn.title = 'Pular (Espaço)'; jumpBtn.textContent = '⬆️';
   jumpBtn.style.cssText = 'position:fixed;right:88px;bottom:96px;width:58px;height:58px;padding:0;border-radius:50%;background:#1c1645cc;font-size:26px;box-shadow:0 0 0 2px #a5b4fc66;z-index:12;display:none';
   jumpBtn.onpointerdown = e => { e.stopPropagation(); jumpTouch.held = true; doJump(); };
@@ -148,6 +156,7 @@ export function initMenus(actions) {
   for (const b of $('buildbar').querySelectorAll('button')) b.onclick = e => { e.stopPropagation(); placeBuild(b.dataset.b); };
   $('dungeonbtn').onclick = () => actions.dungeon();
   $('endlessbtn').onclick = () => actions.endless();
+  $('bossrushbtn').onclick = () => { actions.start('free'); setTimeout(() => startBossRush(), 250); };
   $('mutstart').onclick = () => { $('mutov').hidden = true; const list = [...document.querySelectorAll('#mutlist .mut.on')].map(b => b.dataset.m); if (mutCoop) chooseCoopMode('battle', list); else actions.start('battle', list); };
   $('coopbtn').onclick = () => { $('coopov').hidden = false; wakeApi(); }; // já acorda o servidor enquanto a pessoa digita o código
   $('evobtn').onclick = () => { renderEvolutions(); $('evoov').hidden = false; };
@@ -455,6 +464,7 @@ export function updateHud(dt, now) {
   lines.push(`${day.night > .5 ? '🌙' : '☀️'} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
   $('mountbtn').hidden = !(S.playing && mountUnlocked());
   if (breathBtn) { breathBtn.style.display = S.playing && mount.on ? '' : 'none'; breathBtn.style.opacity = breathReady(mount.breathAt ?? -Infinity, now) ? 1 : .45; }
+  if (plungeBtn) plungeBtn.style.display = S.playing && !mount.on && player.jump > 1.8 ? '' : 'none';
   if (jumpBtn) jumpBtn.style.display = S.playing && MOBILE ? '' : 'none';
   if (S.playing && mount.on) lines.push(breathLabel(mount.breathAt ?? -Infinity, now)); // recarga do sopro
   const canBuild = S.playing && S.mode === 'battle'; $('buildbtn').hidden = !canBuild; if (!canBuild && !$('buildbar').hidden) { $('buildbar').hidden = true; buildUi.open = false; }

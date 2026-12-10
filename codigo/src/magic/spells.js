@@ -54,6 +54,9 @@ import { HEAL_AMOUNT, healAfter, inHealRange } from './heal.js';
 import { coopHooks } from './coophooks.js';
 import { classCost } from '../meta/wizard.js';
 import { applyBlast, applyVortex, waterSplash } from '../fx/physics.js';
+import { arcChainLightning, detonateBarrelsNear, markShieldRaised, tryFlurryRush } from './combat29.js';
+import { hitExplore29 } from '../world/explore29.js';
+import { cutGrassAt, flashSpellLight } from '../fx/visual29.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -126,7 +129,7 @@ function explodeCore(p) {
     else if (d < TR) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
   }
   withKind('fire', () => hurtArea(p, R, 14 * mods.dmg, 26, true)); scare(p, nova ? 160 : 80);
-  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); // #1: explosão empurra destroços do Rapier
+  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); detonateBarrelsNear(p, nova ? 30 : 14); hitExplore29(p, 'fire', 14); // #1: explosão empurra destroços, detona barris e ativa ruínas de fogo
   if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
   for (let i = 0; i < 6; i++) emitters.push({ p: p.clone().add(V(rv(11), 0, rv(11))), life: rand(5, 10), spread: 2.5 });
@@ -151,7 +154,7 @@ export function shockwave() {
     new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 4, 6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.position.copy(center).add(V(0, .6, 0)); scene.add(ring);
   waves.push({ ring, dome, center, r: 0, prev: -100, max: 85, speed: 60, hits: true });
-  applyBlast(center, 45, 24, .6); // #1: onda de choque joga destroços e pedras para longe
+  applyBlast(center, 45, 24, .6); detonateBarrelsNear(center, 16); cutGrassAt(center, 12); // #1: onda de choque empurra destroços, detona barris e corta grama
   S.shake = 1.2; S.screenFlash = .3; scare(center, 100); sound.wave();
   shockRing(center, [3, 5.5, 7], 4, 90, 1.1, .35); shockRing(center, [1.5, 2.2, 3], 3, 50, .7, .2); punch(.012, .8);
 }
@@ -174,7 +177,7 @@ export function strike(target) {
   sparks(target.clone().add(V(0, .5, 0)), 30, ELEC, 14); smoke(target, 3, 1, 3, 2.5, .2);
   carve([{ x: target.x, z: target.z, r: 2.8, depth: .7, burn: 1 }]);
   for (const e of enemies) if (e.alive && distXZ(e.pos, target) < 6 + e.radius) react(e, 'bolt', target);
-  hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { hurtArea(target, 6, 3 * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); }); // withKind: antes strike() ligava/desligava hitKind.k na mão — dano aninhado no meio (ex.: estilhaços de uma morte) herdava 'bolt' por engano
+  hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { hurtArea(target, 6, 3 * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); arcChainLightning(target, 6); }); detonateBarrelsNear(target, 9); hitExplore29(target, 'bolt', 12); // withKind + cadeia visível v29 + barris + ruínas
   sound.thunder(target);
   mark(target, 2.2, 4); if (Math.random() < .3) ignite(target.x, target.z); shareCast('strike', target);
   shockRing(target, [3, 4, 9], 1, 10, .35, .3); beam(target, [3, 4, 9], 60, 1.8, .22); punch(.004, .12);
@@ -236,7 +239,8 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
   crescents.push({ mesh, dir: mid.direction.clone(), origin: camera.position.clone(), d: 4, halfAng, life: .6 });
   const mg = groundHit(mid);
   if (mg) slashRune(mg, Math.min(9, 4 + Math.hypot(b.x - a.x, b.y - a.y) / 140)); // runa no ponto do corte (meio da linha, no chão)
-  if (mg) { // impacto do corte: poeira + faíscas violeta/douradas no chão + tremor leve
+  if (mg) { // impacto do corte: poeira + faíscas violeta/douradas no chão + tremor leve + grama cortável + barris
+    cutGrassAt(mg, 8); detonateBarrelsNear(mg, 8);
     dust(mg.clone().add(V(0, .5, 0)), 16, 5, 4);
     for (let i = 0; i < 10; i++) { const q = mg.clone().add(V(rv(6), rand(.5, 3), rv(6))); glow.add(q.x, q.y, q.z, rv(4), rand(2, 8), rv(4), rand(.5, 1), .6, .1, i % 2 ? CUTCOL.rgb : [1.6, 1, 3], [.5, .2, .1], 1, 0, 0); }
     S.shake = Math.max(S.shake, cuts > 0 ? .6 : .3);
@@ -321,7 +325,7 @@ export function styleBreak(reason) {
   style.list = []; style.mult = 1; style.t = 0;
 }
 export function notifyCast(id) {
-  player.castT = .42; // dispara a animação de erguer o cajado na terceira pessoa
+  player.castT = .42; flashSpellLight(id); // ergue o cajado na terceira pessoa e acende luz dinâmica da magia
   styleCast(id); mCast(id); countCast(id); elementHand(id); learn('spell:' + id); // Livro do Aprendiz
   const now = performance.now(), combo = COMBOS.find(c => c.b === id && lastCast.id === c.a && now - lastCast.t < 2500);
   lastCast = combo ? { id: null, t: 0 } : { id, t: now }; stat('casts', 1); if (combo) stat('combos', 1);
@@ -468,7 +472,7 @@ export function castQuake() {
   if (!ready('quake') || !spend('quake')) return;
   cd.quake = now0() + SPELL.quake.cd; notifyCast('quake');
   quakes.push({ o: V(player.x, 0, player.z), dir: flatForward(), d: 3, hit: new Set() }); applyCharge(V(player.x, groundY(player.x, player.z), player.z).addScaledVector(flatForward(), 9), 12, 10, 'earth');
-  applyBlast(V(player.x, groundY(player.x, player.z), player.z), 35, 18, .9); // #1: terremoto lança destroços para o alto
+  applyBlast(V(player.x, groundY(player.x, player.z), player.z), 35, 18, .9); hitExplore29(V(player.x, 0, player.z), 'earth', 18); // #1: terremoto lança destroços e quebra veios de cristal
   S.shake = Math.max(S.shake, 1.5); sound.quake(); punch(.008, .5);
   { const f = flatForward(), c = V(player.x + f.x * 9, 0, player.z + f.z * 9); bigHit(V(c.x, groundY(c.x, c.z) + .2, c.z), .75, { ground: true, size: 20, colors: ['#1c0d05', '#ffb067'], runeColor: [2, 1, .35], sound: false }); }
 }
@@ -873,13 +877,13 @@ export function updateSpells(dt, now) {
       if (d < 34 && v.normalize().dot(dir) > Math.cos(.38)) { e.chill = (e.chill || 0) + dt * 1.4 * mods.freeze; e.hp -= .4 * dt; if (e.chill >= 1) freezeEnemy(e); }
     }
     for (const em of emitters) { const v = em.p.clone().sub(o), d = v.length(); if (d < 34 && v.normalize().dot(dir) > Math.cos(.4)) { em.life = 0; smoke(em.p, 4, 1, 2, 2, .5); } }
-    if (Math.random() < dt * 6) { const gh = groundHit(r, 34); if (gh && flagAt(gh.x, gh.z) & F_WATER) { frostMark(V(gh.x, WATER, gh.z), rand(2, 4), WATER + .06); iceAt(gh.x, gh.z, rand(3, 4.5)); } } // água congela: dá para andar (fx/icefloor.js)
+    if (Math.random() < dt * 6) { const gh = groundHit(r, 34); if (gh) { hitExplore29(gh, 'ice', 12); if (flagAt(gh.x, gh.z) & F_WATER) { frostMark(V(gh.x, WATER, gh.z), rand(2, 4), WATER + .06); iceAt(gh.x, gh.z, rand(3, 4.5)); } } } // água congela e ativa ruínas de gelo
     if ((iceHiss -= dt) <= 0) { iceHiss = .25; sound.hiss(); }
   }
   // ---- escudo ----
   stats.shield = false;
   const shieldActive = shieldOn && spend('shield', SPELL.shield.cost * dt);
-  if (shieldActive && !holding.shield) { notifyCast('shield'); sound.shield(); }
+  if (shieldActive && !holding.shield) { notifyCast('shield'); markShieldRaised(); sound.shield(); }
   holding.shield = shieldActive;
   if (shieldActive) {
     stats.shield = true; bubble.visible = true;
@@ -1122,7 +1126,7 @@ export function updateTides(dt, now) {
 // Fica invulnerável por um instante: serve para fugir do golpe que o inimigo avisou.
 export function dash(dirX = 0, dirZ = 0) {
   if (!S.playing || S.paused || !ready('dash')) return;
-  cd.dash = now0() + 1400; player.dashAt = performance.now(); // para a esquiva perfeita
+  cd.dash = now0() + 1400; player.dashAt = performance.now(); tryFlurryRush(); // para a esquiva perfeita (Flurry Rush)
   let f = V(dirX, 0, dirZ); if (f.lengthSq() < .01) f = flatForward().negate(); f.normalize();
   player.pushX = f.x * 38; player.pushZ = f.z * 38; player.invuln = Math.max(player.invuln, .45);
   const p = V(player.x, groundY(player.x, player.z) + 1, player.z);

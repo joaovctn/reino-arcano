@@ -7,6 +7,7 @@ import { ELEM_SYMBOL } from '../magic/elements.js';
 import { SPELL } from '../magic/spells.js';
 import { buildWizard, coop } from '../net/coop.js';
 import { shareGear } from './gear.js';
+import { downloadWizardCard, loadBuildPreset, myTitles, saveBuildPreset, setMyTitle } from './meta29.js';
 // @imports-end
 //
 // CLASSE (meta.cls): uma "escola" de magia. Não tranca nenhuma magia — todas continuam funcionando —
@@ -72,10 +73,18 @@ function render() {
     <div class="row" style="flex-wrap:wrap;gap:6px;justify-content:center">${Object.entries(CLASSES).map(([id, c]) => `<button class="alt" data-cls="${id}" style="${meta.cls === id ? 'outline:3px solid #fde047' : ''}">${c.icon} ${c.name}</button>`).join('')}</div>
     <p class="small">${cls() ? `${cls().icon} <b>${cls().name}</b>: +20% de dano de ${cls().kinds.map(k => ELEM_SYMBOL[k] || k).join(' ')} · −15% de mana em ${cls().spells.map(s => SPELL[s]?.icon || '').join(' ')} · ${cls().passive}.` : 'Escolha uma escola. Todas as magias continuam funcionando; a sua escola fica mais forte e mais barata.'}</p>
     <h3>Pele</h3>${sw('skin', LOOKS.skin)}<h3>Chapéu</h3>${sw('hat', LOOKS.hat)}<h3>Túnica</h3>${sw('robe', LOOKS.robe)}<h3>Orbe do cajado</h3>${sw('orb', LOOKS.orb)}
+    <h3>Título</h3>
+    <div class="row" style="flex-wrap:wrap;gap:6px;justify-content:center">${myTitles().map(t => `<button class="alt" data-ttl="${t.id}" style="${meta.title === t.id ? 'outline:2px solid #fde047' : ''}">${t.name}</button>`).join('')}</div>
+    <h3>Builds salvas (classe + itens + barra)</h3>
+    <div class="row" style="flex-wrap:wrap;gap:6px;justify-content:center">${[0, 1, 2].map(i => `<button class="alt" data-psave="${i}">💾 Salvar ${i + 1}</button><button class="alt" data-pload="${i}" ${meta.presets?.[i] ? '' : 'disabled'}>✨ Usar ${i + 1}</button>`).join('')}</div>
     <p class="small">A escola vale a partir da próxima partida. O visual aparece na terceira pessoa e para o seu amigo no cooperativo.</p>
-    <button class="alt" id="wizok">Pronto</button>`;
+    <div class="row" style="gap:8px;justify-content:center"><button class="alt" id="wizcard">📸 Cartão do Mago</button><button class="alt" id="wizok">Pronto</button></div>`;
   for (const b of ov.querySelectorAll('[data-s]')) b.onclick = () => { meta.look[b.dataset.s] = b.dataset.c; saveMeta(); render(); refresh(); };
   for (const b of ov.querySelectorAll('[data-cls]')) b.onclick = () => { meta.cls = b.dataset.cls; saveMeta(); render(); refresh(); };
+  for (const b of ov.querySelectorAll('[data-ttl]')) b.onclick = () => { setMyTitle(b.dataset.ttl); render(); };
+  for (const b of ov.querySelectorAll('[data-psave]')) b.onclick = () => { saveBuildPreset(+b.dataset.psave); render(); };
+  for (const b of ov.querySelectorAll('[data-pload]')) b.onclick = () => { if (loadBuildPreset(+b.dataset.pload)) { render(); refresh(); } };
+  ov.querySelector('#wizcard').onclick = () => downloadWizardCard();
   ov.querySelector('#wizok').onclick = () => { ov.hidden = true; stopPreview(); refresh(); };
   stopPreview(); startPreview(); // o innerHTML trocou o canvas: a prévia recomeça no canvas novo
 }

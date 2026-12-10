@@ -45,6 +45,8 @@ import { repKill } from '../meta/rep.js';
 import { chainKill } from '../world/chain.js';
 import { knockArcVy, wallSlamDamage } from '../fx/physicscalc.js';
 import { waterSplash, windField } from '../fx/physics.js';
+import { consumeFlurryMult, markIncomingThreat, tryParryShot } from '../magic/combat29.js';
+import { cookBuff } from '../meta/meta29.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -373,6 +375,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (!e.alive) return;
   if (varietyGuard(e)) return; // harpia (só raio), escavador enterrado (só terremoto)
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
+  if (dmg > 0) dmg *= consumeFlurryMult() * (cookBuff.dmg || 1); // v29.0: Flurry Rush (2×) e buff de fogueira
   // clima: chuva fortalece o raio, sol fortalece o fogo... (core/weatherfx.js)
   if (timeStop.t > 0 && !e.puppet) { storeHit(e, dmg, from, knock, area); return; } // aplicado quando o tempo voltar
   dmg *= combatMul(e) * classMul(hitKind.k); noteElement(e, hitKind.k); // classMul: escola do mago (meta/wizard.js) // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
@@ -512,7 +515,9 @@ function updateShots(dt) {
     const p = s.mesh.position;
     if (!s.friendly) {
       const dp = Math.hypot(p.x - player.x, p.z - player.z), dy = Math.abs(p.y - (camera.position.y - .6));
-      if (stats.shield && dp < 3.3 && dy < 3.3) { // escudo devolve o tiro
+      if (dp < 6 && dy < 3) markIncomingThreat(); // #1: avisa que há projétil perto para Flurry Rush
+      if (stats.shield && dp < 3.3 && dy < 3.3) { // escudo devolve o tiro (com Parry perfeito se levantou na hora!)
+        if (tryParryShot(s)) { stats.blockT = .3; sparks(p, 20, [5, 4.5, 2], 8); continue; }
         s.friendly = true; s.dmg *= 2 * mods.reflect;
         const src = s.src?.alive ? s.src.pos.clone().add(V(0, 1.2, 0)) : p.clone().add(s.vel.clone().negate());
         s.vel = src.sub(p).normalize().multiplyScalar(s.vel.length() * 1.2);

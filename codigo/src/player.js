@@ -39,6 +39,8 @@ import { emitters } from './fx/destruction.js';
 import { glow } from './fx/particles.js';
 import { rand } from './core/math.js';
 import { waterSplash } from './fx/physics.js';
+import { cookBuff } from './meta/meta29.js';
+import { combat29, landPlunge } from './magic/combat29.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -258,7 +260,7 @@ export function updatePlayer(dt) {
   }
   if (player.rooted > 0) { player.rooted -= dt; f = s = 0; } // preso pelas raízes do duelo
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  speed *= 1 - weather.k.snow * .2; // andar na neve cansa
+  speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1); // andar na neve cansa; sopa ágil acelera
   if (player.slowT > 0) { player.slowT -= dt; speed *= .6; } // golpe do elemental de gelo
   const { yaw } = player, ox = player.x, oz = player.z;
   const gyNow = groundY(player.x, player.z), wyNow = waterLevelAt(player.x, player.z);
@@ -290,8 +292,8 @@ export function updatePlayer(dt) {
   player.vz += ((player.z - oz) / Math.max(dt, .001) - player.vz) * k;
   const wasAir = player.jump > 0, prevVy = player.vy || 0; // item 23: pouso detectado aqui embaixo
   player.jump = Math.max(0, player.jump + player.vy * dt); player.vy = player.jump > 0 ? player.vy - 22 * dt : 0;
-  const gliding = player.jump > 0 && (keys.Space || jumpTouch.held) && player.vy < 0;
-  player.vy = glideVy(player.vy, keys.Space || jumpTouch.held, player.jumps || 0); // planar com o manto: segurar o pulo caindo desce devagar
+  const gliding = player.jump > 0 && (keys.Space || jumpTouch.held) && player.vy < 0 && !combat29.plunging;
+  player.vy = combat29.plunging ? player.vy : glideVy(player.vy, keys.Space || jumpTouch.held, player.jumps || 0); // planar com o manto: segurar o pulo caindo desce devagar
   // #4: corrente térmica estilo BotW — planar sobre fogo ou cratera levanta o mago para o alto!
   if (gliding && emitters.length) {
     const lift = thermalLift(player.x, player.z, gyNow + player.jump, emitters.map(e => ({ x: e.p.x, y: e.p.y, z: e.p.z, r: 9 + (e.spread || 2), strength: 13 })));
@@ -300,8 +302,9 @@ export function updatePlayer(dt) {
       if (Math.random() < .45) glow.add(player.x + rv(1.2), gyNow + player.jump - .5, player.z + rv(1.2), rv(.5), rand(6, 12), rv(.5), .6, .35, .1, [3, 2, .8], [1, .6, .2], .9, 0, 0);
     }
   }
-  // #3 e #8: impacto proporcional ao pousar + respingo na água
+  // #3, #4 (ataque aéreo) e #8 (respingo na água) ao pousar
   if (wasAir && player.jump <= 0) {
+    if (combat29.plunging) landPlunge();
     const imp = fallImpact(prevVy);
     if (imp > 0) { dust(V(player.x, gyNow, player.z), Math.round(4 + imp * 12), 1.5 + imp * 2.5, 2 + imp * 3); S.shake = Math.max(S.shake, imp * .22); }
     if (gyNow < wyNow - .2) waterSplash(player.x, player.z, 1.4, prevVy);

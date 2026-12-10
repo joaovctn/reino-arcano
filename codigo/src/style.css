@@ -242,7 +242,7 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
 @media (max-width:600px){
   #hud{max-width:52vw}
   body:has(#rotatemsg:not(.off)) #hud{top:84px} /* retrato com o aviso "gire o celular" no topo: o status desce */
-  #dashbtn,#jumpbtn{bottom:196px!important} /* retrato: os botões ficam acima das barras de vida/mana/XP */
+  #dashbtn,#jumpbtn,#breathbtn,#plungebtn{bottom:196px!important} /* retrato: os botões ficam acima das barras de vida/mana/XP */
 }
 
 /* v27: segunda barra de magias (ui/hotbar.js) — mesma cara da principal, logo acima dela */

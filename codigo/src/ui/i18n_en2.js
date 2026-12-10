@@ -535,5 +535,32 @@ export const EN2 = {
   'Tecla . (ponto) ou 📜: lista tudo o que falta fazer, do mais perto ao mais longe. Toque num objetivo para rastrear: a bússola no topo aponta para ele. Tecla , (vírgula) ou ⚙️ na barra: escolha quais magias ficam na barra, a ordem e uma segunda barra opcional.': 'Key . (period) or 📜: lists everything left to do, nearest first. Tap an objective to track it: the compass at the top points to it. Key , (comma) or ⚙️ on the bar: choose which spells stay on the bar, their order, and an optional second bar.',
   // v28: controle de toque (modo corte no celular)
   '✂️ Modo Corte ligado: risque na tela para cortar!': '✂️ Slash Mode on: swipe anywhere on screen to slash!',
-  '✂️ Modo Corte desligado': '✂️ Slash Mode off'
+  '✂️ Modo Corte desligado': '✂️ Slash Mode off',
+  // v29.0: combate, exploração, visual e progressão
+  '⚡ Esquiva perfeita! Próxima magia com 2× de dano!': '⚡ Perfect dodge! Next spell deals 2× damage!',
+  '🛡️ Parry perfeito! Projétil devolvido!': '🛡️ Perfect parry! Projectile reflected!',
+  '💥 Impacto aéreo! (${st.dmg} dano)': '💥 Plunge impact! (${st.dmg} damage)',
+  'Slot ${slot + 1} está vazio': 'Slot ${slot + 1} is empty',
+  'REINO ARCANO · CARTÃO DO MAGO': 'ARCANE KINGDOM · WIZARD CARD',
+  '📸 Cartão do Mago baixado!': '📸 Wizard Card downloaded!',
+  'Ensopado de Fogo': 'Fire Stew',
+  '+25% de dano por 3 min': '+25% damage for 3 min',
+  'Sopa Ágil': 'Swift Soup',
+  'Chá Glacial': 'Glacial Tea',
+  '+40% regeneração de mana por 3 min': '+40% mana regen for 3 min',
+  'Caçador de Dragões': 'Dragon Slayer',
+  'Sábio das Ruínas': 'Ruins Sage',
+  'Título': 'Title',
+  '📸 Cartão do Mago': '📸 Wizard Card',
+  'Ataque aéreo': 'Plunge attack',
+  '🍲 Culinária (buffs de 3 min)': '🍲 Cooking (3 min buffs)',
+  '🔥 Você descansou na fogueira! Vida e mana cheias.': '🔥 You rested at the campfire! Health and mana restored.',
+  '🗼 ${t.name} ativada! Mapa da região revelado +15 💎': '🗼 ${t.name} activated! Region map revealed +15 💎',
+  'Torre da Vila': 'Village Tower',
+  'Torre do Pântano': 'Swamp Tower',
+  'Torre da Floresta': 'Forest Tower',
+  'Fogueira da Vila': 'Village Campfire',
+  'Oásis do Leste': 'Eastern Oasis',
+  'Monólito Gelado': 'Frozen Monolith',
+  'Obelisco do Trovão': 'Thunder Obelisk'
 };
