@@ -2,6 +2,7 @@
 // @imports-begin
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { addOutline } from '../fx/graphics30.js';
 // @imports-end
 //
 // Por que um "rig" e não um modelo pronto: o jogo é um arquivo só, sem baixar modelos 3D.
@@ -76,6 +77,7 @@ export function humanoid(spec, helpers) {
     part(lathe(`hoodtip${s}`, [[0, .28 * s], [.07 * s, .12 * s], [.16 * s, 0]], 14), spec.hood, 0, .05 * s, -.08 * s, head).rotation.x = -.5;
   }
   torso.userData.y0 = hipY; for (const L of legs) L.userData.y0 = hipY;
+  addOutline(g, 1.045); // #2 contorno seletivo estilo Zelda/anime nos inimigos
   return { torso, head, legs, knees, feet, arms, elbows, hands };
 }
 

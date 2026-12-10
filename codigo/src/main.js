@@ -117,6 +117,7 @@ import { updateVisual29 } from './fx/visual29.js';
 import { updateCombat29 } from './magic/combat29.js';
 import { updateExplore29 } from './world/explore29.js';
 import { updateMeta29 } from './meta/meta29.js';
+import { updateGraphics30 } from './fx/graphics30.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -464,7 +465,7 @@ export function stepWorld(dt, real, now) {
     let n = 0; if (S.playing) for (const e of enemies) if (e.alive && distXZ(e.pos, player) < 70) n++;
     updateMusic(real, !S.playing || S.tutorial ? 0 : battle.boss ? 1 : Math.min(1, n / 3));
   });
-  sys('ambiente', () => { updateAmbient(dt, now); updateVisual29(dt); }); sys('física', () => updatePhysics(dt)); sys('destruição', () => updateDestruction(dt)); sys('partículas', () => updateFx(dt));
+  sys('ambiente', () => { updateAmbient(dt, now); updateVisual29(dt); updateGraphics30(dt); }); sys('física', () => updatePhysics(dt)); sys('destruição', () => updateDestruction(dt)); sys('partículas', () => updateFx(dt));
   if (S.playing && !S.paused) sys('v29', () => { updateCombat29(dt); updateExplore29(dt, now); updateMeta29(dt); });
   sys('regiões', () => { updateRegions(dt, now); survivalTick(); }); sys('céu', () => { updateDayNight(dt); updateBloodMoon(dt); updateWeatherFx(dt); updateSky(dt, now); updateWeather(dt); updateWater(dt); });
   // estes rodam mesmo com o jogo pausado (o diálogo do Aldric pausa o jogo e precisa continuar escrevendo)

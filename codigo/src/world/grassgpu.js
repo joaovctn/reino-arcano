@@ -98,23 +98,24 @@ const VERT = /* glsl */`
     // tinta das regiões (neve: esbranquiçada; pântano: oliva escuro)
     vRegion = vec3(0.0);
     for (int k = 0; k < 3; k++) { float rd = distance(w, reg[k].xy); vRegion[k] = 1.0 - smoothstep(reg[k].z * .65, reg[k].z, rd); }
+    vLight = .5 + .5 * sin(w.x * .035 + sin(w.y * .028) * 1.5); // #6 manchas naturais de cor nos prados
     vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
   }`;
 const FRAG = /* glsl */`
   uniform vec3 sunCol, skyCol; uniform float sunK;
-  varying float vT, vTint, vField; varying vec3 vRegion;
+  varying float vT, vTint, vField, vLight; varying vec3 vRegion;
   #include <common>
   #include <fog_pars_fragment>
   void main() {
-    vec3 base = mix(vec3(.035, .12, .025), vec3(.05, .15, .03), vTint);
-    vec3 tip = mix(vec3(.26, .55, .08), vec3(.40, .62, .10), vTint);   // pontas mais claras e amareladas: visual pintado
-    vec3 c = mix(base, tip, pow(vT, 1.3));
+    vec3 base = mix(vec3(.035, .12, .025), vec3(.06, .16, .03), vTint);
+    vec3 tip = mix(vec3(.24, .54, .09), vec3(.48, .66, .11), mix(vTint, vLight, .55)); // #6 prados esmeralda e dourado (estilo Hyrule)
+    vec3 c = mix(base, tip, pow(vT, 1.25));
     c = mix(c, vec3(.78, .84, .88), vRegion.x * .8);                    // neve
     c = mix(c, vec3(.20, .24, .10), vRegion.y * .7);                    // pântano
-    c = mix(c, c * vec3(.85, 1.0, .8), vRegion.z * .6);                 // floresta antiga: verde mais fundo
-    vec3 light = skyCol * .5 + sunCol * sunK * (.3 + .55 * vT);       // a ponta pega mais sol que a base
+    c = mix(c, c * vec3(.82, 1.02, .78), vRegion.z * .6);               // floresta antiga: verde mais fundo
+    vec3 light = skyCol * .5 + sunCol * sunK * (.3 + .58 * vT);         // a ponta pega mais sol que a base
     gl_FragColor = vec4(c * light, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

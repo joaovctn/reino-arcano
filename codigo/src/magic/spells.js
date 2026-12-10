@@ -57,6 +57,7 @@ import { applyBlast, applyVortex, waterSplash } from '../fx/physics.js';
 import { arcChainLightning, detonateBarrelsNear, markShieldRaised, tryFlurryRush } from './combat29.js';
 import { hitExplore29 } from '../world/explore29.js';
 import { cutGrassAt, flashSpellLight } from '../fx/visual29.js';
+import { pulseHeatWave } from '../fx/graphics30.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -129,7 +130,7 @@ function explodeCore(p) {
     else if (d < TR) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
   }
   withKind('fire', () => hurtArea(p, R, 14 * mods.dmg, 26, true)); scare(p, nova ? 160 : 80);
-  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); detonateBarrelsNear(p, nova ? 30 : 14); hitExplore29(p, 'fire', 14); // #1: explosão empurra destroços, detona barris e ativa ruínas de fogo
+  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); detonateBarrelsNear(p, nova ? 30 : 14); hitExplore29(p, 'fire', 14); pulseHeatWave(p, nova ? .45 : .24, nova ? 1.3 : .85); // #1/#5 explosão, barris, ruínas e distorção de calor
   if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
   for (let i = 0; i < 6; i++) emitters.push({ p: p.clone().add(V(rv(11), 0, rv(11))), life: rand(5, 10), spread: 2.5 });

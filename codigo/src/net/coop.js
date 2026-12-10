@@ -33,6 +33,7 @@ import { applySeatedPose } from '../enemies/pose.js';
 import { createRemoteTarget } from './remotetarget.js';
 import { coopHooks } from '../magic/coophooks.js';
 import { windField } from '../fx/physics.js';
+import { addOutline } from '../fx/graphics30.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -429,6 +430,7 @@ export function buildWizard() {
   const orbRing = part(new THREE.TorusGeometry(.165, .014, 8, 24), trim, 0, 1.2, 0, staff); orbRing.rotation.set(1.1, 0, .3);
   rig.arms[1].rotation.x = -.65; rig.elbows[1].rotation.x = -.65;
   skinRig(g, rig, [orb, orbRing, capeMesh, crook]);
+  addOutline(g, 1.04); // #2 contorno seletivo estilo Zelda/anime no mago, Aldric e amigos
   g.userData = { rig, orb, orbRing, cape, capeMat, staff, robe, hat, skin, ph: 0, castT: 0, lastX: null, lastZ: null };
   return g;
 }

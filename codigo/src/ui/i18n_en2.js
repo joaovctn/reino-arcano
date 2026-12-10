@@ -562,5 +562,10 @@ export const EN2 = {
   'Fogueira da Vila': 'Village Campfire',
   'Oásis do Leste': 'Eastern Oasis',
   'Monólito Gelado': 'Frozen Monolith',
-  'Obelisco do Trovão': 'Thunder Obelisk'
+  'Obelisco do Trovão': 'Thunder Obelisk',
+  // v30.0: pós-processamento configurável
+  '🎬 Pós-processamento': '🎬 Post-processing',
+  'Cinematográfico': 'Cinematic',
+  'Suave': 'Soft',
+  'Desligado': 'Off'
 };

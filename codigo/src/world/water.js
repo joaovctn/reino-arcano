@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { std } from '../core/materials.js';
 import { TEX } from '../core/textures.js';
 import { LAKE, RIVERS, WATER } from './mapdata.js';
-import { scene, sunDir } from '../core/engine.js';
+import { scene, sun, sunDir } from '../core/engine.js';
 import { heightAt } from './terrain.js';
+import { day } from '../core/daynight.js';
 // @imports-end
 import { Water } from 'three/addons/objects/Water.js';
 import { level } from '../config.js';
@@ -43,13 +44,22 @@ export function buildWater() {
   }
 }
 let mirror = null;
-export function updateWater(dt) { foamU.time.value += dt; if (!mirror) return; mirror.material.uniforms.time.value += dt * .5; mirror.material.uniforms.sunDirection.value.copy(sunDir); }
+export function updateWater(dt) {
+  foamU.time.value += dt;
+  foamU.sunCol.value.copy(sun.color);
+  if (!mirror) return;
+  mirror.material.uniforms.time.value += dt * .5;
+  mirror.material.uniforms.sunDirection.value.copy(sunDir);
+  mirror.material.uniforms.sunColor.value.copy(sun.color);
+  // #3 água estilizada: turquesa viva de dia, dourada no pôr do sol e azul-profundo à noite
+  mirror.material.uniforms.waterColor.value.setRGB(.05 + .07 * day.k, .18 + .22 * day.k, .26 + .24 * day.k);
+}
 
 // ===== espuma na margem =====
 // Uma grade por cima do lago onde cada vértice guarda a profundidade da água naquele ponto
 // (nível da água − altura do terreno). O shader acende espuma onde é raso, em faixas que andam
 // devagar em direção à margem, quebradas por um ruído — parece a onda morrendo na areia.
-const foamU = { time: { value: 0 } };
+const foamU = { time: { value: 0 }, sunCol: { value: new THREE.Color('#fff1dc') } };
 function buildFoam() {
   const R = LAKE.r * 1.5, N = 110, g = new THREE.PlaneGeometry(R * 2, R * 2, N, N).rotateX(-Math.PI / 2), p = g.attributes.position;
   const depth = new Float32Array(p.count);
@@ -58,16 +68,20 @@ function buildFoam() {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: foamU, transparent: true, depthWrite: false,
     vertexShader: 'attribute float depth; varying float vD; varying vec2 vP; void main(){ vD = depth; vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform float time; varying float vD; varying vec2 vP;
+    fragmentShader: `uniform float time; uniform vec3 sunCol; varying float vD; varying vec2 vP;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
       void main(){
-        if (vD < 0.0 || vD > 2.2) discard;                       // fora d'água ou fundo demais
-        float shore = 1.0 - smoothstep(0.0, 2.2, vD);            // 1 na beira, 0 no fundo
-        float bands = .5 + .5 * sin(vD * 9.0 + time * 1.6);      // faixas que andam para a margem
-        float noise = n(vP * .35 + time * .15) * .6 + n(vP * 1.3 - time * .2) * .4;
-        float a = smoothstep(.45, .85, bands * noise + shore * .55) * shore;
-        gl_FragColor = vec4(vec3(.92, .97, 1.0), a * .75);
+        if (vD < 0.0 || vD > 3.2) discard;                        // fora d'água ou fundo demais
+        float shallow = 1.0 - smoothstep(0.0, 3.2, vD);           // faixa rasa turquesa (estilo Zelda)
+        float shore = 1.0 - smoothstep(0.0, 2.0, vD);             // faixa da espuma na areia
+        float bands = .5 + .5 * sin(vD * 10.5 + time * 1.9);      // ondas chegando na margem
+        float noise = n(vP * .35 + time * .16) * .6 + n(vP * 1.4 - time * .24) * .4;
+        float foam = smoothstep(.42, .82, bands * noise + shore * .58) * shore;
+        float sparkle = pow(max(0.0, n(vP * 2.4 + time * .75)), 5.0) * shallow * .6;
+        vec3 col = mix(vec3(.22, .78, .82), vec3(.95, .99, 1.0), foam) + sunCol * sparkle;
+        float a = max(foam * .82, shallow * .28 + sparkle * .45);
+        gl_FragColor = vec4(col, a);
       }`
   }));
   m.position.set(LAKE.x, WATER + .04, LAKE.z); m.renderOrder = 1; scene.add(m);

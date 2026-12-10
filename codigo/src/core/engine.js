@@ -75,7 +75,10 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   float fd = fogDensity * (.4 + .9 * hk) * vFogDepth;
   float fogFactor = 1.0 - exp(-fd * fd);
   float sunAmt = pow(max(dot(normalize(wDir), fogSunDir), 0.0), 7.0);
-  vec3 fc = fogColor + fogSunCol * sunAmt;
+  // #8 perspectiva atmosférica: montanhas e torres distantes ganham tom azul-celeste suave no horizonte
+  float aerial = smoothstep(80.0, 620.0, vFogDepth) * 0.42;
+  vec3 aerialTint = mix(fogColor, fogColor * vec3(0.86, 0.96, 1.18) + vec3(0.04, 0.08, 0.14), aerial);
+  vec3 fc = aerialTint + fogSunCol * sunAmt;
 #else
   float fogFactor = smoothstep(fogNear, fogFar, vFogDepth); vec3 fc = fogColor;
 #endif
@@ -142,11 +145,20 @@ export const handCam = new THREE.PerspectiveCamera(50, 1, .1, 100);
 // ---------- pós-processamento ----------
 // correção de cor: um pouco mais de contraste e saturação, mais vinheta nas bordas
 const GradeShader = {
-  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
+  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, heat: { value: new THREE.Vector4(.5, .5, .2, 0) }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; varying vec2 vUv;
-    void main() { vec4 c = texture2D(tDiffuse, vUv);
-      if (aberr > .0005) { vec2 d = (vUv - .5) * aberr; c.r = texture2D(tDiffuse, vUv + d).r; c.b = texture2D(tDiffuse, vUv - d).b; } // cores separadas nas bordas
+  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; uniform vec4 heat; varying vec2 vUv;
+    void main() {
+      vec2 uv = vUv;
+      // #5 distorção de calor ao redor de explosões, meteoros e fogo intenso
+      if (heat.w > .01) {
+        float hd = length((uv - heat.xy) * vec2(1.4, 1.0));
+        float hm = smoothstep(heat.z, 0.0, hd) * heat.w;
+        uv.x += sin(uv.y * 55.0 + time * 26.0) * .0065 * hm;
+        uv.y += cos(uv.x * 48.0 - time * 22.0) * .005 * hm;
+      }
+      vec4 c = texture2D(tDiffuse, uv);
+      if (aberr > .0005) { vec2 d = (uv - .5) * aberr; c.r = texture2D(tDiffuse, uv + d).r; c.b = texture2D(tDiffuse, uv - d).b; } // cores separadas nas bordas
       vec3 col = (c.rgb - .5) * contrast + .5;
       float l = dot(col, vec3(.299, .587, .114)); col = mix(vec3(l), col, saturation) * tint;
       col = cmat * col; // correção para daltonismo (identidade = sem mudança)

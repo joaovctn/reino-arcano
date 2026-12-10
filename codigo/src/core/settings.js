@@ -1,5 +1,5 @@
 // Configurações do jogador, salvas no aparelho.
-export const settings = { music: .5, sfx: 1, sens: 1, mouseSens: 1, invertY: false, gestureSens: 1, left: false, fps: false, visual: 'aventura', uiScale: 1, touchScale: 1, fpsCap: 0 }; // visual Aventura é o padrão desde a v22.2
+export const settings = { music: .5, sfx: 1, sens: 1, mouseSens: 1, invertY: false, gestureSens: 1, left: false, fps: false, visual: 'aventura', postfx: 'cinema', uiScale: 1, touchScale: 1, fpsCap: 0 }; // visual Aventura + pós-processamento cinematográfico
 try { Object.assign(settings, JSON.parse(localStorage.getItem('reino-config') || '{}')); } catch { /* primeira vez */ }
 export function saveSettings() { try { localStorage.setItem('reino-config', JSON.stringify(settings)); } catch { /* ignora */ } }
 // ---------- remapeamento de teclas e botões (item 2) ----------

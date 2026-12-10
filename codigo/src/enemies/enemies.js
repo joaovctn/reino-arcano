@@ -47,6 +47,7 @@ import { knockArcVy, wallSlamDamage } from '../fx/physicscalc.js';
 import { waterSplash, windField } from '../fx/physics.js';
 import { consumeFlurryMult, markIncomingThreat, tryParryShot } from '../magic/combat29.js';
 import { cookBuff } from '../meta/meta29.js';
+import { emitTrail } from '../fx/graphics30.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -513,6 +514,7 @@ function updateShots(dt) {
     if (s.kind === 'arrow') { tmpLook.copy(s.mesh.position).add(s.vel); s.mesh.lookAt(tmpLook); }
     else s.mesh.rotation.x += dt * 6;
     const p = s.mesh.position;
+    if (Math.random() < .45) emitTrail(p, s.kind === 'fire' ? 'fire' : 'wave', .14); // #9 rastro luminoso em flechas e projéteis
     if (!s.friendly) {
       const dp = Math.hypot(p.x - player.x, p.z - player.z), dy = Math.abs(p.y - (camera.position.y - .6));
       if (dp < 6 && dy < 3) markIncomingThreat(); // #1: avisa que há projétil perto para Flurry Rush

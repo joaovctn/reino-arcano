@@ -123,6 +123,7 @@ export function initMenus(actions) {
   $('map').onclick = () => toggleBigMap(); // tocar no minimapa abre o mapa grande
   $('map').style.pointerEvents = 'auto'; $('map').style.cursor = 'pointer';
   $('setadv').onchange = e => { settings.visual = e.target.checked ? 'aventura' : ''; saveSettings(); };
+  if ($('setpostfx')) $('setpostfx').onchange = e => { settings.postfx = e.target.value; saveSettings(); };
   $('endmenu').onclick = () => { leaveLandscape(); $('endov').hidden = true; showMenu('Reino Arcano'); };
   updateCrystals();
   $('closebook').onclick = () => $('grimoire').hidden = true;
@@ -726,7 +727,7 @@ function drawOverlay(dt) {
 function syncSettings() {
   $('setmusic').value = settings.music; $('setsfx').value = settings.sfx; $('setsens').value = settings.sens; $('setmouse').value = settings.mouseSens; $('setgesture').value = settings.gestureSens ?? 1; $('vmouse').textContent = settings.mouseSens.toFixed(2) + '×'; $('vgesture').textContent = (settings.gestureSens ?? 1).toFixed(2) + 'x';
   $('settorch').checked = settings.torches === true; // v27: tochas (opcional)
-  $('setnocam').checked = !!settings.noCam; $('setadv').checked = settings.visual === 'aventura'; $('setclips').checked = settings.autoClips !== false;
+  $('setnocam').checked = !!settings.noCam; $('setadv').checked = settings.visual === 'aventura'; if ($('setpostfx')) $('setpostfx').value = settings.postfx || 'cinema'; $('setclips').checked = settings.autoClips !== false;
   $('setleft').checked = settings.left; $('setall').checked = !!settings.allSpells; $('setfps').checked = settings.fps; $('setfpcap').checked = settings.fpsCap === 30; $('setvoice').checked = !!voice.on; $('settouch').checked = !!settings.touch; $('settele').checked = settings.telemetry !== false; $('setcap').checked = !!settings.captions; $('setcalm').checked = !!settings.calm; $('setbig').checked = !!settings.bigText; $('sethc').checked = !!settings.highContrast; $('setinverty').checked = !!settings.invertY; $('setnpcvoice').checked = settings.npcVoice !== false;
   $('vmusic').textContent = Math.round(settings.music * 100) + '%'; $('vsfx').textContent = Math.round(settings.sfx * 100) + '%'; $('vsens').textContent = settings.sens.toFixed(2) + 'x';
   $('setuiscale').value = settings.uiScale ?? 1; $('vui').textContent = Math.round((settings.uiScale ?? 1) * 100) + '%';

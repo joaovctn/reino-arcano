@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { TEX } from './textures.js';
 import { V } from './util.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { heightToNormalRGB } from '../fx/graphics30calc.js';
 // @imports-end
 // @exported
 export const std = o => new THREE.MeshStandardMaterial(o);
@@ -45,6 +46,28 @@ export const M = {
 };
 M.timberCream = M.timber.clone(); M.timberCream.color.set('#fff0d0');
 M.timberOchre = M.timber.clone(); M.timberOchre.color.set('#f2c88e');
+// #7 Normal Maps procedurais (relevo real reagindo à direção do sol nas pedras, madeira, casca e telhados)
+function normalFromTex(tex, strength = 2.0) {
+  const img = tex?.image;
+  if (!img || typeof document === 'undefined' || !img.width || !img.height) return null;
+  const w = Math.min(128, img.width), h = Math.min(128, img.height);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(img, 0, 0, w, h);
+  const src = g.getImageData(0, 0, w, h).data, out = g.createImageData(w, h), d = out.data;
+  const lum = (x, y) => { const i = (((y + h) % h) * w + ((x + w) % w)) * 4; return (src[i] * .3 + src[i + 1] * .59 + src[i + 2] * .11) / 255; };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [r, gr, b] = heightToNormalRGB(lum(x - 1, y), lum(x + 1, y), lum(x, y - 1), lum(x, y + 1), strength);
+    const i = (y * w + x) * 4; d[i] = r; d[i + 1] = gr; d[i + 2] = b; d[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  const nt = new THREE.CanvasTexture(c); nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+  if (tex.repeat) nt.repeat.copy(tex.repeat);
+  return nt;
+}
+for (const [k, s] of [['stone', 2.4], ['bark', 2.8], ['rock', 2.6], ['roof', 2.2], ['slate', 2.0], ['wood', 1.8], ['timber', 1.8], ['plaster', 1.2]]) {
+  const nm = normalFromTex(TEX[k], s);
+  if (nm && M[k]) { M[k].normalMap = nm; M[k].normalScale = new THREE.Vector2(.85, .85); }
+}
 // bandeiras balançando: o vértice é deslocado na placa de vídeo conforme o tempo
 M.flag.onBeforeCompile = sh => {
   sh.uniforms.time = windU;
