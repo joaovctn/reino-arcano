@@ -45,3 +45,10 @@ test('fiação: modo duel aceita dano, queda vira rodada perdida, escudo bloquei
   assert.ok(m.includes("sys('duelo', () => updateDuel(dt, now));") && m.includes('stopDuel();'));
   assert.equal((m.match(/'arena', 'duelai'\]/g) || []).length, 3, 'botão liga/desliga junto com os outros modos');
 });
+
+// Grama na GPU: UniformsUtils.merge clona texturas; o material precisa apontar para as texturas reais,
+// senão o refreshGrassGPU() não chega à GPU (grama flutuando sobre crateras, grama no chão queimado).
+test('grama GPU usa as texturas reais de altura e marcas (não cópias)', () => {
+  const g = src('world/grassgpu.js');
+  assert.ok(g.includes('mat.uniforms.hTex.value = gpuGrass.hTex; mat.uniforms.fTex.value = gpuGrass.fTex;'));
+});
