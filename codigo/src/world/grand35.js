@@ -522,7 +522,7 @@ export function updateGrand35(dt) {
       a.done = true;
       disposeAst(a);
       const p = a.target, dm = domainBlastMul();
-      carve([{ x: p.x, z: p.z, r: 30 * dm, depth: 10.5 * dm, burn: 1 }]);
+      carve([{ x: p.x, z: p.z, r: 30 * dm, depth: Math.min(7.5, 5.5 * dm), burn: 1 }]);
       mark(p, 28 * dm, 40); igniteArea(p, 38 * dm, 24);
       for (const t of near(p.x, p.z, 95 * dm)) {
         if (t.dead) continue;

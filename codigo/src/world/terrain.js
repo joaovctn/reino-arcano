@@ -103,7 +103,7 @@ export function markArea(x, z, r, flag, box) {
 }
 
 // ---------- material: mistura textura de rocha nas encostas ----------
-export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.ground, roughness: .96 });
+export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.ground, roughness: .96, side: THREE.DoubleSide });
 terrainMat.onBeforeCompile = sh => {
   sh.uniforms.rockMap = { value: TEX.rock }; sh.uniforms.snowK = snowU; sh.uniforms.uCloudT = cloudTime; // sombras das nuvens (item 24): o tempo avança em updateTerrain; neve caindo cobre o chão aos poucos
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock; varying float vRock; varying vec3 vWP;')

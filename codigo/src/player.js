@@ -354,11 +354,13 @@ export function updatePlayer(dt) {
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
     const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), dist = innerWidth < innerHeight ? 8.5 : 6; // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
     const cx = player.x - fx * dist, cz = player.z - fz * dist;
-    const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, groundY(cx, cz) + .5);
-    camera.position.set(cx + rv(S.shake) * .3, cy + rv(S.shake) * .3, cz);
+    const minCamY = Math.max(groundY(cx, cz) + 1.4, groundY((player.x + cx) * .5, (player.z + cz) * .5) + 1.1);
+    const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, minCamY);
+    camera.position.set(cx + rv(S.shake) * .3, Math.max(minCamY, cy + rv(S.shake) * .3), cz);
   } else {
     if (myAvatar) myAvatar.visible = false;
-    camera.position.set(player.x + rv(S.shake) * .3, groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob + rv(S.shake) * .3, player.z);
+    const baseY = groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob;
+    camera.position.set(player.x + rv(S.shake) * .3, Math.max(groundY(player.x, player.z) + 1.1, baseY + rv(S.shake) * .3), player.z);
   }
   if (!photoMode.on) camera.rotation.set(player.pitch + rv(S.shake) * .01, yaw, player.roll); // no modo foto a rotação vem do lookAt da órbita
   camera.updateMatrixWorld();

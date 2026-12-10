@@ -57,3 +57,11 @@ test('v38.1 shader GPU grass arredonda F_BURN (+0.5) para celular e markArea usa
   assert.match(ter, /c\[which\]\.visible = vis/);
 });
 
+test('v38.2 câmera nunca afunda abaixo do terreno após tremor (shake) e terrainMat é DoubleSide', () => {
+  const pl = fs.readFileSync(new URL('../src/player.js', import.meta.url), 'utf8');
+  const ter = fs.readFileSync(new URL('../src/world/terrain.js', import.meta.url), 'utf8');
+  assert.match(pl, /Math\.max\(minCamY, cy \+ rv\(S\.shake\)/);
+  assert.match(ter, /side: THREE\.DoubleSide/);
+});
+
+
