@@ -11,7 +11,7 @@ import { mission } from '../meta/missions.js';
 import { player } from '../state.js';
 import { flatForward } from '../magic/spells.js';
 import { requestMarks, wizHouse } from '../world/village2.js';
-import { PORTALS, fogGrid, fogPercent, portalOn, portals, seen, tryTravelAt } from '../world/travel.js';
+import { fogGrid, fogPercent, portalOn, portals, seen, tryTravelAt } from '../world/travel.js';
 import { tracked } from './questlog.js';
 import { tr } from './i18n.js';
 // @imports-end

@@ -236,7 +236,7 @@ export function updateGraphics30(dt) {
     petalT = 0.26;
     const px = player.x + rv(14), pz = player.z + rv(14);
     const py = groundY(px, pz) + rand(1.0, 4.5);
-    const wf = windField(px, pz);
+    const wf = windField; // windField é um objeto com o vento atual (fx/physics.js), não uma função
     glow.add(px, py, pz, wf.x * 0.5 + rv(0.5), rand(-0.2, 0.35), wf.z * 0.5 + rv(0.5), rand(0.10, 0.18), rand(2.2, 3.8), 0.15, [1.0, 0.96, 0.85], [0.95, 0.85, 0.95], 0.65, 0.15, 0);
   }
 

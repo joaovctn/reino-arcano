@@ -5,7 +5,7 @@ import { handMats } from '../hand/handmesh.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 import { $ } from '../core/util.js';
-import { CUT, CUTCOL } from '../fx/impact.js';
+import { CUTCOL } from '../fx/impact.js';
 import { capHot } from '../fx/destruction.js';
 import { crescentMat } from '../magic/spells.js';
 // @imports-end
