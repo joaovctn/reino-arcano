@@ -72,13 +72,14 @@ export function updateTarget(dt, now) {
   ensureUI();
   const e = S.playing ? lockedTarget() : null;
   ring.visible = !!e; frame.style.display = e ? 'block' : 'none';
+  frame.style.top = document.getElementById('duelhud')?.hidden === false ? '98px' : '72px'; // no duelo, o placar ocupa o topo
   if (!e) return;
   const r = Math.max(1, (e.radius || 1) * 1.3);
   ring.position.set(e.pos.x, groundY(e.pos.x, e.pos.z) + .08, e.pos.z); ring.scale.setScalar(r); ring.rotation.y = now / 700;
-  const b = BEASTS[e.type] || ['👾', e.type, '', ''], hp = Math.max(0, e.hp / (e.maxHp || 1));
+  const b = BEASTS[e.type] || ['👾', e.type, '', ''], ic = e.icon ?? b[0], tip = e.tip ?? b[3], hp = Math.max(0, e.hp / (e.maxHp || 1));
   const name = (e.elite ? '⭐ ' : '') + (e.nemesisName || e.label || b[1]);
-  const html = `<div style="display:flex;justify-content:space-between;gap:8px"><b>${b[0]} ${name}</b><span style="opacity:.8">Nv ${levelOf(e)}</span></div>
+  const html = `<div style="display:flex;justify-content:space-between;gap:8px"><b>${ic} ${name}</b><span style="opacity:.8">Nv ${levelOf(e)}</span></div>
     <div style="height:8px;margin:4px 0;border-radius:4px;background:#0006;overflow:hidden"><i style="display:block;height:100%;width:${(hp * 100).toFixed(1)}%;background:linear-gradient(90deg,#ef4444,#f97316)"></i></div>
-    <div style="opacity:.85">${b[3] ? '💡 ' + b[3] : ''}</div>`;
+    <div style="opacity:.85">${tip ? '💡 ' + tip : ''}</div>`;
   if (frame._h !== html) { frame.innerHTML = html; frame._h = html; }
 }

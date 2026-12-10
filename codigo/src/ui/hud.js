@@ -104,6 +104,7 @@ export function initMenus(actions) {
   dc(); $('daycycle').onclick = () => { S.dayCycle = !S.dayCycle; dc(); };
   $('battle').onclick = () => openMutators(false); // antes da batalha: 1–3 mutadores opcionais
   $('arena').onclick = () => actions.arena();
+  $('duelai').onclick = () => actions.duel(); // duelo contra o computador (world/duel.js)
   $('free').onclick = () => actions.start('free');
   $('survival').onclick = () => actions.survival();
   $('gearbtn').onclick = () => { renderGear(); $('gearov').hidden = false; };

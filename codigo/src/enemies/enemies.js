@@ -383,6 +383,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   dmg *= combatMul(e) * classMul(hitKind.k); noteElement(e, hitKind.k); // classMul: escola do mago (meta/wizard.js) // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
   addFury(Math.min(dmg, e.hp)); // barra do Despertar (magic/power.js)
   if (e.puppet) { puppetHit(e, dmg, knock); if (dmg >= .5) popAt(e, e.height + .3, dmgNum(dmg), '#ffd36b'); return; } // dano vai para o servidor
+  if (e.duelWard > 0) { if (Math.random() < .5) popAt(e, e.height + .5, 'BLOQUEOU', '#93c5fd'); sparks(from?.clone?.() || e.pos.clone(), 8, [1, 2.5, 5], 5); return; } // escudo do rival do duelo (world/duel.js)
   if (bossImmune(e)) { if (Math.random() < .25) popAt(e, e.height + .5, 'IMUNE', '#c4b5fd'); sparks(from?.clone?.() || e.pos.clone(), 6, [2, 1, 4], 4); return; }
   // cavaleiro com escudo: bloqueia parte do dano que vem de frente (menos de área)
   if (e.type === 'knight' && !area && e.swing <= 0) {

@@ -45,6 +45,7 @@ import { castBlackHole } from './magic/alts.js';
 import { aimPoint } from './aim.js';
 import { triggerRewind } from './magic/rewind33.js';
 import { openSupremesModal, togglePhotoMode35 } from './world/grand35.js';
+import { duelPlayerDown } from './world/duel.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -363,7 +364,7 @@ export function updatePlayer(dt) {
 
 export function damagePlayer(n, src) {
   noteHitter(src); // para saber quem te derrotou (meta/nemesis.js)
-  if (!(S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel) || !S.playing) return;
+  if (!(S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel || S.mode === 'duel') || !S.playing) return; // 'duel' = duelo contra o computador (world/duel.js)
   if (player.invuln > 0) { perfectDodge(src); return; } // golpe no começo do dash = esquiva perfeita (magic/combat2.js)
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); return;
@@ -372,5 +373,5 @@ export function damagePlayer(n, src) {
   stats.hp -= n; match.hurt += n; mHurt(); // item 21: levar dano zera a sequência de acertos
   styleBreak('hit'); stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .6); sound.hurt();
   if (src?.pos) S.hurtFrom = Math.atan2(src.pos.x - player.x, src.pos.z - player.z);
-  if (stats.hp <= 0) { if (S.duel) { stats.hp = 1; player.invuln = 3; duelRound(false); } else gameOver(); }
+  if (stats.hp <= 0) { if (S.duel) { stats.hp = 1; player.invuln = 3; duelRound(false); } else if (S.mode === 'duel') { stats.hp = 1; player.invuln = 3; duelPlayerDown(); } else gameOver(); }
 }

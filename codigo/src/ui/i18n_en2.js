@@ -510,6 +510,18 @@ export const EN2 = {
   'Praça, aprendizes e chefe da semana': 'Plaza, apprentices and weekly boss', 'O Cristal Roubado': 'The Stolen Crystal',
   'Na vila (modo Livre), você vê outros jogadores que também estão lá, em tempo real. No Diário (.): contrate um aprendiz (Brasa ataca com fogo, Geada deixa lento, Folha cura) por 15 💎 para a partida, e chame o chefe da semana — bem mais forte, uma vez por semana, com item épico garantido.': 'In the village (Free mode) you see other players who are there too, in real time. In the Quest log (.): hire an apprentice (Ember attacks with fire, Frost slows, Leaf heals) for 15 💎 for the match, and summon the weekly boss — much stronger, once a week, with a guaranteed epic item.',
   'O Velho Ozan e a Capitã Lira, na vila, têm uma história para você, com uma escolha que muda a recompensa. Siga pelo Diário (.). Há também uma 5ª região no leste: o Deserto de Areia Rubra, com o Colosso das Areias.': 'Old Ozan and Captain Lira, in the village, have a story for you, with a choice that changes the reward. Follow it in the Quest log (.). There is also a 5th region in the east: the Red Sand Desert, with the Sand Colossus.',
+  // duelo contra o computador
+  'Quando o orbe brilhar, saia do lugar. Ataque logo depois do escudo dele sumir.': 'When the orb glows, move. Attack right after his shield fades.',
+  'Duelo': 'Duel', 'Melhor de 3 contra um mago do computador': 'Best of 3 against a computer wizard', '⚔️ Duelo': '⚔️ Duel', 'Aprendiz': 'Apprentice', 'Mestre': 'Master', 'Arquimago': 'Archmage',
+  'Melhor de 3 contra um mago do computador. Ele circula, desvia, levanta escudo e avisa antes de atacar: o orbe do cajado brilha. Fique de olho e saia do lugar!': 'Best of 3 against a computer wizard. He circles, dodges, raises a shield and warns before attacking: his staff orb glows. Watch closely and move!',
+  '${a} de vida · prêmio ${b} 💎${c}': '${a} health · prize ${b} 💎${c}', ' · vitórias: ${n}': ' · wins: ${n}', 'Voltar': 'Back',
+  '${a} Mago ${b}': '${a} ${b} Wizard', '⚔️ Lutem!': '⚔️ Fight!', 'BLOQUEOU': 'BLOCKED', '❄️ Preso no gelo!': '❄️ Frozen in place!',
+  '🏆 Rodada sua! (${a} × ${b})': '🏆 Your round! (${a} × ${b})', '💀 Rodada do rival (${a} × ${b})': '💀 Rival\'s round (${a} × ${b})',
+  '⚔️ Você ${a} × ${b} ${c} ${d} · Rodada ${e}': '⚔️ You ${a} × ${b} ${c} ${d} · Round ${e}',
+  '🏆 Vitória!': '🏆 Victory!', '💀 Derrota': '💀 Defeat', 'Revanche': 'Rematch', 'Outro rival': 'Other rival', 'Voltar ao menu': 'Back to menu',
+  'Você venceu o ${a} Mago ${b} por ${c} × ${d}.': 'You beat the ${a} ${b} Wizard ${c} × ${d}.', 'O ${a} Mago ${b} venceu por ${c} × ${d}.': 'The ${a} ${b} Wizard won ${c} × ${d}.',
+  'Duelo contra o computador': 'Duel against the computer',
+  'Menu → ⚔️ Duelo: melhor de 3 contra um mago rival (Aprendiz, Mestre ou Arquimago). Ele circula, desvia e levanta escudo quando você ataca. Antes de cada magia dele, o orbe do cajado brilha: raio rápido, bola de fogo que mira onde você vai estar e gelo que marca o chão e prende. Saia do lugar! A primeira vitória do dia em cada dificuldade dá cristais.': 'Menu → ⚔️ Duel: best of 3 against a rival wizard (Apprentice, Master or Archmage). He circles, dodges and raises a shield when you attack. Before each of his spells, his staff orb glows: a quick bolt, a fireball aimed where you will be, and frost that marks the ground and roots you. Move! Your first win of the day at each difficulty gives crystals.',
   // v27 lote D
   '🔥 Tochas e luz à noite na vila (novo, pesa um pouco)': '🔥 Torches and night lighting in the village (new, a bit heavier)',
   // v27 lote A: alvo travado, diário, barra, portais e névoa
