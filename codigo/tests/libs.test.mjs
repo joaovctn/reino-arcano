@@ -57,6 +57,6 @@ test('sw.js: pré-carrega as bibliotecas locais (e o .wasm) no install', () => {
   assert.ok(!warm.includes('rapier3d-compat'), 'WARM ainda aponta para o CDN do Rapier');
 });
 test('sw.js: versão do cache subiu (clientes antigos baixam o novo conjunto)', () => {
-  assert.ok(sw.includes("CACHE = 'reino-v48'"));
+  assert.ok(+(sw.match(/CACHE = 'reino-v(\d+)'/)?.[1] || 0) >= 48, 'CACHE devia subir (v48 ou maior)'); // número mínimo, não exato: subir a versão não pode quebrar o teste
   assert.ok(sw.includes("LIBS = 'reino-libs-2'"));
 });

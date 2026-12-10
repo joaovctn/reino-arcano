@@ -66,7 +66,7 @@ test('primeiro clique no mundo trava o ponteiro (não lança nada)', () => {
 });
 
 test('travado: botão ESQUERDO desenha o traço a partir da seta virtual (centro) — o direito não faz nada', () => {
-  assert.ok(downBlock.includes("if (e.button === 0) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }"), 'o botão esquerdo devia iniciar o traço na seta virtual');
+  assert.ok(downBlock.includes("strokeDown(center(), performance.now(), 'mouse')"), 'o botão esquerdo devia iniciar o traço na seta virtual');
   assert.ok(!downBlock.includes('e.button === 2'), 'nenhum botão direito pode iniciar o traço');
   assert.ok(upBlock.includes("if (e.button === 0 && vc) { strokeUp(); vc = null; }"), 'soltar o esquerdo devia fechar o traço');
   assert.ok(!upBlock.includes('e.button === 2'), 'nenhum botão direito pode fechar o traço');
@@ -74,10 +74,13 @@ test('travado: botão ESQUERDO desenha o traço a partir da seta virtual (centro
   assert.ok(!moveBlock.includes('(e.buttons & 2)'), 'o arraste não pode seguir o botão direito');
 });
 
-test('travado: a câmera vira com movementX/Y e a seta virtual anda com o mouse', () => {
+// v26: a câmera continua girando DURANTE o traço (pedido do João); o traço liga o ponto do
+// mundo onde o clique começou (vc.w0, projetado na tela) até a mira no centro.
+test('travado: a câmera vira com movementX/Y, inclusive enquanto corta (traço varrendo)', () => {
   assert.ok(moveBlock.includes('player.yaw -= e.movementX * MOUSE_SENS'), 'a câmera devia virar com movementX');
-  assert.ok(moveBlock.includes('vc.x = clamp(vc.x + e.movementX, 0, innerWidth)'), 'a seta virtual devia andar com movementX');
-  assert.ok(moveBlock.includes('vc.y = clamp(vc.y + e.movementY, 0, innerHeight)'), 'a seta virtual devia andar com movementY');
+  assert.ok(moveBlock.includes('vc.w0.clone().project(camera)'), 'o início do traço devia acompanhar o ponto do mundo');
+  assert.ok(moveBlock.includes('strokeSweep('), 'o traço devia ir do ponto inicial até a mira');
+  assert.ok(!moveBlock.includes('vc.x = clamp(vc.x + e.movementX'), 'a câmera não pode mais travar enquanto corta');
 });
 
 test('a mira volta ao centro da tela no modo sem câmera (aim.js)', () => {

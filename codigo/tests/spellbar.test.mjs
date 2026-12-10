@@ -72,7 +72,7 @@ test('mundo: o clique esquerdo NÃO lança nada — nem travado, nem destravado'
 test('mundo: travado, o botão ESQUERDO desenha o traço — o direito não faz nada', () => {
   const lockedStart = downBlock.indexOf("locked())");
   const lockedBlock = downBlock.slice(lockedStart, downBlock.indexOf('tryLock()'));
-  assert.ok(lockedBlock.includes("if (e.button === 0) { vc = { x: innerWidth / 2, y: innerHeight / 2 }; strokeDown({ ...vc }, performance.now(), 'mouse'); }"), 'o esquerdo travado devia iniciar o traço na seta virtual');
+  assert.ok(lockedBlock.includes("strokeDown(center(), performance.now(), 'mouse')"), 'o esquerdo travado devia iniciar o traço na seta virtual');
   assert.ok(!lockedBlock.includes('button === 2'), 'o botão direito travado não pode desenhar o traço');
 });
 

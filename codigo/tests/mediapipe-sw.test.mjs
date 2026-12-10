@@ -46,7 +46,7 @@ test('tracking.js: resolveAssets resolve BASE e MODEL para absoluto antes do wor
 
 // --- 2) service worker ---
 test('sw.js: versão do cache subiu (invalida caches antigos envenenados)', () => {
-  assert.ok(sw.includes("const CACHE = 'reino-v48'"), 'CACHE devia ser reino-v48');
+  assert.ok(+(sw.match(/const CACHE = 'reino-v(\d+)'/)?.[1] || 0) >= 48, 'CACHE devia ser reino-v48 ou maior');
   assert.ok(!sw.includes('reino-v47'), 'não devia restar referência ao cache v47');
 });
 
