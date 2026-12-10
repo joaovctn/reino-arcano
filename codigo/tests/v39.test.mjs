@@ -43,3 +43,13 @@ test('v39.0 integração: hotbar.js unificada, loop em main.js e reação dos al
   assert.match(main, /updateChaos39/);
   assert.match(sp, /triggerVillagerReaction/);
 });
+
+test('v39.1 barra sem limite de 8 e modo 2 barras exibe todas as magias especiais em #spells2', () => {
+  let bar = [];
+  for (const s of EXTRA_SPELLS) bar = toggleExtraBar(bar, s.id);
+  assert.equal(bar.length, EXTRA_SPELLS.length);
+  const hb = fs.readFileSync(new URL('../src/ui/hotbar.js', import.meta.url), 'utf8');
+  assert.match(hb, /renderExtraHotbarButtons\(main, two, !!meta\.hotbar2\)/);
+  assert.match(hb, /rest\.length > 0 \|\| extraCount > 0/);
+});
+

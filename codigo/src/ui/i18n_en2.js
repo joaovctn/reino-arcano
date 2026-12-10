@@ -789,5 +789,7 @@ export const EN2 = {
   'Possessão': 'Possession',
   'Dimensão Invertida': 'Upside Down',
   '🌌 Cósmicos': '🌌 Cosmic',
-  'Prisão Cristais': 'Crystal Prison'
+  'Prisão Cristais': 'Crystal Prison',
+  '✅ Todas em 2 barras': '✅ All in 2 bars',
+  'Limpar': 'Clear'
 };

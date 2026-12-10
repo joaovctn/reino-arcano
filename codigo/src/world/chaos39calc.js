@@ -92,7 +92,7 @@ export const EXTRA_SPELLS = [
   { id: 'colossus', icon: '🗿', name: 'Colosso Guardião', cat: '🌌 Cósmicos' }
 ];
 
-export function toggleExtraBar(list, id, max = 8) {
+export function toggleExtraBar(list, id, max = EXTRA_SPELLS.length) {
   const valid = new Set(EXTRA_SPELLS.map(s => s.id));
   if (!valid.has(id)) return Array.isArray(list) ? [...list] : [];
   const cur = Array.isArray(list) ? list.filter(x => valid.has(x)) : [];

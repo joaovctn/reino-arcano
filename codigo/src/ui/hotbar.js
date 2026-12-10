@@ -26,11 +26,11 @@ export function applyHotbar() {
   const on = order(), rest = ids().filter(id => !on.includes(id));
   for (const id of on) { const b = document.getElementById('sp-' + id); if (b) { main.appendChild(b); b.style.display = ''; } }
   for (const id of rest) { const b = document.getElementById('sp-' + id); if (b) { two.appendChild(b); b.style.display = meta.hotbar2 ? '' : 'none'; } }
-  two.style.display = meta.hotbar2 && rest.length ? '' : 'none';
   let gear = document.getElementById('hbgear');
   if (!gear) { gear = document.createElement('div'); gear.id = 'hbgear'; gear.className = 'sp'; gear.title = 'Montar a barra (,)'; gear.textContent = '⚙️'; gear.onpointerdown = e => { e.stopPropagation(); openHotbarEditor(); }; }
   main.appendChild(gear);
-  renderExtraHotbarButtons(main);
+  const extraCount = renderExtraHotbarButtons(main, two, !!meta.hotbar2);
+  two.style.display = meta.hotbar2 && (rest.length > 0 || extraCount > 0) ? 'flex' : 'none';
 }
 let el = null, wasPaused = false;
 export function openHotbarEditor() {

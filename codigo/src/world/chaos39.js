@@ -305,11 +305,13 @@ export function castExtraSpell(id) {
   else if (id === 'colossus') castAlliedColossus();
 }
 
-export function renderExtraHotbarButtons(container) {
-  if (!container) return;
-  for (const old of container.querySelectorAll('.sp.extra39')) old.remove();
+export function renderExtraHotbarButtons(mainContainer, secondContainer, useTwoBars) {
+  for (const old of document.querySelectorAll('.sp.extra39')) old.remove();
   const list = getExtraHotbarIds();
+  const target = (useTwoBars && secondContainer) ? secondContainer : mainContainer;
+  if (!target) return 0;
   const gear = document.getElementById('hbgear');
+  let count = 0;
   for (const id of list) {
     const sp = EXTRA_SPELLS.find(x => x.id === id);
     if (!sp) continue;
@@ -320,16 +322,24 @@ export function renderExtraHotbarButtons(container) {
     btn.style.borderColor = '#a78bfa';
     btn.innerHTML = `${sp.icon}<small style="font-size:8px">${sp.name.slice(0, 6)}</small>`;
     btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castExtraSpell(sp.id); });
-    if (gear && gear.parentNode === container) container.insertBefore(btn, gear);
-    else container.appendChild(btn);
+    if (target === mainContainer && gear && gear.parentNode === target) target.insertBefore(btn, gear);
+    else target.appendChild(btn);
+    count++;
   }
+  return count;
 }
 
 export function buildExtraBarEditorHtml() {
   const cur = getExtraHotbarIds();
   const cats = [...new Set(EXTRA_SPELLS.map(s => s.cat))];
   return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #ffffff26">
-    <b>✨ Poderes Especiais na Barra (${cur.length}/8)</b>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+      <b>✨ Poderes Especiais na Barra (${cur.length}/${EXTRA_SPELLS.length})</b>
+      <div style="display:flex;gap:5px">
+        <button id="exAll2" style="padding:4px 8px;font-size:12px">✅ Todas em 2 barras</button>
+        <button id="exClr" class="alt" style="padding:4px 8px;font-size:12px">Limpar</button>
+      </div>
+    </div>
     <p style="opacity:.75;margin:4px 0 8px">Toque pra fixar ou tirar direto da barra de magias (ou clique em ▶ pra lançar já!):</p>
     ${cats.map(cat => `<div style="font-size:12px;color:#c4b5fd;margin:6px 0 3px"><b>${cat}</b></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px">
@@ -346,13 +356,25 @@ export function buildExtraBarEditorHtml() {
 
 export function bindExtraBarEditor(el, onChange, onClose) {
   for (const b of el.querySelectorAll('[data-ex-tog]')) b.onclick = () => {
-    meta.extraHotbar = toggleExtraBar(getExtraHotbarIds(), b.dataset.exTog, 8);
+    meta.extraHotbar = toggleExtraBar(getExtraHotbarIds(), b.dataset.exTog, EXTRA_SPELLS.length);
     saveMeta(); sound.perk?.(); onChange();
   };
   for (const b of el.querySelectorAll('[data-ex-cast]')) b.onclick = () => {
     const id = b.dataset.exCast;
     onClose();
     castExtraSpell(id);
+  };
+  const allBtn = el.querySelector('#exAll2');
+  if (allBtn) allBtn.onclick = () => {
+    meta.hotbar = null;
+    meta.hotbar2 = true;
+    meta.extraHotbar = EXTRA_SPELLS.map(s => s.id);
+    saveMeta(); sound.perk?.(); onChange();
+  };
+  const clrBtn = el.querySelector('#exClr');
+  if (clrBtn) clrBtn.onclick = () => {
+    meta.extraHotbar = [];
+    saveMeta(); onChange();
   };
 }
 
