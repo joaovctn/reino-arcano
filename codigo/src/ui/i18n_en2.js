@@ -660,5 +660,10 @@ export const EN2 = {
   'Torre do Observatório': 'Observatory Tower',
   '+10% dano mágico · cristal flutuante': '+10% spell damage · floating crystal',
   '+35 vida máxima · anéis rúnicos e troféus': '+35 max HP · runic sky rings and trophies',
-  'Pôr do Sol': 'Sunset'
+  'Pôr do Sol': 'Sunset',
+  // v35.1: Rewind total, Expansão de Domínio 2,2× e Asteroide Apocalíptico
+  '⏳ Voltando no tempo... rebobinando toda a destruição!': '⏳ Rewinding time... reversing all destruction!',
+  '✨ Tempo 100% restaurado!': '✨ Time 100% restored!',
+  '☀️ EXPANSÃO DE DOMÍNIO! Magias 2,2× mais destrutivas e mana infinita (12s)!': '☀️ DOMAIN EXPANSION! Spells 2.2× more destructive & infinite mana (12s)!',
+  '☄️ ASTEROIDE DAS ESTRELAS CONVOCADO! Prepare-se para o impacto!': '☄️ STAR ASTEROID SUMMONED! Brace for impact!'
 };

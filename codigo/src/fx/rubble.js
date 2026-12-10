@@ -98,12 +98,28 @@ export function spawnRubble(kind, mat, pos, vel, size = 1, phys = true, life = r
   const o = new THREE.Object3D(); o.position.copy(pos); o.rotation.set(rng() * 6, rng() * 6, rng() * 6);
   const s = size * (.75 + rng() * .5); o.scale.set(s * (.8 + rng() * .4), s * (.8 + rng() * .4), s * (.8 + rng() * .4));
   const spin = V(rv(8), rv(8), rv(8));
-  const r = { p, slot, o, v: vel.clone(), spin, life, body: null, kind, rest: 0 };
+  const r = { p, slot, o, origPos: pos.clone(), v: vel.clone(), spin, life, body: null, kind, rest: 0 };
   if (phys) {
     geo.computeBoundingBox(); const b = geo.boundingBox, half = V((b.max.x - b.min.x) * .42 * o.scale.x, (b.max.y - b.min.y) * .42 * o.scale.y, (b.max.z - b.min.z) * .42 * o.scale.z);
     r.body = addBox(o, { half, vel, spin, mass: kind === 'tile' || kind === 'leaf' ? .5 : 2 });
   }
   rubble.push(r); return r;
+}
+// v35.1: rebobina todos os escombros voando de volta para a posição original de onde quebraram!
+export function rewindRubble(dt, finish = false) {
+  for (const r of rubble) {
+    if (r.dead) continue;
+    if (r.body) { removeBody(r.body); r.body = null; }
+    if (finish) { release(r); continue; }
+    r.o.position.lerp(r.origPos, Math.min(1, dt * 4.5));
+    r.o.rotation.x -= r.spin.x * dt * 1.4;
+    r.o.rotation.y -= r.spin.y * dt * 1.4;
+    r.o.rotation.z -= r.spin.z * dt * 1.4;
+    r.o.updateMatrix();
+    r.p.mesh.setMatrixAt(r.slot, r.o.matrix);
+    r.p.mesh.instanceMatrix.needsUpdate = true;
+  }
+  if (finish) prune(rubble, r => !r.dead);
 }
 // Parede de enxaimel: a textura tem as vigas escuras desenhadas. Num caco pequeno ela vira riscos
 // pretos sem sentido. O miolo de uma parede é reboco: usamos a textura de reboco com a mesma cor.

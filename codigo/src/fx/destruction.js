@@ -115,7 +115,7 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
     const pivot = new THREE.Group(); pivot.position.copy(center); copy.position.sub(center); pivot.add(copy);
     scene.add(pivot); pivot.updateMatrixWorld(true);
     const lower = cut.normal.y < -.25;
-    pieces.push({ pivot, own, cap, cut, live, fixed: lower, glowT: 1, cool: CAP_COOL[kind] || capCool,
+    pieces.push({ pivot, origPos: center.clone(), own, cap, cut, live, fixed: lower, glowT: 1, cool: CAP_COOL[kind] || capCool,
       v: cut.normal.clone().multiplyScalar(lower ? 0 : (kind === 'tree' ? 2.8 : 5)).add(V(0, lower ? 0 : (kind === 'tree' ? 1.0 : 2), 0)),
       spin: lower ? V() : V(cut.normal.z, 0, -cut.normal.x).multiplyScalar(kind === 'tree' ? .45 : (cut.normal.y > .25 ? .7 : 1.2)),
       floor, inverse: pivot.matrixWorld.clone().invert(), life: 9, mats, r, h, src: g });

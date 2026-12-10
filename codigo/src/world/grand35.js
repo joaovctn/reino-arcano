@@ -9,21 +9,25 @@ import { banner, updateCrystals } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 import { S, mods, player, stats } from '../state.js';
 import { registerSmokingCrater, triggerFovPunch } from '../fx/cinema34.js';
-import { shockRing } from '../fx/spellfx.js';
+import { beam, shockRing } from '../fx/spellfx.js';
 import { center, launchMeteorAt, quakes, slash, tornados, withKind } from '../magic/spells.js';
 import { aimPoint } from '../aim.js';
-import { impact } from '../fx/impact.js';
-import { near } from './things.js';
-import { V, distXZ } from '../core/util.js';
-import { topple } from '../fx/destruction.js';
-import { fire } from '../fx/particles.js';
+import { bigHit, impact, inkFrame } from '../fx/impact.js';
+import { effR, near } from './things.js';
+import { V, distXZ, prune } from '../core/util.js';
+import { shatter, topple } from '../fx/destruction.js';
+import { fire, glow } from '../fx/particles.js';
 import { enemies, hurtArea } from '../enemies/enemies.js';
 import { applyBlast } from '../fx/physics.js';
-import { flagAt } from './terrain.js';
+import { carve, flagAt } from './terrain.js';
 import { F_WATER, WATER } from './mapdata.js';
 import { M } from '../core/materials.js';
 import { rand, rv } from '../core/math.js';
 import { live } from '../magic/alts.js';
+import { rewindState } from '../magic/rewind33.js';
+import { igniteArea, mark } from './extras.js';
+import { detonateBarrelsNear } from '../magic/combat29.js';
+import { pulseHeatWave } from '../fx/graphics30.js';
 // @imports-end
 // #1 Ilha Flutuante da Pedra das Marés + Escolha Final da Centelha (2 Finais)
 // #2 Poderes Supremos (Expansão de Domínio · Mil Lâminas · Asteroide das Estrelas)
@@ -120,28 +124,49 @@ export function openSparkEndingModal() {
 }
 
 // ---------- #2 Poderes Supremos (Expansão de Domínio · Mil Lâminas · Asteroide) ----------
-export const domainState = { t: 0, mesh: null, center: new THREE.Vector3() };
+export const domainState = { t: 0, group: null, dome: null, rings: [], center: new THREE.Vector3() };
+export const domainDmgMul = () => domainState.t > 0 ? 2.2 : 1;
+export const domainBlastMul = () => domainState.t > 0 ? 1.6 : 1;
 const supremeCd = {};
+const starAsteroids = [];
 
 export function castDomainExpansion() {
   const now = performance.now();
   if (!supremeReady(supremeCd.domain, now, 28000)) { banner('☀️ Expansão de Domínio recarregando...', 1.5); return; }
   supremeCd.domain = now;
-  domainState.t = 10;
+  domainState.t = 12;
   domainState.center.set(player.x, groundY(player.x, player.z), player.z);
-  if (!domainState.mesh) {
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 2.2, 4.2), transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, wireframe: false });
-    domainState.mesh = new THREE.Mesh(new THREE.SphereGeometry(34, 32, 20), mat);
-    scene.add(domainState.mesh);
+  impact.darkT = Math.max(impact.darkT || 0, 12); // escurece dramaticamente o céu durante todo o Domínio!
+  if (!domainState.group) {
+    const g = new THREE.Group();
+    // cúpula cósmica índigo/violeta bem visível + anéis dourados + mandala no chão + 8 pilares brilhantes
+    const domeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 0.25, 1.35), transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), domeMat);
+    g.add(dome);
+    const gridMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.6, 2.6, 0.9), transparent: true, opacity: 0.35, wireframe: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(39.6, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), gridMat));
+    const mandalaMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.8, 0.8), transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    const m1 = new THREE.Mesh(new THREE.RingGeometry(12, 13.5, 48).rotateX(-Math.PI / 2), mandalaMat); m1.position.y = 0.25; g.add(m1);
+    const m2 = new THREE.Mesh(new THREE.RingGeometry(28, 30.2, 64).rotateX(-Math.PI / 2), mandalaMat); m2.position.y = 0.25; g.add(m2);
+    const skyRing = new THREE.Mesh(new THREE.TorusGeometry(24, 0.45, 8, 48).rotateX(Math.PI / 2 - 0.15), mandalaMat); skyRing.position.y = 22; g.add(skyRing);
+    const pilMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.4, 4.5), transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pilGeo = new THREE.CylinderGeometry(0.35, 0.55, 22, 6);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const p = new THREE.Mesh(pilGeo, pilMat); p.position.set(Math.cos(a) * 35, 11, Math.sin(a) * 35); g.add(p);
+    }
+    scene.add(g);
+    domainState.group = g; domainState.dome = dome; domainState.rings = [m1, m2, skyRing];
   }
-  domainState.mesh.position.copy(domainState.center);
-  domainState.mesh.visible = true;
+  domainState.group.position.copy(domainState.center);
+  domainState.group.visible = true;
   stats.mp = 100;
-  S.screenFlash = 0.55; S.shake = 1.2;
-  triggerFovPunch(7, 0.8);
-  shockRing(domainState.center, [4.5, 3.5, 1.2], 2, 36, 1.0, 0.45);
+  S.screenFlash = 0.7; S.shake = 1.6;
+  inkFrame(.07, '#060318', '#fde68a');
+  triggerFovPunch(9, 0.9);
+  shockRing(domainState.center, [4.8, 3.6, 1.2], 2, 44, 1.1, 0.5);
   sound.wave?.(); sound.perk?.();
-  banner('☀️ EXPANSÃO DE DOMÍNIO! Mana infinita e inimigos em câmera lenta (10s)!', 3.5);
+  banner('☀️ EXPANSÃO DE DOMÍNIO! Magias 2,2× mais destrutivas e mana infinita (12s)!', 3.5);
 }
 
 export function castThousandBlades() {
@@ -160,7 +185,7 @@ export function castThousandBlades() {
   banner('🗡️ MIL LÂMINAS DO HORIZONTE!', 2.4);
   cuts.forEach(([a, b], i) => setTimeout(() => {
     if (!S.playing || S.paused) return;
-    slash(a, b, 10);
+    slash(a, b, 14);
     if (i === cuts.length - 1) { S.hitStop = 0.14; triggerFovPunch(8, 0.9); }
   }, i * 115));
 }
@@ -169,18 +194,22 @@ export function castStarAsteroid() {
   const now = performance.now();
   if (!supremeReady(supremeCd.asteroid, now, 35000)) { banner('☄️ Asteroide das Estrelas recarregando...', 1.5); return; }
   supremeCd.asteroid = now;
-  const pt = aimPoint(center());
-  impact.darkT = Math.max(impact.darkT || 0, 2.8);
-  launchMeteorAt(pt);
-  setTimeout(() => {
-    if (!S.playing) return;
-    for (const t of near(pt.x, pt.z, 85)) {
-      if (!t.dead && t.kind === 'tree' && distXZ(t.pos, pt) < 82) topple(t, pt, 18);
-    }
-    triggerFovPunch(10, 0.95);
-    registerSmokingCrater(pt.x, pt.z, 26, 28);
-  }, 1450);
-  banner('☄️ ASTEROIDE DAS ESTRELAS CONVOCADO!', 3);
+  const pt = aimPoint(center()).clone();
+  pt.y = groundY(pt.x, pt.z);
+  impact.darkT = Math.max(impact.darkT || 0, 3.8);
+  // Asteroide COLOSSAL (3x maior que o meteoro normal, núcleo branco-dourado incandescente!)
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(13.5, 1), new THREE.MeshStandardMaterial({ color: '#1f120b', emissive: new THREE.Color(5.5, 2.2, 0.4), roughness: 0.8 }));
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(16.2, 20, 14), new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 3.8, 1.2), transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false }));
+  rock.add(halo);
+  const start = pt.clone().add(V(rv(30), 230, rv(30)));
+  rock.position.copy(start);
+  scene.add(rock);
+  const warn = new THREE.Mesh(new THREE.RingGeometry(28, 32, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 1.8, 0.3), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
+  warn.position.set(pt.x, pt.y + 0.3, pt.z); scene.add(warn);
+  starAsteroids.push({ rock, warn, start, target: pt, t: 0, dur: 1.75 });
+  sound.meteor?.();
+  S.shake = Math.max(S.shake, 1.2);
+  banner('☄️ ASTEROIDE DAS ESTRELAS CONVOCADO! Prepare-se para o impacto!', 3);
 }
 
 export function openSupremesModal() {
@@ -447,19 +476,70 @@ export function updateGrand35(dt) {
     }
   }
 
-  // #2 Expansão de Domínio ativa
+  // #2 Expansão de Domínio ativa (cúpula cósmica visível, céu escuro, estrelas subindo, inimigos lentos)
   if (domainState.t > 0) {
     domainState.t = Math.max(0, domainState.t - dt);
     stats.mp = 100;
-    if (domainState.mesh) {
-      domainState.mesh.rotation.y += dt * 0.35;
-      domainState.mesh.material.opacity = Math.min(0.24, domainState.t * 0.15);
-      if (domainState.t <= 0) domainState.mesh.visible = false;
+    if (domainState.group) {
+      domainState.group.rotation.y += dt * 0.28;
+      if (domainState.rings[0]) domainState.rings[0].rotation.z += dt * 1.1;
+      if (domainState.rings[1]) domainState.rings[1].rotation.z -= dt * 0.8;
+      if (domainState.rings[2]) domainState.rings[2].rotation.z += dt * 1.6;
+      if (domainState.dome) domainState.dome.material.opacity = Math.min(0.42, domainState.t * 0.25);
+      if (domainState.t <= 0) domainState.group.visible = false;
+    }
+    if (Math.random() < dt * 24) {
+      const a = Math.random() * 6.28, r = Math.random() * 36;
+      glow.add(domainState.center.x + Math.cos(a) * r, domainState.center.y + rand(0.5, 16), domainState.center.z + Math.sin(a) * r,
+        rv(0.6), rand(2.5, 6), rv(0.6), rand(0.25, 0.55), 1.2, 0.1, [4.5, 3.4, 1.0], [1.8, 1.0, 4.5], 1, 0.2, 0);
     }
     for (const e of enemies) {
-      if (e.alive && distXZ(e.pos, domainState.center) < 34) e.stun = Math.max(e.stun || 0, 0.12);
+      if (e.alive && distXZ(e.pos, domainState.center) < 40) e.stun = Math.max(e.stun || 0, 0.15);
     }
   }
+
+  // #2b Asteroide das Estrelas (queda colossal + impacto apocalíptico; sobe de volta se Rewind estiver ativo!)
+  for (const a of starAsteroids) {
+    if (rewindState.active) {
+      a.t -= dt * 2.5;
+      if (a.t <= 0) { scene.remove(a.rock, a.warn); a.done = true; continue; }
+    } else {
+      a.t += dt;
+    }
+    const u = Math.min(1, Math.max(0, a.t / a.dur));
+    a.rock.position.lerpVectors(a.start, a.target, u * u);
+    a.rock.rotation.x += dt * 2.2; a.rock.rotation.y += dt * 1.8;
+    a.warn.scale.setScalar(Math.max(0.15, 1 - u * 0.75));
+    a.warn.rotation.z += dt * 3;
+    fire(a.rock.position, 6, 4, 10, 4.5, 1.1);
+    if (u >= 1 && !rewindState.active) {
+      a.done = true;
+      scene.remove(a.rock, a.warn);
+      const p = a.target, dm = domainBlastMul();
+      carve([{ x: p.x, z: p.z, r: 30 * dm, depth: 10.5 * dm, burn: 1 }]);
+      mark(p, 28 * dm, 40); igniteArea(p, 38 * dm, 24);
+      for (const t of near(p.x, p.z, 95 * dm)) {
+        if (t.dead) continue;
+        const d = distXZ(t.pos, p) - effR(t);
+        if (d < 42 * dm) shatter(t, p, 1.9, Math.random() < .5);
+        else if (d < 92 * dm && t.kind === 'tree') topple(t, p, 24);
+      }
+      withKind('fire', () => hurtArea(p, 56 * dm, 65 * mods.dmg, 48, true));
+      applyBlast(p, 115 * dm, 70, 1.0);
+      detonateBarrelsNear(p, 45 * dm);
+      registerSmokingCrater(p.x, p.z, 30 * dm, 28);
+      pulseHeatWave(p, 0.55, 1.5);
+      triggerFovPunch(12, 1.0);
+      inkFrame(.09, '#120400', '#fff7d6');
+      shockRing(p, [6, 5.5, 3], 4, 120, 1.3, 0.55);
+      shockRing(p, [5.5, 2.2, 0.5], 3, 85, 1.0, 0.45);
+      beam(p, [6, 4.5, 1.8], 240, 14, 1.5);
+      fire(p, 180, 10, 22, 5, 1.6);
+      sound.boom?.(p); S.shake = 5.5; S.screenFlash = 1.0;
+      bigHit(p.clone().add(V(0, .3, 0)), 1.9, { ground: true, size: 58, colors: ['#1a0800', '#fff3c4'], runeColor: [4, 2.8, 1], sound: false });
+    }
+  }
+  prune(starAsteroids, a => !a.done);
 
   // #3 Tornado de Fogo ativo solta chamas contínuas
   for (const t of tornados) {

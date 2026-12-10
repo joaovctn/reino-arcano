@@ -59,6 +59,10 @@ export function clearSmokingCraters() {
 
 // ---------- #9 Fendas Incandescentes do Corte Dimensional ----------
 const fissures = [];
+export function clearFissures() {
+  for (const f of fissures) { scene.remove(f.mesh); f.mesh.geometry.dispose(); f.mat.dispose(); }
+  fissures.length = 0;
+}
 export function spawnSlashFissure(marks) {
   if (!marks || marks.length < 2) return;
   const first = marks[0], last = marks[marks.length - 1];

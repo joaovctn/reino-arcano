@@ -276,6 +276,10 @@ function updateFires(dt) {
 }
 const burningTrees = [];
 export function clearFires() { fires.length = 0; burningTrees.length = 0; }
+export function clearDecals() {
+  for (const d of decals) { scene.remove(d.m); d.m.material.dispose(); }
+  decals.length = 0;
+}
 
 // ======================= noite: vaga-lumes e estrelas cadentes =======================
 // João achou os vagalumes demais: metade da quantidade, menores, mais fracos e só com a noite

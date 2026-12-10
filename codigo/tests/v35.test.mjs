@@ -49,3 +49,16 @@ test('v35.0 integração: Torre no menu, Supremos e Foto na quickbar, fusões na
   assert.match(qb, /id: 'photo35'/);
   assert.match(spells, /checkElementalFusions/);
 });
+
+test('v35.1 Rewind total, Expansão de Domínio 2,2×/1,6× e Asteroide das Estrelas colossal', () => {
+  const rew = fs.readFileSync(new URL('../src/magic/rewind33.js', import.meta.url), 'utf8');
+  const g35 = fs.readFileSync(new URL('../src/world/grand35.js', import.meta.url), 'utf8');
+  const en = fs.readFileSync(new URL('../src/enemies/enemies.js', import.meta.url), 'utf8');
+  assert.match(rew, /rewindRubble/);
+  assert.match(rew, /clearFires/);
+  assert.match(rew, /clearDecals/);
+  assert.match(g35, /domainDmgMul/);
+  assert.match(g35, /domainBlastMul/);
+  assert.match(g35, /starAsteroids/);
+  assert.match(en, /domainDmgMul/);
+});

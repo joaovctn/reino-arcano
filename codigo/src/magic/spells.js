@@ -60,7 +60,7 @@ import { cutGrassAt, flashSpellLight } from '../fx/visual29.js';
 import { pulseHeatWave } from '../fx/graphics30.js';
 import { steerTornadoVel } from './rewind33calc.js';
 import { registerSmokingCrater, spawnSlashFissure, triggerFovPunch } from '../fx/cinema34.js';
-import { checkElementalFusions } from '../world/grand35.js';
+import { checkElementalFusions, domainBlastMul } from '../world/grand35.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -123,17 +123,18 @@ function explodeCore(p) {
     new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2, .5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   ring.position.copy(p).add(V(0, .5, 0)); scene.add(ring);
   waves.push({ ring, center: p.clone(), r: 1, prev: -100, max: nova ? 140 : 45, speed: nova ? 110 : 70, dome: null, hits: false });
-  carve([{ x: p.x, z: p.z, r: nova ? SUPERNOVA_CARVE_R : 13, depth: nova ? SUPERNOVA_CARVE_DEPTH : 5, burn: 1 }]);
-  mark(p, nova ? SUPERNOVA_MARK_R : 12, mods.craterBurn ? 60 : 24); igniteArea(p, nova ? 30 : 20, mods.craterBurn ? 22 : 14); // brasa na cratera e fogo na grama em volta (marcas maiores, brasa mais duradoura na supernova)
-  for (const e of enemies) if (e.alive && distXZ(e.pos, p) < (nova ? SUPERNOVA_RADIUS : 14) + e.radius) react(e, 'fire', p);
-  for (const t of near(p.x, p.z, nova ? 70 : 30)) {
+  const dm = domainBlastMul(); // v35.1: dentro da Expansão de Domínio, explosões ficam 1,6× mais destrutivas!
+  carve([{ x: p.x, z: p.z, r: (nova ? SUPERNOVA_CARVE_R : 13) * dm, depth: (nova ? SUPERNOVA_CARVE_DEPTH : 5) * dm, burn: 1 }]);
+  mark(p, (nova ? SUPERNOVA_MARK_R : 12) * dm, mods.craterBurn ? 60 : 24); igniteArea(p, (nova ? 30 : 20) * dm, mods.craterBurn ? 22 : 14); // brasa na cratera e fogo na grama em volta (marcas maiores, brasa mais duradoura na supernova)
+  for (const e of enemies) if (e.alive && distXZ(e.pos, p) < (nova ? SUPERNOVA_RADIUS : 14) * dm + e.radius) react(e, 'fire', p);
+  for (const t of near(p.x, p.z, (nova ? 70 : 30) * dm)) {
     if (t.dead) continue;
     const d = distXZ(t.pos, p) - effR(t);
-    if (d < (nova ? 32 : 16)) shatter(t, p, 1.4, Math.random() < .4);
-    else if (d < TR) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
+    if (d < (nova ? 32 : 16) * dm) shatter(t, p, 1.4 * dm, Math.random() < .4);
+    else if (d < TR * dm) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
   }
-  withKind('fire', () => hurtArea(p, R, 14 * mods.dmg, 26, true)); scare(p, nova ? 160 : 80);
-  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); detonateBarrelsNear(p, nova ? 30 : 14); hitExplore29(p, 'fire', 14); checkElementalFusions('fire', p); pulseHeatWave(p, nova ? .45 : .24, nova ? 1.3 : .85); registerSmokingCrater(p.x, p.z, nova ? 24 : 13, nova ? 26 : 18); triggerFovPunch(nova ? 9 : 5, nova ? .9 : .5); // #1/#5/#7 explosão, fusão elemental, cratera fumegante e FOV punch
+  withKind('fire', () => hurtArea(p, R * dm, 14 * mods.dmg, 26 * dm, true)); scare(p, nova ? 160 : 80);
+  applyBlast(p, (nova ? 80 : 34) * dm, (nova ? 42 : 20) * dm, .7); detonateBarrelsNear(p, (nova ? 30 : 14) * dm); hitExplore29(p, 'fire', 14); checkElementalFusions('fire', p); pulseHeatWave(p, nova ? .45 : .24, nova ? 1.3 : .85); registerSmokingCrater(p.x, p.z, (nova ? 24 : 13) * dm, nova ? 26 : 18); triggerFovPunch(nova ? 9 : 5, nova ? .9 : .5); // #1/#5/#7 explosão, fusão elemental, cratera fumegante e FOV punch
   if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
   for (let i = 0; i < 6; i++) emitters.push({ p: p.clone().add(V(rv(11), 0, rv(11))), life: rand(5, 10), spread: 2.5 });
