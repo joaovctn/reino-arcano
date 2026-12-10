@@ -791,5 +791,6 @@ export const EN2 = {
   '🌌 Cósmicos': '🌌 Cosmic',
   'Prisão Cristais': 'Crystal Prison',
   '✅ Todas em 2 barras': '✅ All in 2 bars',
-  'Limpar': 'Clear'
+  'Limpar': 'Clear',
+  'Abrir emotes': 'Open emotes'
 };

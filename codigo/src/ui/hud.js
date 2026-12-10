@@ -183,8 +183,9 @@ export function initMenus(actions) {
   $('coopduel').onclick = () => chooseCoopMode('duel');
   // comunicação rápida no coop: ping no mundo + emotes (só aparece com coop.on)
   $('pingbtn').onclick = e => { e.stopPropagation(); sendPing(); };
+  $('emotebtn').onclick = e => { e.stopPropagation(); $('emotes').hidden = !$('emotes').hidden; };
   $('emotes').innerHTML = EMOTES.map((m, i) => `<button data-e="${i}" title="${m.label}">${m.icon}</button>`).join('');
-  for (const b of $('emotes').querySelectorAll('button')) b.onclick = e => { e.stopPropagation(); sendEmote(+b.dataset.e); };
+  for (const b of $('emotes').querySelectorAll('button')) b.onclick = e => { e.stopPropagation(); sendEmote(+b.dataset.e); $('emotes').hidden = true; };
   $('cosbtn').onclick = () => { renderCosmetics(); $('cosov').hidden = false; };
   $('dailybtn').onclick = () => { renderDaily(); $('dailyov').hidden = false; };
   $('dailyplay').onclick = () => { $('dailyov').hidden = true; actions.daily(); };

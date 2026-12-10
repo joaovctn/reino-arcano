@@ -53,3 +53,14 @@ test('v39.1 barra sem limite de 8 e modo 2 barras exibe todas as magias especiai
   assert.match(hb, /rest\.length > 0 \|\| extraCount > 0/);
 });
 
+test('v39.2 coop emotes recolhíveis no canto superior direito sem cobrir o polegar esquerdo', () => {
+  const html = fs.readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const hud = fs.readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
+  assert.match(html, /id="emotebtn"/);
+  assert.match(html, /id="emotes" hidden/);
+  assert.match(css, /#coopbar\{position:fixed;right:12px;top:144px/);
+  assert.match(hud, /\$\('emotebtn'\)\.onclick/);
+});
+
+
