@@ -10,11 +10,14 @@ import { CUT, dust, fire, glow, smk, smoke } from './particles.js';
 import { sound } from '../core/audio.js';
 import { S } from '../state.js';
 import { heightAt } from '../world/terrain.js';
-import { addBox, removeBody } from './physics.js';
+import { addBox, removeBody, waterSplash } from './physics.js';
 import { CUTCOL } from './impact.js';
 import { stat } from '../meta/stats.js';
 import { burst, updateRubble } from './rubble.js';
 import { M } from '../core/materials.js';
+import { waterLevelAt } from '../world/mapdata.js';
+import { treeCrushDamage } from './physicscalc.js';
+import { damageEnemy, enemies } from '../enemies/enemies.js';
 // @imports-end
 // @exported
 export const pieces = [], debris = [], fallers = [], meteors = [], waves = [], bolts = [], crescents = [], emitters = [], corpses = [];
@@ -112,7 +115,7 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
     const q = pieces[pieces.length - 1];
     if (!lower) { // a metade que se solta ganha um corpo físico (caixa do lado de cima/fora do corte)
       const n = cut.normal, k = Math.min(r, h) * .35;
-      q.b = addBox(pivot, { half: V(r * .6, Math.max(.3, h * .3), r * .6), offset: V(n.x * k, n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel: away(center).multiplyScalar(2.5).addScaledVector(n, 1.2), spin: q.spin.clone().multiplyScalar(.35), mass: 1.5,
+      q.b = addBox(pivot, { half: V(r * .6, Math.max(.3, h * .3), r * .6), offset: V(n.x * k, n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel: away(center).multiplyScalar(2.5).addScaledVector(n, 1.2), spin: q.spin.clone().multiplyScalar(.35), mass: kind === 'tree' ? .9 : 1.5, buoyant: kind === 'tree',
         // ao bater no chão: sempre levanta poeira (proporcional ao tamanho e à força da batida);
         // pedaço grande batendo forte despedaça — menos o morro: o topo inteiro escorrega e fica
         onLand: (b, sp) => {
@@ -161,7 +164,24 @@ export function updateDestruction(dt) {
     f.life -= dt;
     if (!f.landed) {
       f.vel += (1.2 + 7 * Math.sin(f.angle)) * dt; f.angle += f.vel * dt;
-      if (f.angle >= Math.PI / 2 - .05) { f.angle = Math.PI / 2 - .05; f.landed = true; dust(f.t.pos.clone().addScaledVector(UP.clone().applyAxisAngle(f.axis, f.angle), f.t.height * .6), 5, 3, 3); S.shake = Math.max(S.shake, .25); }
+      if (f.angle >= Math.PI / 2 - .05) {
+        f.angle = Math.PI / 2 - .05; f.landed = true;
+        const tipDir = UP.clone().applyAxisAngle(f.axis, f.angle);
+        const hitPt = f.t.pos.clone().addScaledVector(tipDir, f.t.height * .6);
+        dust(hitPt, 8, 3.5, 3.5); S.shake = Math.max(S.shake, .32);
+        // #8: se a árvore tombar na água, espirra onda
+        if (heightAt(hitPt.x, hitPt.z) < waterLevelAt(hitPt.x, hitPt.z) - .15) waterSplash(hitPt.x, hitPt.z, 2.2, -12);
+        // #6: árvore tombando esmaga inimigos embaixo do tronco
+        const dmg = treeCrushDamage(f.t.height);
+        for (const e of enemies) {
+          if (!e.alive || e.held || e.huge) continue;
+          const relX = e.pos.x - f.t.pos.x, relZ = e.pos.z - f.t.pos.z;
+          const along = relX * tipDir.x + relZ * tipDir.z;
+          if (along < .5 || along > f.t.height + 1.5) continue;
+          const perp = Math.abs(relX * -tipDir.z + relZ * tipDir.x);
+          if (perp < 2.2 + e.radius) damageEnemy(e, dmg, f.t.pos, 14, true);
+        }
+      }
       f.g.quaternion.setFromAxisAngle(f.axis, f.angle).multiply(f.q0);
     }
     if (f.life < 1.5) f.g.position.y -= 6 * dt;

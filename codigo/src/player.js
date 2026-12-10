@@ -33,6 +33,12 @@ import { toggleQuestLog } from './ui/questlog.js';
 import { openHotbarEditor } from './ui/hotbar.js';
 import { applyLook, onLook } from './meta/wizard.js';
 import { touchZoneAction } from './ui/touchlogic.js';
+import { waterLevelAt } from './world/mapdata.js';
+import { fallImpact, playerAccel, slopeSlide, thermalLift } from './fx/physicscalc.js';
+import { emitters } from './fx/destruction.js';
+import { glow } from './fx/particles.js';
+import { rand } from './core/math.js';
+import { waterSplash } from './fx/physics.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -255,10 +261,25 @@ export function updatePlayer(dt) {
   speed *= 1 - weather.k.snow * .2; // andar na neve cansa
   if (player.slowT > 0) { player.slowT -= dt; speed *= .6; } // golpe do elemental de gelo
   const { yaw } = player, ox = player.x, oz = player.z;
+  const gyNow = groundY(player.x, player.z), wyNow = waterLevelAt(player.x, player.z);
+  const inDeepWater = !mount.on && !(player.fly > 1) && gyNow < wyNow - .45 && player.jump <= .1;
+  const onIce = !mount.on && player.jump <= .1 && (weather.k.snow > .65 || gyNow < wyNow - .1 && weather.k.snow > .3);
+  const traction = player.jump > .1 ? 4.5 : onIce ? 2.8 : inDeepWater ? 5.5 : 13;
+  const wantVx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed * (inDeepWater ? .65 : 1);
+  const wantVz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed * (inDeepWater ? .65 : 1);
+  // #3: inércia e peso real (arrancada/frenagem suaves; derrapa no gelo e arrasta na água)
+  player.mx = playerAccel(player.mx || 0, wantVx, dt, traction);
+  player.mz = playerAccel(player.mz || 0, wantVz, dt, traction);
+  // #3: escorregar em encostas muito íngremes (só a pé no chão)
+  if (!mount.on && !(player.fly > 1) && player.jump <= .1 && !dungeon.on) {
+    const gx = (heightAt(player.x + 1, player.z) - heightAt(player.x - 1, player.z)) * .5;
+    const gz = (heightAt(player.x, player.z + 1) - heightAt(player.x, player.z - 1)) * .5;
+    const sl = slopeSlide(gx, gz);
+    if (sl.sliding) { player.mx += sl.x * dt * 3; player.mz += sl.z * dt * 3; }
+  }
   // empurrões (pancada do golem, chefão) decaem com o tempo
-  player.x += ((-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed) * dt;
-  player.z += ((-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed) * dt;
-  player.x += (player.pushX || 0) * dt; player.z += (player.pushZ || 0) * dt;
+  player.x += (player.mx + (player.pushX || 0)) * dt;
+  player.z += (player.mz + (player.pushZ || 0)) * dt;
   const decay = Math.pow(.02, dt); player.pushX = (player.pushX || 0) * decay; player.pushZ = (player.pushZ || 0) * decay;
   player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE);
   if (dungeon.on) clampInsideDungeon(player, .5); // Parte B, item 2 (M29): rede de segurança — dentro da masmorra, o jogador nunca sai do retângulo, nem voando
@@ -267,9 +288,24 @@ export function updatePlayer(dt) {
   const k = 1 - Math.pow(.01, dt);
   player.vx += ((player.x - ox) / Math.max(dt, .001) - player.vx) * k;
   player.vz += ((player.z - oz) / Math.max(dt, .001) - player.vz) * k;
-  const wasAir = player.jump > 0; // item 23: pouso detectado aqui embaixo
+  const wasAir = player.jump > 0, prevVy = player.vy || 0; // item 23: pouso detectado aqui embaixo
   player.jump = Math.max(0, player.jump + player.vy * dt); player.vy = player.jump > 0 ? player.vy - 22 * dt : 0;
+  const gliding = player.jump > 0 && (keys.Space || jumpTouch.held) && player.vy < 0;
   player.vy = glideVy(player.vy, keys.Space || jumpTouch.held, player.jumps || 0); // planar com o manto: segurar o pulo caindo desce devagar
+  // #4: corrente térmica estilo BotW — planar sobre fogo ou cratera levanta o mago para o alto!
+  if (gliding && emitters.length) {
+    const lift = thermalLift(player.x, player.z, gyNow + player.jump, emitters.map(e => ({ x: e.p.x, y: e.p.y, z: e.p.z, r: 9 + (e.spread || 2), strength: 13 })));
+    if (lift > 0) {
+      player.vy = Math.min(10, player.vy + lift * dt * 2.4);
+      if (Math.random() < .45) glow.add(player.x + rv(1.2), gyNow + player.jump - .5, player.z + rv(1.2), rv(.5), rand(6, 12), rv(.5), .6, .35, .1, [3, 2, .8], [1, .6, .2], .9, 0, 0);
+    }
+  }
+  // #3 e #8: impacto proporcional ao pousar + respingo na água
+  if (wasAir && player.jump <= 0) {
+    const imp = fallImpact(prevVy);
+    if (imp > 0) { dust(V(player.x, gyNow, player.z), Math.round(4 + imp * 12), 1.5 + imp * 2.5, 2 + imp * 3); S.shake = Math.max(S.shake, imp * .22); }
+    if (gyNow < wyNow - .2) waterSplash(player.x, player.z, 1.4, prevVy);
+  }
   if (player.jump > 0 && player.vy === GLIDE_FALL && Math.random() < .25) dust(V(player.x, groundY(player.x, player.z) + player.jump, player.z), 1, 1, 2); // poeira do manto planando
   if (wasAir && player.jump === 0) { // pousou: poeira + som de impacto na superfície
     player.jumps = 0; // o pulo duplo volta a valer

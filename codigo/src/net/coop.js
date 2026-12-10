@@ -32,6 +32,7 @@ import { buildWolf, mount, wolf } from '../world/mount.js';
 import { applySeatedPose } from '../enemies/pose.js';
 import { createRemoteTarget } from './remotetarget.js';
 import { coopHooks } from '../magic/coophooks.js';
+import { windField } from '../fx/physics.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -454,8 +455,9 @@ export function animateWizard(g, { speed = 0, dt = .016, mounted = false, air = 
     u.rig.arms[0].rotation.z = gliding ? -.85 : -.4;
     if (gliding) u.rig.arms[1].rotation.z = .55;
   }
-  if (u.cape) { // capa esvoaça para trás conforme velocidade, pulo e vento
-    const want = .12 + mv * .62 + (air ? .45 : 0) + (gliding ? .35 : 0) + Math.sin(t * (3 + mv * 6)) * (.05 + mv * .08);
+  if (u.cape) { // capa esvoaça para trás conforme velocidade, pulo e vento global (#9)
+    const wind = Math.min(.45, (windField.strength || 0) * .05);
+    const want = .12 + mv * .62 + wind + (air ? .45 : 0) + (gliding ? .35 : 0) + Math.sin(t * (3 + mv * 6 + wind * 8)) * (.05 + mv * .08 + wind * .15);
     u.cape.rotation.x += (want - u.cape.rotation.x) * Math.min(1, dt * 10);
   }
   if (u.orb) {

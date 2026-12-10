@@ -7,7 +7,7 @@ import { cheerPeople, ignite, villageKill } from '../world/extras.js';
 import { dailyFx } from '../meta/daily.js';
 import { stat, statMax } from '../meta/stats.js';
 import { BOSS_NAMES, BOSS_TYPES, bossImmune, bossModel, clearBossFx, updateBoss } from './bosses.js';
-import { WATER } from '../world/mapdata.js';
+import { WATER, waterLevelAt } from '../world/mapdata.js';
 import { snowU, weather } from '../core/weather.js';
 import { XP, addXp, lvl } from '../meta/progress.js';
 import { enemyLevelScale } from '../meta/levels.js';
@@ -43,6 +43,8 @@ import { arena, arenaHit } from '../magic/arena.js';
 import { classMul } from '../meta/wizard.js';
 import { repKill } from '../meta/rep.js';
 import { chainKill } from '../world/chain.js';
+import { knockArcVy, wallSlamDamage } from '../fx/physicscalc.js';
+import { waterSplash, windField } from '../fx/physics.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -402,7 +404,9 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena
   if (dmg >= .5) popAt(e, e.height + .3, dmgNum(dmg), e.frozen > 0 ? '#9be7ff' : '#ffd36b');
   const dir = V(e.pos.x - from.x, 0, e.pos.z - from.z).normalize();
-  e.knock.addScaledVector(dir, knock / (e.type === 'golem' ? 3 : e.type === 'boss' ? 10 : 1));
+  const mass = e.type === 'golem' ? 3 : e.type === 'boss' ? 10 : 1;
+  e.knock.addScaledVector(dir, knock / mass);
+  if (knock >= 5 && !e.huge && !e.fly) e.airVy = Math.max(e.airVy || 0, knockArcVy(knock, mass)); // #2: arremesso em arco no ar
   if (knock) e.stun = Math.max(e.stun, .3);
   e.fear += dmg / e.maxHp;
   if (e.hp <= 0) killEnemy(e, from, knock + 6); else if (dmg >= .5) sound.hit();
@@ -501,7 +505,7 @@ function updateShots(dt) {
       if (s.kind === 'soul') glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(.5), rv(.5), rv(.5), .5, .4, .1, [1.5, 3, 6], [.3, .6, 1.2], 1, 0, 0); else fire(s.mesh.position, 1, .2, .5, 1.2, .4);
     } else if (s.kind === 'spark') { if (Math.random() < .6) glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(2), rv(2), rv(2), .25, .4, .05, [2, 2, 6], [.4, .3, 1.5], 1, 0, 0); }
     else s.vel.y -= (s.kind === 'rock' ? 9.8 * 1.6 : 9.8 * .35) * dt;
-    if (s.kind === 'arrow') { s.vel.x += weather.wind.x * .35 * dt; s.vel.z += weather.wind.z * .35 * dt; } // o vento desvia flechas
+    if (s.kind === 'arrow') { s.vel.x += (weather.wind.x + windField.x) * .35 * dt; s.vel.z += (weather.wind.z + windField.z) * .35 * dt; } // #9: o vento desvia flechas
     s.mesh.position.addScaledVector(s.vel, dt);
     if (s.kind === 'arrow') { tmpLook.copy(s.mesh.position).add(s.vel); s.mesh.lookAt(tmpLook); }
     else s.mesh.rotation.x += dt * 6;
@@ -687,17 +691,44 @@ export function updateEnemies(dt, now) {
     e.mv.lerp(want.multiplyScalar(speed), 1 - Math.pow(.02, dt)); // aceleração suave
     e.pos.x += (e.mv.x + e.knock.x) * dt; e.pos.z += (e.mv.z + e.knock.z) * dt;
     // não se amontoam: só os vizinhos da grade espacial (célula atual + 8 em volta)
+    const knockSp = e.knock.length();
     const ecx = Math.floor(e.pos.x / SEP_CELL), ecz = Math.floor(e.pos.z / SEP_CELL);
     for (let gx = ecx - 1; gx <= ecx + 1; gx++) for (let gz = ecz - 1; gz <= ecz + 1; gz++) {
       const list = sepGrid.get(gx + ':' + gz); if (!list) continue;
       for (const o of list) if (o !== e && o.alive) {
         const ox = e.pos.x - o.pos.x, oz = e.pos.z - o.pos.z, od = Math.hypot(ox, oz), min = e.radius + o.radius;
-        if (od < min && od > 0) { e.pos.x += ox / od * (min - od) * .5; e.pos.z += oz / od * (min - od) * .5; }
+        if (od < min && od > 0) {
+          e.pos.x += ox / od * (min - od) * .5; e.pos.z += oz / od * (min - od) * .5;
+          // #2: efeito dominó — inimigo arremessado rápido bate noutro e transfere impacto
+          if (knockSp > 8 && !(e.slamCd > 0) && !o.huge) {
+            e.slamCd = .45;
+            const sd = wallSlamDamage(knockSp);
+            if (sd > 0) { damageEnemy(o, sd, e.pos, knockSp * .65, true); damageEnemy(e, Math.round(sd * .5), o.pos, 0, true); dust(o.pos, 4, 1.4, 2); }
+          }
+        }
       }
     }
+    e.slamCd = Math.max(0, (e.slamCd || 0) - dt);
+    const preX = e.pos.x, preZ = e.pos.z;
     if (!e.fly) pushOut(e.pos, e.radius);
+    // #2: colisão forte contra parede/casa/pedra gera dano de impacto
+    if (!e.fly && knockSp > 8 && e.slamCd <= 0 && Math.hypot(e.pos.x - preX, e.pos.z - preZ) > .08) {
+      e.slamCd = .5;
+      const sd = wallSlamDamage(knockSp);
+      if (sd > 0) { damageEnemy(e, sd, V(preX, e.pos.y, preZ), 0, true); e.knock.multiplyScalar(-.25); dust(e.pos, 6, 1.8, 2.5); S.shake = Math.max(S.shake, .18); }
+    }
     e.pos.x = clamp(e.pos.x, -EDGE, EDGE); e.pos.z = clamp(e.pos.z, -EDGE, EDGE);
-    e.pos.y = groundY(e.pos.x, e.pos.z) + (e.fly ? 1.6 + Math.sin(now / 300 + e.phase) * .4 : 0);
+    // #2: arco vertical no ar + quique com poeira ao cair
+    if (!e.fly && ((e.airY || 0) > 0 || (e.airVy || 0) > 0)) {
+      e.airVy = (e.airVy || 0) - 26 * dt;
+      e.airY = (e.airY || 0) + e.airVy * dt;
+      if (e.airY <= 0) {
+        e.airY = 0;
+        if (e.airVy < -8) { dust(e.pos, 5, 1.5, 2); e.airVy = -e.airVy * .28; } else e.airVy = 0;
+      }
+    }
+    e.pos.y = groundY(e.pos.x, e.pos.z) + (e.airY || 0) + (e.fly ? 1.6 + Math.sin(now / 300 + e.phase) * .4 : 0);
+    if (e.g && !e.fly) e.g.rotation.x = (e.airY || 0) > .1 ? clamp((e.airVy || 0) * -.04, -.45, .45) : 0;
     if (!e.fly && e.mv.lengthSq() > 1) { // pegadas dos inimigos (item 25): um passo a cada 2,5 m
       e.stepAcc = (e.stepAcc || 0) + e.mv.length() * dt;
       if (e.stepAcc > 2.5) { e.stepAcc = 0; const s = surfaceAt(e.pos.x, e.pos.z, flagAt(e.pos.x, e.pos.z), heightAt(e.pos.x, e.pos.z), snowU.value); if (s === 'snow' || s === 'mud') { e.side = (e.side || 1) * -1; addStep(prints, e.pos.x, e.pos.z, e.g.rotation.y, s, now, e.side); } else if (s === 'water') addRipple(prints, e.pos.x, e.pos.z, now); }
@@ -743,11 +774,17 @@ export function updateEnemies(dt, now) {
   updateShots(dt);
   for (const c of corpses) {
     c.life -= dt;
-    const e = c.e, g = e.g, gy = groundY(e.pos.x, e.pos.z);
-    c.v.y -= 20 * dt; e.pos.addScaledVector(c.v, dt);
+    const e = c.e, g = e.g, gy = groundY(e.pos.x, e.pos.z), wy = waterLevelAt(e.pos.x, e.pos.z);
+    c.v.y -= 24 * dt; e.pos.addScaledVector(c.v, dt);
     g.rotation.x += c.spin.x * dt; g.rotation.z += c.spin.z * dt;
-    if (!c.noGround && e.pos.y < gy) { e.pos.y = gy; c.v.multiplyScalar(.35); c.spin.multiplyScalar(.5); }
-    if (c.life < 1) e.pos.y -= 2 * dt;
+    // #8 e #10: queda física realista com quique, rolamento, poeira e respingo na água
+    if (!c.splashed && gy < wy - .15 && e.pos.y < wy) { c.splashed = true; waterSplash(e.pos.x, e.pos.z, 1.1, c.v.y); c.v.multiplyScalar(.45); }
+    if (!c.noGround && e.pos.y < gy) {
+      e.pos.y = gy;
+      if (c.v.y < -6 && !c.bounced) { c.bounced = true; c.v.y = -c.v.y * .32; c.v.x *= .55; c.v.z *= .55; c.spin.multiplyScalar(.6); dust(e.pos, 4, 1.2, 1.8); }
+      else { c.v.y = 0; c.v.x *= Math.pow(.04, dt); c.v.z *= Math.pow(.04, dt); c.spin.multiplyScalar(Math.pow(.05, dt)); }
+    }
+    if (c.life < 1) { e.pos.y -= 1.6 * dt; g.scale.setScalar(Math.max(.05, c.life)); }
     if (c.life <= 0) { scene.remove(g); disposeEnemy(e); e.gone = true; }
   }
   prune(corpses, c => c.life > 0);

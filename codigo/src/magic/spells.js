@@ -17,7 +17,7 @@ import { scare, sheep } from '../world/life.js';
 import { damagePlayer, keys } from '../player.js';
 import { groundY } from '../world/buildings.js';
 import { aimPoint, assist, groundHit, handAim, rayAt, reticle, screenPick, segDist2D, toScreen } from '../aim.js';
-import { EDGE, F_WATER, WATER } from '../world/mapdata.js';
+import { EDGE, F_WATER, WATER, waterLevelAt } from '../world/mapdata.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spellPop, vibrate } from '../ui/feedback.js';
 import { ignite, igniteArea, mark } from '../world/extras.js';
@@ -53,6 +53,7 @@ import { chargeBonus, createCharge } from './charge.js';
 import { HEAL_AMOUNT, healAfter, inHealRange } from './heal.js';
 import { coopHooks } from './coophooks.js';
 import { classCost } from '../meta/wizard.js';
+import { applyBlast, applyVortex, waterSplash } from '../fx/physics.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -125,6 +126,8 @@ function explodeCore(p) {
     else if (d < TR) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
   }
   withKind('fire', () => hurtArea(p, R, 14 * mods.dmg, 26, true)); scare(p, nova ? 160 : 80);
+  applyBlast(p, nova ? 80 : 34, nova ? 42 : 20, .7); // #1: explosão empurra destroços do Rapier
+  if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
   for (let i = 0; i < 6; i++) emitters.push({ p: p.clone().add(V(rv(11), 0, rv(11))), life: rand(5, 10), spread: 2.5 });
   if (!nova) sound.boom(p); // na supernova o som dela já tocou (fireCombos) — não empilhar dois estrondos
@@ -148,6 +151,7 @@ export function shockwave() {
     new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 4, 6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.position.copy(center).add(V(0, .6, 0)); scene.add(ring);
   waves.push({ ring, dome, center, r: 0, prev: -100, max: 85, speed: 60, hits: true });
+  applyBlast(center, 45, 24, .6); // #1: onda de choque joga destroços e pedras para longe
   S.shake = 1.2; S.screenFlash = .3; scare(center, 100); sound.wave();
   shockRing(center, [3, 5.5, 7], 4, 90, 1.1, .35); shockRing(center, [1.5, 2.2, 3], 3, 50, .7, .2); punch(.012, .8);
 }
@@ -464,6 +468,7 @@ export function castQuake() {
   if (!ready('quake') || !spend('quake')) return;
   cd.quake = now0() + SPELL.quake.cd; notifyCast('quake');
   quakes.push({ o: V(player.x, 0, player.z), dir: flatForward(), d: 3, hit: new Set() }); applyCharge(V(player.x, groundY(player.x, player.z), player.z).addScaledVector(flatForward(), 9), 12, 10, 'earth');
+  applyBlast(V(player.x, groundY(player.x, player.z), player.z), 35, 18, .9); // #1: terremoto lança destroços para o alto
   S.shake = Math.max(S.shake, 1.5); sound.quake(); punch(.008, .5);
   { const f = flatForward(), c = V(player.x + f.x * 9, 0, player.z + f.z * 9); bigHit(V(c.x, groundY(c.x, c.z) + .2, c.z), .75, { ground: true, size: 20, colors: ['#1c0d05', '#ffb067'], runeColor: [2, 1, .35], sound: false }); }
 }
@@ -475,6 +480,7 @@ export function pillarAt(p) {
     hurtArea(p, 4.5, 12 * mods.dmg, 20, true);
     for (const e of enemies) if (e.alive && distXZ(e.pos, p) < 4.5 + e.radius) { react(e, 'earth', p); if (e.alive && !e.huge) { e.air = true; e.vel.set(rv(3), e.type === 'golem' ? 7 : 12, rv(3)); } } // arremesso, como o terremoto
   });
+  applyBlast(p, 12, 16, 1.1);
   spike(p.x, p.z, 3.4, .15, 5); // o pilar fica em pé por 5 s
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; spike(p.x + Math.cos(a) * 4, p.z + Math.sin(a) * 4, rand(1, 1.8), .3, 3); }
   shockRing(p, [2, 2.5, 3], 5, 1, .6, .3); dust(p, 8, 3, 4); sound.quake(); S.shake = Math.max(S.shake, .8);
@@ -493,7 +499,9 @@ export function rockfallAt(p, n = 8, spread = 9) {
       hurtArea(q, 3, 6 * mods.dmg, 10, true);
       for (const e of enemies) if (e.alive && distXZ(e.pos, q) < 3 + e.radius) react(e, 'earth', q);
     });
-    throwDebris({ pos: q, height: 1, kind: 'prop', mats: [M.rock, M.stone] }, q.clone().sub(V(rv(1), 2, rv(1))), .7, 1.5);
+    applyBlast(q, 9, 10, .6); // #1 e #7: impacto de pedra quica e espalha destroços
+    if (heightAt(q.x, q.z) < waterLevelAt(q.x, q.z) - .15) waterSplash(q.x, q.z, 1.4, -14);
+    throwDebris({ pos: q, height: 1.4, kind: 'prop', mats: [M.rock, M.stone] }, q.clone().sub(V(rv(1.5), 2, rv(1.5))), 1.1, 2.2);
     dust(q, 4, 2, 3); sound.boom?.(q);
   }, i * 130);
 }
@@ -815,6 +823,7 @@ export function updateSpells(dt, now) {
     t.pos.y = groundY(t.pos.x, t.pos.z);
     const k = Math.min(1, t.life, t.max - t.life);
     t.mesh.position.copy(t.pos); t.mesh.rotation.y += dt * 5; t.mesh.material.uniforms.time.value = now / 1000; t.mesh.material.uniforms.opacity.value = k;
+    applyVortex(t.pos, 22, 32, dt); // #1: tornado puxa e gira destroços reais do Rapier
     dangers.push({ x: t.pos.x, z: t.pos.z, r: 12, t: .2 });
     for (let i = 0; i < 6; i++) { const h = rand(0, 38), a = rand(0, 7), rr = 1.5 + h * .22; smk.add(t.pos.x + Math.cos(a) * rr, t.pos.y + h, t.pos.z + Math.sin(a) * rr, -Math.sin(a) * 14, 3, Math.cos(a) * 14, rand(1, 2), 2.5, 7, [.36, .31, .25], [.3, .27, .22], .5 * k, .5, 0); }
     for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1, rr = rand(5, 9); dust(V(t.pos.x + Math.cos(a) * rr, t.pos.y, t.pos.z + Math.sin(a) * rr), 1, 1, 3); }
