@@ -152,7 +152,7 @@ export function initMenus(actions) {
   $('evobtn').onclick = () => { renderEvolutions(); $('evoov').hidden = false; };
   const showColor = () => { $('colorbtn').textContent = `🎨 Cores: ${{ normal: 'normal', protan: 'protanopia (vermelho)', deutan: 'deuteranopia (verde)', tritan: 'tritanopia (azul)' }[settings.color || 'normal']}`; };
   showColor(); $('colorbtn').onclick = () => { const i = COLOR_MODES.indexOf(settings.color || 'normal'); settings.color = COLOR_MODES[(i + 1) % COLOR_MODES.length]; saveSettings(); applyAccess(); showColor(); };
-  for (const [id, key] of [['setcap', 'captions'], ['setcalm', 'calm'], ['setbig', 'bigText'], ['sethc', 'highContrast'], ['setinverty', 'invertY'], ['setnpcvoice', 'npcVoice'], ['setnocam', 'noCam'], ['setclips', 'autoClips']]) $(id).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyAccess(); };
+  for (const [id, key] of [['setcap', 'captions'], ['setcalm', 'calm'], ['setbig', 'bigText'], ['sethc', 'highContrast'], ['setinverty', 'invertY'], ['settorch', 'torches'], ['setnpcvoice', 'npcVoice'], ['setnocam', 'noCam'], ['setclips', 'autoClips']]) $(id).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyAccess(); };
   $('coophost').onclick = () => hostRoom();
   $('coopdiagbtn').onclick = () => diagnose();
   $('coopdiagcopy').onclick = () => { navigator.clipboard?.writeText($('coopdiag').textContent).then(() => banner('📋 Diagnóstico copiado', 1.5)); };
@@ -708,6 +708,7 @@ function drawOverlay(dt) {
 
 function syncSettings() {
   $('setmusic').value = settings.music; $('setsfx').value = settings.sfx; $('setsens').value = settings.sens; $('setmouse').value = settings.mouseSens; $('setgesture').value = settings.gestureSens ?? 1; $('vmouse').textContent = settings.mouseSens.toFixed(2) + '×'; $('vgesture').textContent = (settings.gestureSens ?? 1).toFixed(2) + 'x';
+  $('settorch').checked = settings.torches === true; // v27: tochas (opcional)
   $('setnocam').checked = !!settings.noCam; $('setadv').checked = settings.visual === 'aventura'; $('setclips').checked = settings.autoClips !== false;
   $('setleft').checked = settings.left; $('setall').checked = !!settings.allSpells; $('setfps').checked = settings.fps; $('setfpcap').checked = settings.fpsCap === 30; $('setvoice').checked = !!voice.on; $('settouch').checked = !!settings.touch; $('settele').checked = settings.telemetry !== false; $('setcap').checked = !!settings.captions; $('setcalm').checked = !!settings.calm; $('setbig').checked = !!settings.bigText; $('sethc').checked = !!settings.highContrast; $('setinverty').checked = !!settings.invertY; $('setnpcvoice').checked = settings.npcVoice !== false;
   $('vmusic').textContent = Math.round(settings.music * 100) + '%'; $('vsfx').textContent = Math.round(settings.sfx * 100) + '%'; $('vsens').textContent = settings.sens.toFixed(2) + 'x';

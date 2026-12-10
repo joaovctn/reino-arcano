@@ -111,6 +111,8 @@ import { updatePlaza } from './net/plaza.js';
 import { openProfessions, updateProfessions } from './meta/professions.js';
 import { companionDbg, hireCompanion, updateCompanion } from './world/companion.js';
 import { chainObjective, updateChain } from './world/chain.js';
+import { updateLod } from './world/lod.js';
+import { updateTorches } from './world/torches.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -434,7 +436,7 @@ let lastDt = 0;
 export function stepWorld(dt, real, now) {
   sys('mão', () => updateHandInput(now));
   sys('jogador', () => updatePlayer(dt));
-  sys('alvo/bússola', () => { updateTarget(dt, now); updateQuestLog(); updateClass(dt); updatePlaza(dt); updateProfessions(dt); updateCompanion(dt, now); updateChain(); });
+  sys('alvo/bússola', () => { updateTarget(dt, now); updateQuestLog(); updateClass(dt); updatePlaza(dt); updateProfessions(dt); updateCompanion(dt, now); updateChain(); updateTorches(dt, now); });
   if (S.playing && !S.paused) {
     // durante o tutorial o mundo congela: recalibrar no meio de uma partida não estraga a partida
     if (S.tutorial) sys('tutorial', () => updateTutorial(dt));
@@ -480,7 +482,7 @@ function frame(now) {
   stepWorld(dt, real, now);
   sys('luz', () => { dungeonLight(); arAfterLight(); updatePostFx(); grade.uniforms.time.value = now % 1000; });
   sys('mão 3D', () => updateHand(real, now));
-  sys('lotes', () => rebuildBatches());
+  sys('lotes', () => { rebuildBatches(); updateLod(dt); }); // LOD das construções (world/lod.js)
   sys('abertura', () => { updateIntro(real); updateCine(real); }); // depois do jogador: abertura e finalização comandam a câmera
   sys('desenho', () => render());
   sys('foto', () => { if (photo.want) takePhotoNow(renderer.domElement); if (clip.want) { clip.want = false; recordClip(renderer.domElement); } });

@@ -510,6 +510,8 @@ export const EN2 = {
   'Praça, aprendizes e chefe da semana': 'Plaza, apprentices and weekly boss', 'O Cristal Roubado': 'The Stolen Crystal',
   'Na vila (modo Livre), você vê outros jogadores que também estão lá, em tempo real. No Diário (.): contrate um aprendiz (Brasa ataca com fogo, Geada deixa lento, Folha cura) por 15 💎 para a partida, e chame o chefe da semana — bem mais forte, uma vez por semana, com item épico garantido.': 'In the village (Free mode) you see other players who are there too, in real time. In the Quest log (.): hire an apprentice (Ember attacks with fire, Frost slows, Leaf heals) for 15 💎 for the match, and summon the weekly boss — much stronger, once a week, with a guaranteed epic item.',
   'O Velho Ozan e a Capitã Lira, na vila, têm uma história para você, com uma escolha que muda a recompensa. Siga pelo Diário (.). Há também uma 5ª região no leste: o Deserto de Areia Rubra, com o Colosso das Areias.': 'Old Ozan and Captain Lira, in the village, have a story for you, with a choice that changes the reward. Follow it in the Quest log (.). There is also a 5th region in the east: the Red Sand Desert, with the Sand Colossus.',
+  // v27 lote D
+  '🔥 Tochas e luz à noite na vila (novo, pesa um pouco)': '🔥 Torches and night lighting in the village (new, a bit heavier)',
   // v27 lote A: alvo travado, diário, barra, portais e névoa
   '🎯 Alvo travado! Suas magias miradas vão nele · botão direito ou U troca': '🎯 Target locked! Your aimed spells go to it · right-click or U switches',
   'Nv ${n}': 'Lv ${n}',

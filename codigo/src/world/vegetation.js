@@ -15,6 +15,7 @@ import { F_BUILD, F_BURN, F_FIELD, F_ROAD, F_WATER, GF } from './mapdata.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { regionAt } from './regions.js';
 import { gpuGrass } from './grassgpu.js';
+import { settings } from '../core/settings.js';
 // @imports-end
 // @exported
 export const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -106,6 +107,7 @@ export const TREE = {
     lo: [cyl(.16, .2, 6, 4, 2).translate(0, 3, 0), lumpGeo(1.7, 1, 1, 1.3).translate(0, 7.2, 0)], bark: M.birchBark, leaf: M.leaves }
 };
 export const trees = [], treeMesh = {};
+export const TREE_FAR = 360; // v27: além disto (m), a árvore vira só a silhueta da copa (fica dentro da névoa)
 export let treeDirty = true, treeCenter = V(1e9, 0, 0);
 export function plantTrees() {
   for (const [type, T] of Object.entries(TREE)) {
@@ -113,7 +115,9 @@ export function plantTrees() {
     const mk = (geo, mat, shadow) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
     treeMesh[type] = { hiT: mk(T.hi[0], T.bark, !!Q.shadow), hiL: mk(T.hi[1], T.leaf, !!Q.shadow), loT: mk(T.lo[0], T.bark, false), loL: mk(T.lo[1], T.leaf, false) };
     if (T.cards) treeMesh[type].hiC = mk(T.cards, cardMat, !!Q.shadow);
-    for (const k of ['hiL', 'loL', 'hiC']) treeMesh[type][k]?.setColorAt(0, WHITE);
+    // v27 (item 18): 3º nível, MUITO longe — só a silhueta da copa (4 a 8 triângulos), sem tronco
+    treeMesh[type].far = mk(type === 'pine' ? new THREE.ConeGeometry(2.2, 7.5, 4, 1).translate(0, 5.2, 0) : new THREE.OctahedronGeometry(1, 0).scale(2.2, 2.6, 2.2).translate(0, type === 'birch' ? 7 : 4.8, 0), T.leaf, false);
+    for (const k of ['hiL', 'loL', 'hiC', 'far']) treeMesh[type][k]?.setColorAt(0, WHITE);
   }
   const q = new THREE.Quaternion();
   for (const tr of trees) {
@@ -126,18 +130,19 @@ export function plantTrees() {
 export function updateTrees() {
   if (!treeDirty && Math.hypot(player.x - treeCenter.x, player.z - treeCenter.z) < 12) return;
   treeDirty = false; treeCenter.set(player.x, 0, player.z);
-  const n = {}, R2 = Q.treeNear * Q.treeNear;
-  for (const type in treeMesh) n[type] = [0, 0];
+  const n = {}, R2 = Q.treeNear * Q.treeNear, F2 = TREE_FAR * TREE_FAR;
+  for (const type in treeMesh) n[type] = [0, 0, 0];
   for (const tr of trees) {
     if (tr.dead) continue;
-    const tm = treeMesh[tr.type], c = n[tr.type], hi = (tr.x - player.x) ** 2 + (tr.z - player.z) ** 2 < R2;
+    const tm = treeMesh[tr.type], c = n[tr.type], d2 = (tr.x - player.x) ** 2 + (tr.z - player.z) ** 2, hi = d2 < R2;
+    if (d2 > F2 && settings.lod !== false) { const j = c[2]++; tm.far.setMatrixAt(j, tr.m); tm.far.setColorAt(j, tr.color); continue; } // longe demais: silhueta
     const T = hi ? tm.hiT : tm.loT, L = hi ? tm.hiL : tm.loL, i = c[hi ? 0 : 1]++;
     T.setMatrixAt(i, tr.m); L.setMatrixAt(i, tr.m); L.setColorAt(i, tr.color);
     if (hi && tm.hiC) { tm.hiC.setMatrixAt(i, tr.m); tm.hiC.setColorAt(i, tr.color); }
   }
   for (const type in treeMesh) {
-    const tm = treeMesh[type], [h, l] = n[type];
-    tm.hiT.count = tm.hiL.count = h; if (tm.hiC) tm.hiC.count = h; tm.loT.count = tm.loL.count = l;
+    const tm = treeMesh[type], [h, l, f] = n[type];
+    tm.hiT.count = tm.hiL.count = h; if (tm.hiC) tm.hiC.count = h; tm.loT.count = tm.loL.count = l; tm.far.count = f;
     for (const im of Object.values(tm)) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   }
 }
