@@ -64,3 +64,10 @@ test('v31.0 #5 Ato 2 da História no Deserto (3 capítulos + 3 obeliscos)', () =
   assert.match(txt, /Ato 2 \(2\/3\)/);
   assert.match(txt, /2\/3/);
 });
+
+test('v31.1 física das árvores: folhas com alphaTest não recebem tampa marrom e queda segue inclinação do terreno', () => {
+  const dest = fs.readFileSync(new URL('../src/fx/destruction.js', import.meta.url), 'utf8');
+  assert.match(dest, /if \(!isCard\) o\.add\(new THREE\.Mesh\(o\.geometry, cap\)\)/);
+  assert.match(dest, /THREE\.DoubleSide : THREE\.FrontSide/);
+  assert.match(dest, /targetAngle/);
+});

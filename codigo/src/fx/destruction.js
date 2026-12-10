@@ -46,7 +46,13 @@ export function freeGroup(g) { g.traverse(o => { if (o.geometry?.userData.baked)
 export function topple(t, from, life = 9) { // life: quanto tempo a árvore caída fica no chão (a supernova deixa 25 s, como destroço)
   const g = claim(t); if (!g) return;
   const dir = t.pos.clone().sub(from).setY(0); if (dir.lengthSq() < .01) dir.set(rv(1), 0, rv(1));
-  fallers.push({ g, axis: UP.clone().cross(dir.normalize()).normalize(), q0: g.quaternion.clone(), angle: 0, vel: rand(.3, .8), landed: false, life, t });
+  dir.normalize();
+  const axis = UP.clone().cross(dir).normalize();
+  // acompanha a inclinação do terreno na direção da queda para o tronco não flutuar nem enterrar em morros
+  const tipX = t.pos.x + dir.x * t.height * .65, tipZ = t.pos.z + dir.z * t.height * .65;
+  const slope = Math.atan2(heightAt(tipX, tipZ) - t.pos.y, Math.max(2, t.height * .65));
+  const targetAngle = Math.max(Math.PI / 2 - .38, Math.min(Math.PI / 2 + .32, Math.PI / 2 - slope - .04));
+  fallers.push({ g, axis, dir, q0: g.quaternion.clone(), angle: 0, targetAngle, vel: rand(.35, .75), bounces: 0, landed: false, life, t });
   sound.wood(t.pos);
 }
 export function hitThings(p, radius, dmg, how) {
@@ -90,38 +96,46 @@ function crumble(q, speed) {
 }
 export function cutGroup(g, center, floor, plane, r, h, kind = '') {
   bakeSkinned(g);
-  const mats = []; g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!mats.includes(m) && !m.transparent) mats.push(m); }); // para os blocos ao despedaçar
+  const mats = []; g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!mats.includes(m) && !m.transparent && !(m.alphaTest > 0)) mats.push(m); }); // para os blocos ao despedaçar
   for (const sign of [1, -1]) {
     const cut = plane.clone(); if (sign < 0) cut.negate();
     const live = cut.clone(), copy = g.clone(true), own = [];
-    // a tampa: faces de trás pintadas de cor sólida dão a impressão de um interior maciço
+    // a tampa: faces de trás pintadas de cor sólida dão a impressão de um interior maciço (NUNCA nas folhas recortadas com alphaTest!)
     const cap = new THREE.MeshBasicMaterial({ color: capHot.clone(), side: THREE.BackSide, clippingPlanes: [live] });
     own.push(cap);
     const meshes = []; copy.traverse(o => { if (o.isMesh) meshes.push(o); });
     for (const o of meshes) {
+      const isCard = !Array.isArray(o.material) && (o.material.alphaTest > 0 || o.material.transparent);
       // o material pode ser uma lista (malha única do personagem: um material por parte do corpo)
-      const cl = m => { const c = m.clone(); c.clippingPlanes = [live]; c.side = THREE.FrontSide; own.push(c); return c; };
+      const cl = m => { const c = m.clone(); c.clippingPlanes = [live]; c.side = (m.alphaTest > 0 || m.transparent) ? THREE.DoubleSide : THREE.FrontSide; own.push(c); return c; };
       o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material);
       o.castShadow = !!Q.shadow;
-      o.add(new THREE.Mesh(o.geometry, cap));
+      if (!isCard) o.add(new THREE.Mesh(o.geometry, cap));
     }
     const pivot = new THREE.Group(); pivot.position.copy(center); copy.position.sub(center); pivot.add(copy);
     scene.add(pivot); pivot.updateMatrixWorld(true);
     const lower = cut.normal.y < -.25;
     pieces.push({ pivot, own, cap, cut, live, fixed: lower, glowT: 1, cool: CAP_COOL[kind] || capCool,
-      v: cut.normal.clone().multiplyScalar(lower ? 0 : 5).add(V(0, lower ? 0 : 2, 0)),
-      spin: lower ? V() : V(cut.normal.z, 0, -cut.normal.x).multiplyScalar(cut.normal.y > .25 ? .7 : 1.2),
+      v: cut.normal.clone().multiplyScalar(lower ? 0 : (kind === 'tree' ? 2.8 : 5)).add(V(0, lower ? 0 : (kind === 'tree' ? 1.0 : 2), 0)),
+      spin: lower ? V() : V(cut.normal.z, 0, -cut.normal.x).multiplyScalar(kind === 'tree' ? .45 : (cut.normal.y > .25 ? .7 : 1.2)),
       floor, inverse: pivot.matrixWorld.clone().invert(), life: 9, mats, r, h, src: g });
     const q = pieces[pieces.length - 1];
     if (!lower) { // a metade que se solta ganha um corpo físico (caixa do lado de cima/fora do corte)
       const n = cut.normal, k = Math.min(r, h) * .35;
-      q.b = addBox(pivot, { half: V(r * .6, Math.max(.3, h * .3), r * .6), offset: V(n.x * k, n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel: away(center).multiplyScalar(2.5).addScaledVector(n, 1.2), spin: q.spin.clone().multiplyScalar(.35), mass: kind === 'tree' ? .9 : 1.5, buoyant: kind === 'tree',
-        // ao bater no chão: sempre levanta poeira (proporcional ao tamanho e à força da batida);
-        // pedaço grande batendo forte despedaça — menos o morro: o topo inteiro escorrega e fica
+      const half = kind === 'tree' ? V(Math.max(.65, r * 1.6), Math.max(1.2, h * .34), Math.max(.65, r * 1.6)) : V(r * .6, Math.max(.3, h * .3), r * .6);
+      const vel = kind === 'tree' ? away(center).multiplyScalar(1.8).addScaledVector(n, .9) : away(center).multiplyScalar(2.5).addScaledVector(n, 1.2);
+      const spin = q.spin.clone().multiplyScalar(kind === 'tree' ? .22 : .35);
+      q.b = addBox(pivot, { half, offset: V(n.x * k, n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel, spin, mass: kind === 'tree' ? 1.4 : 1.5, buoyant: kind === 'tree',
+        // ao bater no chão: sempre levanta poeira; árvores soltam folhas em vez de virar cubos de pedra
         onLand: (b, sp) => {
-          if (h > 5 && kind !== 'hill' && sp > 9) { crumble(q, sp); return; }
+          if (h > 5 && kind !== 'hill' && kind !== 'tree' && sp > 9) { crumble(q, sp); return; }
+          const hitY = Math.max(floor, pivot.position.y - h * .3);
           const big = Math.min(1, (r + h) / 14);
-          dust(pivot.position.clone().setY(Math.max(floor, pivot.position.y - h * .3)), Math.round(6 + 14 * big), 2 + r, 2 + 3 * big);
+          dust(pivot.position.clone().setY(hitY), Math.round(6 + 14 * big), 2 + r, 2 + 3 * big);
+          if (kind === 'tree') {
+            for (let i = 0; i < 10; i++) smk.add(pivot.position.x + rv(2.5), hitY + rand(.4, 2.2), pivot.position.z + rv(2.5), rv(3.5), rand(.8, 3.5), rv(3.5), rand(.8, 1.6), .45, .3, [.15, .42, .08], [.12, .32, .06], 1, .9, 5);
+            sound.wood(pivot.position);
+          }
           if (big > .4) S.shake = Math.max(S.shake, .25 + .35 * big);
         } });
       if (q.b) q.life = kind === 'hill' ? 20 : 12; // o topo do morro fica no chão um bom tempo (antes 45 s lotando o campo)
@@ -133,7 +147,7 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
     glow.add(p.x, p.y, p.z, rv(3), rv(3), rv(3), rand(.5, 1.2), 1, .2, GOLD, [1, .5, .15], 1, 1, 0);
   }
 }
-export const tmpM = new THREE.Matrix4();
+const tmpM = new THREE.Matrix4();
 export function updateDestruction(dt) {
   for (const q of pieces) {
     q.life -= dt; q.glowT = Math.max(0, q.glowT - dt * .8);
@@ -163,23 +177,32 @@ export function updateDestruction(dt) {
   for (const f of fallers) {
     f.life -= dt;
     if (!f.landed) {
-      f.vel += (1.2 + 7 * Math.sin(f.angle)) * dt; f.angle += f.vel * dt;
-      if (f.angle >= Math.PI / 2 - .05) {
-        f.angle = Math.PI / 2 - .05; f.landed = true;
-        const tipDir = UP.clone().applyAxisAngle(f.axis, f.angle);
-        const hitPt = f.t.pos.clone().addScaledVector(tipDir, f.t.height * .6);
-        dust(hitPt, 8, 3.5, 3.5); S.shake = Math.max(S.shake, .32);
-        // #8: se a árvore tombar na água, espirra onda
-        if (heightAt(hitPt.x, hitPt.z) < waterLevelAt(hitPt.x, hitPt.z) - .15) waterSplash(hitPt.x, hitPt.z, 2.2, -12);
-        // #6: árvore tombando esmaga inimigos embaixo do tronco
-        const dmg = treeCrushDamage(f.t.height);
-        for (const e of enemies) {
-          if (!e.alive || e.held || e.huge) continue;
-          const relX = e.pos.x - f.t.pos.x, relZ = e.pos.z - f.t.pos.z;
-          const along = relX * tipDir.x + relZ * tipDir.z;
-          if (along < .5 || along > f.t.height + 1.5) continue;
-          const perp = Math.abs(relX * -tipDir.z + relZ * tipDir.x);
-          if (perp < 2.2 + e.radius) damageEnemy(e, dmg, f.t.pos, 14, true);
+      f.vel += (1.4 + 7.5 * Math.sin(Math.min(Math.PI / 2, f.angle))) * dt; f.angle += f.vel * dt;
+      const limit = f.targetAngle ?? (Math.PI / 2 - .05);
+      if (f.angle >= limit) {
+        f.angle = limit;
+        if (f.bounces < 1 && f.vel > 1.2) {
+          f.bounces++;
+          f.vel = -f.vel * .26; // quique suave dos galhos ao tocar o chão
+          const tipDir = UP.clone().applyAxisAngle(f.axis, f.angle);
+          const hitPt = f.t.pos.clone().addScaledVector(tipDir, f.t.height * .6);
+          dust(hitPt, 8, 3.5, 3.5); S.shake = Math.max(S.shake, .32);
+          for (let i = 0; i < 12; i++) smk.add(hitPt.x + rv(2.8), hitPt.y + rand(.4, 2.0), hitPt.z + rv(2.8), rv(3.5), rand(.8, 3.8), rv(3.5), rand(.8, 1.6), .45, .3, [.15, .42, .08], [.12, .32, .06], 1, .9, 5);
+          sound.wood(hitPt);
+          // #8: se a árvore tombar na água, espirra onda
+          if (heightAt(hitPt.x, hitPt.z) < waterLevelAt(hitPt.x, hitPt.z) - .15) waterSplash(hitPt.x, hitPt.z, 2.2, -12);
+          // #6: árvore tombando esmaga inimigos embaixo do tronco
+          const dmg = treeCrushDamage(f.t.height);
+          for (const e of enemies) {
+            if (!e.alive || e.held || e.huge) continue;
+            const relX = e.pos.x - f.t.pos.x, relZ = e.pos.z - f.t.pos.z;
+            const along = relX * tipDir.x + relZ * tipDir.z;
+            if (along < .5 || along > f.t.height + 1.5) continue;
+            const perp = Math.abs(relX * -tipDir.z + relZ * tipDir.x);
+            if (perp < 2.2 + e.radius) damageEnemy(e, dmg, f.t.pos, 14, true);
+          }
+        } else {
+          f.landed = true; f.vel = 0;
         }
       }
       f.g.quaternion.setFromAxisAngle(f.axis, f.angle).multiply(f.q0);
