@@ -1,6 +1,7 @@
 // Placar: envia para a API em ASP.NET Core quando API_URL estiver configurada;
 // @imports-begin
 import { replay } from './replay.js';
+import { meta } from './talents.js';
 // @imports-end
 // sempre guarda também um ranking local no aparelho (funciona sem internet).
 import { API_URL } from '../config.js';
@@ -14,22 +15,26 @@ export async function startSession() {
   try { const r = await fetch(`${API_URL}/api/sessions`, { method: 'POST' }); if (r.ok) token = (await r.json()).token; } catch { /* sem internet: só placar local */ }
 }
 export async function submitScore(entry) {
-  const e = { ...entry, name: entry.name.trim().slice(0, 16) || 'Mago', date: new Date().toISOString() };
+  const e = { ...entry, cls: entry.cls ?? meta.cls ?? null, name: entry.name.trim().slice(0, 16) || 'Mago', date: new Date().toISOString() };
   try { localStorage.setItem('reino-nome', e.name); } catch { /* ignora */ }
   const list = local(); list.push(e); list.sort((a, b) => b.score - a.score);
   try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 20))); } catch { /* ignora */ }
   if (!API_URL) return { online: false };
   try {
-    const r = await fetch(`${API_URL}/api/scores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: e.name, score: e.score, wave: e.wave, mode: e.mode, durationSeconds: e.duration, token, replay: replay.ev }) });
+    const r = await fetch(`${API_URL}/api/scores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ class: e.cls || null, name: e.name, score: e.score, wave: e.wave, mode: e.mode, durationSeconds: e.duration, token, replay: replay.ev }) });
     token = null; // vale uma vez só
     return { online: r.ok, ...(r.ok ? await r.json() : {}) };
   } catch { return { online: false }; }
 }
-export async function topScores(mode = 'battle') {
+// v27: cls filtra por classe do mago. A API nova filtra no servidor (&cls=); a API antiga ignora o
+// parâmetro, então o cliente filtra de novo aqui (byCls) — funciona com as duas versões.
+const byCls = (list, cls) => cls ? list.filter(e => (e.class ?? e.cls) === cls) : list;
+const qCls = cls => cls ? `&cls=${encodeURIComponent(cls)}` : '';
+export async function topScores(mode = 'battle', cls = null) {
   if (API_URL) {
-    try { const r = await fetch(`${API_URL}/api/scores?mode=${mode}&take=10`); if (r.ok) return { online: true, list: await r.json() }; } catch { /* cai no local */ }
+    try { const r = await fetch(`${API_URL}/api/scores?mode=${mode}&take=${cls ? 50 : 10}${qCls(cls)}`); if (r.ok) return { online: true, list: byCls(await r.json(), cls).slice(0, 10) }; } catch { /* cai no local */ }
   }
-  return { online: false, list: local().filter(e => e.mode === mode).slice(0, 10) };
+  return { online: false, list: byCls(local().filter(e => e.mode === mode), cls).slice(0, 10) };
 }
 // ---------- placar semanal e "sua posição" (item 11) ----------
 // A semana começa na segunda-feira (00:00, horário local). A API ainda não tem filtro por
@@ -40,16 +45,16 @@ export function weekStart(d = new Date()) { const x = new Date(d); x.setHours(0,
 export const weeklyEntries = (list, now = new Date()) => { const ws = weekStart(now).getTime(); return [...list].filter(e => new Date(e.date || 0).getTime() >= ws).sort((a, b) => b.score - a.score); };
 export const rankIn = (list, name) => { if (!name) return null; const i = list.findIndex(e => e.name === name); return i >= 0 ? i + 1 : null; };
 const mineOf = (list, name) => { const rank = rankIn(list, name); return rank ? { rank, score: list[rank - 1].score } : null; };
-export async function topWeekly(mode = 'battle', now = new Date()) {
+export async function topWeekly(mode = 'battle', now = new Date(), cls = null) {
   const name = savedName();
   // has: o jogador pontuou esta semana, mas ficou fora do top 50 — o placar mostra
   // "fora do top 50" em vez de "você ainda não pontuou" (resíduo do M16, polimento final).
   // O top 50 online não inclui quem está fora dele, então a prova é o placar LOCAL:
   // o submitScore sempre guarda o próprio recorde neste aparelho.
-  const has = weeklyEntries(local().filter(e => e.mode === mode), now).some(e => e.name === name);
+  const has = weeklyEntries(byCls(local().filter(e => e.mode === mode), cls), now).some(e => e.name === name);
   if (API_URL) {
-    try { const r = await fetch(`${API_URL}/api/scores?mode=${mode}&take=50`); if (r.ok) { const week = weeklyEntries(await r.json(), now); return { online: true, list: week.slice(0, 10), mine: mineOf(week, name), has }; } } catch { /* cai no local */ } // a posição é calculada na lista semanal inteira (até 50), antes do top 10: quem está em #11–#50 também vê a posição
+    try { const r = await fetch(`${API_URL}/api/scores?mode=${mode}&take=50&week=true${qCls(cls)}`); if (r.ok) { const week = weeklyEntries(byCls(await r.json(), cls), now); return { online: true, list: week.slice(0, 10), mine: mineOf(week, name), has }; } } catch { /* cai no local */ } // a posição é calculada na lista semanal inteira (até 50), antes do top 10: quem está em #11–#50 também vê a posição
   }
-  const week = weeklyEntries(local().filter(e => e.mode === mode), now);
+  const week = weeklyEntries(byCls(local().filter(e => e.mode === mode), cls), now);
   return { online: false, list: week.slice(0, 10), mine: mineOf(week, name), has };
 }

@@ -55,6 +55,7 @@ import { gestureVisible } from './gesture.js';
 import { hideQuickbar } from './quickbar.js';
 import { streakLabel } from '../magic/streak.js';
 import { applyHotbar } from './hotbar.js';
+import { CLASSES, openWizard } from '../meta/wizard.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -100,6 +101,7 @@ export function initMenus(actions) {
   $('free').onclick = () => actions.start('free');
   $('survival').onclick = () => actions.survival();
   $('gearbtn').onclick = () => { renderGear(); $('gearov').hidden = false; };
+  $('wizbtn').onclick = () => openWizard(); // classe e visual (meta/wizard.js)
   $('questbtn').onclick = () => { renderQuests(); $('questov').hidden = false; };
   $('book').onclick = () => $('grimoire').hidden = false;
   $('story').onclick = () => { renderStory(actions); $('storyov').hidden = false; };
@@ -244,19 +246,22 @@ function renderTalents() {
   }).join('');
   $('talentlist').querySelectorAll('button').forEach(b => b.onclick = () => { if (buy(b.dataset.id)) { renderTalents(); updateCrystals(); } });
 }
+let boardCls = null; // v27: filtro por classe do mago (null = todas)
 let boardPeriod = 'all'; // 'all' | 'week' — o filtro vale para o placar do menu e o do fim de partida
 async function renderBoard(el) {
   $(el).innerHTML = '<p class="small">Carregando...</p>';
   const me = savedName();
-  const res = boardPeriod === 'week' ? await topWeekly('battle') : await topScores('battle');
+  const res = boardPeriod === 'week' ? await topWeekly('battle', new Date(), boardCls) : await topScores('battle', boardCls);
   const list = res.list;
   const pos = boardPeriod === 'week'
     ? (res.mine ? `⭐ Sua posição: #${res.mine.rank} · ${res.mine.score} pts esta semana` : res.has ? 'Sua posição: fora do top 50' : 'Você ainda não pontuou esta semana')
     : ((r => r ? `⭐ Sua posição: #${r} · ${list[r - 1].score} pts` : 'Sua posição: fora do top 10')(rankIn(list, me)));
   $(el).innerHTML = `<div class="row"><button class="alt" data-p="all" ${boardPeriod === 'all' ? 'disabled' : ''}>Geral</button><button class="alt" data-p="week" ${boardPeriod === 'week' ? 'disabled' : ''}>📅 Semana</button></div>`
+    + `<div class="row">${[[null, 'Todas'], ...Object.entries(CLASSES).map(([id, c]) => [id, c.icon])].map(([id, t]) => `<button class="alt" data-c="${id || ''}" ${boardCls === id ? 'disabled' : ''}>${t}</button>`).join('')}</div>`
     + `<p class="small">${res.online ? '🌐 Placar online' : '📱 Placar deste aparelho'}</p><p class="small">${pos}</p>` + (list.length
-      ? `<ol class="board">${list.map(e => `<li class="${e.name === me ? 'me' : ''}"><b>${esc(e.name)}</b><span>${+e.score || 0} pts · onda ${+e.wave || 0}</span></li>`).join('')}</ol>` : '<p class="small">Ainda sem recordes. Jogue o modo batalha!</p>');
+      ? `<ol class="board">${list.map(e => `<li class="${e.name === me ? 'me' : ''}"><b>${CLASSES[e.class ?? e.cls]?.icon || ''} ${esc(e.name)}</b><span>${+e.score || 0} pts · onda ${+e.wave || 0}</span></li>`).join('')}</ol>` : '<p class="small">Ainda sem recordes. Jogue o modo batalha!</p>');
   $(el).querySelectorAll('[data-p]').forEach(b => b.onclick = () => { boardPeriod = b.dataset.p; renderBoard(el); });
+  $(el).querySelectorAll('[data-c]').forEach(b => b.onclick = () => { boardCls = b.dataset.c || null; renderBoard(el); });
 }
 export function showEnd({ title, text, score, wave, mode, duration, crystals, canSave, next }) {
   { // história contínua: botão do próximo capítulo, com contagem que começa sozinha na vitória

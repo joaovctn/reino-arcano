@@ -70,7 +70,14 @@ var admins = builder.Configuration.GetSection("Admins").Get<string[]>() ?? [];
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
-    scope.ServiceProvider.GetRequiredService<ScoresDb>().Database.EnsureCreated();
+{
+    var db = scope.ServiceProvider.GetRequiredService<ScoresDb>();
+    db.Database.EnsureCreated();
+    // v27: EnsureCreated só cria tabelas novas; ele NÃO adiciona colunas numa tabela que já existe.
+    // No Postgres de produção, a coluna Class entra com ALTER TABLE ... IF NOT EXISTS (roda sempre, sem erro).
+    if (db.Database.ProviderName?.Contains("Npgsql") == true)
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Scores\" ADD COLUMN IF NOT EXISTS \"Class\" text NULL");
+}
 
 app.UseCors();
 app.UseRateLimiter();
@@ -79,14 +86,22 @@ app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { ok = true }));
 
-app.MapGet("/api/scores", async (ScoresDb db, string mode = "battle", int take = 10) =>
+// v27: filtros opcionais — cls (classe do mago) e week=true (só desde segunda-feira 00:00 UTC)
+app.MapGet("/api/scores", async (ScoresDb db, string mode = "battle", int take = 10, string? cls = null, bool week = false) =>
 {
     take = Math.Clamp(take, 1, 50);
-    var list = await db.Scores.AsNoTracking()
-        .Where(s => s.Mode == mode)
+    var q = db.Scores.AsNoTracking().Where(s => s.Mode == mode);
+    if (!string.IsNullOrEmpty(cls)) q = q.Where(s => s.Class == cls);
+    if (week)
+    {
+        var today = DateTime.UtcNow.Date;
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        q = q.Where(s => s.CreatedAt >= monday);
+    }
+    var list = await q
         .OrderByDescending(s => s.Points).ThenBy(s => s.CreatedAt)
         .Take(take)
-        .Select(s => new ScoreOutput(s.Name, s.Points, s.Wave, s.Mode, s.DurationSeconds, s.CreatedAt))
+        .Select(s => new ScoreOutput(s.Name, s.Points, s.Wave, s.Mode, s.DurationSeconds, s.CreatedAt, s.Class))
         .ToListAsync();
     return Results.Ok(list);
 });
@@ -117,6 +132,7 @@ app.MapPost("/api/scores", async (ScoreInput input, ScoresDb db, SessionTokens t
     {
         Name = input.Name!.Trim(), Points = input.Score, Wave = input.Wave,
         Mode = input.Mode!, DurationSeconds = input.DurationSeconds, CreatedAt = DateTime.UtcNow,
+        Class = ScoreValidator.Classes.Contains(input.Class) ? input.Class : null, // classe desconhecida vira "sem classe"
     };
     db.Scores.Add(score);
     await db.SaveChangesAsync();

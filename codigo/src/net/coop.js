@@ -326,6 +326,10 @@ function handleData(d, peer) {
   const hurt = num(d.hurt, 0, 100); if (hurt) damagePlayer(hurt); // dano vindo do amigo: número, com teto por mensagem
   if (d.lost) { const n = performance.now(); if (n - lastLostAt > 2000) { lastLostAt = n; duelRound(true); } } // derrota aceita no máximo 1× a cada 2 s (o teleporte da rodada leva 2,5 s)
   if (typeof d.gear === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.gear) && sender?.avatar) sender.avatar.userData.robe.color.set(d.gear); // cor da capa do amigo: só hex #RRGGBB
+  // v27: visual do mago do amigo (criação do mago). Só aceita cores #RRGGBB — nunca outro texto vindo da rede.
+  if (d.look && typeof d.look === 'object' && sender?.avatar) { const u = sender.avatar.userData, hex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+    if (hex(d.look.skin)) u.skin?.color.set(d.look.skin); if (hex(d.look.hat)) u.hat?.color.set(d.look.hat); if (hex(d.look.robe)) u.robe?.color.set(d.look.robe);
+    if (hex(d.look.orb) && u.orb) { const c = new THREE.Color(d.look.orb); u.orb.material.color.setRGB(c.r * 4, c.g * 4, c.b * 4); } }
   // comunicação rápida (item 6): ping no mundo e emotes — validados, como o resto.
   // Ping de cada remetente vale no máximo 1× por segundo (anti-spam).
   if (validPing(d.ping) && sender) { const now = performance.now(); if (now - (sender.lastPingAt || 0) >= 1000) { sender.lastPingAt = now; showPing(V(d.ping[0], d.ping[1], d.ping[2]), sender.name); } }
@@ -366,6 +370,7 @@ export function buildWizard() {
   const g = new THREE.Group();
   const robe = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .8 }); // violeta arcano (a capa equipada recolore)
   const robeDark = new THREE.MeshStandardMaterial({ color: '#3d1e63', roughness: .85 });
+  const hat = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .8 }); // v27: material próprio para a criação do mago poder trocar a cor
   const trim = new THREE.MeshStandardMaterial({ color: '#e0a93b', metalness: 1, roughness: .3 });
   const skin = new THREE.MeshStandardMaterial({ color: '#d6a27a', roughness: .6 });
   const beard = new THREE.MeshStandardMaterial({ color: '#e5e2da', roughness: .9 });
@@ -383,7 +388,7 @@ export function buildWizard() {
   part(lathe('wizbeard', [[.12, .03], [.135, -.06], [.115, -.16], [.08, -.26], [.035, -.33], [0, -.35]], 16), beard, 0, -.05, .06, head); // barba cheia
   part(new THREE.SphereGeometry(.02, 10, 8), trim, 0, -.4, .075, head); // conta dourada na ponta da barba
   // --- chapéu: aba que curva para cima na borda, faixa dourada e estrela na ponta ---
-  part(lathe('wizhat', [[0, .68], [.05, .56], [.09, .4], [.13, .22], [.17, .1], [.26, .05], [.36, .03], [.42, .05], [.43, .08]], 28), robe, 0, .08, 0, head).rotation.z = .08;
+  part(lathe('wizhat', [[0, .68], [.05, .56], [.09, .4], [.13, .22], [.17, .1], [.26, .05], [.36, .03], [.42, .05], [.43, .08]], 28), hat, 0, .08, 0, head).rotation.z = .08;
   part(new THREE.CylinderGeometry(.15, .175, .07, 20), trim, 0, .14, 0, head);
   const star = part(new THREE.BoxGeometry(.07, .018, .018), trim, 0, .79, 0, head); star.rotation.z = .08; star.rotation.y = Math.PI / 4;
   const star2 = part(new THREE.BoxGeometry(.07, .018, .018), trim, 0, .79, 0, head); star2.rotation.z = .08; star2.rotation.y = -Math.PI / 4;
@@ -403,7 +408,7 @@ export function buildWizard() {
   const orbRing = part(new THREE.TorusGeometry(.15, .014, 8, 28), trim, 0, 1.25, .1, rig.hands[1]); orbRing.rotation.set(1.1, 0, .3);
   rig.arms[1].rotation.x = -.35;
   skinRig(g, rig, [orb]);
-  g.userData = { rig, orb, robe, ph: 0, lastX: null, lastZ: null };
+  g.userData = { rig, orb, robe, hat, skin, ph: 0, lastX: null, lastZ: null };
   return g;
 }
 // ===== interpolação com atraso (v24.6) =====

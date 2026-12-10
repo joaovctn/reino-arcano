@@ -13,12 +13,14 @@ public class Score
     public string Mode { get; set; } = "battle";
     public int DurationSeconds { get; set; }
     public DateTime CreatedAt { get; set; }
+    // v27: classe do mago (fire, ice, storm, nature). Nula nas pontuações antigas.
+    public string? Class { get; set; }
 }
 
 // O que o jogo envia (POST) e o que a API devolve (GET).
 // Separar DTO da entidade evita que o cliente escolha Id ou data.
-public record ScoreInput(string? Name, int Score, int Wave, string? Mode, int DurationSeconds, string? Token = null, JsonElement[][]? Replay = null);
-public record ScoreOutput(string Name, int Score, int Wave, string Mode, int DurationSeconds, DateTime Date);
+public record ScoreInput(string? Name, int Score, int Wave, string? Mode, int DurationSeconds, string? Token = null, JsonElement[][]? Replay = null, string? Class = null);
+public record ScoreOutput(string Name, int Score, int Wave, string Mode, int DurationSeconds, DateTime Date, string? Class = null);
 
 public class ScoresDb(DbContextOptions<ScoresDb> options) : DbContext(options)
 {

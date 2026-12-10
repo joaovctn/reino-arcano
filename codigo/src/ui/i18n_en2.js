@@ -464,6 +464,22 @@ export const EN2 = {
   'Inverter eixo Y (cima vira baixo)': 'Invert Y axis (up becomes down)', 'Sensibilidade da mira por gesto': 'Gesture aim sensitivity',
   // 'mira' entrou na lista do teste de completude e pegou 1 texto antigo sem tradução
   '🎯 Mira ligada': '🎯 Aim on',
+  // v27 lote B: classes, criação do mago, reputação, mercador, mochila e placar por classe
+  '% dano': '% damage', '% custo': '% cost', ' vida': ' health', '▲ espaço vazio': '▲ empty slot', '= igual': '= same', 'vila': 'vila',
+  'Pântano': 'Swamp', 'Neutro': 'Neutral', 'Amigável': 'Friendly', 'Honrado': 'Honored', 'Reverenciado': 'Revered', 'Exaltado': 'Exalted',
+  '+10 💎 · veja o Diário (.)': '+10 💎 · see the Quest log (.)', 'Manto da Floresta': 'Forest Mantle', 'Manto do Pântano': 'Swamp Mantle',
+  '+8% de dano em todas as magias': '+8% damage on all spells', '−12% de dano recebido': '−12% damage taken', '+25% de mana recuperada': '+25% mana regeneration',
+  'recupera vida devagar (1 por segundo)': 'slowly regenerates health (1 per second)',
+  '🧙 Criar mago': '🧙 Create wizard', 'Escola de magia': 'School of magic', 'Pele': 'Skin', 'Chapéu': 'Hat', 'Túnica': 'Robe', 'Orbe do cajado': 'Staff orb',
+  'Piromante': 'Pyromancer', 'Criomante': 'Cryomancer', 'Tempestuoso': 'Stormcaller', 'Druida': 'Druid',
+  'Escolha uma escola. Todas as magias continuam funcionando; a sua escola fica mais forte e mais barata.': 'Choose a school. Every spell still works; your school gets stronger and cheaper.',
+  'A escola vale a partir da próxima partida. O visual aparece na terceira pessoa e para o seu amigo no cooperativo.': 'The school applies from your next match. The look shows in third person and to your friend in co-op.',
+  '🛒 Mercador do dia': '🛒 Daily merchant', 'Novas ofertas todo dia. 💎 ${n}': 'New offers every day. 💎 ${n}', ' · desconto da Vila: ${n}%': ' · Village discount: ${n}%',
+  'vendido': 'sold', 'comprar ${n} 💎': 'buy ${n} 💎', 'Cristais insuficientes': 'Not enough crystals', 'Mochila cheia (24)': 'Bag full (24)', '🛒 Mercador': '🛒 Merchant',
+  'Todas': 'All',
+  'Escolas e criação do mago': 'Schools and wizard creation', 'Reputação e mercador': 'Reputation and merchant',
+  'Menu → 🧙 Criar mago: escolha a escola (Piromante, Criomante, Tempestuoso ou Druida) e as cores do seu mago. A escola dá +20% de dano nos elementos dela, −15% de mana nas magias dela e um bônus passivo. Todas as magias continuam funcionando.': 'Menu → 🧙 Create wizard: pick your school (Pyromancer, Cryomancer, Stormcaller or Druid) and your wizard\'s colors. The school gives +20% damage to its elements, −15% mana on its spells and a passive bonus. Every spell still works.',
+  'A Vila, a Floresta e o Pântano lembram de você. Pedidos da vila e inimigos derrotados em cada região sobem a reputação. Cada patamar dá 10 💎; a Vila dá desconto no Mercador do dia (Menu → 🎒), e Floresta e Pântano liberam mantos épicos a partir de Honrado.': 'The Village, the Forest and the Swamp remember you. Village requests and enemies defeated in each region raise your reputation. Each rank gives 10 💎; the Village gives a discount at the Daily merchant (Menu → 🎒), and Forest and Swamp unlock epic mantles from Honored.',
   // v27 lote A: alvo travado, diário, barra, portais e névoa
   '🎯 Alvo travado! Suas magias miradas vão nele · botão direito ou U troca': '🎯 Target locked! Your aimed spells go to it · right-click or U switches',
   'Nv ${n}': 'Lv ${n}',

@@ -9,6 +9,7 @@ import { campMarks } from '../world/camps.js';
 import { PORTALS, portalOn, portals } from '../world/travel.js';
 import { S, player } from '../state.js';
 import { flatForward } from '../magic/spells.js';
+import { FACTIONS, nextAt, rankName, rankOf } from '../meta/rep.js';
 // @imports-end
 //
 // O jogo já tinha muitos objetivos espalhados (pedidos da vila, santuários antigos, guardiões das regiões,
@@ -46,6 +47,9 @@ function render() {
   const list = objectives().sort((a, b) => dist(a) - dist(b));
   el.innerHTML = `<div style="width:min(560px,94vw);max-height:84vh;overflow:auto;background:#140e2bf2;border:1px solid #a78bfa66;border-radius:16px;padding:14px;color:#fff;font:14px system-ui">
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">📜 Diário de missões</b><button id="qlx" style="font-size:18px;background:none;border:0;color:#fff;cursor:pointer">✕</button></div>
+    <div style="display:flex;gap:6px;margin:8px 0">${Object.entries(FACTIONS).map(([id, f]) => { const r = rankOf(id), v = meta.rep[id] || 0, nx = nextAt(r), lo = [0, 100, 300, 700, 1500][r];
+      return `<div style="flex:1;padding:6px;border-radius:10px;background:#ffffff10;text-align:center"><b>${f.icon} ${f.name}</b><br><small>${rankName(r)}</small>
+      <div style="height:5px;margin-top:4px;border-radius:3px;background:#0006;overflow:hidden"><i style="display:block;height:100%;width:${nx ? Math.round((v - lo) / (nx - lo) * 100) : 100}%;background:#a78bfa"></i></div></div>`; }).join('')}</div>
     <p style="opacity:.75;margin:6px 0 10px">Toque num objetivo para rastrear: a bússola no topo aponta para ele.</p>
     ${list.length ? list.map(o => `<div class="ql" data-id="${encodeURIComponent(o.id)}" style="display:flex;gap:8px;align-items:center;padding:8px;margin:4px 0;border-radius:10px;cursor:pointer;background:${o.id === meta.track ? '#7c3aed88' : '#ffffff10'}">
       <span style="font-size:20px">${o.icon}</span><span style="flex:1"><small style="opacity:.65">${o.cat}</small><br>${o.name}</span><span style="opacity:.8">${dist(o)} m</span></div>`).join('') : '<p>Nada pendente por aqui. 🎉</p>'}

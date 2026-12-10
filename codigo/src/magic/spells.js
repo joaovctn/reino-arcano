@@ -52,6 +52,7 @@ import { debrisForCut, impactFlash } from './cutline.js';
 import { chargeBonus, createCharge } from './charge.js';
 import { HEAL_AMOUNT, healAfter, inHealRange } from './heal.js';
 import { coopHooks } from './coophooks.js';
+import { classCost } from '../meta/wizard.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -426,7 +427,7 @@ export function applyCharge(center, baseR, baseDmg, kind) {
   return true;
 }
 export function cdFrac(id, now) { const s = SPELL[id]; return s.cd ? clamp(((cd[id] || 0) - now) / s.cd, 0, 1) : 0; }
-export const costOf = (id, amount) => (amount ?? SPELL[id].cost) * mods.cost * masteryCost(id); // maestria e Despertar (magic/power.js)
+export const costOf = (id, amount) => (amount ?? SPELL[id].cost) * mods.cost * masteryCost(id) * classCost(id); // maestria e Despertar (magic/power.js)
 export function spend(id, amount) {
   if (isLocked(id)) { // magia ainda não conquistada no grimório
     if (now0() > (cd.lockMsg || 0)) { cd.lockMsg = now0() + 2500; const u = UNLOCKS[id]; banner(`🔒 ${SPELL[id].name}: libera no nível ${u.level} (Grimório no menu)`, 2.2); sound.nomana(); }

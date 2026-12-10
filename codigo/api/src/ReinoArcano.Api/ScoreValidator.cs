@@ -8,6 +8,8 @@ namespace ReinoArcano.Api;
 public static partial class ScoreValidator
 {
     public static readonly string[] Modes = ["battle", "survival"];
+    // v27: classes de mago aceitas no placar (vazio = sem classe, como as pontuações antigas)
+    public static readonly string[] Classes = ["fire", "ice", "storm", "nature"];
     public const int MaxPointsPerSecond = 60;   // bem acima do que um jogador bom faz
     public const int MaxBonusPerWave = 400;     // chefes e combos dão pontos extras por onda
 

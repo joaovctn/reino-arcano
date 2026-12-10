@@ -40,6 +40,8 @@ import { combatMul, hitFeel, noteElement } from '../magic/combat2.js';
 import { ELEM_SYMBOL } from '../magic/elements.js';
 import { areaHit } from '../world/dungeon2.js';
 import { arena, arenaHit } from '../magic/arena.js';
+import { classMul } from '../meta/wizard.js';
+import { repKill } from '../meta/rep.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -370,7 +372,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
   // clima: chuva fortalece o raio, sol fortalece o fogo... (core/weatherfx.js)
   if (timeStop.t > 0 && !e.puppet) { storeHit(e, dmg, from, knock, area); return; } // aplicado quando o tempo voltar
-  dmg *= combatMul(e); noteElement(e, hitKind.k); // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
+  dmg *= combatMul(e) * classMul(hitKind.k); noteElement(e, hitKind.k); // classMul: escola do mago (meta/wizard.js) // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
   addFury(Math.min(dmg, e.hp)); // barra do Despertar (magic/power.js)
   if (e.puppet) { puppetHit(e, dmg, knock); if (dmg >= .5) popAt(e, e.height + .3, dmgNum(dmg), '#ffd36b'); return; } // dano vai para o servidor
   if (bossImmune(e)) { if (Math.random() < .25) popAt(e, e.height + .5, 'IMUNE', '#c4b5fd'); sparks(from?.clone?.() || e.pos.clone(), 6, [2, 1, 4], 4); return; }
@@ -414,7 +416,7 @@ export function killEnemy(e, from, force, silentBody = false) {
   if (mods.vamp) stats.hp = Math.min(stats.maxHp, stats.hp + mods.vamp);
   tokens.delete(e);
   if (!e.huge && !e.fly && e.type !== 'skeleton') { graves.push({ x: e.pos.x, z: e.pos.z, t: performance.now() }); if (graves.length > 20) graves.shift(); }
-  sound.die(e.pos); regionKill(e); villageKill(e); gearDrop(e); stat('kill_' + e.type, 1);
+  sound.die(e.pos); regionKill(e); repKill(e); villageKill(e); gearDrop(e); stat('kill_' + e.type, 1);
   if (e.elite) { meta.crystals += 5; saveMeta(); stat('elites', 1); popAt(e, e.height + 1, '+5 💎', '#fde047'); if (e.elite === 'explosiva') eliteBlast(e); }
   if (e.type === 'mimic') { const got = earn(0, 8); popAt(e, 2, `+${got} 💎`, '#fde047'); }
   if (e.type === 'slime' && !e.puppet) for (const s of [-1, 1]) { const c = spawnEnemy('slimelet', { x: e.pos.x + s * 1.2, z: e.pos.z + rv(1) }); if (c) { c.knock.set(s * 6, 5, 0); c.cdT = 1; } }

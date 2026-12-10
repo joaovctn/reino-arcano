@@ -31,6 +31,7 @@ import { GLIDE_FALL, glideVy, jumpPress } from './core/jump.js';
 import { cycleTarget, lockNearest } from './ui/target.js';
 import { toggleQuestLog } from './ui/questlog.js';
 import { openHotbarEditor } from './ui/hotbar.js';
+import { applyLook, onLook } from './meta/wizard.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -212,6 +213,7 @@ function updateAvatar(dt) {
   if (!myAvatar) {
     myAvatar = buildWizard();
     try { myAvatar.userData.robe.color.set(meta.eq?.cloak?.color || '#7c2d12'); } catch { /* sem capa equipada: cor padrão */ }
+    applyLook(myAvatar); onLook(() => applyLook(myAvatar)); // criação do mago (meta/wizard.js)
     scene.add(myAvatar);
   }
   myAvatar.visible = true;

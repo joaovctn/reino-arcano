@@ -7,6 +7,8 @@ import { coop, coopSend } from '../net/coop.js';
 import { toast } from './achievements.js';
 import { sound } from '../core/audio.js';
 import { $ } from '../core/util.js';
+import { boughtToday, buyOffer, rankOf, shopOffers } from './rep.js';
+import { updateCrystals } from '../ui/hud.js';
 // @imports-end
 //   cajado → dano das magias      anel → mana (custo menor / recupera mais)      capa → vida e defesa
 // A capa muda a cor da manga do seu braço (e do mago que seu amigo vê no cooperativo);
@@ -32,7 +34,7 @@ export function gearLook() {
   const [c, rough] = RINGS[e.ring ? e.ring.rar : 1]; handMats.ring.color.set(c); handMats.ring.roughness = rough;
   if (coop.on) shareGear();
 }
-export function shareGear() { try { coopSend({ gear: meta.eq.cloak?.color || '#7c2d12' }); } catch { /* sem conexão */ } }
+export function shareGear() { try { coopSend({ gear: meta.eq.cloak?.color || '#7c2d12', look: meta.look || {} }); } catch { /* sem conexão */ } }
 
 // queda: 5% por inimigo comum, sempre nos chefes (pelo menos raro)
 export function gearDrop(e) {
@@ -44,14 +46,33 @@ export function gearDrop(e) {
   toast(`${SLOT[it.slot]} ${it.name}`, `${RARITY[it.rar].name} · ${describe(it)}`); sound.pickup();
 }
 
+// comparação com o que está equipado no mesmo espaço (item 11): seta verde = melhor, vermelha = pior
+const UNIT = { staff: [8, '% dano'], ring: [6, '% custo'], cloak: [12, ' vida'] };
+function compare(it) {
+  const eq = meta.eq[it.slot], [k, u] = UNIT[it.slot], d = Math.round((it.v - (eq?.v || 0)) * k);
+  if (!eq) return '<em class="cmp up">▲ espaço vazio</em>';
+  return d === 0 ? '<em class="cmp">= igual</em>' : `<em class="cmp ${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ +' : '▼ '}${d}${u}</em>`;
+}
+function renderShop() {
+  const offers = shopOffers(), vr = rankOf('vila');
+  $('shopnote').textContent = `Novas ofertas todo dia. 💎 ${meta.crystals}` + (vr ? ` · desconto da Vila: ${vr * 5}%` : '');
+  $('shoprow').innerHTML = offers.map(o => { const it = o.it, sold = boughtToday(it.id);
+    return `<div class="ginv"><button class="gear r${it.rar}" disabled><big>${SLOT[it.slot]}</big><b>${it.name}</b><small>${describe(it)}</small></button>${compare(it)}<button class="alt buy" data-id="${it.id}" ${sold ? 'disabled' : ''}>${sold ? 'vendido' : `comprar ${o.price} 💎`}</button></div>`; }).join('');
+  for (const b of document.querySelectorAll('#shoprow .buy')) b.onclick = () => {
+    const r = buyOffer(b.dataset.id);
+    if (r === 'poor') toast('🛒 Mercador', 'Cristais insuficientes'); else if (r === 'full') toast('🛒 Mercador', 'Mochila cheia (24)');
+    renderGear(); updateCrystals();
+  };
+}
 export function renderGear() {
   const e = meta.eq, cell = (it, act) => it ? `<button class="gear r${it.rar}" data-act="${act}" data-id="${it.id}"><big>${SLOT[it.slot]}</big><b>${it.name}</b><small>${describe(it)}</small></button>` : '';
   $('gearslots').innerHTML = Object.keys(SLOT).map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${SLOT[s]}</big><small>vazio</small></div>`).join('');
-  $('gearinv').innerHTML = meta.inv.length ? meta.inv.map(it => `<div class="ginv">${cell(it, 'on')}<button class="alt sell" data-id="${it.id}">vender ${RARITY[it.rar].sell} 💎</button></div>`).join('') : '<p class="small">Derrote inimigos no modo batalha para encontrar itens (chefes sempre deixam um).</p>';
+  $('gearinv').innerHTML = meta.inv.length ? meta.inv.map(it => `<div class="ginv">${cell(it, 'on')}${compare(it)}<button class="alt sell" data-id="${it.id}">vender ${RARITY[it.rar].sell} 💎</button></div>`).join('') : '<p class="small">Derrote inimigos no modo batalha para encontrar itens (chefes sempre deixam um).</p>';
   for (const b of document.querySelectorAll('#gearov [data-act]')) b.onclick = () => {
     if (b.dataset.act === 'on') { const i = meta.inv.findIndex(x => x.id === b.dataset.id), it = meta.inv[i]; meta.inv.splice(i, 1); if (e[it.slot]) meta.inv.push(e[it.slot]); e[it.slot] = it; }
     else { const it = Object.values(e).find(x => x?.id === b.dataset.id); e[it.slot] = null; meta.inv.push(it); }
     saveMeta(); gearLook(); renderGear();
   };
   for (const b of document.querySelectorAll('#gearov .sell')) b.onclick = () => { const i = meta.inv.findIndex(x => x.id === b.dataset.id); meta.crystals += RARITY[meta.inv[i].rar].sell; meta.inv.splice(i, 1); saveMeta(); renderGear(); };
+  renderShop(); // mercador do dia (meta/rep.js)
 }

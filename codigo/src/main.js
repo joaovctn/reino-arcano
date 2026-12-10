@@ -106,6 +106,7 @@ import { cycleTarget, lockNearest, tgt, updateTarget } from './ui/target.js';
 import { objectives, toggleQuestLog, updateQuestLog } from './ui/questlog.js';
 import { fogPercent, portals, tryTravelAt, updateTravel } from './world/travel.js';
 import { openHotbarEditor } from './ui/hotbar.js';
+import { applyClass, updateClass } from './meta/wizard.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -196,7 +197,7 @@ function prepare(mode) {
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena();
   clearEnemies(); resetSpells(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
-  applyTalents(); applyEvolutions(); applyGear(); // talentos e evoluções valem em toda partida
+  applyTalents(); applyEvolutions(); applyGear(); applyClass(); // talentos e evoluções valem em toda partida
   startMusic(); // a voz NÃO liga sozinha no início da partida: só quando o jogador ativa nas Configurações (antes, com settings.voice salvo, cada partida tentava ligar o microfone e, bloqueado, mostrava o banner gigante no meio do jogo)
   track('session_start', mode);
   Object.assign(S, { mode, playing: true, paused: false, score: 0, kills: 0, combo: 0 });
@@ -429,7 +430,7 @@ let lastDt = 0;
 export function stepWorld(dt, real, now) {
   sys('mão', () => updateHandInput(now));
   sys('jogador', () => updatePlayer(dt));
-  sys('alvo/bússola', () => { updateTarget(dt, now); updateQuestLog(); });
+  sys('alvo/bússola', () => { updateTarget(dt, now); updateQuestLog(); updateClass(dt); });
   if (S.playing && !S.paused) {
     // durante o tutorial o mundo congela: recalibrar no meio de uma partida não estraga a partida
     if (S.tutorial) sys('tutorial', () => updateTutorial(dt));

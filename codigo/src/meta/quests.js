@@ -6,6 +6,7 @@ import { toast } from './achievements.js';
 import { $ } from '../core/util.js';
 import { sound } from '../core/audio.js';
 import { dayKey, pickN, weekKey } from '../core/seed.js';
+import { repClaim } from './rep.js';
 // @imports-end
 // joga no mesmo dia recebe as mesmas, e elas trocam sozinhas à meia-noite / na segunda-feira.
 // O progresso é a diferença entre a estatística agora e o valor dela quando a missão começou.
@@ -40,7 +41,7 @@ const VILLAGE = [
 const R_DAY = 8, R_WEEK = 30;
 export const R_VILLAGE = 12;
 // entregar o pedido em pessoa (world/village2.js): mesma recompensa do mural
-export function claimVillage(i) { ensure(); const m = meta.quests.village[i]; if (!m || m.claimed || progress(m) < m.goal) return false; m.claimed = true; meta.crystals += R_VILLAGE; saveMeta(); sound.perk(); return true; }
+export function claimVillage(i) { ensure(); const m = meta.quests.village[i]; if (!m || m.claimed || progress(m) < m.goal) return false; m.claimed = true; meta.crystals += R_VILLAGE; saveMeta(); sound.perk(); repClaim(); return true; }
 export const villageRequests = () => { ensure(); return meta.quests.village; };
 // sorteio determinístico: mesma semente → mesma escolha (as funções vivem em core/seed.js)
 meta.quests ??= {};
