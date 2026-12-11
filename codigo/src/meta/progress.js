@@ -13,6 +13,8 @@ import { BASIC, UNLOCKS, canUnlock, owned, unlock } from './grimoire.js';
 import { ALTS, altHow, canUnlockAlt, chooseAlt, unlockAlt } from '../magic/alts.js';
 import { STAT_POINTS_PER_LEVEL, migrateLevels, xpNeed } from './levels.js';
 import { onRpgLevelUp } from './rpg_state.js';
+import { partyXpMultiplier } from '../world/realms_calc.js';
+import { coopPartyCount } from '../net/coop.js';
 // @imports-end
 // Derrotar inimigos dá experiência (XP); cada nível dá 1 ponto de magia e 1 ponto de status
 // (Parte B, item 1: os status agora se compram com pontos de nível, com teto por nível).
@@ -36,7 +38,8 @@ if (!lvl.migrated) {
   lvl.level = m.level; lvl.statPoints = m.statPoints; lvl.migrated = true; saveMeta();
 }
 export function addXp(n) {
-  lvl.xp += n;
+  const gained = Math.round(n * partyXpMultiplier(coopPartyCount()));
+  lvl.xp += gained;
   while (lvl.xp >= xpNeed(lvl.level)) {
     lvl.xp -= xpNeed(lvl.level); lvl.level++; lvl.points++; lvl.statPoints = (lvl.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
     onRpgLevelUp();

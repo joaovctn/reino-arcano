@@ -15,6 +15,7 @@ import { groundY } from '../world/buildings.js';
 import { mmoRuntime } from './mmo_core.js';
 import { adminLegendaryKit } from './gear_mmo.js';
 import { gearLook, refreshLiveStats } from './gear.js';
+import { travelToRealm } from '../world/realms_mmo.js';
 // @imports-end
 // Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
 
@@ -118,13 +119,13 @@ function renderGm() {
       <button class="alt" data-sp="abyss_demon">😈 Demônio</button>
       <button class="alt" data-sp="dragon">🐉 Dragão</button>
     </div>
-    <h3 class="mmo-sec">🧭 Teleporte Rápido</h3>
+    <h3 class="mmo-sec">🌀 Teleporte entre os 5 Reinos</h3>
     <div class="row" style="justify-content:flex-start;margin-bottom:12px">
-      <button class="alt" data-tp="0,0,Valdória">🏰 Valdória</button>
-      <button class="alt" data-tp="-540,-640,Picos Gelados">🏔️ Neve</button>
-      <button class="alt" data-tp="600,620,Pântano Sombrio">🐸 Pântano</button>
-      <button class="alt" data-tp="${DESERT.x},${DESERT.z},Deserto Rubro">🏜️ Deserto</button>
-      <button class="alt" data-tp="${VOLCANO.x},${VOLCANO.z},Costa Vulcânica">🌋 Vulcão</button>
+      <button class="alt" data-rlm="valdoria">🏰 Valdória (Nv 1–14)</button>
+      <button class="alt" data-rlm="borealis">❄️ Borealis (Nv 12–24)</button>
+      <button class="alt" data-rlm="tarkan">🏜️ Tarkan (Nv 22–34)</button>
+      <button class="alt" data-rlm="abyss">🌋 Abismo (Nv 34–50)</button>
+      <button class="alt" data-rlm="lost_tower">🗼 Torre Perdida</button>
     </div>
     <div class="row" style="justify-content:space-between;margin-top:8px">
       <button class="alt" id="gmplayer">⚔️ Trocar p/ Jogador (Nv 1)</button>
@@ -135,10 +136,10 @@ function renderGm() {
   for (const b of el.querySelectorAll('[data-lv]')) b.onclick = () => { setPlayerLevel(+b.dataset.lv); renderGm(); };
   for (const b of el.querySelectorAll('[data-dlv]')) b.onclick = () => { setPlayerLevel((lvl.level || 1) + +b.dataset.dlv); renderGm(); };
   for (const b of el.querySelectorAll('[data-sp]')) b.onclick = () => { if (S.playing) spawnFront(b.dataset.sp); else toast('🛡️ ADM', 'Entre no mundo primeiro'); };
-  for (const b of el.querySelectorAll('[data-tp]')) b.onclick = () => {
+  for (const b of el.querySelectorAll('[data-rlm]')) b.onclick = () => {
     if (!S.playing) { toast('🛡️ ADM', 'Entre no mundo primeiro'); return; }
-    const [x, z, label] = b.dataset.tp.split(',');
-    teleportTo(+x, +z, label);
+    markGm();
+    travelToRealm(b.dataset.rlm);
     el.hidden = true;
   };
   el.querySelector('#gmgold').onclick = () => { meta.gold = (meta.gold || 0) + 1000; markGm(); saveMeta(); renderGm(); };

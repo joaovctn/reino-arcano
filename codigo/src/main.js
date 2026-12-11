@@ -49,7 +49,7 @@ import { activeAccountLabel, autoSave, initAccountUi } from './meta/account.js';
 import { fxq } from './fx/particles.js';
 import { resetMatch } from './meta/matchstats.js';
 import { buildRegions, region, resetRegions, updateRegions } from './world/regions.js';
-import { applyGear, setLiveStatsRefresher } from './meta/gear.js';
+import { applyGear, gearLook, refreshLiveStats, setLiveStatsRefresher } from './meta/gear.js';
 import { initQuests } from './meta/quests.js';
 import { startLive } from './net/live.js';
 import { RtcConn } from './net/rtc.js';
@@ -131,10 +131,13 @@ import { resetChaos39, updateChaos39 } from './world/chaos39.js';
 import { resetV40, updateV40 } from './world/v40.js';
 import { stepPerfAdapt } from './core/enginecalc.js';
 import { CAMERA_DISABLED } from './meta/mmo_core.js';
-import { resetLoot3D, updateLoot3D } from './world/loot3d.js';
-import { applyRpgProgression, updateRpgUi } from './meta/rpg_state.js';
-import { buildTownNpcs, updateTownNpcs } from './world/town_npcs.js';
+import { lootDrops, resetLoot3D, updateLoot3D } from './world/loot3d.js';
+import { allocateAttr, applyRpgProgression, drinkQuickPotion, openAlchemistModal, openMageMasterModal, openQuestCaptainModal, updateRpgUi } from './meta/rpg_state.js';
+import { buildTownNpcs, townNpcs, updateTownNpcs } from './world/town_npcs.js';
 import { resetMobsMmo, updateMobsMmo } from './world/mobs_mmo.js';
+import { buildRealmGatekeeper, getActiveRealm, openWorldMapModal, resetRealmState, travelToRealm, updateRealmPortal } from './world/realms_mmo.js';
+import { updatePartyHud } from './ui/party_hud.js';
+import { adminLegendaryKit } from './meta/gear_mmo.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -221,7 +224,7 @@ function prepare(mode) {
   S.noCamera = true;
   if (mode !== 'mmorpg') toggleAR(false);
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena(); stopDuel();
-  clearEnemies(); resetSpells(); resetLoot3D(); resetMobsMmo(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
+  clearEnemies(); resetSpells(); resetLoot3D(); resetRealmState(); resetMobsMmo('valdoria'); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
   applyTalents(); applyEvolutions(); applyGear(); applyRpgProgression(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, equipamento 3D, atributos RPG e classe
   stats.hp = stats.maxHp;
@@ -485,7 +488,7 @@ export function stepWorld(dt, real, now) {
   });
   sys('ambiente', () => { updateAmbient(dt, now); updateVisual29(dt); updateGraphics30(dt); updateCinema34(dt); updateVisPhys38(dt); }); sys('física', () => updatePhysics(dt)); sys('destruição', () => updateDestruction(dt)); sys('partículas', () => updateFx(dt));
   if (S.playing && !S.paused) sys('v29', () => { updateCombat29(dt); updateExplore29(dt, now); updateMeta29(dt); updateContent31(dt); updateLore32(dt); updateRewind(dt); updateGrand35(dt); updateEpic36(dt, now); updateEpic37(dt); updateChaos39(dt); updateV40(dt); updateLoot3D(dt, now); updateMobsMmo(dt, now); });
-  sys('npcs cidade', () => { updateTownNpcs(dt, now); updateRpgUi(real); });
+  sys('npcs cidade', () => { updateTownNpcs(dt, now); updateRpgUi(real); updateRealmPortal(dt, now); updatePartyHud(real); });
   sys('regiões', () => { updateRegions(dt, now); survivalTick(); }); sys('céu', () => { updateDayNight(dt); updateBloodMoon(dt); updateWeatherFx(dt); updateSky(dt, now); updateWeather(dt); updateWater(dt); });
   // estes rodam mesmo com o jogo pausado (o diálogo do Aldric pausa o jogo e precisa continuar escrevendo)
   if (S.playing && !S.paused) sys('elementos', () => updateElements(dt));
@@ -577,7 +580,7 @@ async function boot() {
   await generateTerrain(setProgress);
   setProgress(.8, 'Construindo vilas e castelos...');
   await new Promise(r => setTimeout(r, 20)); // deixa a tela atualizar a barra
-  initQuests(); startLive(); initChunks(); buildWorld(); buildExtras(); buildTownNpcs(); buildRegions(); buildAncient(); buildCamps(); buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx();
+  initQuests(); startLive(); initChunks(); buildWorld(); buildExtras(); buildTownNpcs(); buildRealmGatekeeper(); buildRegions(); buildAncient(); buildCamps(); buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx();
   // primeira abertura com "reduzir movimento" no sistema: o modo calmo já nasce ligado (item 15)
   if (shouldAutoCalm(settings.calm, matchMedia('(prefers-reduced-motion: reduce)').matches)) { settings.calm = true; saveSettings(); toast('🕶️ Modo calmo ativado', 'seu sistema pede menos movimento — dá para desligar em Configurações'); }
   applyAccess(); wrapCaptions(); if (!CAMERA_DISABLED) prefetchTracking();
@@ -591,7 +594,7 @@ async function boot() {
   // gancho para depuração e testes automáticos — SÓ com ?debug=1 na URL: sem a flag, nada é
   // exposto (antes qualquer visitante da página publicada ganhava killEnemy/spawnEnemy/etc.
   // no console e trapaceava no próprio progresso). Os testes usam a URL com ?debug=1.
-  if (new URLSearchParams(location.search).has('debug')) window.__reino = { texStats, carve, startDuel, duelDbg, companionDbg, hireCompanion, startRaid, openProfessions, chainObjective, tgt, lockNearest, cycleTarget, objectives, toggleQuestLog, openHotbarEditor, tryTravelAt, portals, fogPercent, startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
+  if (new URLSearchParams(location.search).has('debug')) window.__reino = { travelToRealm, getActiveRealm, openWorldMapModal, openMageMasterModal, openAlchemistModal, openQuestCaptainModal, adminLegendaryKit, gearLook, refreshLiveStats, lootDrops, townNpcs, allocateAttr, drinkQuickPotion, texStats, carve, startDuel, duelDbg, companionDbg, hireCompanion, startRaid, openProfessions, chainObjective, tgt, lockNearest, cycleTarget, objectives, toggleQuestLog, openHotbarEditor, tryTravelAt, portals, fogPercent, startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
   requestAnimationFrame(loop);
 }
 // ?wand=CÓDIGO: este aparelho é a varinha (tela leve, sem gerar o mundo)

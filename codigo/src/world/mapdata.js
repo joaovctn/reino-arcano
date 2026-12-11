@@ -4,7 +4,7 @@ import { clamp, smooth } from '../core/math.js';
 import { fbm } from './noise.js';
 // @imports-end
 // @exported
-export const SIZE = 2000, HALF = SIZE / 2, EDGE = 860;
+export const SIZE = 2000, HALF = SIZE / 2, EDGE = 940;
 export const LAKE = { x: -360, z: 230, r: 115 };
 export const VOLCANO = { x: -620, z: 620, r: 280 };
 export const DESERT = { x: 700, z: 0, r: 210 }; // v27: Deserto de Areia Rubra (5ª região) — regions.js, o shader do chão e a grama usam este ponto // Costa Vulcânica (item 28): centro e raio da 4ª região — regions.js, o shader do chão e os passos usam este mesmo ponto

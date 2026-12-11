@@ -95,7 +95,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { // Esc fecha primeiro a janela aberta (mapa, livro, forja...); só depois pausa
     if (photoMode.on) { exitPhotoMode(); return; } // no modo foto, Esc sai do modo foto
     if (dialogOpen()) { closeDialog(); return; } // fala do Aldric aberta: Esc fecha a fala (antes pausava por baixo dela)
-    const open = ['gmov', 'mmonpcov', 'bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
+    const open = ['gmov', 'mmonpcov', 'realmov', 'bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
     if (open) { if (open.id === 'trainer') closeTrainer(); else open.hidden = true; return; }
   }
   if (e.code === 'F8') { toggleGmPanel(); return; }

@@ -65,6 +65,7 @@ import { openWizardTowerModal } from '../world/grand35.js';
 import { activeAccountLabel } from '../meta/account.js';
 import { inSafeZone, targetDifficulty } from '../meta/mmo_core.js';
 import { renderAttributesBlock } from '../meta/rpg_state.js';
+import { getActiveRealm } from '../world/realms_mmo.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -518,7 +519,10 @@ export function updateHud(dt, now) {
     if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${lvl.level} · ${Math.floor(lvl.xp || 0)} / ${xneed} XP`;
     if ($('uflv')) $('uflv').textContent = String(lvl.level || 1);
     if ($('ufname')) $('ufname').textContent = activeAccountLabel();
-    if ($('ufzone')) $('ufzone').textContent = inSafeZone(player.x, player.z, S.dungeon) ? '🛡️ Zona Segura · Valdória' : (S.dungeon ? '🕳️ Masmorra' : '⚔️ Território Selvagem');
+    if ($('ufzone')) {
+      const rlm = getActiveRealm();
+      $('ufzone').textContent = S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
+    }
     if ($('ufgold')) $('ufgold').textContent = `🪙 ${meta.gold || 0}`;
     if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;
     if (S.playing && hp < 30 && !lowHpCap) { lowHpCap = true; showCaption('❤️ Vida baixa!'); } else if (hp > 35) lowHpCap = false; }

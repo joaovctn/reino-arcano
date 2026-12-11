@@ -323,3 +323,10 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 .attr-row small{display:block;font-size:11px;opacity:.75;margin-top:2px}
 .attr-val{display:flex;align-items:center;gap:8px}.attr-val b{font-size:18px;color:#facc15;min-width:24px;text-align:center}
 @media (orientation:landscape) and (max-height:500px){#potionbar{top:126px;right:8px;gap:4px}#potionbar button{width:38px;height:38px;font-size:17px}#npcprompt{bottom:86px;padding:6px 12px;font-size:12px}}
+/* v46.0 Fase 5: Quadro de Grupo (Party HUD) no Cooperativo */
+#partyhud{position:fixed;left:12px;top:92px;z-index:26;min-width:176px;max-width:220px;padding:7px 9px;border-radius:8px;background:linear-gradient(180deg,#141722e8,#0a0c12f2);border:1px solid #c89b3c88;box-shadow:0 6px 20px #000b;color:#f3e8d2;font:11px system-ui;pointer-events:none}
+.ph-head{font-weight:700;font-size:11px;margin-bottom:5px;border-bottom:1px solid #c89b3c33;padding-bottom:3px}
+.ph-row{margin-bottom:5px}.ph-row:last-child{margin-bottom:0}
+.ph-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px}
+.ph-bar{height:6px;border-radius:3px;background:#000a;border:1px solid #ffffff1a;overflow:hidden}
+.ph-bar i{display:block;height:100%;background:linear-gradient(90deg,#15803d,#22c55e)}

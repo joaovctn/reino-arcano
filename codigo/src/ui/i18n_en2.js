@@ -969,5 +969,22 @@ export const EN2 = {
   'Demônio Abissal': 'Abyssal Demon',
   'Wyvern Ancião': 'Elder Wyvern',
   'Glacius, Titã de Borealis': 'Glacius, Titan of Borealis',
-  'Khepri, Faraó de Tarkan': 'Khepri, Pharaoh of Tarkan'
+  'Khepri, Faraó de Tarkan': 'Khepri, Pharaoh of Tarkan',
+  // v46.0 Fase 5: 5 Reinos Conectados, Guardiã Selene e Party HUD
+  '🏰 Valdória (Nv 1–14)': '🏰 Valdoria (Lv 1–14)',
+  '🗼 Torre Perdida (Masmorra)': '🗼 Lost Tower (Dungeon)',
+  'Vale de Valdória': 'Valley of Valdoria',
+  'Terras centrais com a Zona Segura de Valdória, lobos, goblins, esqueletos e orcs.': 'Central lands with the Valdoria Safe Zone, wolves, goblins, skeletons, and orcs.',
+  'Terras Gélidas de Borealis': 'Frozen Lands of Borealis',
+  'Montanhas congeladas dominadas por Cavaleiros Amaldiçoados, Necromantes e Trolls de Gelo.': 'Frozen mountains ruled by Cursed Knights, Necromancers, and Frost Trolls.',
+  'Dunas escaldantes guardadas por Gárgulas, Minotauros e Elementais de Magma.': 'Scorching dunes guarded by Gargoyles, Minotaurs, and Magma Elementals.',
+  'Território vulcânico sombrio repleto de Demônios Abissais e Wyverns Anciões.': 'Dark volcanic realm teeming with Abyssal Demons and Elder Wyverns.',
+  'Torre Perdida (Masmorra)': 'Lost Tower (Dungeon)',
+  'Guardiões dos Andares': 'Floor Guardians',
+  'Masmorra infinita de andares fechados com alta chance de Jóias e Livros de Magia.': 'Endless closed-floor dungeon with high Jewel and Spellbook drop rates.',
+  'Guardiã dos Portais Selene': 'Portal Keeper Selene',
+  '🔒 Reino Bloqueado': '🔒 Realm Locked',
+  'Precisa de Nível 1 para entrar em 1.': 'Requires Level 1 to enter 1.',
+  '🌀 Mapa-Múndi · 5 Reinos Conectados': '🌀 World Map · 5 Connected Realms',
+  'Viaje instantaneamente entre os 5 mapas do Reino Arcano. Cada mapa tem clima, territórios de monstros e Chefes de Mundo próprios!': 'Travel instantly between the 5 maps of Arcane Kingdom. Each map has its own weather, monster territories, and World Bosses!'
 };

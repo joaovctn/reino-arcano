@@ -36,6 +36,9 @@ import { windField } from '../fx/physics.js';
 import { addOutline } from '../fx/graphics30.js';
 import { shareGear } from '../meta/gear.js';
 import { applyPaperdoll3D } from '../world/paperdoll3d.js';
+import { MMO_REALM_IDS } from '../world/realms_calc.js';
+import { lvl } from '../meta/progress.js';
+import { getActiveRealmId } from '../world/realms_mmo.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -367,6 +370,16 @@ function handleData(d, peer) {
     sender.lastEq3d = cleanEq;
     if (sender.avatar) applyPaperdoll3D(sender.avatar, cleanEq, sender.lastLook || {});
   }
+  // v46.0: status de grupo (nível, vida, reino) para o Party HUD e +15% XP em Grupo
+  if (d.party && typeof d.party === 'object' && sender) {
+    const pLv = num(d.party.lv, 1, 99), pHp = num(d.party.hp, 0, 9999), pMax = num(d.party.maxHp, 1, 9999);
+    sender.party = {
+      lv: pLv !== null ? Math.round(pLv) : 1,
+      hp: pHp !== null ? Math.round(pHp) : 100,
+      maxHp: pMax !== null ? Math.round(pMax) : 100,
+      realm: typeof d.party.realm === 'string' && MMO_REALM_IDS.includes(d.party.realm) ? d.party.realm : 'valdoria'
+    };
+  }
   // comunicação rápida (item 6): ping no mundo e emotes — validados, como o resto.
   // Ping de cada remetente vale no máximo 1× por segundo (anti-spam).
   if (validPing(d.ping) && sender) { const now = performance.now(); if (now - (sender.lastPingAt || 0) >= 1000) { sender.lastPingAt = now; showPing(V(d.ping[0], d.ping[1], d.ping[2]), sender.name); } }
@@ -605,11 +618,21 @@ function syncPeerMount(peer, r, sp, dt) {
   }
 }
 const tmpOrb = V(); // reutilizável: a posição do orbe do avatar era um V() novo por quadro
-let coopbarHidden = null;
+let coopbarHidden = null, partySendT = 0;
+export function coopPartyCount() { return coop.on ? connectedPeers(peers).length : 0; }
+export function coopPartyPeers() {
+  const out = [];
+  for (const p of peers.values()) {
+    if (!p.conn?.open && !p.avatar) continue;
+    out.push({ name: p.name || 'Mago', lv: p.party?.lv || 1, hp: p.party?.hp ?? 100, maxHp: p.party?.maxHp ?? 100, realm: p.party?.realm || 'valdoria' });
+  }
+  return out;
+}
 export function updateCoop(dt) {
   const h = !coop.on; if (coopbarHidden !== h) { coopbarHidden = h; $('coopbar').hidden = h; } // barra de ping/emotes só existe em partida coop (escrever só quando muda)
   if (!coop.on) return;
   if ((coop.sendT -= dt) <= 0) { coop.sendT = .1; send({ p: [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(3), +(player.fly || 0).toFixed(1), mountCodeOf({ dragon: mount.on, wolf: wolf.on })] }); } // 10x por segundo; o 5º número é a montaria (0 nenhuma, 1 dragão, 2 lobo)
+  if ((partySendT -= dt) <= 0) { partySendT = 1.0; send({ party: { lv: lvl.level || 1, hp: Math.round(stats.hp || 0), maxHp: Math.round(stats.maxHp || 100), realm: getActiveRealmId() } }); }
   for (const peer of peers.values()) {
     const a = peer.avatar, r = sampleAt(peer.buf, performance.now() - netDelay()); if (!r || !a) continue;
     const k = 1 - Math.pow(.00001, dt); // já vem suave do buffer: só um alisamento final leve

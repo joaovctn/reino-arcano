@@ -22,6 +22,7 @@ import { toggleGmPanel } from '../meta/gm.js';
 import { renderGear } from '../meta/gear.js';
 import { renderEvolutions } from '../meta/progress.js';
 import { openMageMasterModal, openQuestCaptainModal } from '../meta/rpg_state.js';
+import { openWorldMapModal } from '../world/realms_mmo.js';
 // @imports-end
 // 🌟 Despertar (acende quando a barra está cheia) · ⌛ Tempo · 🗿 Golem · 🐺 Lobo · 🗺️ Mapa · ⚗️ Forja 1-3.
 // Funciona com toque e com clique; no PC cada botão mostra a tecla (aprende-se olhando); no toque, não.
@@ -43,6 +44,7 @@ const BTNS = [
   { id: 'hourglass', icon: '⌛', key: 'T', show: () => learned('hourglass'), go: () => castRune('hourglass') },
   { id: 'golem', icon: '🗿', key: 'G', show: () => learned('golem'), go: () => castRune('golem') },
   { id: 'wolf', icon: '🐺', key: 'K', show: () => highOrAdm(), go: () => toggleWolf() },
+  { id: 'realms', icon: '🌀', key: 'T', show: () => true, go: () => openWorldMapModal() },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', key: 'U', show: () => true, go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
   { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog() },
