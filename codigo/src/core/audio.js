@@ -40,7 +40,7 @@ const _rel = new THREE.Vector3(), _iq = new THREE.Quaternion();
 function dest(c) {
   if (!curPos) return SFX.out;
   const p = c.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'linear'; p.rolloffFactor = 0; // o volume pela distância já vem do vol()
-  _rel.copy(curPos).sub(camera.position).applyQuaternion(_iq.copy(camera.quaternion).invert());
+  _rel.set(curPos.x || 0, curPos.y || 0, curPos.z || 0).sub(camera.position).applyQuaternion(_iq.copy(camera.quaternion).invert());
   if (_rel.lengthSq() < 1) _rel.set(0, 0, -1);
   _rel.normalize();
   if (p.positionX) { p.positionX.value = _rel.x; p.positionY.value = _rel.y; p.positionZ.value = _rel.z; } else p.setPosition(_rel.x, _rel.y, _rel.z);
@@ -63,7 +63,11 @@ export function tn(dur, { type = 'sine', f0 = 440, f1 = f0, gain = .3, attack = 
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   o.connect(g); g.connect(dest(c)); send(c, g, rev); o.start(t); o.stop(t + dur + .05);
 }
-export const vol = p => p ? clamp(1 - p.distanceTo(camera.position) / 450, .08, 1) : 1;
+export const vol = p => {
+  if (!p) return 1;
+  const d = typeof p.distanceTo === 'function' ? p.distanceTo(camera.position) : Math.hypot((p.x || 0) - camera.position.x, (p.y || 0) - camera.position.y, (p.z || 0) - camera.position.z);
+  return clamp(1 - d / 450, .08, 1);
+};
 export const sound = {
   slash: () => { nz(.35, { type: 'bandpass', f0: 600, f1: 5000, q: 2, gain: .6, attack: .02 }); tn(.4, { f0: 1200, f1: 2400, gain: .08 }); },
   meteor: () => nz(1.4, { f0: 150, f1: 1200, gain: .35, attack: 1.2 }),

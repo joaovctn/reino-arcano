@@ -67,8 +67,8 @@ export const TEX = {
   }, true, 'wood'),
   bark: canvasTex(128, (g, S) => pixels(g, S, (u, v) => { const n = tnoise(u * 16, v * 4, 16, 4) * .7 + tnoise(u * 32, v * 32, 32) * .3; const s = 45 + n * 70; return [s, s * .78, s * .6]; }), true, 'bark'),
   birch: canvasTex(128, (g, S) => pixels(g, S, (u, v) => { const m = tnoise(u * 4, v * 32, 4, 32) > .7 ? .25 : 1, s = (205 + tnoise(u * 32, v * 32, 32) * 40) * m; return [s, s, s * .95]; }), true, 'birch'),
-  leaves: canvasTex(256, (g, S) => pixels(g, S, (u, v) => { const a = tnoise(u * 32, v * 32, 32), b = tfbm(u * 4, v * 4, 4), k = a < .32 ? .45 : 1; return [(72 + b * 55) * k, (125 + b * 70 + a * 40) * k, (34 + a * 22) * k]; }), true, 'leaves'), // verde-limão vivo, como as copas da referência
-  pine: canvasTex(256, (g, S) => pixels(g, S, (u, v) => { const a = tnoise(u * 64, v * 16, 64, 16), b = tfbm(u * 4, v * 4, 4), k = a < .3 ? .5 : 1; return [(22 + b * 25) * k, (60 + b * 45 + a * 30) * k, (35 + a * 20) * k]; }), true, 'pine'),
+  leaves: canvasTex(256, (g, S) => pixels(g, S, (u, v) => { const a = tnoise(u * 32, v * 32, 32), b = tfbm(u * 4, v * 4, 4), k = a < .32 ? .42 : 1; return [(34 + b * 28) * k, (64 + b * 38 + a * 22) * k, (26 + a * 16) * k]; }), true, 'leaves'), // verde-floresta adulto e realista
+  pine: canvasTex(256, (g, S) => pixels(g, S, (u, v) => { const a = tnoise(u * 64, v * 16, 64, 16), b = tfbm(u * 4, v * 4, 4), k = a < .3 ? .46 : 1; return [(18 + b * 18) * k, (44 + b * 30 + a * 18) * k, (26 + a * 15) * k]; }), true, 'pine'),
   rock: canvasTex(256, (g, S) => pixels(g, S, (u, v) => { const n = tfbm(u * 8, v * 8, 8), cr = 1 - smooth(0, .03, Math.abs(tnoise(u * 16, v * 16, 16) - .5)) * .5, s = (95 + n * 85) * cr; return [s, s - 2, s - 6]; }), true, 'rock'),
   plaster: canvasTex(128, (g, S) => pixels(g, S, (u, v) => { const s = 215 + tfbm(u * 8, v * 8, 8) * 35; return [s, s - 6, s - 16]; }), true, 'plaster'),
   thatch: canvasTex(128, (g, S) => pixels(g, S, (u, v) => { const n = tnoise(u * 8, v * 64, 8, 64) * .6 + tnoise(u * 32, v * 32, 32) * .4; return [130 + n * 80, 100 + n * 65, 45 + n * 35]; }), true, 'thatch'),
@@ -126,7 +126,7 @@ TEX.skinN.repeat.set(2, 2);
 TEX.leafCard = canvasTex(256, (g, S) => {
   g.clearRect(0, 0, S, S);
   for (let i = 0; i < 260; i++) {
-    const x = rand(20, S - 20), y = rand(20, S - 20), a = rand(0, 7), l = rand(10, 18), c = new THREE.Color().setHSL(rand(.22, .32), rand(.4, .65), rand(.18, .38));
+    const x = rand(20, S - 20), y = rand(20, S - 20), a = rand(0, 7), l = rand(10, 18), c = new THREE.Color().setHSL(rand(.24, .34), rand(.28, .48), rand(.13, .27));
     if (Math.hypot(x - S / 2, y - S / 2) > S * .46) continue;
     g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = hex(c);
     g.beginPath(); g.ellipse(0, 0, l * .45, l, 0, 0, 7); g.fill();

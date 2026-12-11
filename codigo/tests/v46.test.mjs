@@ -41,7 +41,14 @@ test('v46 Fase 5: Guardiã dos Portais Selene, Party HUD, Sync Coop e Versão v4
   assert.match(cp, /coopPartyPeers/);
   assert.match(cp, /d\.party/);
   const cfg = read('../src/config.js');
-  assert.match(cfg, /VERSION = 'v46\.0'/);
+  assert.match(cfg, /VERSION = 'v46\.1'/);
   const sw = read('../public/sw.js');
-  assert.match(sw, /CACHE = 'reino-v85'/);
+  assert.match(sw, /CACHE = 'reino-v86'/);
+  // Regressões v46.1: vol() defensivo em audio.js, gaveta #quickmore e #potionbar fora do #pausebtn
+  const aud = read('../src/core/audio.js');
+  assert.match(aud, /typeof p\.distanceTo === 'function'/);
+  const qb = read('../src/ui/quickbar.js');
+  assert.match(qb, /quickmore/);
+  const css = read('../src/style.css');
+  assert.match(css, /#potionbar\{position:fixed;right:58px;top:138px/);
 });

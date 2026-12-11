@@ -150,7 +150,7 @@ export function drinkQuickPotion(kind) {
   saveMeta();
   if (fx.kind === 'hp') {
     stats.hp = fx.hp;
-    sound.heal?.({ x: player.x, y: groundY(player.x, player.z), z: player.z });
+    sound.heal?.(V(player.x, groundY(player.x, player.z), player.z));
     shockRing(V(player.x, groundY(player.x, player.z) + 0.2, player.z), [0.4, 3.8, 1.0], 0.5, 3.2, 0.5, 0.25);
   } else if (fx.kind === 'mp') {
     stats.mp = fx.mp;

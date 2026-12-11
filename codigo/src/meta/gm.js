@@ -16,6 +16,7 @@ import { mmoRuntime } from './mmo_core.js';
 import { adminLegendaryKit } from './gear_mmo.js';
 import { gearLook, refreshLiveStats } from './gear.js';
 import { travelToRealm } from '../world/realms_mmo.js';
+import { V } from '../core/util.js';
 // @imports-end
 // Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
 
@@ -160,7 +161,7 @@ function renderGm() {
     toast('👑 Kit Lendário +13', 'Todos os 7 slots equipados em 3D no seu herói!');
     renderGm();
   };
-  el.querySelector('#gmheal').onclick = () => { stats.hp = stats.maxHp; stats.mp = 100; markGm(); sound.heal?.({ x: player.x, y: groundY(player.x, player.z), z: player.z }); toast('🛡️ ADM', 'HP e MP restaurados!'); };
+  el.querySelector('#gmheal').onclick = () => { stats.hp = stats.maxHp; stats.mp = 100; markGm(); sound.heal?.(V(player.x, groundY(player.x, player.z), player.z)); toast('🛡️ ADM', 'HP e MP restaurados!'); };
   el.querySelector('#gmgod').onclick = () => { gmState.god = !gmState.god; markGm(); renderGm(); };
   el.querySelector('#gmmana').onclick = () => { gmState.infMana = !gmState.infMana; markGm(); renderGm(); };
   el.querySelector('#gmall').onclick = () => { settings.allSpells = !settings.allSpells; markGm(); saveSettings(); applyHotbar(); renderGm(); };

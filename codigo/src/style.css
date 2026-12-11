@@ -295,13 +295,13 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 .mmo-card{background:linear-gradient(180deg,#161822,#0d0f16);border:1px solid #c89b3c66;border-radius:10px;padding:12px 14px;box-shadow:0 8px 28px #000b}
 .mmo-sec{margin:8px 0 6px;font-size:14px;color:#d4a94c;text-transform:uppercase}
 /* Unit Frame MMORPG no canto superior esquerdo */
-#unitframe{position:fixed;top:10px;left:10px;z-index:20;display:flex;align-items:center;gap:9px;padding:6px 11px 6px 8px;border-radius:8px;background:linear-gradient(180deg,#161822e8,#0a0b10f2);border:1px solid #c89b3c99;box-shadow:0 4px 16px #000b;pointer-events:none}
-.uf-lv{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 15px Georgia,serif;color:#fde68a;background:radial-gradient(circle at 35% 30%,#523912,#1d1407);border:2px solid #d4a94c;box-shadow:inset 0 0 6px #000a}
-.uf-info{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.2}
-.uf-top{display:flex;align-items:center;gap:8px}
-.uf-top b{font-family:Georgia,serif;color:#f5ebd6;font-size:13px}
-#ufzone{font-size:11px;color:#93c5fd;opacity:.92}
-.uf-res{font-size:11px;color:#e2d5bc;opacity:.9}
+#unitframe{position:fixed;top:10px;left:10px;z-index:20;display:flex;align-items:center;gap:9px;padding:6px 11px 6px 8px;border-radius:8px;background:linear-gradient(180deg,#161822e8,#0a0b10f2);border:1px solid #c89b3c99;box-shadow:0 4px 16px #000b;pointer-events:none;box-sizing:border-box}
+.uf-lv{width:32px;height:32px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;font:800 15px Georgia,serif;color:#fde68a;background:radial-gradient(circle at 35% 30%,#523912,#1d1407);border:2px solid #d4a94c;box-shadow:inset 0 0 6px #000a}
+.uf-info{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.2;min-width:0;overflow:hidden}
+.uf-top{display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.uf-top b{font-family:Georgia,serif;color:#f5ebd6;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ufzone{font-size:11px;color:#93c5fd;opacity:.92;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.uf-res{font-size:11px;color:#e2d5bc;opacity:.9;white-space:nowrap}
 #hud{top:62px;font-size:calc(12.5px * var(--uiscale,1));opacity:.88}
 /* Barra de XP clássica na base inteira da tela (estilo WoW / Lineage II) */
 #xpstrip{position:fixed;left:0;right:0;bottom:0;height:8px;background:#07080de8;border-top:1px solid #c89b3c66;z-index:25;pointer-events:none}
@@ -311,20 +311,21 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 #bars .bar{border-radius:4px;border:1px solid #c89b3c55}
 #bars .bar i{border-radius:3px}
 .sp{border-radius:10px;background:radial-gradient(circle at 35% 30%,#232736,#0c0e15 72%);box-shadow:0 0 0 1px #c89b3c99,0 3px 10px #000b}
-@media (max-width:720px){#menu .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .mode.mode-hero{grid-column:span 2}#unitframe{padding:4px 8px;gap:6px}.uf-lv{width:26px;height:26px;font-size:13px}#hud{top:52px}}
+@media (max-width:720px){#menu .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .mode.mode-hero{grid-column:span 2}#unitframe{top:8px;left:8px;max-width:calc(100vw - 144px);padding:4px 7px;gap:5px}.uf-lv{width:26px;height:26px;font-size:13px}.uf-top{gap:5px}.uf-top b{font-size:11.5px}#ufzone,.uf-res{font-size:10px}#hud{top:98px}}
 @media (orientation:landscape) and (max-height:500px){#unitframe{top:6px;left:6px;padding:3px 7px}.uf-lv{width:24px;height:24px;font-size:12px}#hud{top:46px}#xpstrip span{display:none}}
-/* v44.0 Fase 3: Barra Rápida de Poções, Prompt de NPC 3D e Atributos Manuais */
-#potionbar{position:fixed;right:12px;top:164px;z-index:29;display:flex;flex-direction:column;gap:6px}
-#potionbar button{width:46px;height:46px;padding:0;border-radius:10px;border:1px solid #c89b3c99;background:linear-gradient(180deg,#181c28ee,#0a0c13f4);color:#f3e8d2;font-size:20px;position:relative;box-shadow:0 3px 12px #000b;touch-action:manipulation}
-#potionbar button b{position:absolute;right:3px;bottom:1px;font:700 10px system-ui;color:#facc15;text-shadow:0 1px 3px #000}
-#npcprompt{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:32;padding:9px 18px;border-radius:10px;border:1px solid #e5b94c;background:linear-gradient(180deg,#1f1a10f2,#0d0b08f5);color:#f7ebd2;font:700 13px system-ui;box-shadow:0 6px 24px #000c,0 0 14px #c89b3c44;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+/* v44.0/v46.1: Barra Rápida de Poções horizontal à esquerda do botão de pausa (zero sobreposição!), Prompt de NPC 3D e Atributos Manuais */
+#potionbar{position:fixed;right:58px;top:138px;z-index:29;display:flex;flex-direction:row;gap:5px}
+#potionbar button{width:38px;height:38px;padding:0;border-radius:8px;border:1px solid #c89b3c99;background:linear-gradient(180deg,#181c28ee,#0a0c13f4);color:#f3e8d2;font-size:17px;position:relative;box-shadow:0 3px 12px #000b;touch-action:manipulation}
+#potionbar button b{position:absolute;right:3px;bottom:1px;font:700 9px system-ui;color:#facc15;text-shadow:0 1px 3px #000}
+#npcprompt{position:fixed;left:50%;bottom:138px;transform:translateX(-50%);z-index:32;padding:9px 18px;border-radius:10px;border:1px solid #e5b94c;background:linear-gradient(180deg,#1f1a10f2,#0d0b08f5);color:#f7ebd2;font:700 13px system-ui;box-shadow:0 6px 24px #000c,0 0 14px #c89b3c44;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 .attr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .attr-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#0b0d14cc;border:1px solid #c89b3c44}
 .attr-row small{display:block;font-size:11px;opacity:.75;margin-top:2px}
 .attr-val{display:flex;align-items:center;gap:8px}.attr-val b{font-size:18px;color:#facc15;min-width:24px;text-align:center}
-@media (orientation:landscape) and (max-height:500px){#potionbar{top:126px;right:8px;gap:4px}#potionbar button{width:38px;height:38px;font-size:17px}#npcprompt{bottom:86px;padding:6px 12px;font-size:12px}}
+@media (max-width:720px){#potionbar{top:138px;right:56px;gap:4px}#potionbar button{width:34px;height:34px;font-size:15px}}
+@media (orientation:landscape) and (max-height:500px){#potionbar{top:138px;right:56px;gap:4px}#potionbar button{width:34px;height:34px;font-size:15px}#npcprompt{bottom:86px;padding:6px 12px;font-size:12px}}
 /* v46.0 Fase 5: Quadro de Grupo (Party HUD) no Cooperativo */
-#partyhud{position:fixed;left:12px;top:92px;z-index:26;min-width:176px;max-width:220px;padding:7px 9px;border-radius:8px;background:linear-gradient(180deg,#141722e8,#0a0c12f2);border:1px solid #c89b3c88;box-shadow:0 6px 20px #000b;color:#f3e8d2;font:11px system-ui;pointer-events:none}
+#partyhud{position:fixed;left:12px;top:98px;z-index:26;min-width:176px;max-width:220px;padding:7px 9px;border-radius:8px;background:linear-gradient(180deg,#141722e8,#0a0c12f2);border:1px solid #c89b3c88;box-shadow:0 6px 20px #000b;color:#f3e8d2;font:11px system-ui;pointer-events:none}
 .ph-head{font-weight:700;font-size:11px;margin-bottom:5px;border-bottom:1px solid #c89b3c33;padding-bottom:3px}
 .ph-row{margin-bottom:5px}.ph-row:last-child{margin-bottom:0}
 .ph-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px}
