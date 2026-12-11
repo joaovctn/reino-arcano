@@ -1,4 +1,7 @@
 // v39.0 — 8 Mecânicas Fora da Caixa (Katamari Arcano, Bolha de Tempo, Possessão, Poções Caóticas,
+// @imports-begin
+import { isAdmin } from '../meta/account.js';
+// @imports-end
 // Aldeões Fofoqueiros, Escultor de Terreno, Dimensão Invertida, Sopro/Grito do Microfone) +
 // Barra Personalizável Unificada de Poderes Especiais.
 import * as THREE from 'three';
@@ -276,8 +279,10 @@ export async function toggleMicMagic() {
 // #9 BARRA PERSONALIZÁVEL UNIFICADA (DISPATCH + SELETOR)
 // ============================================================
 export function getExtraHotbarIds() {
-  if (!Array.isArray(meta.extraHotbar)) return [...DEFAULT_EXTRA_BAR];
-  return meta.extraHotbar;
+  if (Array.isArray(meta.extraHotbar)) return meta.extraHotbar;
+  const lv = meta.lvl?.level || 1;
+  if (isAdmin() || lv >= 15) return [...DEFAULT_EXTRA_BAR];
+  return [];
 }
 
 export function castExtraSpell(id) {

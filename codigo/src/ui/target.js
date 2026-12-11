@@ -11,6 +11,7 @@ import { learn } from '../meta/book.js';
 import { S } from '../state.js';
 import { groundY } from '../world/buildings.js';
 import { BEASTS } from '../meta/bestiary.js';
+import { targetDifficulty } from '../meta/mmo_core.js';
 // @imports-end
 //
 // COMO TRAVAR
@@ -58,13 +59,13 @@ function setTarget(e) {
   if (!meta.seenTarget) { meta.seenTarget = true; saveMeta(); banner('🎯 Alvo travado! Suas magias miradas vão nele · botão direito ou U troca', 3.5); learn('target'); }
 }
 // nível aproximado do inimigo: a vida máxima cresce com a dificuldade, então serve de régua
-const levelOf = e => Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));
+const levelOf = e => e.mobLevel || Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));
 function ensureUI() {
   if (ring) return;
   ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .4, .3), transparent: true, opacity: .85, depthWrite: false, fog: false }));
   ring.renderOrder = 4; scene.add(ring);
   frame = document.createElement('div'); frame.id = 'tgtframe';
-  frame.style.cssText = 'position:fixed;top:72px;left:50%;transform:translateX(-50%);z-index:46;min-width:220px;max-width:min(320px,70vw);padding:6px 10px;border-radius:10px;background:#1a0b0be0;border:1px solid #f87171;color:#fff;font:12px system-ui;pointer-events:auto;cursor:pointer;display:none';
+  frame.style.cssText = 'position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:46;min-width:240px;max-width:min(340px,76vw);padding:7px 12px;border-radius:6px;background:linear-gradient(180deg,#151722f0,#0b0c12f5);border:1px solid #c89b3caa;box-shadow:0 6px 20px #000b;color:#f3e8d2;font:12px system-ui;pointer-events:auto;cursor:pointer;display:none';
   frame.onclick = () => { tgt.e = null; }; // tocar no quadro solta o alvo (celular)
   document.body.appendChild(frame);
 }
@@ -72,14 +73,16 @@ export function updateTarget(dt, now) {
   ensureUI();
   const e = S.playing ? lockedTarget() : null;
   ring.visible = !!e; frame.style.display = e ? 'block' : 'none';
-  frame.style.top = document.getElementById('duelhud')?.hidden === false ? '98px' : '72px'; // no duelo, o placar ocupa o topo
+  frame.style.top = document.getElementById('duelhud')?.hidden === false ? '98px' : '62px'; // no duelo, o placar ocupa o topo
   if (!e) return;
   const r = Math.max(1, (e.radius || 1) * 1.3);
   ring.position.set(e.pos.x, groundY(e.pos.x, e.pos.z) + .08, e.pos.z); ring.scale.setScalar(r); ring.rotation.y = now / 700;
   const b = BEASTS[e.type] || ['👾', e.type, '', ''], ic = e.icon ?? b[0], tip = e.tip ?? b[3], hp = Math.max(0, e.hp / (e.maxHp || 1));
+  const mLv = levelOf(e), diff = targetDifficulty(mLv, meta.lvl?.level || 1);
   const name = (e.elite ? '⭐ ' : '') + (e.nemesisName || e.label || b[1]);
-  const html = `<div style="display:flex;justify-content:space-between;gap:8px"><b>${ic} ${name}</b><span style="opacity:.8">Nv ${levelOf(e)}</span></div>
-    <div style="height:8px;margin:4px 0;border-radius:4px;background:#0006;overflow:hidden"><i style="display:block;height:100%;width:${(hp * 100).toFixed(1)}%;background:linear-gradient(90deg,#ef4444,#f97316)"></i></div>
-    <div style="opacity:.85">${tip ? '💡 ' + tip : ''}</div>`;
+  const hpCur = Math.ceil(Math.max(0, e.hp)), hpMax = Math.ceil(e.maxHp || 1);
+  const html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${name}</b><span style="padding:1px 6px;border-radius:4px;background:#0008;border:1px solid ${diff.color};color:${diff.color};font-weight:700">${diff.skull ? '💀 ' : ''}Nv ${mLv}</span></div>
+    <div style="position:relative;height:12px;margin:5px 0 3px;border-radius:3px;background:#000a;border:1px solid #ffffff1a;overflow:hidden"><i style="display:block;height:100%;width:${(hp * 100).toFixed(1)}%;background:linear-gradient(90deg,#7f1d1d,#dc2626)"></i><span style="position:absolute;inset:0;text-align:center;font:700 10px/12px system-ui;text-shadow:0 1px 2px #000">${hpCur} / ${hpMax}</span></div>
+    <div style="opacity:.8;font-size:11px">${tip ? '💡 ' + tip : diff.label}</div>`;
   if (frame._h !== html) { frame.innerHTML = html; frame._h = html; }
 }

@@ -9,22 +9,26 @@ import { settings } from '../core/settings.js';
 // Só vale no modo batalha, história e masmorra: no modo livre tudo fica liberado para treinar.
 // Para mudar o equilíbrio do jogo, basta mexer nesta tabela.
 
-export const BASIC = ['slash', 'grab', 'storm', 'wave', 'shield'];
+export const BASIC = ['storm']; // v42.0 MMORPG: começa no Nível 1 com 1 magia inicial simples (Raio Arcano)
 export const UNLOCKS = {
-  ice: { level: 2, cost: 1 },
-  roots: { level: 3, cost: 1 },
+  wave: { level: 2, cost: 1 },
+  shield: { level: 2, cost: 1 },
+  ice: { level: 3, cost: 1 },
+  slash: { level: 3, cost: 1 },
+  roots: { level: 4, cost: 1 },
   blink: { level: 4, cost: 1 },
   tornado: { level: 5, cost: 1 },
   pillar: { level: 6, cost: 1 }, // escola de Terra (item 29)
   quake: { level: 7, cost: 2 },
   spikes: { level: 8, cost: 1 }, // escola de Terra (item 29)
   meteor: { level: 9, cost: 2 },
-  rockfall: { level: 10, cost: 2 } // escola de Terra (item 29)
+  rockfall: { level: 10, cost: 2 }, // escola de Terra (item 29)
+  grab: { level: 11, cost: 1 }
 };
 meta.lvl ??= { xp: 0, level: 1, points: 0, evo: [] };
 // quem já jogava antes do grimório existir não perde nada: ganha de graça o que o nível já permite
 if (!meta.lvl.spells) { meta.lvl.spells = Object.keys(UNLOCKS).filter(id => meta.lvl.level >= UNLOCKS[id].level); saveMeta(); }
-const ranked = () => S.mode === 'battle' || S.mode === 'story' || !!S.dungeon; // !! garante true/false (undefined fazia o classList.toggle alternar a cada quadro)
+const ranked = () => S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story' || !!S.dungeon; // !! garante true/false
 export const owned = id => BASIC.includes(id) || meta.lvl.spells.includes(id) || !UNLOCKS[id];
 // trancada = está numa partida que conta e você ainda não conquistou
 export const isLocked = id => ranked() && !settings.allSpells && !owned(id);

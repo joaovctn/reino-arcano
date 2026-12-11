@@ -62,6 +62,8 @@ import { startBossRush } from '../meta/meta29.js';
 import { content31HudLines, openArenaTrialsModal, startDesertAct2 } from '../meta/content31.js';
 import { openLoreCodex, showPrologue } from '../meta/lore32.js';
 import { openWizardTowerModal } from '../world/grand35.js';
+import { activeAccountLabel } from '../meta/account.js';
+import { inSafeZone } from '../meta/mmo_core.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -105,7 +107,7 @@ export function initMenus(actions) {
   $('battle').onclick = () => openMutators(false); // antes da batalha: 1–3 mutadores opcionais
   $('arena').onclick = () => actions.arena();
   $('duelai').onclick = () => actions.duel(); // duelo contra o computador (world/duel.js)
-  $('free').onclick = () => actions.start('free');
+  if ($('playmmo')) $('playmmo').onclick = () => actions.start('mmorpg');
   $('survival').onclick = () => actions.survival();
   $('gearbtn').onclick = () => { renderGear(); $('gearov').hidden = false; };
   $('wizbtn').onclick = () => openWizard(); // classe e visual (meta/wizard.js)
@@ -126,7 +128,7 @@ export function initMenus(actions) {
   $('endclips').onclick = shareHighlights;
   $('map').onclick = () => toggleBigMap(); // tocar no minimapa abre o mapa grande
   $('map').style.pointerEvents = 'auto'; $('map').style.cursor = 'pointer';
-  $('setadv').onchange = e => { settings.visual = e.target.checked ? 'aventura' : ''; saveSettings(); };
+  $('setadv').onchange = e => { settings.visual = e.target.checked ? 'aventura' : 'realista'; saveSettings(); };
   if ($('setpostfx')) $('setpostfx').onchange = e => { settings.postfx = e.target.value; saveSettings(); };
   $('endmenu').onclick = () => { leaveLandscape(); $('endov').hidden = true; showMenu('Reino Arcano'); };
   updateCrystals();
@@ -153,7 +155,7 @@ export function initMenus(actions) {
   document.body.appendChild(jumpBtn);
   $('dashbtn').onclick = e => { e.stopPropagation(); dash(); };
   $('clipbtn').onclick = e => { e.stopPropagation(); if (!clip.rec) clip.want = true; };
-  $('arbtn').onclick = () => { togglePause(); if (S.mode === 'free') toggleAR(); else banner('A realidade aumentada funciona no modo livre', 2); };
+  $('arbtn').onclick = () => { togglePause(); toggleAR(); };
   $('settouch').onchange = e => { settings.touch = e.target.checked; saveSettings(); };
   $('settele').onchange = e => { settings.telemetry = e.target.checked; saveSettings(); };
   $('buildbtn').onclick = e => { e.stopPropagation(); buildUi.open = !buildUi.open; $('buildbar').hidden = !buildUi.open; };
@@ -161,9 +163,9 @@ export function initMenus(actions) {
   for (const b of $('buildbar').querySelectorAll('button')) b.onclick = e => { e.stopPropagation(); placeBuild(b.dataset.b); };
   $('dungeonbtn').onclick = () => actions.dungeon();
   $('endlessbtn').onclick = () => actions.endless();
-  $('bossrushbtn').onclick = () => { actions.start('free'); setTimeout(() => startBossRush(), 250); };
+  $('bossrushbtn').onclick = () => { actions.start('mmorpg'); setTimeout(() => startBossRush(), 250); };
   if ($('trialbtn')) $('trialbtn').onclick = () => openArenaTrialsModal(() => actions.start('battle'));
-  if ($('act2btn')) $('act2btn').onclick = () => { actions.start('free'); setTimeout(() => startDesertAct2(), 250); };
+  if ($('act2btn')) $('act2btn').onclick = () => { actions.start('mmorpg'); setTimeout(() => startDesertAct2(), 250); };
   if ($('lorebtn')) $('lorebtn').onclick = () => openLoreCodex();
   if ($('towerbtn')) $('towerbtn').onclick = () => openWizardTowerModal();
   $('mutstart').onclick = () => { $('mutov').hidden = true; const list = [...document.querySelectorAll('#mutlist .mut.on')].map(b => b.dataset.m); if (mutCoop) chooseCoopMode('battle', list); else actions.start('battle', list); };
@@ -178,7 +180,7 @@ export function initMenus(actions) {
   $('cooptkey').value = localStorage.getItem('reino-turnkey') || '';
   $('cooptkey').onchange = e => { try { localStorage.setItem('reino-turnkey', e.target.value.trim()); } catch { /* ignora */ } banner('🔑 Chave TURN salva (vale na próxima conexão)', 2); };
   $('coopjoin').onclick = () => joinRoom($('coopinput').value);
-  $('coopplay').onclick = () => coop.on ? chooseCoopMode('free') : ($('coopov').hidden = true, actions.start('free'));
+  $('coopplay').onclick = () => coop.on ? chooseCoopMode('free') : ($('coopov').hidden = true, actions.start('mmorpg'));
   $('coopbattle').onclick = () => { if (coop.on) openMutators(true); else chooseCoopMode('battle'); }; // com sala: escolhe mutadores antes
   $('coopduel').onclick = () => chooseCoopMode('duel');
   // comunicação rápida no coop: ping no mundo + emotes (só aparece com coop.on)
@@ -503,14 +505,20 @@ export function updateHud(dt, now) {
   $('gesture').textContent = gLines.filter(Boolean).join('\n');
   $('gesture').hidden = !gestureVisible(S.playing, S.landmarker, S.tutorial, gLines);
   $('hud').textContent = lines.join('\n');
-  { // a barra branca "fantasma" fica para trás e desce devagar: mostra quanto você acabou de perder
+  { // barra de vida, mana, XP + Unit Frame MMORPG (v42.0)
     const hp = Math.max(0, stats.hp / stats.maxHp * 100), mp = Math.max(0, Math.min(100, stats.mp));
     $('hp').style.width = $('hpg').style.width = hp + '%'; $('mp').style.width = $('mpg').style.width = mp + '%';
     $('hpt').textContent = `${Math.ceil(Math.max(0, stats.hp))} / ${stats.maxHp}`; $('mpt').textContent = `${Math.floor(mp)} / 100`;
     $('hpbar').classList.toggle('low', hp < 30);
-    // barra de XP (Parte B, item 1): nível, progresso para o próximo e pontos de status
     const xneed = xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, (lvl.xp || 0) / xneed));
-    $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`; // um texto só: a barra é flex e jogava fora os espaços entre os <b>
+    $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`;
+    if ($('xpstripfill')) $('xpstripfill').style.width = (xfrac * 100).toFixed(1) + '%';
+    if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${lvl.level} · ${Math.floor(lvl.xp || 0)} / ${xneed} XP`;
+    if ($('uflv')) $('uflv').textContent = String(lvl.level || 1);
+    if ($('ufname')) $('ufname').textContent = activeAccountLabel();
+    if ($('ufzone')) $('ufzone').textContent = inSafeZone(player.x, player.z, S.dungeon) ? '🛡️ Zona Segura · Valdória' : (S.dungeon ? '🕳️ Masmorra' : '⚔️ Território Selvagem');
+    if ($('ufgold')) $('ufgold').textContent = `🪙 ${meta.gold || 0}`;
+    if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;
     if (S.playing && hp < 30 && !lowHpCap) { lowHpCap = true; showCaption('❤️ Vida baixa!'); } else if (hp > 35) lowHpCap = false; }
   $('mpbar').classList.toggle('flash', (S.noMana = Math.max(0, (S.noMana || 0) - dt)) > 0);
   $('hurt').style.opacity = Math.max(stats.hurtT * 1.2, S.mode === 'battle' && stats.hp < stats.maxHp * .3 ? .25 + Math.sin(now / 200) * .1 : 0);

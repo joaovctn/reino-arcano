@@ -11,6 +11,7 @@ import { enemies, spawnEnemy } from '../enemies/enemies.js';
 import { distXZ } from '../core/util.js';
 import { ev } from './events.js';
 import { rand, rv } from '../core/math.js';
+import { inSafeZone } from '../meta/mmo_core.js';
 // @imports-end
 // CONTRATOS: um objetivo pequeno sempre na tela. Cada um mede um contador que o jogo já guarda
 //   (stats2: abates, combos, golpes perfeitos, objetos destruídos...) a partir do valor no início do
@@ -30,7 +31,7 @@ const C = [
   { id: 'domino', txt: () => 'Derrube uma construção em cima de outra (dominó)', n: [1], reward: 10 }
 ];
 const F = { cur: null, base: 0, goal: 0, last: '', packT: 30, pack: [] };
-const active = () => S.playing && S.mode === 'free' && !mission.cur && !S.dungeon && !S.tutorial && !S.ar;
+const active = () => S.playing && (S.mode === 'mmorpg' || S.mode === 'free') && !mission.cur && !S.dungeon && !S.tutorial && !S.ar;
 function newContract() {
   let c; do c = C[Math.floor(Math.random() * C.length)]; while (c.id === F.last && C.length > 1);
   F.cur = c; F.last = c.id; F.goal = c.n[Math.floor(Math.random() * c.n.length)]; F.base = stats2[c.id] || 0;
@@ -39,7 +40,7 @@ function newContract() {
 export const spawnQueue = [];
 export function updateFreeplay(dt) {
   if (S.firstRun) return; // primeira aventura: mundo calmo
-  if (!active()) { F.cur = null; spawnQueue.length = 0; clearPack(); return; } // fora do Livre, nada pendente nasce
+  if (!active()) { F.cur = null; spawnQueue.length = 0; clearPack(); return; } // fora do mundo aberto, nada pendente nasce
   if (spawnQueue.length) spawnQueue.shift()();
   if (!F.cur) newContract();
   const done = (stats2[F.cur.id] || 0) - F.base;
@@ -48,12 +49,13 @@ export function updateFreeplay(dt) {
     stat('contracts', 1); newContract();
   }
   F.text = `📜 ${F.cur.txt(F.goal)} · ${Math.min(F.goal, Math.max(0, (stats2[F.cur.id] || 0) - F.base))}/${F.goal}`;
-  // bandos errantes
+  // bandos errantes (apenas fora da Zona Segura de Valdória)
   F.pack = F.pack.filter(e => e.alive);
   if (F.packOn && !F.pack.length && !spawnQueue.length) { F.packOn = false; const got = earn(0, 8); banner(`⚔️ Bando derrotado! +${got} 💎`, 2.5); }
-  if (!F.packOn && (F.packT -= dt) <= 0 && !enemies.some(e => e.alive && distXZ(e.pos, player) < 50) && !ev.cur) {
+  if (!F.packOn && !inSafeZone(player.x, player.z, S.dungeon) && (F.packT -= dt) <= 0 && !enemies.some(e => e.alive && distXZ(e.pos, player) < 50) && !ev.cur) {
     F.packT = rand(40, 70);
     const a = rand(0, Math.PI * 2), c = { x: player.x + Math.cos(a) * 60, z: player.z + Math.sin(a) * 60 };
+    if (inSafeZone(c.x, c.z, S.dungeon)) return;
     const pools = [['knight', 'archer', 'archer'], ['skeleton', 'skeleton', 'necro'], ['wisp', 'wisp', 'shaman'], ['golem', 'knight'], ['harpy', 'harpy', 'harpy'], ['mirror', 'skeleton', 'skeleton']];
     const pool = pools[Math.floor(Math.random() * pools.length)], n = 3 + Math.floor(Math.random() * 3);
     // um inimigo por quadro: criar todos no mesmo quadro dava uma travadinha (modelos + shaders de uma vez)

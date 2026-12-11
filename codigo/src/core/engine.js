@@ -91,7 +91,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 //  1) Cel-shading macio em 3 faixas na luz direta do sol (pintura limpa, sem degradê barrento)
 //  2) Sombras azuladas/arejadas + rebote quente do chão (nunca preto chapado, igual às sombras de Hyrule)
 //  3) Rim light (contorno luminoso nas bordas do mago, árvores, casas e morros contra a luz)
-export const zeldaStyle = { value: 1 };
+export const zeldaStyle = { value: 0 };
 for (const k of Object.keys(THREE.ShaderLib)) {
   const u = THREE.ShaderLib[k].uniforms;
   if (u?.ambientLightColor) u.zeldaStyle = zeldaStyle;
@@ -181,19 +181,27 @@ const GradeShader = {
       }
       float l = dot(col, vec3(.299, .587, .114)); col = mix(vec3(l), col, saturation) * tint;
       col = cmat * col; // correção para daltonismo (identidade = sem mudança)
-      if (style > .01) { // visual Aventura (estilo pintado, tipo Zelda BotW — complementa o cel-shading 3D)
+      if (style > .01) { // visual estilizado opcional
         float L2 = dot(col, vec3(.299, .587, .114));
-        col = mix(vec3(L2), col, 1.0 + .28 * style); // saturação viva (verdes de Hyrule, céu azul, dourados)
-        col += (vec3(.065, .04, -.035) * smoothstep(.42, 1.0, L2) + vec3(-.03, .012, .065) * (1.0 - smoothstep(.0, .48, L2))) * style; // luz quente, sombra azulada
-        // contorno sutil nas silhuetas fortes + micro-nitidez (reaproveita os mesmos 2 samples sem custo extra de textura!)
+        col = mix(vec3(L2), col, 1.0 + .28 * style);
+        col += (vec3(.065, .04, -.035) * smoothstep(.42, 1.0, L2) + vec3(-.03, .012, .065) * (1.0 - smoothstep(.0, .48, L2))) * style;
         vec2 px = vec2(1.0 / 1280.0, 1.0 / 720.0);
         vec3 n1 = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
         vec3 n2 = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
         float e1 = abs(L2 - dot(n1, vec3(.299, .587, .114)));
         float e2 = abs(L2 - dot(n2, vec3(.299, .587, .114)));
         float edge = smoothstep(.11, .28, e1 + e2);
-        col += clamp((c.rgb - (n1 + n2) * .5) * .16, -.05, .05) * style; // realce sutil de nitidez (CAS leve)
+        col += clamp((c.rgb - (n1 + n2) * .5) * .16, -.05, .05) * style;
         col = mix(col, col * vec3(.58, .55, .64), edge * .28 * style);
+      } else { // v42.0: Visual 3D Adulto PBR (Lineage II / Fantasia Sombria — sombras profundas, nitidez realista, sem contorno cartoon)
+        vec2 px = vec2(1.0 / 1280.0, 1.0 / 720.0);
+        vec3 n1 = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
+        vec3 n2 = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
+        col += clamp((c.rgb - (n1 + n2) * .5) * .22, -.05, .05); // micro-nitidez para pedra, metal e armaduras
+        float Lr = dot(col, vec3(.299, .587, .114));
+        col = mix(vec3(Lr), col, .94); // paleta sóbria e madura (tira o ar plástico/infantil)
+        col = pow(max(col, vec3(0.0)), vec3(1.05)); // sombras mais fundas e dramáticas
+        col += vec3(-.012, -.004, .022) * (1.0 - smoothstep(.0, .42, Lr)) + vec3(.032, .018, -.010) * smoothstep(.52, 1.0, Lr);
       }
       { float ls = dot(col, vec3(.299, .587, .114)); col = mix(col, vec3(ls) * vec3(.72, .9, 1.3), still * .85); } // tempo parado: azulado e quase sem cor
       col *= mix(vec3(1.0), vec3(.5, .4, .48) * (1.0 + .5 * smoothstep(.6, 1.0, dot(col, vec3(.33)))), dark); // céu escurece; o que brilha continua brilhando

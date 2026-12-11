@@ -45,7 +45,7 @@ import { applyEvolutions } from './meta/progress.js';
 import { applyAccess, showCaption, updateAccess, updateGamepad, wrapCaptions } from './ui/access.js';
 import { prefetchTracking, stopTracking } from './hand/tracking.js';
 import { startReplay, stopReplay } from './meta/replay.js';
-import { autoSave, initAccountUi } from './meta/account.js';
+import { activeAccountLabel, autoSave, initAccountUi } from './meta/account.js';
 import { fxq } from './fx/particles.js';
 import { resetMatch } from './meta/matchstats.js';
 import { buildRegions, region, resetRegions, updateRegions } from './world/regions.js';
@@ -105,7 +105,7 @@ import { texStats } from './core/textures.js';
 import { cycleTarget, lockNearest, tgt, updateTarget } from './ui/target.js';
 import { objectives, toggleQuestLog, updateQuestLog } from './ui/questlog.js';
 import { fogPercent, portals, tryTravelAt, updateTravel } from './world/travel.js';
-import { openHotbarEditor } from './ui/hotbar.js';
+import { applyHotbar, openHotbarEditor } from './ui/hotbar.js';
 import { applyClass, updateClass } from './meta/wizard.js';
 import { updatePlaza } from './net/plaza.js';
 import { openProfessions, updateProfessions } from './meta/professions.js';
@@ -130,6 +130,7 @@ import { initVisPhys38, resetVisPhys38, triggerAvalanche, updateVisPhys38 } from
 import { resetChaos39, updateChaos39 } from './world/chaos39.js';
 import { resetV40, updateV40 } from './world/v40.js';
 import { stepPerfAdapt } from './core/enginecalc.js';
+import { CAMERA_DISABLED } from './meta/mmo_core.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -173,72 +174,70 @@ onCarve(list => { updateGrass(true); refreshGrassGPU(); refreshFlowers(); if (li
 
 // ---------- partidas ----------
 async function ensureCamera(force = false) {
+  // v42.0: modo câmera/gestos desativado (código em hand/ preservado, foco 100% sem câmera)
+  if (CAMERA_DISABLED) { S.noCamera = true; return; }
   if (S.landmarker || (S.noCamera && !force)) return;
-  if (settings.noCam && !force) { S.noCamera = true; return; } // "Jogar sem câmera": nem baixa o rastreador
-  for (const id of ['battle', 'free', 'story', 'survival', 'arena', 'duelai']) $(id).disabled = true;
+  if (settings.noCam && !force) { S.noCamera = true; return; }
+  for (const id of ['playmmo', 'battle', 'story', 'survival', 'arena', 'duelai']) if ($(id)) $(id).disabled = true;
   setProgress(1, 'Abrindo a câmera e carregando a magia...');
   try { await setupTracking(); setProgress(1, ''); }
   catch (err) { S.noCamera = true; setProgress(1, 'Câmera indisponível (' + err.message + '). Use o teclado ou toque nos ícones.'); }
-  for (const id of ['battle', 'free', 'story', 'survival', 'arena', 'duelai']) $(id).disabled = false;
+  for (const id of ['playmmo', 'battle', 'story', 'survival', 'arena', 'duelai']) if ($(id)) $(id).disabled = false;
 }
-// Liga/desliga a câmera da mão NO MEIO da partida (botão na pausa). Antes só dava no menu.
-// Desligar: para o vídeo (o modelo fica carregado na memória, então religar é rápido), ativa os
-// controles de toque e, no celular, deita a tela. Ligar: abre a câmera de novo e endireita a tela.
-const handCamLabel = () => { $('handcambtn').textContent = S.landmarker ? '📵 Jogar sem câmera' : '✋ Jogar com câmera'; $('cambtn').hidden = !S.landmarker; };
+// Liga/desliga a câmera da mão NO MEIO da partida (mantido inativo enquanto CAMERA_DISABLED)
+const handCamLabel = () => { if ($('handcambtn')) $('handcambtn').textContent = S.landmarker ? '📵 Jogar sem câmera' : '✋ Jogar com câmera'; if ($('cambtn')) $('cambtn').hidden = true; };
 pauseHooks.push(handCamLabel);
 // terceira pessoa no modo sem câmera: mesma preferência da tecla E (player.js)
 const tpLabel = () => { $('tpbtn').textContent = settings.thirdPerson === false ? '📷 Primeira pessoa' : '📷 Terceira pessoa'; };
 pauseHooks.push(tpLabel);
 $('tpbtn').onclick = () => { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); tpLabel(); };
-$('handcambtn').onclick = async () => {
-  if (S.landmarker) {
-    stopTracking(); S.noCamera = true; settings.noCam = true; saveSettings(); enterLandscape();
-    toast('📵 Sem câmera', matchMedia('(pointer: coarse)').matches ? 'Esquerda da tela anda, direita lança magias' : 'Teclado e mouse');
-  } else {
-    settings.noCam = false; saveSettings(); S.noCamera = false; leaveLandscape();
-    $('handcambtn').textContent = '⏳ Abrindo a câmera...';
-    await ensureCamera(true);
-    if (S.landmarker) toast('✋ Câmera ligada', hasCalib() ? 'Mostre a mão para a câmera' : 'Dica: calibre em "Recalibrar gestos"');
-    else toast('📷 Não deu para abrir a câmera', 'Confira a permissão do navegador');
-  }
-  handCamLabel();
-};
-// treino de gestos (ui/trainer.js): abre a câmera se ainda não abriu
-for (const id of ['bestbtn', 'bestbtn2']) $(id).onclick = openBestiary;
-for (const id of ['forgebtn', 'forgebtn2']) $(id).onclick = openForge;
-for (const id of ['wandbtn', 'wandbtn2']) $(id).onclick = openWandHost;
-for (const id of ['bookbtn', 'bookbtn2']) $(id).onclick = openBook;
-for (const id of ['mygbtn', 'mygbtn2']) $(id).onclick = async () => { S.noCamera = false; await ensureCamera(true); openMyGestures(); };
+if ($('handcambtn')) $('handcambtn').onclick = () => { S.noCamera = true; };
+// treino de gestos (preservado no código, desativado na UI)
+for (const id of ['bestbtn', 'bestbtn2']) if ($(id)) $(id).onclick = openBestiary;
+for (const id of ['forgebtn', 'forgebtn2']) if ($(id)) $(id).onclick = openForge;
+for (const id of ['wandbtn', 'wandbtn2']) if ($(id)) $(id).onclick = openWandHost;
+for (const id of ['bookbtn', 'bookbtn2']) if ($(id)) $(id).onclick = openBook;
+for (const id of ['mygbtn', 'mygbtn2']) if ($(id)) $(id).onclick = () => openMyGestures();
 $('introbtn').onclick = () => playIntro(() => showMenu('Reino Arcano'));
-$('firstbtn').onclick = () => withTutorial(() => { prepare('free'); startFirstRun(); }); // tutorial jogável (meta/firstrun.js)
+$('firstbtn').onclick = () => withTutorial(() => { prepare('mmorpg'); startFirstRun(); }); // tutorial jogável (meta/firstrun.js)
 $('rushbtn').onclick = () => { $('menu').hidden = true; playMission(99); };
-for (const id of ['trainbtn', 'trainbtn2']) $(id).onclick = async () => { S.noCamera = false; await ensureCamera(true); openTrainer(); }; // o treino precisa da câmera mesmo com "sem câmera"
+for (const id of ['trainbtn', 'trainbtn2']) if ($(id)) $(id).onclick = () => openTrainer();
 let startedAt = 0;
 function prepare(mode) {
   loadPhysics(); // baixa o motor de física em segundo plano na primeira partida
-  if (mode !== 'free') toggleAR(false);
+  S.noCamera = true;
+  if (mode !== 'mmorpg') toggleAR(false);
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena(); stopDuel();
   clearEnemies(); resetSpells(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
   applyTalents(); applyEvolutions(); applyGear(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, torre e final da Centelha
-  startMusic(); // a voz NÃO liga sozinha no início da partida: só quando o jogador ativa nas Configurações (antes, com settings.voice salvo, cada partida tentava ligar o microfone e, bloqueado, mostrava o banner gigante no meio do jogo)
+  startMusic();
   track('session_start', mode);
   Object.assign(S, { mode, playing: true, paused: false, score: 0, kills: 0, combo: 0 });
   battle.on = false; startedAt = performance.now(); S.t0 = startedAt;
-  hideMenu(mode); enterLandscape(); nemesisMatchEnd(); highlightsStop(); // celular sem câmera: horizontal (ui/orient.js) setTimeout(highlightsStart, 1500); // melhores momentos (ui/highlights.js)
+  hideMenu(mode); enterLandscape(); nemesisMatchEnd(); highlightsStop();
+  applyHotbar();
 }
-// na primeira vez, o tutorial roda antes de começar
+// inicia partida direto sem pedir câmera
 async function withTutorial(go) {
   audioInit(); await ensureCamera();
-  if (!hasCalib() && !S.noCamera) { runTutorial(go); return; }
+  if (!CAMERA_DISABLED && !hasCalib() && !S.noCamera) { runTutorial(go); return; }
   go();
 }
 function runTutorial(after) {
-  prepare('free'); $('hudwrap').classList.add('hide');
-  startTutorial(aborted => { banner(aborted ? 'Tutorial interrompido' : 'Calibração salva! ✨', 2.5); if (after) after(); else hideMenu('free'); });
+  prepare('mmorpg'); $('hudwrap').classList.add('hide');
+  startTutorial(aborted => { banner(aborted ? 'Tutorial interrompido' : 'Calibração salva! ✨', 2.5); if (after) after(); else hideMenu('mmorpg'); });
 }
 async function start(mode, mutators = []) {
-  await withTutorial(() => { prepare(mode); if (mode === 'battle') { startReplay(); startBattle(0, null, mutators); startSession(); } else { banner('Modo livre'); if (mode === 'free' && !meta.firstRunDone && !navigator.webdriver) startFirstRun(); } }); // 1ª vez no Livre: primeira aventura
+  const realMode = mode === 'free' ? 'mmorpg' : mode;
+  await withTutorial(() => {
+    prepare(realMode);
+    if (realMode === 'battle') { startReplay(); startBattle(0, null, mutators); startSession(); }
+    else {
+      player.x = 0; player.z = 14; player.yaw = 0;
+      banner(`🏰 Cidade de Valdória (Zona Segura) · ${activeAccountLabel()} · Nv ${meta.lvl?.level || 1}`, 3.2);
+    }
+  });
 }
 async function playDaily() {
   await withTutorial(() => {
@@ -272,11 +271,11 @@ export function survivalTick() {
 async function playMission(id) {
   await withTutorial(() => { prepare('story'); startMission(id); });
 }
-// cooperativo: livre, batalha em dupla (o servidor gera as ondas) ou duelo (sem inimigos)
+// cooperativo: mundo aberto MMORPG, batalha em dupla ou duelo
 setCoopStarter(async mode => {
-  if (mode === 'duel') { await withTutorial(() => { prepare('free'); S.duel = true; duelPlace(); banner(`⚔️ Duelo contra ${coop.name}! Use suas magias`, 3); }); return; }
+  if (mode === 'duel') { await withTutorial(() => { prepare('mmorpg'); S.duel = true; duelPlace(); banner(`⚔️ Duelo contra ${coop.name}! Use suas magias`, 3); }); return; }
   if (mode === 'battle') { await withTutorial(() => { prepare('battle'); if (coop.host) startBattle(0, null, coop.mutators); else { battle.on = true; applyMutators(coop.mutators || []); const names = coopNames(); banner(names.includes(',') ? `👥 Batalha em grupo com ${names}` : `👥 Batalha em dupla com ${names}`, 3); } }); return; }
-  start('free');
+  start('mmorpg');
 });
 // ---------- arena de treino (item 8) ----------
 // Alvo de vida conhecida (1000), mana infinita (custo 0) e medidor de DPS (últimos 5 s).
@@ -305,7 +304,7 @@ function updateArena(dt) {
   else arena.dummyHp = Math.max(0, arenaDummy.hp);
   if ((arenaBarT -= dt) <= 0) { arenaBarT = .25; const b = $('arenabar'); if (b) { b.hidden = false; b.textContent = `🎯 DPS (5s): ${arenaDps(arena, performance.now()).toFixed(0)} · Total: ${Math.round(arena.total)} · ${Math.floor(arenaElapsed(arena, performance.now()))}s · Alvo: ${Math.round(arena.dummyHp)}/${ARENA_HP} HP`; } }
 }
-function quit() { clearMutators(); stopArena(); stopDuel(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
+function quit() { autoSave(); clearMutators(); stopArena(); stopDuel(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {
   nemesisOnDeath(); // quem te derrotou vira (ou fica mais forte como) nêmesis (meta/nemesis.js)
@@ -550,8 +549,9 @@ async function boot() {
     return;
   }
   initI18n(); $('ver').textContent = VERSION;
+  S.noCamera = true;
   duelHooks.quit = quit;
-  initMenus({ start, quit, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), duel: () => openDuelPicker(id => withTutorial(() => { prepare('duel'); startDuel(id); })), dungeon: async () => { await start('free'); enterDungeon(); }, endless: async () => { await start('free'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
+  initMenus({ start, quit, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), duel: () => openDuelPicker(id => withTutorial(() => { prepare('duel'); startDuel(id); })), dungeon: async () => { await start('mmorpg'); enterDungeon(); }, endless: async () => { await start('mmorpg'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
     audioInit(); await ensureCamera();
     if (inMatch && S.playing) { startTutorial(aborted => banner(aborted ? 'Tutorial interrompido' : 'Calibração salva! A partida continua ✨', 2.5)); return; } // recalibra sem reiniciar a partida
     $('menu').hidden = true; runTutorial(null);
@@ -565,14 +565,14 @@ async function boot() {
   initQuests(); startLive(); initChunks(); buildWorld(); buildExtras(); buildRegions(); buildAncient(); buildCamps(); buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx();
   // primeira abertura com "reduzir movimento" no sistema: o modo calmo já nasce ligado (item 15)
   if (shouldAutoCalm(settings.calm, matchMedia('(prefers-reduced-motion: reduce)').matches)) { settings.calm = true; saveSettings(); toast('🕶️ Modo calmo ativado', 'seu sistema pede menos movimento — dá para desligar em Configurações'); }
-  applyAccess(); wrapCaptions(); prefetchTracking();
+  applyAccess(); wrapCaptions(); if (!CAMERA_DISABLED) prefetchTracking();
   rebuildBatches(); updatePlayer(0); updateTerrain(); updateTrees(); updateGrass(true); updateDayNight(0);
   initVisPhys38(); warmUp(); setTimeout(warmEnemies, 1200); // depois que o menu aparece
   console.log('mundo gerado em', Math.round(performance.now() - t0), 'ms');
   setProgress(1, ''); $('loading').classList.add('done');
   window.__reinoBooted = true; // a vigia de carga no index.html sabe que o jogo arrancou
   if (!meta.introSeen && !window.__fakeLandmarks && !navigator.webdriver) playIntro(() => showMenu('Reino Arcano')); // primeira visita: abertura (testes automáticos pulam)
-  for (const id of ['battle', 'free', 'story', 'survival', 'arena', 'duelai']) $(id).disabled = false;
+  for (const id of ['playmmo', 'battle', 'story', 'survival', 'arena', 'duelai']) if ($(id)) $(id).disabled = false;
   // gancho para depuração e testes automáticos — SÓ com ?debug=1 na URL: sem a flag, nada é
   // exposto (antes qualquer visitante da página publicada ganhava killEnemy/spawnEnemy/etc.
   // no console e trapaceava no próprio progresso). Os testes usam a URL com ?debug=1.

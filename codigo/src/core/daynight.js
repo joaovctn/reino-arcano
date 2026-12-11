@@ -54,16 +54,22 @@ export function updateDayNight(dt) {
   fog.density = fogDensityFor(k);
   const adv = settings.visual === 'aventura';
   zeldaStyle.value = adv ? 1 : 0;
-  if (adv) { // v34.0: iluminação limpa e nítida (menos névoa lavada perto, sol mais definido, sombras arejadas)
+  if (adv) { // visual estilizado opcional
     fog.color.lerp(fogAdv.copy(fogNight).lerp(fogAdvDay, k), .75 * k); fog.density *= .82;
     sun.intensity *= 1.18; sun.color.lerp(sunWarm, .12 * k);
     ambient.color.set('#a8d4ff'); ambient.groundColor.set('#4c6838');
     ambient.intensity = Math.max(ambient.intensity, .30 * k);
+  } else { // v42.0: iluminação realista adulta (Lineage II / Fantasia Sombria — contraste firme, atmosfera medieval)
+    fog.color.lerp(fogAdv.copy(fogNight).lerp(new THREE.Color('#7f95ab'), k), .55 * k);
+    fog.density *= 1.06;
+    sun.intensity *= 1.08;
+    ambient.color.set('#8ca6c4'); ambient.groundColor.set('#26221b');
+    ambient.intensity = lerp(.16, .34, day.night);
   }
   grade.uniforms.style.value = adv ? 1 : 0;
   // brilho da neblina contra o sol: dourado forte no entardecer, suave ao meio-dia, nada de noite
   { const a = fogSunAmount(elev, k, dusk); fogSun.dir.x = sunDir.x; fogSun.dir.y = sunDir.y; fogSun.dir.z = sunDir.z; fogSun.col.x = 1.0 * a; fogSun.col.y = .72 * a; fogSun.col.z = .42 * a; }
-  renderer.toneMappingExposure = exposureFor(k) * (adv ? 1 + .08 * k : 1);
+  renderer.toneMappingExposure = exposureFor(k) * (adv ? 1 + .08 * k : .94);
   starMat.opacity = clamp(1 - k * 1.6, 0, 1);
   stars.position.set(player.x, 0, player.z);
   M.lantern.emissiveIntensity = lerp(.6, 3.5, day.night);

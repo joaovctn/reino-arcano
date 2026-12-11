@@ -109,8 +109,8 @@ const FRAG = /* glsl */`
   #include <common>
   #include <fog_pars_fragment>
   void main() {
-    vec3 base = mix(vec3(.035, .12, .025), vec3(.06, .16, .03), vTint);
-    vec3 tip = mix(vec3(.24, .54, .09), vec3(.48, .66, .11), mix(vTint, vLight, .55)); // #6 prados esmeralda e dourado (estilo Hyrule)
+    vec3 base = mix(vec3(.022, .055, .016), vec3(.038, .082, .022), vTint);
+    vec3 tip = mix(vec3(.13, .26, .06), vec3(.25, .34, .09), mix(vTint, vLight, .55)); // v42.0: campinas naturais adultas (sem verde neon)
     vec3 c = mix(base, tip, pow(vT, 1.25));
     c = mix(c, vec3(.78, .84, .88), vRegion.x * .8);                    // neve
     c = mix(c, vec3(.20, .24, .10), vRegion.y * .7);                    // pântano

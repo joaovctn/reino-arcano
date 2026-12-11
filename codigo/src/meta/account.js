@@ -4,6 +4,7 @@ import { API_URL } from '../config.js';
 import { $ } from '../core/util.js';
 import { SAVE_VERSION, decideSync, readStamped, stampSave } from './saveconflict.js';
 import { tr } from '../ui/i18n.js';
+import { TEST_PROFILES, freshAdminMeta, freshPlayerMeta, isAdminAccount, mmoRuntime } from './mmo_core.js';
 // @imports-end
 // O token fica no localStorage e vai no cabeçalho "Authorization: Bearer ..." de cada pedido.
 // RISCO LATENTE (review 2026-12-07): token em localStorage é legível por qualquer XSS futuro.
@@ -11,9 +12,49 @@ import { tr } from '../ui/i18n.js';
 // só depois de esc() (ui/hud.js) — manter isso em código novo. Se um dia a API emitir cookie
 // HttpOnly de sessão, preferir ele e aposentar o token no localStorage.
 const KEYS = ['reino-meta', 'reino-stats', 'reino-conq', 'reino-baus'];
-export const account = { user: null, token: null };
+export const account = { user: null, token: null, admin: false, profile: 'jogador_nv1' };
 try { Object.assign(account, JSON.parse(localStorage.getItem('reino-conta') || '{}')); } catch { /* sem conta */ }
-const keep = () => { try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch { /* ignora */ } };
+if (!account.profile) account.profile = account.user ? 'cloud:' + account.user.toLowerCase() : 'jogador_nv1';
+const syncRt = () => { mmoRuntime.profile = account.profile; mmoRuntime.admin = !!account.admin; };
+syncRt();
+const keep = () => { syncRt(); try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch { /* ignora */ } };
+export const isAdmin = () => isAdminAccount(account);
+export function activeAccountLabel() {
+  if (account.token && account.user) return (account.admin ? '🛡️ ADM · ' : '☁️ ') + account.user;
+  const p = TEST_PROFILES[account.profile];
+  return p ? `${p.badge} · ${p.name}` : '⚔️ Jogador';
+}
+const slotKey = id => 'reino-slot-' + String(id || 'default').replace(/[^a-z0-9_:-]/gi, '_');
+function saveCurrentSlot() {
+  try { localStorage.setItem(slotKey(account.profile), JSON.stringify(localData())); } catch { /* ignora */ }
+}
+function loadSlot(id, seedFn) {
+  let raw = null;
+  try { raw = localStorage.getItem(slotKey(id)); } catch { /* ignora */ }
+  const data = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
+  for (const k of KEYS) {
+    try {
+      if (data && typeof data[k] === 'string') localStorage.setItem(k, data[k]);
+      else localStorage.removeItem(k);
+    } catch { /* ignora */ }
+  }
+  if (!data && seedFn) {
+    try { localStorage.setItem('reino-meta', JSON.stringify(seedFn())); } catch { /* ignora */ }
+  }
+}
+export function switchProfileAccount(profileId, { reset = false } = {}) {
+  const p = TEST_PROFILES[profileId];
+  if (!p) return;
+  saveCurrentSlot();
+  account.user = null;
+  account.token = null;
+  account.admin = p.role === 'adm';
+  account.profile = p.id;
+  keep();
+  if (reset) { try { localStorage.removeItem(slotKey(p.id)); } catch { /* ignora */ } }
+  loadSlot(p.id, p.role === 'adm' ? freshAdminMeta : freshPlayerMeta);
+  location.reload();
+}
 async function call(path, method = 'GET', body) {
   if (!API_URL) throw new Error('A API ainda não está configurada (API_URL em config.js)');
   const r = await fetch(`${API_URL}${path}`, { method, headers: { 'Content-Type': 'application/json', ...(account.token ? { Authorization: `Bearer ${account.token}` } : {}) }, body: body && JSON.stringify(body) });
@@ -24,9 +65,15 @@ async function call(path, method = 'GET', body) {
 }
 export async function login(user, pass, register = false) {
   const d = await call(register ? '/api/auth/register' : '/api/auth/login', 'POST', { username: user, password: pass });
-  account.user = d.username; account.token = d.token; keep(); return d;
+  saveCurrentSlot();
+  account.user = d.username; account.token = d.token; account.admin = !!d.admin; account.profile = 'cloud:' + String(d.username || '').toLowerCase();
+  keep(); return d;
 }
-export function logout() { account.user = account.token = null; keep(); }
+export function logout() {
+  saveCurrentSlot();
+  account.user = account.token = null; account.admin = false; account.profile = 'jogador_nv1';
+  keep();
+}
 // ---------- conflito nuvem × local (item 3) ----------
 // O save na nuvem carrega um carimbo { v, updatedAt } junto com os dados. O carimbo local
 // fica em 'reino-save-meta': sempre que o conteúdo local muda (hash diferente), a atualização
@@ -85,12 +132,23 @@ export async function cloudLoad() {
 // que mudou. Se a nuvem também mudou (ou o formato é antigo), não sobrescreve em silêncio:
 // o jogador resolve na tela de Conta.
 export function autoSave() {
+  saveCurrentSlot();
   if (account.token && API_URL) checkCloud().then(({ action }) => { if (action === 'local') cloudSave().catch(() => {}); }).catch(() => {});
+}
+export function syncAccountBadge() {
+  const b = $('accbadge');
+  if (b) b.textContent = activeAccountLabel();
 }
 export function renderAccount() {
   const on = !!account.token;
   $('acclogged').hidden = !on; $('accform').hidden = on;
-  if (on) $('accuser').textContent = account.user;
+  if (on) $('accuser').textContent = account.user + (account.admin ? ' (🛡️ ADM)' : '');
+  const act = $('accactive');
+  if (act) act.textContent = `Perfil ativo agora: ${activeAccountLabel()}`;
+  const bAdm = $('accadm'), bPl = $('accplayer');
+  if (bAdm) bAdm.className = account.profile === 'adm_joao' && !on ? '' : 'alt';
+  if (bPl) bPl.className = account.profile === 'jogador_nv1' && !on ? '' : 'alt';
+  syncAccountBadge();
   $('accmsg').textContent = API_URL ? '' : '⚠️ A API ainda não foi publicada. Veja o guia (DEPLOY.md) e coloque a URL em config.js.';
 }
 export function initAccountUi() {
@@ -99,6 +157,10 @@ export function initAccountUi() {
   $('acclogin').onclick = () => go(false);
   $('accreg').onclick = () => go(true);
   $('acclogout').onclick = () => { logout(); renderAccount(); };
+  if ($('accadm')) $('accadm').onclick = () => switchProfileAccount('adm_joao');
+  if ($('accplayer')) $('accplayer').onclick = () => switchProfileAccount('jogador_nv1');
+  if ($('accresetpl')) $('accresetpl').onclick = () => { if (confirm('Resetar a conta de Jogador Comum para o Nível 1 do zero?')) switchProfileAccount('jogador_nv1', { reset: true }); };
+  if ($('accbadge')) $('accbadge').onclick = () => { renderAccount(); $('accov').hidden = false; };
   // conflito: mostra as datas e deixa o jogador escolher — nunca sobrescreve em silêncio
   let pendingCloud = null;
   const showConflict = (local, cloud) => {
@@ -126,4 +188,5 @@ export function initAccountUi() {
     } catch (e) { msg('❌ ' + e.message); }
   };
   $('accbtn').onclick = () => { renderAccount(); $('accov').hidden = false; };
+  syncAccountBadge();
 }

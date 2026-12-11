@@ -30,13 +30,13 @@ export const M = {
   leaves: std({ map: TEX.leaves, roughness: .85 }),
   pine: std({ map: TEX.pine, roughness: .9 }),
   rock: std({ map: TEX.rock, bumpMap: TEX.rock, bumpScale: 3, roughness: .95 }),
-  moundGrass: std({ color: '#5f8a3a', roughness: .95, map: TEX.ground }), // grama do morro (antes vivia em world/buildings.js)
-  moundDirt: std({ color: '#6b5134', roughness: 1 }), // terra da base do morro
-  gold: std({ color: '#e0a93b', metalness: 1, roughness: .25 }),
+  moundGrass: std({ color: '#3b5428', roughness: .95, map: TEX.ground }), // grama natural adulta
+  moundDirt: std({ color: '#4f3c28', roughness: 1 }), // terra úmida da base do morro
+  gold: std({ color: '#c89b3c', metalness: .95, roughness: .28 }),
   lantern: std({ color: '#3a2a10', emissive: '#ffb347', emissiveIntensity: 1.3 }),
-  armor: std({ color: '#3d434f', metalness: .85, roughness: .35 }),
-  steel: std({ color: '#c8ccd4', metalness: 1, roughness: .18 }),
-  tabard: std({ color: '#7a1420', roughness: .85 }),
+  armor: std({ color: '#2e3440', metalness: .9, roughness: .28 }),
+  steel: std({ color: '#cfd6e0', metalness: 1, roughness: .2 }),
+  tabard: std({ color: '#6b121c', roughness: .85 }),
   eye: new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 1.2, .4) }),
   golem: std({ map: TEX.rock, color: '#8f867c', emissive: new THREE.Color(2.4, .7, .15), emissiveMap: TEX.lava, roughness: .95 }),
   cloak: std({ color: '#1d1430', roughness: .6, transparent: true, opacity: .85, side: THREE.DoubleSide }),
@@ -44,8 +44,8 @@ export const M = {
   wool: std({ map: TEX.wool, roughness: 1 }),
   hide: std({ color: '#2a2420', roughness: .9 })
 };
-M.timberCream = M.timber.clone(); M.timberCream.color.set('#fff0d0');
-M.timberOchre = M.timber.clone(); M.timberOchre.color.set('#f2c88e');
+M.timberCream = M.timber.clone(); M.timberCream.color.set('#d8c8ab');
+M.timberOchre = M.timber.clone(); M.timberOchre.color.set('#b89262');
 // #7 Normal Maps procedurais (relevo real reagindo à direção do sol nas pedras, madeira, casca e telhados)
 function normalFromTex(tex, strength = 2.0) {
   const img = tex?.image;
@@ -64,9 +64,9 @@ function normalFromTex(tex, strength = 2.0) {
   if (tex.repeat) nt.repeat.copy(tex.repeat);
   return nt;
 }
-for (const [k, s] of [['stone', 2.4], ['bark', 2.8], ['rock', 2.6], ['roof', 2.2], ['slate', 2.0], ['wood', 1.8], ['timber', 1.8], ['plaster', 1.2]]) {
+for (const [k, s] of [['stone', 2.8], ['bark', 3.0], ['rock', 2.9], ['roof', 2.4], ['slate', 2.2], ['wood', 2.1], ['timber', 2.1], ['plaster', 1.4]]) {
   const nm = normalFromTex(TEX[k], s);
-  if (nm && M[k]) { M[k].normalMap = nm; M[k].normalScale = new THREE.Vector2(.85, .85); }
+  if (nm && M[k]) { M[k].normalMap = nm; M[k].normalScale = new THREE.Vector2(1.15, 1.15); }
 }
 // bandeiras balançando: o vértice é deslocado na placa de vídeo conforme o tempo
 M.flag.onBeforeCompile = sh => {

@@ -267,3 +267,43 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
   #tgtframe{top:auto!important;bottom:112px;min-width:170px!important;padding:3px 8px!important;font-size:11px!important}
   #tgtframe>div:nth-child(3){display:none}
 }
+
+/* ===== v42.0: Tema Adulto MMORPG (Obsidiana & Ouro Envelhecido — Lineage II / MU / WoW) ===== */
+.cam-disabled{display:none!important}
+body{background:#090a0f;color:#e8dfd1}
+h1,h2,.mmo-sec{font-family:Georgia,'Times New Roman',serif;letter-spacing:.4px}
+button{border-radius:8px;background:linear-gradient(180deg,#8c6424,#5c3e12);border:1px solid #d4a94c99;color:#fbf4e4;box-shadow:0 3px 12px #0009,inset 0 1px 0 #ffe6a844}
+button:hover:not(:disabled){filter:brightness(1.1)}
+button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #8a734855;color:#ddd4c5}
+.overlay{background:radial-gradient(ellipse at 50% 20%,#1b1c26eb,#07080df7)}
+.overlay:not(#menu){background:radial-gradient(ellipse at 50% 20%,#161822fa,#07080dfd)}
+#menu{background:radial-gradient(ellipse at 50% 0%,#231e18dd,#08090ef7 72%)}
+#menu .mmodes{grid-template-columns:repeat(3,minmax(0,1fr))}
+#menu .mode{border-radius:10px;background:linear-gradient(180deg,#1c1f2b,#10121a);border:1px solid #8a734877;box-shadow:0 6px 24px #000a,inset 0 1px 0 #ffffff18}
+#menu .mode.mode-hero{grid-column:span 2;background:linear-gradient(160deg,#4a1b1b,#220c0f 65%,#12080a);border:1px solid #d4a94ccc;box-shadow:0 8px 28px #7f1d1d66,inset 0 1px 0 #fde68a44}
+#menu .mode.mode-hero b{color:#fde68a;font-family:Georgia,serif;font-size:21px}
+#menu .msec{background:#0f1119cc;border:1px solid #c89b3c38;border-radius:10px}
+#menu .msec h3{color:#d4a94c;font-family:Georgia,serif}
+#menu .mgrid button{border-radius:6px;background:#191c27;border:1px solid #ffffff16}
+#accbadge{margin-bottom:6px;border:1px solid #d4a94c99!important;background:#18130be6!important;color:#fde68a!important;font-weight:700}
+.mmo-card{background:linear-gradient(180deg,#161822,#0d0f16);border:1px solid #c89b3c66;border-radius:10px;padding:12px 14px;box-shadow:0 8px 28px #000b}
+.mmo-sec{margin:8px 0 6px;font-size:14px;color:#d4a94c;text-transform:uppercase}
+/* Unit Frame MMORPG no canto superior esquerdo */
+#unitframe{position:fixed;top:10px;left:10px;z-index:20;display:flex;align-items:center;gap:9px;padding:6px 11px 6px 8px;border-radius:8px;background:linear-gradient(180deg,#161822e8,#0a0b10f2);border:1px solid #c89b3c99;box-shadow:0 4px 16px #000b;pointer-events:none}
+.uf-lv{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:800 15px Georgia,serif;color:#fde68a;background:radial-gradient(circle at 35% 30%,#523912,#1d1407);border:2px solid #d4a94c;box-shadow:inset 0 0 6px #000a}
+.uf-info{display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:1.2}
+.uf-top{display:flex;align-items:center;gap:8px}
+.uf-top b{font-family:Georgia,serif;color:#f5ebd6;font-size:13px}
+#ufzone{font-size:11px;color:#93c5fd;opacity:.92}
+.uf-res{font-size:11px;color:#e2d5bc;opacity:.9}
+#hud{top:62px;font-size:calc(12.5px * var(--uiscale,1));opacity:.88}
+/* Barra de XP clássica na base inteira da tela (estilo WoW / Lineage II) */
+#xpstrip{position:fixed;left:0;right:0;bottom:0;height:8px;background:#07080de8;border-top:1px solid #c89b3c66;z-index:25;pointer-events:none}
+#xpstrip i{display:block;height:100%;width:0;background:linear-gradient(90deg,#6b21a8,#a855f7 65%,#d4a94c);transition:width .25s}
+#xpstrip span{position:absolute;right:8px;top:-13px;font:700 10px system-ui;color:#d4a94c;text-shadow:0 1px 3px #000}
+#bars .xp{display:none}
+#bars .bar{border-radius:4px;border:1px solid #c89b3c55}
+#bars .bar i{border-radius:3px}
+.sp{border-radius:10px;background:radial-gradient(circle at 35% 30%,#232736,#0c0e15 72%);box-shadow:0 0 0 1px #c89b3c99,0 3px 10px #000b}
+@media (max-width:720px){#menu .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .mode.mode-hero{grid-column:span 2}#unitframe{padding:4px 8px;gap:6px}.uf-lv{width:26px;height:26px;font-size:13px}#hud{top:52px}}
+@media (orientation:landscape) and (max-height:500px){#unitframe{top:6px;left:6px;padding:3px 7px}.uf-lv{width:24px;height:24px;font-size:12px}#hud{top:46px}#xpstrip span{display:none}}

@@ -24,6 +24,13 @@
 <div id="vig"></div><div id="hurt"></div>
 <video id="cam" playsinline muted></video>
 <div id="hudwrap" class="hide">
+  <div id="unitframe">
+    <div class="uf-lv" id="uflv">1</div>
+    <div class="uf-info">
+      <div class="uf-top"><b id="ufname">Herói</b><span id="ufzone">🛡️ Valdória</span></div>
+      <div class="uf-res"><span id="ufgold">🪙 0</span> · <span id="ufcrys">💎 0</span></div>
+    </div>
+  </div>
   <div id="compass"></div>
   <div id="hud"></div>
   <div id="gesture" hidden></div>
@@ -34,6 +41,7 @@
   <div id="bossbar" class="hide"><span id="bossname">O Colosso</span><div class="bar"><i id="bosshp"></i></div></div>
   <div id="bars"><div class="bar hpb" id="hpbar"><i class="ghost" id="hpg"></i><i id="hp"></i><span>❤️ <b id="hpt">100</b></span></div><div class="bar mana" id="mpbar"><i class="ghost" id="mpg"></i><i id="mp"></i><span>🔮 <b id="mpt">100</b></span></div><div class="bar xp" id="xpbar"><i id="xp"></i><span><b id="xplab">⭐ Nível 1 · 0 ponto(s) de status</b></span></div></div>
   <div id="spells"></div>
+  <div id="xpstrip"><i id="xpstripfill"></i><span id="xpstriptxt">Nv 1 · 0 / 105 XP</span></div>
   <canvas id="map" width="240" height="240"></canvas>
   <button id="pausebtn" title="Pausar (Esc)">⏸</button>
   <button id="photobtn" title="Modo foto">📸</button>
@@ -71,17 +79,18 @@
 </div>
 <div id="menu" class="overlay">
   <div class="mhero">
+    <button id="accbadge" class="alt chip" title="Trocar conta (ADM / Jogador / Nuvem)">⚔️ Jogador</button>
     <h1 id="title">Reino Arcano</h1>
-    <p class="mtag">Lance magias com a sua mão pela câmera — ou com o mouse, o toque ou o celular.</p>
+    <p class="mtag">MMORPG 3D de Fantasia Sombria — comece no Nível 1 em Valdória, domine magias, equipe armaduras e explore o reino.</p>
     <p id="result" class="small"></p>
   </div>
   <div class="mmodes">
+    <button id="playmmo" class="mode mode-hero" disabled><i>⚔️</i><b>Entrar no Mundo</b><small>MMORPG · comece no Nível 1 em Valdória, evolua e equipe-se</small></button>
     <button id="story" class="mode" disabled><i>📜</i><b>História</b><small>15 capítulos com o Mestre Aldric, até o Titã</small></button>
-    <button id="battle" class="mode" disabled><i>⚔️</i><b>Batalha</b><small>Ondas de inimigos cada vez mais fortes</small></button>
-    <button id="free" class="mode" disabled><i>🌿</i><b>Livre</b><small>Explore o reino de 2 km e destrua à vontade</small></button>
+    <button id="battle" class="mode" disabled><i>🔥</i><b>Batalha</b><small>Ondas de inimigos cada vez mais fortes</small></button>
     <button id="survival" class="mode" disabled><i>🌙</i><b>Sobrevivência</b><small>Aguente até o amanhecer</small></button>
     <button id="arena" class="mode" disabled><i>🎯</i><b>Arena de treino</b><small>Alvo com 1000 de vida, mana infinita e medidor de DPS</small></button>
-    <button id="duelai" class="mode" disabled><i>⚔️</i><b>Duelo</b><small>Melhor de 3 contra um mago do computador</small></button>
+    <button id="duelai" class="mode" disabled><i>🤺</i><b>Duelo</b><small>Melhor de 3 contra um mago do computador</small></button>
   </div>
   <div class="msecs">
     <section class="msec"><h3>🏆 Desafios</h3><div class="mgrid">
@@ -92,31 +101,31 @@
       <button id="bossrushbtn" class="alt">👑 Boss Rush</button>
       <button id="trialbtn" class="alt">🏟️ Desafios da Arena</button>
       <button id="act2btn" class="alt">🏜️ Ato 2: Deserto</button>
-      <button id="coopbtn" class="alt">👥 Cooperativo</button>
+      <button id="coopbtn" class="alt">👥 Grupo / Coop</button>
     </div></section>
-    <section class="msec"><h3>🧙 Seu mago</h3><div class="mgrid">
-      <button id="wizbtn" class="alt">🧙 Criar mago</button>
-      <button id="talents" class="alt">🌳 Talentos</button>
+    <section class="msec"><h3>🧙 Personagem</h3><div class="mgrid">
+      <button id="wizbtn" class="alt">🧙 Aparência e Classe</button>
+      <button id="talents" class="alt">🌳 Atributos</button>
       <button id="evobtn" class="alt">📕 Grimório</button>
       <button id="forgebtn" class="alt">⚗️ Forja de magias</button>
       <button id="gearbtn" class="alt">🎒 Equipamento</button>
       <button id="towerbtn" class="alt">🏰 Minha Torre</button>
-      <button id="cosbtn" class="alt">👘 Visual do mago</button>
+      <button id="cosbtn" class="alt">👘 Visual</button>
     </div></section>
-    <section class="msec"><h3>✋ Controles</h3><div class="mgrid">
+    <section class="msec"><h3>📘 Guia</h3><div class="mgrid">
       <button id="bookbtn" class="alt">📗 Livro do Aprendiz</button>
-      <button id="tutbtn" class="alt">🎓 Tutorial</button>
       <button id="firstbtn" class="alt">🗺️ Primeira aventura</button>
-      <button id="book" class="alt">📘 Guia de gestos</button>
-      <button id="trainbtn" class="alt">🎯 Treino de gestos</button>
-      <button id="mygbtn" class="alt">🖐️ Meus gestos</button>
-      <button id="wandbtn" class="alt">📱 Celular como varinha</button>
+      <button id="tutbtn" class="alt cam-disabled">🎓 Tutorial</button>
+      <button id="book" class="alt cam-disabled">📘 Guia de gestos</button>
+      <button id="trainbtn" class="alt cam-disabled">🎯 Treino de gestos</button>
+      <button id="mygbtn" class="alt cam-disabled">🖐️ Meus gestos</button>
+      <button id="wandbtn" class="alt cam-disabled">📱 Celular como varinha</button>
     </div></section>
     <section class="msec"><h3>📈 Progresso</h3><div class="mgrid">
       <button id="questbtn" class="alt">📋 Mural de missões</button>
       <button id="lorebtn" class="alt">📜 Crônicas do Reino</button>
       <button id="achbtn" class="alt">🎖️ Conquistas</button>
-      <button id="bestbtn" class="alt">📖 Diário de criaturas</button>
+      <button id="bestbtn" class="alt">📖 Bestiário</button>
       <button id="board" class="alt">🏆 Placar</button>
     </div></section>
   </div>
@@ -126,22 +135,22 @@
     <button id="sound" class="alt chip"></button>
     <button id="daycycle" class="alt chip"></button>
     <button id="setbtn" class="alt chip">⚙️ Configurações</button>
-    <button id="accbtn" class="alt chip">👤 Conta</button>
+    <button id="accbtn" class="alt chip">👤 Contas (ADM / Jogador)</button>
     <button id="introbtn" class="alt chip">🎬 Abertura</button>
   </div>
-  <p class="small mkeys only-touch">Esquerda: joystick (andar e virar) · direita: magias com o dedo · 📗 Livro do Aprendiz explica tudo</p>
-  <p class="small mkeys only-pc">WASD andar · Shift correr · Espaço pular · mouse olhar · Q esquivar · X Despertar · Esc pausar</p>
+  <p class="small mkeys only-touch">Esquerda: andar · direita: girar câmera · toque nas magias para lançar</p>
+  <p class="small mkeys only-pc">WASD andar · Shift correr · Espaço pular · Botão direito travar alvo · Q esquivar · M mapa · Esc pausar</p>
   <p id="status" class="small">Gerando o reino...</p>
 </div>
 <div id="grimoire" class="overlay" hidden>
-  <h2>✋ Guia de gestos</h2>
-  <p class="small">Como lançar cada magia com a mão (ou pelo teclado). Para conquistar magias e variantes, use o 📖 Grimório.</p>
+  <h2>📘 Guia de magias</h2>
+  <p class="small">Atalhos e combos de magias.</p>
   <div id="spelllist"></div>
   <button id="closebook">Fechar</button>
 </div>
 <div id="perks" class="overlay" hidden>
   <h2>Escolha uma melhoria</h2>
-  <p class="small">Toque, clique, aperte 1, 2 ou 3 — ou levante 1, 2 ou 3 dedos por um segundo</p>
+  <p class="small">Toque, clique ou aperte 1, 2 ou 3</p>
   <div id="perkcards"></div>
 </div>
 <div id="mutov" class="overlay" hidden>
@@ -153,8 +162,8 @@
 <div id="pause" class="overlay" hidden>
   <h2>Pausado</h2>
   <div class="row"><button id="resume">Continuar</button><button id="quit" class="alt">Sair para o menu</button></div>
-  <div class="row"><button id="handcambtn">✋ Jogar com câmera</button><button id="tpbtn" class="alt">📷 Terceira pessoa</button><button id="cambtn" class="alt"></button><button id="vibbtn" class="alt"></button><button id="recal" class="alt">🎓 Recalibrar gestos</button><button id="trainbtn2" class="alt">✋ Treino de gestos</button><button id="bestbtn2" class="alt">📖 Diário</button><button id="mygbtn2" class="alt">🖐️ Meus gestos</button><button id="forgebtn2" class="alt">⚗️ Forja</button><button id="wandbtn2" class="alt">📱 Varinha</button><button id="bookbtn2" class="alt">📗 Livro</button></div>
-  <div class="row"><button id="arbtn" class="alt">🪞 Realidade aumentada</button><button id="photopause" class="alt">📸 Modo foto</button></div>
+  <div class="row"><button id="handcambtn" class="cam-disabled">✋ Jogar com câmera</button><button id="tpbtn" class="alt">📷 Terceira pessoa</button><button id="cambtn" class="alt cam-disabled"></button><button id="vibbtn" class="alt"></button><button id="recal" class="alt cam-disabled">🎓 Recalibrar gestos</button><button id="trainbtn2" class="alt cam-disabled">✋ Treino de gestos</button><button id="bestbtn2" class="alt">📖 Bestiário</button><button id="mygbtn2" class="alt cam-disabled">🖐️ Meus gestos</button><button id="forgebtn2" class="alt">⚗️ Forja</button><button id="wandbtn2" class="alt cam-disabled">📱 Varinha</button><button id="bookbtn2" class="alt">📗 Livro</button></div>
+  <div class="row"><button id="arbtn" class="alt cam-disabled">🪞 Realidade aumentada</button><button id="photopause" class="alt">📸 Modo foto</button></div>
 </div>
 <div id="storyov" class="overlay" hidden>
   <h2>📜 Modo história</h2>
@@ -162,7 +171,7 @@
   <button data-close>Voltar</button>
 </div>
 <div id="talentsov" class="overlay" hidden>
-  <h2>🌳 Talentos</h2>
+  <h2>🌳 Atributos e Talentos</h2>
   <p id="crystals" class="small"></p>
   <div id="talentlist"></div>
   <button data-close>Voltar</button>
@@ -188,28 +197,28 @@
   <div class="settings">
     <label>🎵 Música <b id="vmusic"></b><input type="range" id="setmusic" min="0" max="1" step="0.05"></label>
     <label>🔊 Efeitos <b id="vsfx"></b><input type="range" id="setsfx" min="0" max="1" step="0.05"></label>
-    <label>✋ Sensibilidade dos movimentos <b id="vsens"></b><input type="range" id="setsens" min="0.6" max="1.6" step="0.05"></label>
+    <label class="cam-disabled">✋ Sensibilidade dos movimentos <b id="vsens"></b><input type="range" id="setsens" min="0.6" max="1.6" step="0.05"></label>
     <label class="only-pc">🖱️ Sensibilidade do mouse <b id="vmouse"></b><input type="range" id="setmouse" min="0.3" max="3" step="0.05"></label>
-    <label>✋ Sensibilidade da mira por gesto <b id="vgesture"></b><input type="range" id="setgesture" min="0.3" max="3" step="0.05"></label>
-    <label class="chk"><input type="checkbox" id="setleft"> 🫲 Modo canhoto (braço do lado esquerdo)</label>
-    <label>👤 Perfil de calibração <select id="setprof"></select></label>
-    <div class="row"><button class="alt" id="profnew">➕ Novo perfil</button><button class="alt" id="profdel">🗑️ Apagar perfil</button></div>
+    <label class="cam-disabled">✋ Sensibilidade da mira por gesto <b id="vgesture"></b><input type="range" id="setgesture" min="0.3" max="3" step="0.05"></label>
+    <label class="chk cam-disabled"><input type="checkbox" id="setleft"> 🫲 Modo canhoto (braço do lado esquerdo)</label>
+    <label class="cam-disabled">👤 Perfil de calibração <select id="setprof"></select></label>
+    <div class="row cam-disabled"><button class="alt" id="profnew">➕ Novo perfil</button><button class="alt" id="profdel">🗑️ Apagar perfil</button></div>
     <label class="chk"><input type="checkbox" id="setall"> 🔓 Todas as magias liberadas (ignora o grimório)</label>
     <label class="chk"><input type="checkbox" id="setfps"> 📈 Mostrar FPS</label>
     <label class="chk"><input type="checkbox" id="setfpcap"> 🔋 Limite de 30 FPS (economia de bateria)</label>
-    <label class="chk"><input type="checkbox" id="settouch"> ✍️ Modo toque (jogar sem câmera, desenhando na tela)</label>
+    <label class="chk cam-disabled"><input type="checkbox" id="settouch"> ✍️ Modo toque antigo</label>
     <label class="chk" id="setvoicerow"><input type="checkbox" id="setvoice"> 🎤 Comandos de voz (fale o nome da magia)</label>
     <label class="chk"><input type="checkbox" id="settele"> 📊 Enviar métricas anônimas (ajuda a melhorar o jogo)</label>
-    <button id="setdiag" class="alt">🔬 Diagnóstico dos gestos</button>
+    <button id="setdiag" class="alt cam-disabled">🔬 Diagnóstico dos gestos</button>
     <button id="langbtn" class="alt">🌐 Idioma</button>
     <h3 class="small">♿ Acessibilidade</h3>
     <button id="colorbtn" class="alt">🎨 Cores: normal</button>
     <label class="chk"><input type="checkbox" id="setcap"> 💬 Legendas para sons importantes</label>
     <label class="chk"><input type="checkbox" id="setcalm"> 🕶️ Menos flashes e tremor (fotossensibilidade)</label>
-    <label class="chk"><input type="checkbox" id="setadv"> 🎨 Visual Aventura (pintado, estilo Zelda)</label>
+    <label class="chk"><input type="checkbox" id="setadv"> 🎨 Visual Estilizado (alternativo ao Realista 3D)</label>
     <label>🎬 Pós-processamento <select id="setpostfx"><option value="cinema">Cinematográfico</option><option value="soft">Suave</option><option value="off">Desligado</option></select></label>
     <label class="chk"><input type="checkbox" id="setclips"> 🎬 Gravar melhores momentos automaticamente</label>
-    <label class="chk"><input type="checkbox" id="setnocam"> 📵 Jogar sem câmera (no celular, a partida fica na horizontal)</label>
+    <label class="chk cam-disabled"><input type="checkbox" id="setnocam"> 📵 Jogar sem câmera</label>
     <label class="chk"><input type="checkbox" id="setbig"> 🔠 Textos maiores</label>
     <label class="chk"><input type="checkbox" id="setinverty"> 🔄 Inverter eixo Y (cima vira baixo)</label>
     <label class="chk"><input type="checkbox" id="settorch"> 🔥 Tochas e luz à noite na vila (novo, pesa um pouco)</label>
@@ -227,8 +236,8 @@
   <button data-close>Voltar</button>
 </div>
 <div id="coopov" class="overlay" hidden>
-  <h2>👥 Cooperativo</h2>
-  <p class="small">Um cria a sala e passa o código. O outro digita o código e entra. Vocês se veem no mundo e as magias de um acertam os inimigos do outro (modo livre).</p>
+  <h2>👥 Grupo / Cooperativo</h2>
+  <p class="small">Um cria a sala e passa o código. O outro digita o código e entra. Vocês se veem no mundo e lutam juntos!</p>
   <p class="small">👥 Até 4 jogadores (o host + 3 amigos) · o duelo é só para 2.</p>
   <div class="row"><button id="coophost">Criar sala</button></div>
   <p id="coopcode" class="gold" style="font-size:40px;letter-spacing:8px;margin:4px 0"></p>
@@ -241,12 +250,25 @@
     <p>Chave TURN extra (opcional, grátis em metered.ca/tools/openrelay): <input id="cooptkey" placeholder="chave do Open Relay" style="width:220px"></p>
   </details>
   <p class="small">Quem criou a sala escolhe o modo:</p>
-  <div class="row"><button id="coopplay">🌿 Livre</button><button id="coopbattle">⚔️ Batalha em dupla</button><button id="coopduel">🤺 Duelo</button></div>
+  <div class="row"><button id="coopplay">⚔️ Mundo Aberto</button><button id="coopbattle">🔥 Batalha em grupo</button><button id="coopduel">🤺 Duelo</button></div>
   <button data-close class="alt">Voltar</button>
 </div>
 <div id="accov" class="overlay" hidden>
-  <h2>👤 Conta na nuvem</h2>
-  <p class="small">Salve cristais, talentos, conquistas e evoluções para jogar no celular e no PC.</p>
+  <h2>👤 Contas do Reino</h2>
+  <p id="accactive" class="gold"></p>
+  <div class="mmo-card" style="width:min(460px,92vw);margin-bottom:8px">
+    <h3 class="mmo-sec" style="margin-top:0">⚡ Troca Rápida (Saves Separados)</h3>
+    <p class="small" style="margin-bottom:8px">Alterne entre a conta de Administrador (com Painel GM) e a conta de Jogador Comum (começando no Nível 1).</p>
+    <div class="row">
+      <button id="accadm" class="alt">🛡️ Conta ADM (GM)</button>
+      <button id="accplayer" class="alt">⚔️ Jogador Comum (Nv 1)</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="accresetpl" class="alt" style="font-size:12px;padding:6px 12px">🔄 Resetar Jogador p/ Nv 1</button>
+    </div>
+  </div>
+  <h3 class="mmo-sec">☁️ Conta na Nuvem (PC e Celular)</h3>
+  <p class="small">Salve progresso, nível, itens e conquistas na sua conta online.</p>
   <div id="accform" class="settings">
     <input id="accname" maxlength="16" placeholder="nome (3 a 16 letras ou números)" autocomplete="username">
     <input id="accpass" type="password" maxlength="128" placeholder="senha (mínimo 8)" autocomplete="current-password">

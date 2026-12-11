@@ -178,7 +178,8 @@ app.MapPost("/api/auth/register", async (AuthInput input, ScoresDb db, AuthServi
     if (await db.Accounts.AnyAsync(a => a.Username.ToLower() == lower)) return Results.Conflict(new { error = "Esse nome já está em uso." });
     var a = new Account { Username = input.Username!, PasswordHash = auth.Hash(input.Password!), CreatedAt = DateTime.UtcNow };
     db.Accounts.Add(a); await db.SaveChangesAsync();
-    return Results.Ok(new { token = auth.CreateToken(a), username = a.Username });
+    var isAdm = AdminRules.IsAdmin(admins, a.Username);
+    return Results.Ok(new { token = auth.CreateToken(a, isAdmin: isAdm), username = a.Username, admin = isAdm });
 }).RequireRateLimiting("auth");
 
 app.MapPost("/api/auth/login", async (AuthInput input, ScoresDb db, AuthService auth) =>

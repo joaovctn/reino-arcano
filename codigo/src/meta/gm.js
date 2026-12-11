@@ -1,0 +1,147 @@
+// Painel ADM / Game Master (GM) v42.0 — exclusivo para contas ADM verificadas ou perfil ADM de teste.
+// @imports-begin
+import { S, player, stats } from '../state.js';
+import { meta, saveMeta } from './talents.js';
+import { lvl } from './progress.js';
+import { saveSettings, settings } from '../core/settings.js';
+import { isAdmin, switchProfileAccount } from './account.js';
+import { spawnEnemy } from '../enemies/enemies.js';
+import { banner } from '../ui/hud.js';
+import { toast } from './achievements.js';
+import { sound } from '../core/audio.js';
+import { applyHotbar } from '../ui/hotbar.js';
+import { DESERT, VOLCANO } from '../world/mapdata.js';
+import { groundY } from '../world/buildings.js';
+import { mmoRuntime } from './mmo_core.js';
+// @imports-end
+// Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
+
+export const gmState = { god: false, infMana: false, used: false };
+const markGm = () => { gmState.used = true; mmoRuntime.gmUsed = true; };
+
+let el = null;
+
+function setPlayerLevel(n) {
+  const lv = Math.max(1, Math.min(99, n | 0));
+  lvl.level = lv;
+  lvl.xp = 0;
+  lvl.points = Math.max(lvl.points || 0, lv);
+  lvl.statPoints = Math.max(lvl.statPoints || 0, lv);
+  markGm();
+  saveMeta();
+  sound.perk?.();
+  toast('🛡️ Painel ADM', `Nível ajustado para ${lv}`);
+}
+
+function teleportTo(x, z, label) {
+  player.x = x;
+  player.z = z;
+  player.jump = 0;
+  player.vy = 0;
+  player.mx = 0;
+  player.mz = 0;
+  markGm();
+  sound.blink?.();
+  banner(`🛡️ Teleporte ADM → ${label}`, 2.2);
+}
+
+function spawnFront(type) {
+  const x = player.x - Math.sin(player.yaw) * 14;
+  const z = player.z - Math.cos(player.yaw) * 14;
+  const e = spawnEnemy(type, { x, z });
+  if (e) {
+    markGm();
+    toast('🛡️ Invocação ADM', `${type} invocado à frente`);
+  }
+}
+
+export function openGmPanel() {
+  if (!isAdmin()) {
+    toast('🔒 Acesso restrito', 'Entre na conta ADM para abrir o Painel GM');
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'gmov';
+    el.className = 'overlay';
+    document.body.appendChild(el);
+  }
+  el.hidden = false;
+  renderGm();
+}
+
+export function toggleGmPanel() {
+  if (el && !el.hidden) { el.hidden = true; return; }
+  openGmPanel();
+}
+
+function renderGm() {
+  if (!el) return;
+  const gold = meta.gold || 0;
+  el.innerHTML = `<div class="mmo-card" style="width:min(540px,94vw);max-height:86vh;overflow:auto;text-align:left">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h2 style="margin:0">🛡️ Painel ADM (GM)</h2>
+      <span class="gold">Nv ${lvl.level} · 🪙 ${gold} · 💎 ${meta.crystals}</span>
+    </div>
+    <p class="small" style="margin-bottom:10px">Ferramentas exclusivas de teste da conta ADM. O placar online fica bloqueado neste modo.</p>
+    <h3 class="mmo-sec">⭐ Nível do Personagem</h3>
+    <div class="row" style="justify-content:flex-start;margin-bottom:10px">
+      <button class="alt" data-lv="1">Nv 1</button>
+      <button class="alt" data-dlv="1">+1 Nv</button>
+      <button class="alt" data-dlv="5">+5 Nv</button>
+      <button class="alt" data-lv="25">Nv 25</button>
+      <button class="alt" data-lv="50">Nv 50</button>
+    </div>
+    <h3 class="mmo-sec">🪙 Recursos & Combate</h3>
+    <div class="row" style="justify-content:flex-start;margin-bottom:10px">
+      <button class="alt" id="gmgold">+1000 🪙 Ouro</button>
+      <button class="alt" id="gmcrys">+500 💎 Cristais</button>
+      <button class="alt" id="gmpts">+10 Pontos</button>
+      <button class="alt" id="gmheal">❤️ Curar 100%</button>
+    </div>
+    <h3 class="mmo-sec">⚡ Modos de Teste</h3>
+    <div class="row" style="justify-content:flex-start;margin-bottom:10px">
+      <button class="${gmState.god ? '' : 'alt'}" id="gmgod">${gmState.god ? '✅' : '⬜'} Imortal (God)</button>
+      <button class="${gmState.infMana ? '' : 'alt'}" id="gmmana">${gmState.infMana ? '✅' : '⬜'} Mana Infinita</button>
+      <button class="${settings.allSpells ? '' : 'alt'}" id="gmall">${settings.allSpells ? '✅' : '⬜'} Todas Magias</button>
+    </div>
+    <h3 class="mmo-sec">👹 Invocar Inimigos (14 m à frente)</h3>
+    <div class="row" style="justify-content:flex-start;margin-bottom:10px">
+      <button class="alt" data-sp="skeleton">💀 Esqueleto</button>
+      <button class="alt" data-sp="knight">⚔️ Cavaleiro</button>
+      <button class="alt" data-sp="golem">🪨 Golem</button>
+      <button class="alt" data-sp="dragon">🐉 Dragão</button>
+    </div>
+    <h3 class="mmo-sec">🧭 Teleporte Rápido</h3>
+    <div class="row" style="justify-content:flex-start;margin-bottom:12px">
+      <button class="alt" data-tp="0,0,Valdória">🏰 Valdória</button>
+      <button class="alt" data-tp="-540,-640,Picos Gelados">🏔️ Neve</button>
+      <button class="alt" data-tp="600,620,Pântano Sombrio">🐸 Pântano</button>
+      <button class="alt" data-tp="${DESERT.x},${DESERT.z},Deserto Rubro">🏜️ Deserto</button>
+      <button class="alt" data-tp="${VOLCANO.x},${VOLCANO.z},Costa Vulcânica">🌋 Vulcão</button>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:8px">
+      <button class="alt" id="gmplayer">⚔️ Trocar p/ Jogador (Nv 1)</button>
+      <button id="gmclose">Fechar</button>
+    </div>
+  </div>`;
+
+  for (const b of el.querySelectorAll('[data-lv]')) b.onclick = () => { setPlayerLevel(+b.dataset.lv); renderGm(); };
+  for (const b of el.querySelectorAll('[data-dlv]')) b.onclick = () => { setPlayerLevel((lvl.level || 1) + +b.dataset.dlv); renderGm(); };
+  for (const b of el.querySelectorAll('[data-sp]')) b.onclick = () => { if (S.playing) spawnFront(b.dataset.sp); else toast('🛡️ ADM', 'Entre no mundo primeiro'); };
+  for (const b of el.querySelectorAll('[data-tp]')) b.onclick = () => {
+    if (!S.playing) { toast('🛡️ ADM', 'Entre no mundo primeiro'); return; }
+    const [x, z, label] = b.dataset.tp.split(',');
+    teleportTo(+x, +z, label);
+    el.hidden = true;
+  };
+  el.querySelector('#gmgold').onclick = () => { meta.gold = (meta.gold || 0) + 1000; gmState.used = true; saveMeta(); renderGm(); };
+  el.querySelector('#gmcrys').onclick = () => { meta.crystals = (meta.crystals || 0) + 500; gmState.used = true; saveMeta(); renderGm(); };
+  el.querySelector('#gmpts').onclick = () => { lvl.points = (lvl.points || 0) + 10; lvl.statPoints = (lvl.statPoints || 0) + 10; gmState.used = true; saveMeta(); renderGm(); };
+  el.querySelector('#gmheal').onclick = () => { stats.hp = stats.maxHp; stats.mp = 100; gmState.used = true; sound.heal?.({ x: player.x, y: groundY(player.x, player.z), z: player.z }); toast('🛡️ ADM', 'HP e MP restaurados!'); };
+  el.querySelector('#gmgod').onclick = () => { gmState.god = !gmState.god; gmState.used = true; renderGm(); };
+  el.querySelector('#gmmana').onclick = () => { gmState.infMana = !gmState.infMana; gmState.used = true; renderGm(); };
+  el.querySelector('#gmall').onclick = () => { settings.allSpells = !settings.allSpells; gmState.used = true; saveSettings(); applyHotbar(); renderGm(); };
+  el.querySelector('#gmplayer').onclick = () => switchProfileAccount('jogador_nv1');
+  el.querySelector('#gmclose').onclick = () => { el.hidden = true; };
+}

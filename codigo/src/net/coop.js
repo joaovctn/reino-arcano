@@ -365,73 +365,122 @@ function buildAvatar(peer) {
   scene.add(g); peer.avatar = g;
 }
 export function buildWizard() {
-  // v28: mago de batalha articulado — sem o "cone" rígido que escondia as pernas.
-  // Calça e botas visíveis andando, ombreiras/manto detalhado, faixa frontal, capa solta que
-  // esvoaça ao correr/planar e cajado esculpido segurado na diagonal (erguido ao lançar magias).
+  // v42.0: Herói 3D adulto estilo Lineage II / MU Online (Dark Fantasy — sem chapéu cartunesco,
+  // sem barba infantil, sem contorno preto e sem asas). Estruturado com nós de Paperdoll
+  // (túnica/armadura, ombreiras, luvas/manoplas, elmo/capuz, botas, capa e cajado gótico).
   const g = new THREE.Group();
-  const robe = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .75 }); // violeta arcano (a capa equipada recolore)
-  const robeDark = new THREE.MeshStandardMaterial({ color: '#2b1647', roughness: .85 });
-  const hat = new THREE.MeshStandardMaterial({ color: '#5b2a86', roughness: .78 }); // v27: material próprio para a criação do mago
-  const trim = new THREE.MeshStandardMaterial({ color: '#e0a93b', metalness: .9, roughness: .28 });
-  const leather = new THREE.MeshStandardMaterial({ color: '#3b2416', roughness: .8 });
-  const skin = new THREE.MeshStandardMaterial({ color: '#d6a27a', roughness: .6 });
-  const beard = new THREE.MeshStandardMaterial({ color: '#e5e2da', roughness: .9 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#1a1210', roughness: .4 });
+  const robe = new THREE.MeshStandardMaterial({ color: '#242938', roughness: .62, metalness: .18 });
+  const robeDark = new THREE.MeshStandardMaterial({ color: '#141720', roughness: .78, metalness: .12 });
+  const hat = new THREE.MeshStandardMaterial({ color: '#1d2230', roughness: .65, metalness: .25 }); // capuz / elmo
+  const armorMat = new THREE.MeshStandardMaterial({ color: '#373e4c', metalness: .88, roughness: .28 });
+  const trim = new THREE.MeshStandardMaterial({ color: '#c89b3c', metalness: .92, roughness: .26 });
+  const leather = new THREE.MeshStandardMaterial({ color: '#2c1e16', roughness: .75 });
+  const gloveMat = new THREE.MeshStandardMaterial({ color: '#2b313e', metalness: .82, roughness: .32 });
+  const gloveRuneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 2.2, 4.2) });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#22262f', metalness: .75, roughness: .36 });
+  const skin = new THREE.MeshStandardMaterial({ color: '#d4a37d', roughness: .55 });
+  const hairMat = new THREE.MeshStandardMaterial({ color: '#1a181c', roughness: .8 });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 2.6, 4.0) });
   const part = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
-  // sem `robe` no humanoid: pernas livres e articuladas com calça escura e botas de couro
-  const rig = humanoid({ mats: { torso: robe, arm: robe, leg: robeDark, boot: leather, head: skin, hand: skin }, bulk: 1.04 }, { g, part });
-  // --- rosto ---
+
+  const rig = humanoid({ mats: { torso: robe, arm: robeDark, leg: robeDark, boot: bootMat, head: skin, hand: gloveMat }, bulk: 1.02 }, { g, part });
+
+  // --- rosto adulto + cabelo / capuz de batalha (sem cone/barba cartunesca) ---
   const head = rig.head;
   for (const s of [-1, 1]) {
-    part(new THREE.SphereGeometry(.022, 10, 8), dark, s * .058, .035, .14, head);
-    const brow = part(new THREE.BoxGeometry(.055, .013, .014), dark, s * .06, .075, .145, head); brow.rotation.z = -s * .2;
-    const mo = part(new THREE.SphereGeometry(.032, 10, 8), beard, s * .038, -.048, .165, head); mo.scale.set(1.7, .55, .6); mo.rotation.z = -s * .35;
+    const eye = part(new THREE.BoxGeometry(.038, .016, .014), eyeMat, s * .055, .025, .148, head);
+    eye.castShadow = false;
+    const brow = part(new THREE.BoxGeometry(.056, .014, .02), hairMat, s * .056, .058, .148, head);
+    brow.rotation.z = -s * .14;
   }
-  const nose = part(new THREE.ConeGeometry(.02, .06, 8), skin, 0, -.005, .155, head); nose.rotation.x = Math.PI / 2 + .35;
-  part(lathe('wizbeard', [[.115, .03], [.13, -.06], [.11, -.16], [.075, -.25], [.03, -.32], [0, -.34]], 16), beard, 0, -.05, .06, head);
-  part(new THREE.SphereGeometry(.02, 10, 8), trim, 0, -.39, .075, head);
-  // --- chapéu: aba curvada, faixa dourada e ponta inclinada com estrela ---
-  part(lathe('wizhat', [[0, .66], [.05, .54], [.09, .38], [.13, .22], [.17, .1], [.26, .05], [.36, .03], [.42, .05], [.43, .08]], 28), hat, 0, .08, 0, head).rotation.z = .12;
-  part(new THREE.CylinderGeometry(.152, .176, .065, 20), trim, 0, .14, 0, head);
-  const star = part(new THREE.OctahedronGeometry(.045), trim, -.06, .74, 0, head); star.scale.set(1, 1.3, .5);
-  // --- túnica de batalha: ombreiras, gola, cinto com gema, abas frontais e cano das botas ---
-  part(lathe('wizmantle', [[.08, .28], [.28, .19], [.38, .05], [.4, -.04]], 20), robeDark, 0, .48, 0, rig.torso);
+  const helmGroup = new THREE.Group();
+  head.add(helmGroup);
+  // cabelo / capuz medieval ajustado + tiara metálica de batalha
+  const cowl = part(new THREE.SphereGeometry(.188, 16, 12, 0, Math.PI * 2, 0, Math.PI * .68), hat, 0, .02, -.018, helmGroup);
+  cowl.scale.set(1.04, 1.08, 1.12);
+  const hoodBack = part(new THREE.CylinderGeometry(.17, .23, .22, 12, 1, true, Math.PI * .65, Math.PI * .7), hat, 0, -.06, -.04, helmGroup);
+  hoodBack.material.side = THREE.DoubleSide;
+  const circlet = part(new THREE.TorusGeometry(.168, .016, 8, 24), trim, 0, .075, .005, helmGroup);
+  circlet.rotation.x = Math.PI / 2;
+  const crest = part(new THREE.OctahedronGeometry(.028), trim, 0, .09, .17, helmGroup);
+  crest.scale.set(.8, 1.4, .5);
+
+  // --- peitoral blindado + ombreiras em camadas (Lineage II / Dark Wizard) ---
+  const armorPlates = new THREE.Group();
+  rig.torso.add(armorPlates);
+  const chestPlate = part(new THREE.BoxGeometry(.36, .34, .26), armorMat, 0, .40, .02, armorPlates);
+  chestPlate.scale.set(1.06, 1, 1.02);
+  part(new THREE.BoxGeometry(.39, .04, .28), trim, 0, .55, .02, armorPlates); // borda superior dourada
+  part(new THREE.OctahedronGeometry(.045), gloveRuneMat, 0, .42, .16, armorPlates).scale.set(.8, 1.3, .45); // gema peitoral
   for (const s of [-1, 1]) {
-    const sh = part(new THREE.SphereGeometry(.12, 12, 8), robe, s * .29, .58, 0, rig.torso); sh.scale.set(1.15, .75, 1.05);
-    const shTrim = part(new THREE.TorusGeometry(.11, .016, 6, 16), trim, s * .29, .55, 0, rig.torso); shTrim.rotation.x = Math.PI / 2; shTrim.rotation.y = s * .25;
+    // ombreira dupla metálica com acabamento dourado
+    const sh1 = part(new THREE.SphereGeometry(.145, 14, 10, 0, Math.PI * 2, 0, Math.PI * .6), armorMat, s * .30, .56, 0, armorPlates);
+    sh1.scale.set(1.22, .82, 1.15); sh1.rotation.z = -s * .38;
+    const sh2 = part(new THREE.BoxGeometry(.16, .04, .20), trim, s * .34, .50, 0, armorPlates);
+    sh2.rotation.z = -s * .45;
   }
-  const collar = part(new THREE.TorusGeometry(.155, .024, 8, 24), trim, 0, .6, 0, rig.torso); collar.rotation.x = Math.PI / 2;
-  const belt = part(new THREE.TorusGeometry(.225, .032, 8, 24), leather, 0, .08, 0, rig.torso); belt.rotation.x = Math.PI / 2;
-  part(new THREE.BoxGeometry(.09, .08, .04), trim, 0, .08, .22, rig.torso); // fivela dourada
-  part(new THREE.OctahedronGeometry(.03), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 2.5, 4.5) }), 0, .08, .245, rig.torso);
-  // aba frontal da túnica (move junto com o tronco, deixando as pernas livres)
-  const tabard = part(new THREE.BoxGeometry(.22, .44, .035), robe, 0, -.16, .185, rig.torso); tabard.rotation.x = -.08;
-  part(new THREE.BoxGeometry(.23, .035, .04), trim, 0, -.37, .2, rig.torso);
-  part(new THREE.CircleGeometry(.065, 24), trim, 0, .38, .205, rig.torso);
-  for (const h of rig.hands) { const cuff = part(new THREE.TorusGeometry(.072, .018, 8, 20), trim, 0, .02, 0, h); cuff.rotation.x = Math.PI / 2; }
-  for (const k of rig.knees) { const bt = part(new THREE.CylinderGeometry(.082, .078, .05, 12), trim, 0, -.22, 0, k); bt.castShadow = false; } // detalhe da bota
-  // --- capa solta nas costas (pivô nos ombros: balança ao correr, pular e planar) ---
-  const cape = new THREE.Group(); cape.position.set(0, .58, -.16); rig.torso.add(cape);
-  const capeMat = new THREE.MeshStandardMaterial({ color: '#431d6b', roughness: .82, side: THREE.DoubleSide });
-  const capeGeo = new THREE.CylinderGeometry(.24, .44, 1.18, 12, 1, true, Math.PI * .68, Math.PI * .64);
-  capeGeo.translate(0, -.58, .04);
+  const collar = part(new THREE.CylinderGeometry(.15, .19, .10, 14, 1, true), armorMat, 0, .61, -.01, armorPlates);
+  collar.material.side = THREE.DoubleSide;
+  // cinturão de guerra + fivela + sobretudo fendido frontal e traseiro
+  const belt = part(new THREE.CylinderGeometry(.215, .225, .09, 16), leather, 0, .08, 0, rig.torso);
+  belt.scale.set(1.08, 1, .92);
+  part(new THREE.BoxGeometry(.10, .09, .05), trim, 0, .08, .21, rig.torso);
+  for (const s of [-1, 1]) part(new THREE.BoxGeometry(.07, .11, .09), leather, s * .22, .06, .04, rig.torso); // bolsas de poção
+  const tabardF = part(new THREE.BoxGeometry(.22, .52, .03), robe, 0, -.20, .185, rig.torso); tabardF.rotation.x = -.07;
+  part(new THREE.BoxGeometry(.23, .03, .036), trim, 0, -.44, .20, rig.torso);
+  const tabardB = part(new THREE.BoxGeometry(.24, .50, .03), robeDark, 0, -.19, -.175, rig.torso); tabardB.rotation.x = .08;
+
+  // --- luvas / manoplas blindadas visíveis nas duas mãos (prontas para Paperdoll 3D!) ---
+  const gloves = [];
+  for (const h of rig.hands) {
+    const gg = new THREE.Group();
+    part(new THREE.CylinderGeometry(.068, .076, .20, 10), gloveMat, 0, .06, 0, gg);
+    const cuff = part(new THREE.TorusGeometry(.074, .016, 8, 18), trim, 0, .14, 0, gg); cuff.rotation.x = Math.PI / 2;
+    const rune = part(new THREE.BoxGeometry(.032, .055, .02), gloveRuneMat, 0, .06, .068, gg); rune.castShadow = false;
+    h.add(gg); gloves.push(gg);
+  }
+  // --- grevas e joelheiras blindadas nas pernas/botas ---
+  const boots = [];
+  for (const k of rig.knees) {
+    const bg = new THREE.Group();
+    part(new THREE.CylinderGeometry(.086, .078, .28, 10), bootMat, 0, -.24, 0, bg);
+    part(new THREE.BoxGeometry(.095, .075, .05), armorMat, 0, -.04, .075, bg); // joelheira metálica
+    part(new THREE.CylinderGeometry(.089, .088, .03, 10), trim, 0, -.11, 0, bg);
+    k.add(bg); boots.push(bg);
+  }
+
+  // --- capa pesada medieval nas costas (sem asas!) ---
+  const cape = new THREE.Group(); cape.position.set(0, .59, -.16); rig.torso.add(cape);
+  const capeMat = new THREE.MeshStandardMaterial({ color: '#1b1f2e', roughness: .78, side: THREE.DoubleSide });
+  const capeGeo = new THREE.CylinderGeometry(.25, .48, 1.24, 14, 1, true, Math.PI * .66, Math.PI * .68);
+  capeGeo.translate(0, -.60, .04);
   const capeMesh = part(capeGeo, capeMat, 0, 0, 0, cape); capeMesh.castShadow = true;
-  // --- cajado esculpido segurado na diagonal (não fica pendurado feio de lado) ---
+
+  // --- cajado de guerra gótico (3 garras metálicas segurando o cristal arcano) ---
   const staff = new THREE.Group();
   staff.position.set(.02, -.02, .08);
   staff.rotation.set(.58, 0, -.12);
   rig.hands[1].add(staff);
-  part(new THREE.CylinderGeometry(.024, .032, 1.85, 8), M.wood, 0, .22, 0, staff);
-  part(new THREE.CylinderGeometry(.032, .032, .26, 8), leather, 0, -.02, 0, staff); // empunhadura de couro onde a mão segura
-  for (const y of [.48, .92]) part(new THREE.CylinderGeometry(.04, .042, .045, 10), trim, 0, y, 0, staff);
-  // cabeçote em meia-lua dourada segurando o orbe flutuante
-  const crook = part(new THREE.TorusGeometry(.16, .022, 8, 18, Math.PI * 1.35), trim, 0, 1.18, 0, staff); crook.rotation.z = -Math.PI * .18;
-  const orb = part(new THREE.OctahedronGeometry(.11, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 2, .6) }), 0, 1.2, 0, staff);
-  const orbRing = part(new THREE.TorusGeometry(.165, .014, 8, 24), trim, 0, 1.2, 0, staff); orbRing.rotation.set(1.1, 0, .3);
+  const shaftMat = new THREE.MeshStandardMaterial({ color: '#2b2420', metalness: .35, roughness: .55 });
+  part(new THREE.CylinderGeometry(.022, .030, 1.98, 10), shaftMat, 0, .24, 0, staff);
+  part(new THREE.CylinderGeometry(.032, .032, .28, 10), leather, 0, -.02, 0, staff);
+  part(new THREE.ConeGeometry(.036, .14, 8), armorMat, 0, -.80, 0, staff).rotation.x = Math.PI; // ponteira inferior
+  for (const y of [.45, .94, 1.08]) part(new THREE.CylinderGeometry(.042, .044, .04, 10), trim, 0, y, 0, staff);
+  const crown = new THREE.Group(); crown.position.y = 1.22; staff.add(crown);
+  for (let i = 0; i < 3; i++) {
+    const a = i / 3 * Math.PI * 2;
+    const claw = part(new THREE.BoxGeometry(.024, .26, .036), armorMat, Math.cos(a) * .11, .02, Math.sin(a) * .11, crown);
+    claw.rotation.y = -a; claw.rotation.z = -.24;
+  }
+  const orb = part(new THREE.OctahedronGeometry(.095, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 3.0, 5.2) }), 0, 1.24, 0, staff);
+  const orbRing = part(new THREE.TorusGeometry(.155, .012, 8, 24), trim, 0, 1.24, 0, staff); orbRing.rotation.set(1.1, 0, .3);
   rig.arms[1].rotation.x = -.65; rig.elbows[1].rotation.x = -.65;
-  skinRig(g, rig, [orb, orbRing, capeMesh, crook]);
-  addOutline(g, 1.04); // #2 contorno seletivo estilo Zelda/anime no mago, Aldric e amigos
-  g.userData = { rig, orb, orbRing, cape, capeMat, staff, robe, hat, skin, ph: 0, castT: 0, lastX: null, lastZ: null };
+  skinRig(g, rig, [orb, orbRing, capeMesh, crown, helmGroup, armorPlates, ...gloves, ...boots]);
+  g.userData = {
+    rig, orb, orbRing, cape, capeMat, staff, robe, robeDark, hat, skin,
+    armorMat, trim, gloveMat, gloveRuneMat, bootMat, helmGroup, armorPlates, gloves, boots,
+    ph: 0, castT: 0, lastX: null, lastZ: null
+  };
   return g;
 }
 // Animação completa do mago (terceira pessoa, coop, praça e Aldric):

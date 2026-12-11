@@ -2,6 +2,7 @@
 // @imports-begin
 import { replay } from './replay.js';
 import { meta } from './talents.js';
+import { canSubmitOnlineScore, mmoRuntime } from './mmo_core.js';
 // @imports-end
 // sempre guarda também um ranking local no aparelho (funciona sem internet).
 import { API_URL } from '../config.js';
@@ -19,7 +20,7 @@ export async function submitScore(entry) {
   try { localStorage.setItem('reino-nome', e.name); } catch { /* ignora */ }
   const list = local(); list.push(e); list.sort((a, b) => b.score - a.score);
   try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 20))); } catch { /* ignora */ }
-  if (!API_URL) return { online: false };
+  if (!API_URL || !canSubmitOnlineScore(mmoRuntime, mmoRuntime.gmUsed)) return { online: false };
   try {
     const r = await fetch(`${API_URL}/api/scores`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ class: e.cls || null, name: e.name, score: e.score, wave: e.wave, mode: e.mode, durationSeconds: e.duration, token, replay: replay.ev }) });
     token = null; // vale uma vez só

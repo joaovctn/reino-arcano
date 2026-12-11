@@ -48,6 +48,8 @@ import { openSupremesModal, togglePhotoMode35 } from './world/grand35.js';
 import { duelPlayerDown } from './world/duel.js';
 import { isBeamClashActive, openEpic36Modal, tapBeamClash } from './world/epic36.js';
 import { isSymphonyInvincible, openEpic37Modal } from './world/epic37.js';
+import { gmState, toggleGmPanel } from './meta/gm.js';
+import { inSafeZone } from './meta/mmo_core.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -90,9 +92,10 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { // Esc fecha primeiro a janela aberta (mapa, livro, forja...); só depois pausa
     if (photoMode.on) { exitPhotoMode(); return; } // no modo foto, Esc sai do modo foto
     if (dialogOpen()) { closeDialog(); return; } // fala do Aldric aberta: Esc fecha a fala (antes pausava por baixo dela)
-    const open = ['bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
+    const open = ['gmov', 'bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
     if (open) { if (open.id === 'trainer') closeTrainer(); else open.hidden = true; return; }
   }
+  if (e.code === 'F8') { toggleGmPanel(); return; }
   if (e.code === 'Escape' && S.playing && performance.now() - lockLostAt > 400) togglePause(); // o Esc que soltou o mouse já pausou
   if (e.code === 'Tab' && !cursorFree && canReleaseCursor({ playing: S.playing, paused: S.paused, locked: locked() })) {
     e.preventDefault(); cursorFree = true; look = null; document.exitPointerLock(); // Tab é reservada (keybinds.js) e nunca é tecla de magia; solta o cursor SEM pausar (Q-101)
@@ -366,18 +369,24 @@ export function updatePlayer(dt) {
   camera.updateMatrixWorld();
   S.shake *= Math.pow(.03, dt);
   stats.hurtT = Math.max(0, stats.hurtT - dt);
-  if (S.playing) stats.mp = Math.min(100, stats.mp + (S.mode === 'free' && !S.dungeon ? 22 : 9) * mods.manaRegen * dt); // livre: recupera 2,4× mais rápido
+  if (S.playing) {
+    const safe = inSafeZone(player.x, player.z, dungeon.on);
+    if (safe && stats.hp < stats.maxHp) stats.hp = Math.min(stats.maxHp, stats.hp + 12 * dt);
+    stats.mp = gmState.infMana ? 100 : Math.min(100, stats.mp + (safe ? 20 : 9) * mods.manaRegen * dt);
+  }
 }
 
 export function damagePlayer(n, src) {
   noteHitter(src); // para saber quem te derrotou (meta/nemesis.js)
-  if (!(S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel || S.mode === 'duel') || !S.playing) return; // 'duel' = duelo contra o computador (world/duel.js)
+  if (!(S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel || S.mode === 'duel') || !S.playing) return;
+  if (gmState.god) return;
+  if (S.mode === 'mmorpg' && inSafeZone(player.x, player.z, dungeon.on)) return; // Zona Segura de Valdória protege contra dano
   if (isSymphonyInvincible()) return;
   if (player.invuln > 0) { perfectDodge(src); return; } // golpe no começo do dash = esquiva perfeita (magic/combat2.js)
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); return;
   }
-  n *= D().dmg * (mods.armor || 1); // capa equipada reduz o dano
+  n *= D().dmg * (mods.armor || 1); // armadura/capa equipada reduz o dano
   stats.hp -= n; match.hurt += n; mHurt(); // item 21: levar dano zera a sequência de acertos
   styleBreak('hit'); stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .6); sound.hurt();
   if (src?.pos) S.hurtFrom = Math.atan2(src.pos.x - player.x, src.pos.z - player.z);

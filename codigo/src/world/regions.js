@@ -79,7 +79,7 @@ export function updateRegions(dt, now) {
     a.beam.material.opacity = .25 + Math.sin(now / 400) * .1; a.beam.rotation.y += dt * .3;
     const d = Math.hypot(player.x - a.R.x, player.z - a.R.z);
     if (d < 14 && !a.spawned && S.playing) {
-      if (!(S.mode === 'battle' || S.mode === 'story')) { if (Math.random() < dt) banner(`${a.R.icon} Volte no modo Batalha para desafiar: ${a.R.bossName}`, 2); continue; }
+      if (!(S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story')) { if (Math.random() < dt) banner(`${a.R.icon} Volte no modo Mundo (MMORPG) ou Batalha para desafiar: ${a.R.bossName}`, 2); continue; }
       a.spawned = true; banner(`⚠️ ${a.R.bossName} despertou!`, 3.5); sound.roar(V(a.R.x, 0, a.R.z));
       const e = spawnEnemy(a.R.boss, { x: a.R.x + 10, z: a.R.z + 10 });
       if (e) { e.regionBoss = a.R.id; if (a.R.id === 'snow') for (const m of e.mats) m.color?.lerp(new THREE.Color('#bfe3ff'), .6); if (a.R.id === 'volcano') for (const m of e.mats) m.color?.lerp(new THREE.Color('#ff6b35'), .6); } // chefe de fogo: tingido de brasa

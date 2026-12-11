@@ -12,12 +12,12 @@ const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 const hud = readFileSync(new URL('../src/ui/hud.js', import.meta.url), 'utf8');
 
-test('main.js: toda lista de habilitar botões do menu inclui arena', () => {
-  const enables = [...main.matchAll(/for \(const id of \[([^\]]+)\]\) \$\(id\)\.disabled = false;/g)];
+test('main.js: toda lista de habilitar botões do menu inclui arena e playmmo', () => {
+  const enables = [...main.matchAll(/for \(const id of \[([^\]]+)\]\) (?:if \(\$\(id\)\) )?\$\(id\)\.disabled = false;/g)];
   assert.ok(enables.length >= 2, 'esperava ao menos 2 listas de habilitar botões');
   for (const [, list] of enables) {
     assert.ok(list.includes("'arena'"), `lista sem arena: [${list}]`);
-    for (const id of ['battle', 'free', 'story', 'survival']) {
+    for (const id of ['playmmo', 'battle', 'story', 'survival']) {
       assert.ok(list.includes(`'${id}'`), `lista sem ${id}: [${list}]`);
     }
   }
