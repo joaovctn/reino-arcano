@@ -52,6 +52,7 @@ import { gmState, toggleGmPanel } from './meta/gm.js';
 import { inSafeZone } from './meta/mmo_core.js';
 import { applyPaperdoll3D } from './world/paperdoll3d.js';
 import { onGearLook } from './meta/gear.js';
+import { interactNearestTownNpc } from './world/town_npcs.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -94,7 +95,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { // Esc fecha primeiro a janela aberta (mapa, livro, forja...); só depois pausa
     if (photoMode.on) { exitPhotoMode(); return; } // no modo foto, Esc sai do modo foto
     if (dialogOpen()) { closeDialog(); return; } // fala do Aldric aberta: Esc fecha a fala (antes pausava por baixo dela)
-    const open = ['gmov', 'bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
+    const open = ['gmov', 'mmonpcov', 'bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
     if (open) { if (open.id === 'trainer') closeTrainer(); else open.hidden = true; return; }
   }
   if (e.code === 'F8') { toggleGmPanel(); return; }
@@ -105,6 +106,7 @@ addEventListener('keydown', e => {
     return;
   }
   if (!S.playing || S.paused) return;
+  if (e.code === 'KeyR' && interactNearestTownNpc()) return;
   if (e.code === 'Space') { e.preventDefault(); doJump(); return; } // pulo duplo: 1º no chão, 2º no ar
   // magias por tecla: o mapa vive nas settings (Configurações → Teclas das magias)
   // a tecla LANÇA a magia na hora (e a deixa selecionada). Exceções: o Corte só é

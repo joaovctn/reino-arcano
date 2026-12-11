@@ -64,6 +64,7 @@ import { openLoreCodex, showPrologue } from '../meta/lore32.js';
 import { openWizardTowerModal } from '../world/grand35.js';
 import { activeAccountLabel } from '../meta/account.js';
 import { inSafeZone } from '../meta/mmo_core.js';
+import { renderAttributesBlock } from '../meta/rpg_state.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -262,6 +263,7 @@ function renderStory(actions) {
   const ngb = $('ngplus'); if (ngb) ngb.onclick = () => { startNgPlus(); renderStory(actions); };
 }
 function renderTalents() {
+  renderAttributesBlock('attrpanel');
   // Parte B, item 1: status se compram com pontos de status (1 por nível de jogador),
   // com teto por nível — 5 pontinhos por status, até o máximo de 5.
   const lv = meta.lvl?.level ?? 1, sp = meta.lvl?.statPoints ?? 0, cap = talentCap(lv);

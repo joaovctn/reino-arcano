@@ -21,6 +21,7 @@ import { isAdmin } from '../meta/account.js';
 import { toggleGmPanel } from '../meta/gm.js';
 import { renderGear } from '../meta/gear.js';
 import { renderEvolutions } from '../meta/progress.js';
+import { openMageMasterModal, openQuestCaptainModal } from '../meta/rpg_state.js';
 // @imports-end
 // 🌟 Despertar (acende quando a barra está cheia) · ⌛ Tempo · 🗿 Golem · 🐺 Lobo · 🗺️ Mapa · ⚗️ Forja 1-3.
 // Funciona com toque e com clique; no PC cada botão mostra a tecla (aprende-se olhando); no toque, não.
@@ -31,6 +32,7 @@ const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
 const BTNS = [
   { id: 'gm', icon: '🛡️', key: 'F8', show: () => isAdmin(), go: () => toggleGmPanel() },
   { id: 'gear', icon: '🎒', key: 'B', show: () => true, go: () => { renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; } },
+  { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => openMageMasterModal() },
   { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => { renderEvolutions(); const o = document.getElementById('evoov'); if (o) o.hidden = false; } },
   { id: 'awaken', icon: '🌟', key: 'X', show: () => highOrAdm(), go: () => tryAwaken() },
   { id: 'singularity', icon: '🕳️', key: 'V', show: () => highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
@@ -43,7 +45,7 @@ const BTNS = [
   { id: 'wolf', icon: '🐺', key: 'K', show: () => highOrAdm(), go: () => toggleWolf() },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', key: 'U', show: () => true, go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
-  { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => toggleQuestLog() },
+  { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog() },
   { id: 'pet', icon: '🦊', key: 'L', show: () => highOrAdm(), go: () => togglePet() },
   { id: 'potion', icon: '🧪', key: 'P', show: () => Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n), go: () => openPotions() },
   { id: 'f0', icon: '⚗️', key: 'Z', show: () => !!meta.forged?.[0], go: () => castForged(0) },

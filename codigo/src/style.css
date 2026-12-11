@@ -313,3 +313,13 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 .sp{border-radius:10px;background:radial-gradient(circle at 35% 30%,#232736,#0c0e15 72%);box-shadow:0 0 0 1px #c89b3c99,0 3px 10px #000b}
 @media (max-width:720px){#menu .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .mode.mode-hero{grid-column:span 2}#unitframe{padding:4px 8px;gap:6px}.uf-lv{width:26px;height:26px;font-size:13px}#hud{top:52px}}
 @media (orientation:landscape) and (max-height:500px){#unitframe{top:6px;left:6px;padding:3px 7px}.uf-lv{width:24px;height:24px;font-size:12px}#hud{top:46px}#xpstrip span{display:none}}
+/* v44.0 Fase 3: Barra Rápida de Poções, Prompt de NPC 3D e Atributos Manuais */
+#potionbar{position:fixed;right:12px;top:164px;z-index:29;display:flex;flex-direction:column;gap:6px}
+#potionbar button{width:46px;height:46px;padding:0;border-radius:10px;border:1px solid #c89b3c99;background:linear-gradient(180deg,#181c28ee,#0a0c13f4);color:#f3e8d2;font-size:20px;position:relative;box-shadow:0 3px 12px #000b;touch-action:manipulation}
+#potionbar button b{position:absolute;right:3px;bottom:1px;font:700 10px system-ui;color:#facc15;text-shadow:0 1px 3px #000}
+#npcprompt{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:32;padding:9px 18px;border-radius:10px;border:1px solid #e5b94c;background:linear-gradient(180deg,#1f1a10f2,#0d0b08f5);color:#f7ebd2;font:700 13px system-ui;box-shadow:0 6px 24px #000c,0 0 14px #c89b3c44;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+.attr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.attr-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#0b0d14cc;border:1px solid #c89b3c44}
+.attr-row small{display:block;font-size:11px;opacity:.75;margin-top:2px}
+.attr-val{display:flex;align-items:center;gap:8px}.attr-val b{font-size:18px;color:#facc15;min-width:24px;text-align:center}
+@media (orientation:landscape) and (max-height:500px){#potionbar{top:126px;right:8px;gap:4px}#potionbar button{width:38px;height:38px;font-size:17px}#npcprompt{bottom:86px;padding:6px 12px;font-size:12px}}

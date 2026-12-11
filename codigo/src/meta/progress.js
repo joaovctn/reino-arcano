@@ -12,6 +12,7 @@ import { SPELL } from '../magic/spells.js';
 import { BASIC, UNLOCKS, canUnlock, owned, unlock } from './grimoire.js';
 import { ALTS, altHow, canUnlockAlt, chooseAlt, unlockAlt } from '../magic/alts.js';
 import { STAT_POINTS_PER_LEVEL, migrateLevels, xpNeed } from './levels.js';
+import { onRpgLevelUp } from './rpg_state.js';
 // @imports-end
 // Derrotar inimigos dá experiência (XP); cada nível dá 1 ponto de magia e 1 ponto de status
 // (Parte B, item 1: os status agora se compram com pontos de nível, com teto por nível).
@@ -38,6 +39,7 @@ export function addXp(n) {
   lvl.xp += n;
   while (lvl.xp >= xpNeed(lvl.level)) {
     lvl.xp -= xpNeed(lvl.level); lvl.level++; lvl.points++; lvl.statPoints = (lvl.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
+    onRpgLevelUp();
     banner(`⭐ Nível ${lvl.level}! +1 ponto de magia · +1 de status`, 3); sound.perk(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
     const nova = Object.keys(UNLOCKS).find(id => UNLOCKS[id].level === lvl.level);
     toast(`⭐ Nível ${lvl.level}`, nova ? `${SPELL[nova].icon} ${SPELL[nova].name} disponível no Grimório!` : 'Gaste o ponto no Grimório');

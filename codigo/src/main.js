@@ -132,6 +132,8 @@ import { resetV40, updateV40 } from './world/v40.js';
 import { stepPerfAdapt } from './core/enginecalc.js';
 import { CAMERA_DISABLED } from './meta/mmo_core.js';
 import { resetLoot3D, updateLoot3D } from './world/loot3d.js';
+import { applyRpgProgression, updateRpgUi } from './meta/rpg_state.js';
+import { buildTownNpcs, updateTownNpcs } from './world/town_npcs.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -207,7 +209,7 @@ function refreshHeroStats() {
   const hpRatio = stats.maxHp > 0 ? Math.min(1, stats.hp / stats.maxHp) : 1;
   resetMods();
   stats.maxHp = 100;
-  applyTalents(); applyEvolutions(); applyGear(); applyClass(); applyGrand35Bonuses();
+  applyTalents(); applyEvolutions(); applyGear(); applyRpgProgression(); applyClass(); applyGrand35Bonuses();
   stats.hp = Math.max(1, Math.min(stats.maxHp, Math.round(stats.maxHp * hpRatio)));
 }
 setLiveStatsRefresher(refreshHeroStats);
@@ -220,7 +222,7 @@ function prepare(mode) {
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); S.ink = 0; leaveDungeon(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena(); stopDuel();
   clearEnemies(); resetSpells(); resetLoot3D(); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
-  applyTalents(); applyEvolutions(); applyGear(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, torre e final da Centelha
+  applyTalents(); applyEvolutions(); applyGear(); applyRpgProgression(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, equipamento 3D, atributos RPG e classe
   stats.hp = stats.maxHp;
   startMusic();
   track('session_start', mode);
@@ -482,6 +484,7 @@ export function stepWorld(dt, real, now) {
   });
   sys('ambiente', () => { updateAmbient(dt, now); updateVisual29(dt); updateGraphics30(dt); updateCinema34(dt); updateVisPhys38(dt); }); sys('física', () => updatePhysics(dt)); sys('destruição', () => updateDestruction(dt)); sys('partículas', () => updateFx(dt));
   if (S.playing && !S.paused) sys('v29', () => { updateCombat29(dt); updateExplore29(dt, now); updateMeta29(dt); updateContent31(dt); updateLore32(dt); updateRewind(dt); updateGrand35(dt); updateEpic36(dt, now); updateEpic37(dt); updateChaos39(dt); updateV40(dt); updateLoot3D(dt, now); });
+  sys('npcs cidade', () => { updateTownNpcs(dt, now); updateRpgUi(real); });
   sys('regiões', () => { updateRegions(dt, now); survivalTick(); }); sys('céu', () => { updateDayNight(dt); updateBloodMoon(dt); updateWeatherFx(dt); updateSky(dt, now); updateWeather(dt); updateWater(dt); });
   // estes rodam mesmo com o jogo pausado (o diálogo do Aldric pausa o jogo e precisa continuar escrevendo)
   if (S.playing && !S.paused) sys('elementos', () => updateElements(dt));
@@ -573,7 +576,7 @@ async function boot() {
   await generateTerrain(setProgress);
   setProgress(.8, 'Construindo vilas e castelos...');
   await new Promise(r => setTimeout(r, 20)); // deixa a tela atualizar a barra
-  initQuests(); startLive(); initChunks(); buildWorld(); buildExtras(); buildRegions(); buildAncient(); buildCamps(); buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx();
+  initQuests(); startLive(); initChunks(); buildWorld(); buildExtras(); buildTownNpcs(); buildRegions(); buildAncient(); buildCamps(); buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx();
   // primeira abertura com "reduzir movimento" no sistema: o modo calmo já nasce ligado (item 15)
   if (shouldAutoCalm(settings.calm, matchMedia('(prefers-reduced-motion: reduce)').matches)) { settings.calm = true; saveSettings(); toast('🕶️ Modo calmo ativado', 'seu sistema pede menos movimento — dá para desligar em Configurações'); }
   applyAccess(); wrapCaptions(); if (!CAMERA_DISABLED) prefetchTracking();
