@@ -407,10 +407,12 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   }
   if (e.frozen > 0) dmg *= 2; // congelado quebra fácil
   if (e.exposed > 0) dmg *= 2; // chefe com núcleo exposto
+  const isCrit = dmg > 0 && (mods.crit || 0) > 0 && Math.random() < mods.crit;
+  if (isCrit) dmg *= 1.75;
   const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; e.flash = 1; hitFeel(e, dmg); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
   mDmg(hitKind.k, applied); mHit(); // item 21: dano por magia e sequência de acertos
   if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena
-  if (dmg >= .5) popAt(e, e.height + .3, dmgNum(dmg), e.frozen > 0 ? '#9be7ff' : '#ffd36b');
+  if (dmg >= .5) popAt(e, e.height + .3, isCrit ? `⚡ ${dmgNum(dmg)}!` : dmgNum(dmg), isCrit ? '#facc15' : e.frozen > 0 ? '#9be7ff' : '#ffd36b');
   const dir = V(e.pos.x - from.x, 0, e.pos.z - from.z).normalize();
   const mass = e.type === 'golem' ? 3 : e.type === 'boss' ? 10 : 1;
   e.knock.addScaledVector(dir, knock / mass);

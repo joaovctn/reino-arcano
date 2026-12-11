@@ -288,12 +288,26 @@
   <button data-close>Voltar</button>
 </div>
 <div id="gearov" class="overlay" hidden>
-  <h2>🎒 Equipamento</h2>
-  <p class="small">Toque num item para equipar ou guardar. Os efeitos valem a partir da próxima partida.</p>
-  <div id="gearslots" class="gearrow"></div>
-  <h3>Mochila</h3>
+  <h2>🎒 Equipamento 3D e Ferreiro</h2>
+  <p class="small">Cada peça equipada (túnica, luvas, elmo, botas, capa e cajado) aparece em 3D no seu personagem em tempo real.</p>
+  <div id="gearprevwrap">
+    <div class="gearprev-box">
+      <canvas id="gearprev" width="220" height="260"></canvas>
+      <small class="small">Arraste para girar seu herói 3D</small>
+    </div>
+    <div class="gearprev-right">
+      <div id="gearsum"></div>
+      <div id="gearslots" class="gearrow"></div>
+    </div>
+  </div>
+  <h3 class="mmo-sec">⚒️ Ferreiro — Aprimorar (+1 até +15)</h3>
+  <p class="small">Use 🔷 Jóia da Bênção (+1 a +6) e 🟣 Jóia da Alma (+7 a +15). A partir de +7 o item ganha brilho 3D!</p>
+  <div id="gearforge" class="gearrow"></div>
+  <h3 class="mmo-sec">🎒 Mochila</h3>
   <div id="gearinv" class="gearrow"></div>
-  <h3>🛒 Mercador do dia</h3>
+  <h3 class="mmo-sec">🛒 Loja de Equipamentos por Nível (Ouro)</h3>
+  <div id="gearmmoshop" class="gearrow"></div>
+  <h3 class="mmo-sec">💎 Mercador do dia (Cristais)</h3>
   <p class="small" id="shopnote"></p>
   <div id="shoprow" class="gearrow"></div>
   <button class="alt" data-close>Fechar</button>

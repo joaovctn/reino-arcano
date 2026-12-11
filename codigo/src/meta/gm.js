@@ -13,6 +13,8 @@ import { applyHotbar } from '../ui/hotbar.js';
 import { DESERT, VOLCANO } from '../world/mapdata.js';
 import { groundY } from '../world/buildings.js';
 import { mmoRuntime } from './mmo_core.js';
+import { adminLegendaryKit } from './gear_mmo.js';
+import { gearLook, refreshLiveStats } from './gear.js';
 // @imports-end
 // Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
 
@@ -96,7 +98,9 @@ function renderGm() {
     <div class="row" style="justify-content:flex-start;margin-bottom:10px">
       <button class="alt" id="gmgold">+1000 🪙 Ouro</button>
       <button class="alt" id="gmcrys">+500 💎 Cristais</button>
+      <button class="alt" id="gmjewels">+10 🔷/🟣 Jóias</button>
       <button class="alt" id="gmpts">+10 Pontos</button>
+      <button class="alt" id="gmkit">👑 Kit Lendário +13 (3D)</button>
       <button class="alt" id="gmheal">❤️ Curar 100%</button>
     </div>
     <h3 class="mmo-sec">⚡ Modos de Teste</h3>
@@ -135,13 +139,28 @@ function renderGm() {
     teleportTo(+x, +z, label);
     el.hidden = true;
   };
-  el.querySelector('#gmgold').onclick = () => { meta.gold = (meta.gold || 0) + 1000; gmState.used = true; saveMeta(); renderGm(); };
-  el.querySelector('#gmcrys').onclick = () => { meta.crystals = (meta.crystals || 0) + 500; gmState.used = true; saveMeta(); renderGm(); };
-  el.querySelector('#gmpts').onclick = () => { lvl.points = (lvl.points || 0) + 10; lvl.statPoints = (lvl.statPoints || 0) + 10; gmState.used = true; saveMeta(); renderGm(); };
-  el.querySelector('#gmheal').onclick = () => { stats.hp = stats.maxHp; stats.mp = 100; gmState.used = true; sound.heal?.({ x: player.x, y: groundY(player.x, player.z), z: player.z }); toast('🛡️ ADM', 'HP e MP restaurados!'); };
-  el.querySelector('#gmgod').onclick = () => { gmState.god = !gmState.god; gmState.used = true; renderGm(); };
-  el.querySelector('#gmmana').onclick = () => { gmState.infMana = !gmState.infMana; gmState.used = true; renderGm(); };
-  el.querySelector('#gmall').onclick = () => { settings.allSpells = !settings.allSpells; gmState.used = true; saveSettings(); applyHotbar(); renderGm(); };
+  el.querySelector('#gmgold').onclick = () => { meta.gold = (meta.gold || 0) + 1000; markGm(); saveMeta(); renderGm(); };
+  el.querySelector('#gmcrys').onclick = () => { meta.crystals = (meta.crystals || 0) + 500; markGm(); saveMeta(); renderGm(); };
+  el.querySelector('#gmjewels').onclick = () => {
+    meta.jewels ??= { bless: 0, soul: 0 };
+    meta.jewels.bless = (meta.jewels.bless || 0) + 10;
+    meta.jewels.soul = (meta.jewels.soul || 0) + 10;
+    markGm(); saveMeta(); sound.pickup?.();
+    toast('🛡️ ADM', '+10 🔷 Bênção e +10 🟣 Alma adicionadas!');
+    renderGm();
+  };
+  el.querySelector('#gmpts').onclick = () => { lvl.points = (lvl.points || 0) + 10; lvl.statPoints = (lvl.statPoints || 0) + 10; markGm(); saveMeta(); renderGm(); };
+  el.querySelector('#gmkit').onclick = () => {
+    meta.eq = adminLegendaryKit();
+    markGm(); saveMeta(); refreshLiveStats(); gearLook();
+    sound.perk?.();
+    toast('👑 Kit Lendário +13', 'Todos os 7 slots equipados em 3D no seu herói!');
+    renderGm();
+  };
+  el.querySelector('#gmheal').onclick = () => { stats.hp = stats.maxHp; stats.mp = 100; markGm(); sound.heal?.({ x: player.x, y: groundY(player.x, player.z), z: player.z }); toast('🛡️ ADM', 'HP e MP restaurados!'); };
+  el.querySelector('#gmgod').onclick = () => { gmState.god = !gmState.god; markGm(); renderGm(); };
+  el.querySelector('#gmmana').onclick = () => { gmState.infMana = !gmState.infMana; markGm(); renderGm(); };
+  el.querySelector('#gmall').onclick = () => { settings.allSpells = !settings.allSpells; markGm(); saveSettings(); applyHotbar(); renderGm(); };
   el.querySelector('#gmplayer').onclick = () => switchProfileAccount('jogador_nv1');
   el.querySelector('#gmclose').onclick = () => { el.hidden = true; };
 }

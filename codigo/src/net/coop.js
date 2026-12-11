@@ -34,6 +34,8 @@ import { createRemoteTarget } from './remotetarget.js';
 import { coopHooks } from '../magic/coophooks.js';
 import { windField } from '../fx/physics.js';
 import { addOutline } from '../fx/graphics30.js';
+import { shareGear } from '../meta/gear.js';
+import { applyPaperdoll3D } from '../world/paperdoll3d.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -175,6 +177,7 @@ function setup(c) {
     }
     status((coop.host ? 'Conectado! Escolha o modo abaixo.' : 'Conectado! Espere quem criou a sala escolher o modo.') + (c.via === 'servidor' ? ' (pelo servidor do jogo)' : ''));
     send({ hello: savedName() || 'Mago', id: myId() });
+    setTimeout(() => { try { shareGear(); } catch {} }, 250);
     if (coop.rejoining) { stopRejoin(); send({ rejoin: 1, id: myId() }); } // voltou: para as tentativas e avisa o host para ressincronizar
   });
   c.on('data', d => onData(d, peer));
@@ -329,9 +332,41 @@ function handleData(d, peer) {
   if (d.lost) { const n = performance.now(); if (n - lastLostAt > 2000) { lastLostAt = n; duelRound(true); } } // derrota aceita no máximo 1× a cada 2 s (o teleporte da rodada leva 2,5 s)
   if (typeof d.gear === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.gear) && sender?.avatar) { sender.avatar.userData.robe.color.set(d.gear); sender.avatar.userData.capeMat?.color.set(d.gear).multiplyScalar(.72); } // cor da capa do amigo: só hex #RRGGBB
   // v27: visual do mago do amigo (criação do mago). Só aceita cores #RRGGBB — nunca outro texto vindo da rede.
-  if (d.look && typeof d.look === 'object' && sender?.avatar) { const u = sender.avatar.userData, hex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
-    if (hex(d.look.skin)) u.skin?.color.set(d.look.skin); if (hex(d.look.hat)) u.hat?.color.set(d.look.hat); if (hex(d.look.robe)) { u.robe?.color.set(d.look.robe); u.capeMat?.color.set(d.look.robe).multiplyScalar(.72); }
-    if (hex(d.look.orb) && u.orb) { const c = new THREE.Color(d.look.orb); u.orb.material.color.setRGB(c.r * 4, c.g * 4, c.b * 4); } }
+  if (d.look && typeof d.look === 'object' && sender) {
+    const hex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+    sender.lastLook = {
+      skin: hex(d.look.skin) ? d.look.skin : undefined,
+      hat: hex(d.look.hat) ? d.look.hat : undefined,
+      robe: hex(d.look.robe) ? d.look.robe : undefined,
+      orb: hex(d.look.orb) ? d.look.orb : undefined
+    };
+    if (sender.avatar) {
+      const u = sender.avatar.userData;
+      if (sender.lastLook.skin) u.skin?.color.set(sender.lastLook.skin);
+      if (sender.lastLook.hat) u.hat?.color.set(sender.lastLook.hat);
+      if (sender.lastLook.robe) { u.robe?.color.set(sender.lastLook.robe); u.capeMat?.color.set(sender.lastLook.robe).multiplyScalar(.72); }
+      if (sender.lastLook.orb && u.orb) { const c = new THREE.Color(sender.lastLook.orb); u.orb.material.color.setRGB(c.r * 4, c.g * 4, c.b * 4); }
+    }
+  }
+  // v43.0: equipamento 3D visível do amigo (armadura, luvas, elmo, botas, capa e cajado + brilho +7..+15)
+  if (d.eq3d && typeof d.eq3d === 'object' && sender) {
+    const hex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : null;
+    const cleanEq = {};
+    for (const slot of ['staff', 'armor', 'gloves', 'helm', 'boots', 'cloak']) {
+      const raw = d.eq3d[slot];
+      if (!raw || typeof raw !== 'object') continue;
+      cleanEq[slot] = {
+        tier: Math.max(0, Math.min(5, Math.round(num(raw.tier, 0, 5) ?? 0))),
+        plus: Math.max(0, Math.min(15, Math.round(num(raw.plus, 0, 15) ?? 0))),
+        color: hex(raw.color) || '#242938',
+        plate: hex(raw.plate) || '#373e4c',
+        trim: hex(raw.trim) || '#c89b3c',
+        rune: hex(raw.rune) || '#60a5fa'
+      };
+    }
+    sender.lastEq3d = cleanEq;
+    if (sender.avatar) applyPaperdoll3D(sender.avatar, cleanEq, sender.lastLook || {});
+  }
   // comunicação rápida (item 6): ping no mundo e emotes — validados, como o resto.
   // Ping de cada remetente vale no máximo 1× por segundo (anti-spam).
   if (validPing(d.ping) && sender) { const now = performance.now(); if (now - (sender.lastPingAt || 0) >= 1000) { sender.lastPingAt = now; showPing(V(d.ping[0], d.ping[1], d.ping[2]), sender.name); } }
@@ -362,6 +397,7 @@ function handleData(d, peer) {
 }
 function buildAvatar(peer) {
   const g = buildWizard();
+  if (peer.lastEq3d) applyPaperdoll3D(g, peer.lastEq3d, peer.lastLook || {});
   scene.add(g); peer.avatar = g;
 }
 export function buildWizard() {

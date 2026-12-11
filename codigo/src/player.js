@@ -50,6 +50,8 @@ import { isBeamClashActive, openEpic36Modal, tapBeamClash } from './world/epic36
 import { isSymphonyInvincible, openEpic37Modal } from './world/epic37.js';
 import { gmState, toggleGmPanel } from './meta/gm.js';
 import { inSafeZone } from './meta/mmo_core.js';
+import { applyPaperdoll3D } from './world/paperdoll3d.js';
+import { onGearLook } from './meta/gear.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -243,8 +245,10 @@ export const thirdPersonOn = () => S.noCamera && !S.landmarker && settings.third
 function updateAvatar(dt) {
   if (!myAvatar) {
     myAvatar = buildWizard();
-    try { myAvatar.userData.robe.color.set(meta.eq?.cloak?.color || '#7c2d12'); } catch { /* sem capa equipada: cor padrão */ }
-    applyLook(myAvatar); onLook(() => applyLook(myAvatar)); // criação do mago (meta/wizard.js)
+    applyLook(myAvatar);
+    applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {});
+    onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); } });
+    onGearLook((eq, lk) => { if (myAvatar) applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); });
     scene.add(myAvatar);
   }
   myAvatar.visible = true;
@@ -277,7 +281,7 @@ export function updatePlayer(dt) {
   }
   if (player.rooted > 0) { player.rooted -= dt; f = s = 0; } // preso pelas raízes do duelo
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1); // andar na neve cansa; sopa ágil acelera
+  speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1) * (mods.moveSpeed || 1); // andar na neve cansa; sopa ágil e botas aceleram
   if (player.slowT > 0) { player.slowT -= dt; speed *= .6; } // golpe do elemental de gelo
   const { yaw } = player, ox = player.x, oz = player.z;
   const gyNow = groundY(player.x, player.z), wyNow = waterLevelAt(player.x, player.z);

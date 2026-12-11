@@ -19,6 +19,6 @@ export const stats = { hp: 100, maxHp: 100, mp: 100, hurtT: 0, lastHurt: 0 };
 // O objeto inicial nasce de resetMods(): os campos das evoluções (craterBurn, boltDmg, shatter…)
 // existem desde o começo — sem isso, magia lançada antes do resetMods virava NaN (inimigo imortal).
 export const mods = {};
-export function resetMods() { Object.assign(mods, { dmg: 1, manaRegen: 1, cost: 1, chain: 0, meteors: 1, freeze: 1, tornado: 6, echo: false, vamp: 0, reflect: 1, slashFire: false,
+export function resetMods() { Object.assign(mods, { dmg: 1, manaRegen: 1, cost: 1, armor: 1, moveSpeed: 1, crit: 0, chain: 0, meteors: 1, freeze: 1, tornado: 6, echo: false, vamp: 0, reflect: 1, slashFire: false,
   craterBurn: 0, waveChill: 0, boltDmg: 1, shatter: 0, tornadoBolt: 0, rootLeech: 0, rootSize: 1, shieldCost: 1 }); } // evoluções (meta/progress.js)
 resetMods();
