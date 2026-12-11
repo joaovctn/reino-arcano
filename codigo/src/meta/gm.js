@@ -111,9 +111,11 @@ function renderGm() {
     </div>
     <h3 class="mmo-sec">👹 Invocar Inimigos (14 m à frente)</h3>
     <div class="row" style="justify-content:flex-start;margin-bottom:10px">
-      <button class="alt" data-sp="skeleton">💀 Esqueleto</button>
-      <button class="alt" data-sp="knight">⚔️ Cavaleiro</button>
-      <button class="alt" data-sp="golem">🪨 Golem</button>
+      <button class="alt" data-sp="wolf">🐺 Lobo</button>
+      <button class="alt" data-sp="goblin">👺 Goblin</button>
+      <button class="alt" data-sp="orc">👹 Orc</button>
+      <button class="alt" data-sp="minotaur">🐂 Minotauro</button>
+      <button class="alt" data-sp="abyss_demon">😈 Demônio</button>
       <button class="alt" data-sp="dragon">🐉 Dragão</button>
     </div>
     <h3 class="mmo-sec">🧭 Teleporte Rápido</h3>

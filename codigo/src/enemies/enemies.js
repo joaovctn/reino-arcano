@@ -52,6 +52,10 @@ import { domainDmgMul } from '../world/grand35.js';
 import { avatarDmgMul, hasArcana } from '../world/epic36.js';
 import { eclipseDmgMul } from '../world/epic37.js';
 import { onMmoEnemyKilled } from '../meta/rpg_state.js';
+import { MMO_ENEMY_TYPES, mmoEnemyModel } from './mmo_models.js';
+import { inSafeZone } from '../meta/mmo_core.js';
+import { dungeon } from '../world/dungeon.js';
+import { shouldAggro, shouldLeash } from '../world/mobs_mmo_calc.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -176,12 +180,13 @@ const TYPES = {
   portal: { hp: 14, speed: 0, dmg: 0, reach: 0, cd: 99, points: 30, role: 'portal', dodge: 0, height: 3.6, radius: 1.6 },
   boss: { hp: 140, speed: 2.4, dmg: 30, reach: 5.5, cd: 2.4, points: 500, role: 'boss', dodge: 0, height: 11, radius: 3.4, huge: true },
   dragon: { hp: 320, speed: 16, dmg: 20, reach: 7, cd: 3, points: 1000, role: 'dragon', dodge: 0, height: 5, radius: 5, huge: true }
-};Object.assign(TYPES, VARIETY_TYPES);
+};Object.assign(TYPES, VARIETY_TYPES, MMO_ENEMY_TYPES);
 
 
 export const enemyTypes = () => [...Object.keys(TYPES), ...Object.keys(BOSS_TYPES)];
 export function model(type) {
   if (VARIETY_TYPES[type]) return varietyModel(type, model); // espelho, harpia, escavador (enemies/variety.js)
+  if (MMO_ENEMY_TYPES[type]) return mmoEnemyModel(type); // 14 espécies adultas MMORPG (enemies/mmo_models.js)
   const g = new THREE.Group(), mats = [];
   const own = m => { const c = m.clone(); if (c.isMeshStandardMaterial) addRim(c); mats.push(c); return c; };
   const part = (geo, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !!Q.shadow; parent.add(m); return m; };
@@ -410,6 +415,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (e.exposed > 0) dmg *= 2; // chefe com núcleo exposto
   const isCrit = dmg > 0 && (mods.crit || 0) > 0 && Math.random() < mods.crit;
   if (isCrit) dmg *= 1.75;
+  if (e.mmoHome) { e.aggroed = true; e.leashing = false; }
   const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; e.flash = 1; hitFeel(e, dmg); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
   mDmg(hitKind.k, applied); mHit(); // item 21: dano por magia e sequência de acertos
   if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena
@@ -557,6 +563,42 @@ function think(e) {
     e.goal.set(e.pos.x + (dx / d * k + ex / de * (1 - k)) * 20, 0, e.pos.z + (dz / d * k + ez / de * (1 - k)) * 20); e.state = 'flee'; tokens.delete(e); return;
   }
   if (e.blind > 0 && !e.huge) { e.state = 'approach'; e.goal.set(e.pos.x + rv(8), 0, e.pos.z + rv(8)); return; } // cego pelo vapor
+  // v45.0: IA de território MMORPG (passivo patrulha em paz até ser atacado; agressivo puxa aggro; leash retorna à zona e nunca entra na Zona Segura!)
+  if (e.mmoHome) {
+    const safeP = inSafeZone(player.x, player.z, dungeon.on);
+    const dHome = Math.hypot(e.pos.x - e.mmoHome.x, e.pos.z - e.mmoHome.z);
+    if (e.leashing) {
+      e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.08);
+      e.goal.set(e.mmoHome.x, 0, e.mmoHome.z);
+      e.state = 'wander';
+      tokens.delete(e);
+      if (dHome < 5) { e.leashing = false; e.aggroed = false; }
+      return;
+    }
+    if (shouldLeash({ pos: e.pos, home: e.mmoHome, leashR: e.leashR || 60, playerInSafeZone: safeP })) {
+      if (e.aggroed || dHome > (e.leashR || 60)) {
+        e.leashing = true; e.aggroed = false; tokens.delete(e);
+        e.goal.set(e.mmoHome.x, 0, e.mmoHome.z); e.state = 'wander';
+        return;
+      }
+    }
+    const dP = Math.hypot(player.x - e.pos.x, player.z - e.pos.z);
+    if (!e.aggroed) {
+      if (shouldAggro({ passive: e.passive, attacked: false, distToPlayer: dP, aggroR: e.aggroR || 22, playerInSafeZone: safeP })) {
+        e.aggroed = true;
+      } else {
+        // Patrulha tranquila dentro do território fixo (nunca ataca sozinho!)
+        if (!e.wanderT || (e.wanderT -= 0.12) <= 0) {
+          e.wanderT = 2.5 + Math.random() * 4;
+          const a = Math.random() * Math.PI * 2, r = Math.random() * 11;
+          e.goal.set(e.mmoHome.x + Math.cos(a) * r, 0, e.mmoHome.z + Math.sin(a) * r);
+        }
+        e.state = 'wander';
+        tokens.delete(e);
+        return;
+      }
+    }
+  }
   const tg = e.tg = chooseTarget(e);
   const dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
   // 1) perigo à vista? quem é esperto foge
@@ -690,7 +732,7 @@ export function updateEnemies(dt, now) {
     e.stun -= dt; e.mudT = Math.max(0, (e.mudT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
     const tg = e.tg || player, dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
     let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1) * (e.mudT > 0 ? .45 : 1); // neve atrasa todo mundo; névoa cegante também; lama (reação de terra) atrasa mais ainda
-    if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7;
+    if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7; else if (e.state === 'wander') speed *= e.leashing ? 1.35 : .42;
     let want;
     if (e.state === 'charge') { // golem: investida em linha reta
       e.chargeT -= dt; want = e.chargeDir; speed = e.speed * 3;
@@ -748,7 +790,7 @@ export function updateEnemies(dt, now) {
       if (e.stepAcc > 2.5) { e.stepAcc = 0; const s = surfaceAt(e.pos.x, e.pos.z, flagAt(e.pos.x, e.pos.z), heightAt(e.pos.x, e.pos.z), snowU.value); if (s === 'snow' || s === 'mud') { e.side = (e.side || 1) * -1; addStep(prints, e.pos.x, e.pos.z, e.g.rotation.y, s, now, e.side); } else if (s === 'water') addRipple(prints, e.pos.x, e.pos.z, now); }
     }
     // vira suavemente para onde anda (ou para o jogador quando ataca)
-    const face = e.state === 'flee' || e.state === 'dodge' ? Math.atan2(e.mv.x, e.mv.z) : Math.atan2(dx, dz);
+    const face = e.state === 'flee' || e.state === 'dodge' || e.state === 'wander' ? (e.mv.lengthSq() > .05 ? Math.atan2(e.mv.x, e.mv.z) : e.g.rotation.y) : Math.atan2(dx, dz);
     let diff = face - e.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); e.g.rotation.y += diff * Math.min(1, dt * 8);
     // animação de caminhada
     const moving = e.mv.length() / Math.max(.1, e.speed);

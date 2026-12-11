@@ -63,7 +63,7 @@ import { content31HudLines, openArenaTrialsModal, startDesertAct2 } from '../met
 import { openLoreCodex, showPrologue } from '../meta/lore32.js';
 import { openWizardTowerModal } from '../world/grand35.js';
 import { activeAccountLabel } from '../meta/account.js';
-import { inSafeZone } from '../meta/mmo_core.js';
+import { inSafeZone, targetDifficulty } from '../meta/mmo_core.js';
 import { renderAttributesBlock } from '../meta/rpg_state.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
@@ -663,12 +663,38 @@ function drawOverlay(dt) {
   // estados elementais em cima dos inimigos: o jogador vê a combinação antes de usar
   //   💧 molhado (raio dá choque em cadeia) · ❄️ congelado (fogo faz vapor) · 🔥 queimando · ⚡ eletrizado · 🥶 esfriando
   g2d.save(); g2d.font = '16px system-ui'; g2d.textAlign = 'center';
+  const myLv = meta.lvl?.level || 1;
   for (const e of enemies) {
-    if (!e.alive || e.cloak || distXZ(e.pos, player) > (e.elite ? 90 : 55)) continue;
-    if (e.elite) { const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + 1.5)); if (s.front) { g2d.fillStyle = '#fde047'; g2d.font = 'bold 13px system-ui'; g2d.fillText(e.eliteName, s.x, s.y); g2d.font = '16px system-ui'; } }
+    const distE = distXZ(e.pos, player);
+    if (!e.alive || e.cloak || distE > (e.elite || e.worldBoss ? 90 : 48)) continue;
+    // Nameplate 2D leve (zero DOM extra!) estilo Lineage II / WoW: [Nv X] Nome + mini barra de HP
+    if (distE < (e.worldBoss ? 80 : 46) && !e.dummy) {
+      const topS = toScreen(e.pos.clone().setY(e.pos.y + e.height + 0.55));
+      if (topS.front) {
+        const mLv = e.mobLevel || Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));
+        const diff = targetDifficulty(mLv, myLv);
+        const label = e.mmoName || e.eliteName || e.nemesisName || e.label || e.type;
+        const prefix = e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '');
+        const tag = `${prefix}[Nv ${mLv}] ${label}`;
+        g2d.font = e.worldBoss ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
+        const tw = Math.min(180, g2d.measureText(tag).width + 10);
+        g2d.fillStyle = 'rgba(10,12,18,0.68)';
+        g2d.fillRect(topS.x - tw / 2, topS.y - 20, tw, 15);
+        g2d.fillStyle = e.worldBoss ? '#facc15' : (e.passive && !e.aggroed ? '#e2e8f0' : diff.color);
+        g2d.fillText(tag, topS.x, topS.y - 9);
+        // Barra de vida compacta
+        const bw = e.worldBoss ? 78 : 52, bh = e.worldBoss ? 6 : 4;
+        const pct = Math.max(0, Math.min(1, e.hp / (e.maxHp || 1)));
+        g2d.fillStyle = 'rgba(0,0,0,0.75)';
+        g2d.fillRect(topS.x - bw / 2 - 1, topS.y - 3, bw + 2, bh + 2);
+        g2d.fillStyle = e.worldBoss ? '#f59e0b' : (e.passive && !e.aggroed ? '#eab308' : '#dc2626');
+        g2d.fillRect(topS.x - bw / 2, topS.y - 2, bw * pct, bh);
+        g2d.font = '16px system-ui';
+      }
+    }
     const ic = (e.wet > 0 ? '💧' : '') + (e.frozen > 0 ? '❄️' : e.chill > .3 ? '🥶' : '') + (e.burnT > 0 ? '🔥' : '') + (e.shockT > 0 ? '⚡' : '');
     if (!ic) continue;
-    const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + .9)); if (s.front) g2d.fillText(ic, s.x, s.y);
+    const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + 1.15)); if (s.front) g2d.fillText(ic, s.x, s.y);
   }
   g2d.restore();
   // mira (terceira pessoa): cruz no ponto mirado + colchetes no alvo que a magia vai pegar.

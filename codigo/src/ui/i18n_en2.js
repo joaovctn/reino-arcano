@@ -957,5 +957,17 @@ export const EN2 = {
   'Livros de Magia e Classe': 'Spellbooks & Class',
   'Poções e Pergaminhos': 'Potions & Scrolls',
   'Capitão Varek': 'Captain Varek',
-  'Missões de Valdória': 'Valdoria Quests'
+  'Missões de Valdória': 'Valdoria Quests',
+  // v45.0 Fase 4: Ecossistema Vivo de Monstros MMORPG e Chefes de Mundo
+  '😈 Demônio': '😈 Demon',
+  'Lobo Cinzento': 'Gray Wolf',
+  'Gosma Ácida': 'Acid Slime',
+  'Esqueleto Guerreiro': 'Skeleton Warrior',
+  'Cavaleiro Amaldiçoado': 'Cursed Knight',
+  'Troll de Gelo': 'Frost Troll',
+  'Gárgula de Basalto': 'Basalt Gargoyle',
+  'Demônio Abissal': 'Abyssal Demon',
+  'Wyvern Ancião': 'Elder Wyvern',
+  'Glacius, Titã de Borealis': 'Glacius, Titan of Borealis',
+  'Khepri, Faraó de Tarkan': 'Khepri, Pharaoh of Tarkan'
 };
