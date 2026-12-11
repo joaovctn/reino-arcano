@@ -57,6 +57,7 @@ import { activeMmoSetBonuses } from './meta/gear_mmo.js';
 import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
+import { attachGlbToGroup, registerHeroAvatarRef } from './core/assets3d.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -254,6 +255,8 @@ function updateAvatar(dt) {
     applyLook(myAvatar);
     applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {});
     applyGuildCapeCrest(myAvatar, meta.guild);
+    registerHeroAvatarRef(myAvatar);
+    attachGlbToGroup(myAvatar, 'hero');
     onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); } });
     onGearLook((eq, lk) => { if (myAvatar) { applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); } });
     scene.add(myAvatar);
@@ -265,6 +268,9 @@ function updateAvatar(dt) {
   const mounted = mount.on || wolf.on || mmoMount.on; // Parte B, item 3: montado não há corrida — o mago senta
   const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
   player.castT = Math.max(0, (player.castT || 0) - dt);
+  if (u.__glbAnim) {
+    u.__glbAnim.play(player.castT > 0 ? 'cast' : sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle');
+  }
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: player.castT });
   if (mounted) applySeatedPose(u.rig);
   // luz quente do orbe: o mago brilha no entardecer e à noite, como a mão dourada do vídeo

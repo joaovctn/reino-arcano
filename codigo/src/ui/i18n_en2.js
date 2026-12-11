@@ -1111,8 +1111,45 @@ export const EN2 = {
   '⚖️ Modo PK': '⚖️ PK Mode',
   '☠️ Modo Caos (PK) ATIVADO!': '☠️ Chaos (PK) Mode ENABLED!',
   '🛡️ Modo Pacífico ativado.': '🛡️ Peaceful Mode enabled.',
-  'Sua honra foi restaurada no Altar de Valdória!': 'Your honor has been restored at Valdoria\'s Altar!'
+  'Sua honra foi restaurada no Altar de Valdória!': 'Your honor has been restored at Valdoria\'s Altar!',
+  // v50.0 Fase A1: Motor Universal de Assets 3D (.glb/Draco) e IBL/PBR Semi-Realista WoW/Diablo
+  '🏰 Castelo & Casas': '🏰 Castle & Houses',
+  '🌳 Árvores & Biomas': '🌳 Trees & Biomes',
+  '📦 Estúdio de Assets 3D · Estilo WoW / Diablo': '📦 3D Asset Studio · WoW / Diablo Style',
+  'Iluminação': 'Lighting',
+  'ativa nos 4 biomas! Qualquer arquivo': 'active across all 4 biomes! Any file',
+  '🧪 Testar um arquivo .glb do seu celular/PC agora (Prévia ao Vivo)': '🧪 Test a .glb file from your phone/PC now (Live Preview)',
+  'para testar escala, iluminação PBR e animações direto no jogo!': 'to test scale, PBR lighting, and animations live in-game!',
+  '👑 Aplicar no meu Herói agora': '👑 Apply to my Hero now',
+  '🏰 Invocar à frente (9 m · Casa/Castelo)': '🏰 Spawn ahead (9 m · House/Castle)',
+  '🌳 Invocar à frente (9 m · Árvore)': '🌳 Spawn ahead (9 m · Tree)',
+  '🧹 Limpar Prévias': '🧹 Clear Previews',
+  '📦 Estúdio 3D': '📦 3D Studio',
+  '👑 Modelo .glb aplicado ao Herói (1 animações)!': '👑 .glb model applied to Hero (1 animations)!',
+  '📦 Modelo .glb invocado à frente (1 animações)!': '📦 .glb model spawned ahead (1 animations)!',
+  'Arquivo GLB inválido': 'Invalid GLB file',
+  '🧹 Prévias limpas': '🧹 Previews cleared',
+  '🧙 Herói Principal': '🧙 Main Hero',
+  '🌀 Guardiã Selene': '🌀 Gatekeeper Selene',
+  '🛡️ Guarda Real de Valdória': '🛡️ Valdoria Royal Guard',
+  '⚔️ Espada Rúnica': '⚔️ Runic Sword',
+  '📖 Grimório Flutuante': '📖 Floating Grimoire',
+  '🐉 Dragão Montável': '🐉 Rideable Dragon',
+  '💰 Goblin do Tesouro': '💰 Treasure Goblin',
+  '🗡️ Bandido das Ruínas': '🗡️ Ruin Bandit',
+  '🔮 Xamã Goblin': '🔮 Goblin Shaman',
+  '🏠 Casa Medieval Enxaimel': '🏠 Timber-Framed House',
+  '🏘️ Casa de Pedra': '🏘️ Stone House',
+  '🏛️ Taverna / Mansão': '🏛️ Tavern / Manor',
+  '🏰 Castelo Central (Keep)': '🏰 Central Castle Keep',
+  '⛲ Poço Medieval': '⛲ Medieval Well',
+  '🌬️ Moinho de Vento': '🌬️ Windmill',
+  '🌲 Pinheiro Nórdico': '🌲 Nordic Pine',
+  '🌿 Bétula Alta': '🌿 Tall Birch',
+  'Valdória (Fantasia Clássica)': 'Valdoria (Classic Fantasy)',
+  '📦 Estúdio 3D (.glb)': '📦 3D Studio (.glb)'
 };
+
 
 
 

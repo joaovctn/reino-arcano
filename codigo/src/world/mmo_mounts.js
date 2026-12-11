@@ -18,6 +18,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { dust, glow } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { MMO_MOUNTS, canBuyMmoMount, chargeDamageFor, mmoMountById } from './mmo_mounts_calc.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 // Cavalo de Guerra Blindado (Nv 10) → Corcel Sombrio de Aço (Nv 22) → Fenrir de Obsidiana (Nv 35).
 // Sincronizadas em 3D no Cooperativo (códigos 3, 4 e 5 em net/mountsync.js)!
@@ -124,6 +125,7 @@ export function buildMmoMountModel(id) {
     return piv;
   });
 
+  attachGlbToGroup(g, 'mount_' + spec.id);
   return { g, legs, spec };
 }
 

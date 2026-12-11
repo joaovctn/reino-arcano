@@ -10,6 +10,7 @@ import { applyPaperdoll3D } from './paperdoll3d.js';
 import { renderGear } from '../meta/gear.js';
 import { hasAvailableQuest, hasReadyQuest, openAlchemistModal, openMageMasterModal, openQuestCaptainModal } from '../meta/rpg_state.js';
 import { dungeon } from './dungeon.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 // 1. 📚 Mestre Arcano Eldrin (-10, 6)  — Livros de Magia & Evolução de Classe
 // 2. ⚒️ Ferreiro Borin (10, 6)         — Equipamento 3D, Ferreiro +1..+15 & Loja de Ouro
@@ -109,6 +110,8 @@ export function registerTownNpc(spec) {
   g.add(marker);
 
   scene.add(g);
+  const npcAssetId = spec.id === 'mage_master' ? 'npc_mage' : spec.id === 'quest_captain' ? 'npc_captain' : `npc_${spec.id}`;
+  attachGlbToGroup(g, npcAssetId);
   townNpcs.push({ ...spec, g, marker, markerMat, baseY: y });
 }
 

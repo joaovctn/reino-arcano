@@ -58,6 +58,7 @@ import { dungeon } from '../world/dungeon.js';
 import { shouldAggro, shouldLeash } from '../world/mobs_mmo_calc.js';
 import { isBossRaidShielded, raidBuffDmgMul } from '../world/raid_mechanics.js';
 import { recordKarmaEvent } from '../world/royal_guards.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -377,6 +378,7 @@ export function spawnEnemy(type, at) {
     e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * lvlScale.hpMul * 10) / 10; e.speed *= dailyFx.speed * waveSpdK * mutSpeed(); e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK * lvlScale.dmgMul; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js) // lvlScale: nível do jogador (meta/levels.js)
     e.pos = e.g.position; e.pos.set(x, groundY(x, z) + (type === 'dragon' ? 45 : 0), z);
     scene.add(e.g); trackGeometries(e.g); enemies.push(e); if (e.role === "portal") e.home = e.pos.clone();
+    attachGlbToGroup(e.g, type === 'boss' ? 'boss_world' : 'mob_' + type);
     dust(e.pos, type === 'boss' ? 30 : 6, type === 'boss' ? 6 : 2, type === 'boss' ? 6 : 2);
     if (BOSS_NAMES[type]) setTimeout(() => e.alive && bossIntro(e), 400); // apresentação de chefe (fx/cinema.js)
     return e;
@@ -797,6 +799,9 @@ export function updateEnemies(dt, now) {
     let diff = face - e.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); e.g.rotation.y += diff * Math.min(1, dt * 8);
     // animação de caminhada
     const moving = e.mv.length() / Math.max(.1, e.speed);
+    if (e.g?.userData?.__glbAnim) {
+      e.g.userData.__glbAnim.play(e.swing > 0 ? 'attack' : moving > 0.7 ? 'run' : moving > 0.15 ? 'walk' : 'idle');
+    }
     e.phase += dt * 7 * Math.min(1.5, moving);
     const sw = Math.sin(e.phase) * .7 * Math.min(1, moving);
     if (e.legs.length) { e.legs[0].rotation.x = sw - (e.rig?.crouch || 0); e.legs[1].rotation.x = -sw - (e.rig?.crouch || 0); }

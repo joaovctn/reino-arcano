@@ -12,6 +12,7 @@ import { dungeonGround } from './dungeon.js';
 import { SKY_ISLAND } from './grand35calc.js';
 import { player } from '../state.js';
 import { bloodCastleGround } from './blood_castle.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 // @exported
 export const chimneys = [], spinners = [], boats = [];
@@ -49,6 +50,7 @@ export function house(x, z, rot, style = pick(['timber', 'timber', 'timber', 'st
   k.add(boxGeo(1.7, 2.6, .12), beam, 0, 1.85, hd + .02); // batente da porta
   k.add(boxGeo(1.9, .22, .9), M.stone, 0, .55, hd + .45); // degrau
   const t = addThing(k.build(), x, z, rot, { box: { hw: w / 2 + .3, hd: d / 2 + .3 }, height: top + rh, mats: [wall, stone ? M.thatch : M.roof, M.stone, M.wood] });
+  attachGlbToGroup(t.group, style === 'big' ? 'bld_house_big' : stone ? 'bld_house_stone' : 'bld_house_timber', { targetHeight: top + rh });
   if (Math.random() < .6) chimneys.push({ t, p: V(ch[0], ch[1] + rh / 2 + 1.2, ch[2]).applyMatrix4(t.group.matrixWorld) });
   return t;
 }
@@ -70,7 +72,9 @@ export function towerKit(k, r, h, y0 = 0, roof = true, merlons = true) {
 }
 export function tower(x, z, r, h, ruined) {
   const k = new Kit(); towerKit(k, r, h, 0, !ruined, !ruined);
-  return addThing(k.build(), x, z, rand(0, 6), { radius: r * 1.1, height: h + (ruined ? 0 : r * 2 + 5), hp: 4, mats: [M.stone, M.slate], big: true });
+  const t = addThing(k.build(), x, z, rand(0, 6), { radius: r * 1.1, height: h + (ruined ? 0 : r * 2 + 5), hp: 4, mats: [M.stone, M.slate], big: true });
+  if (!ruined) attachGlbToGroup(t.group, 'bld_tower', { targetHeight: h + r * 2 + 3 });
+  return t;
 }
 export function wallSeg(x, z, rot, len, h, th, ruined) {
   const k = new Kit();
@@ -100,7 +104,8 @@ export function keepTower(x, z, W, H) {
     k.add(boxGeo(1.1, 1.3, .6), M.stone, Math.cos(a) * o + Math.sin(a) * (W / 2 - .3), H + .65, -Math.sin(a) * o + Math.cos(a) * (W / 2 - .3), 0, a, 0);
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const t = new Kit(); towerKit(t, 2.6, 6, H); k.merge(t, sx * W / 2, 0, sz * W / 2); }
-  addThing(k.build(), x, z, 0, { box: { hw: W / 2 + .5, hd: W / 2 + .5 }, height: H + 14, hp: 6, mats: [M.stone, M.slate], big: true });
+  const kt = addThing(k.build(), x, z, 0, { box: { hw: W / 2 + .5, hd: W / 2 + .5 }, height: H + 14, hp: 6, mats: [M.stone, M.slate], big: true });
+  attachGlbToGroup(kt.group, 'bld_keep', { targetHeight: H + 12 });
 }
 export function castle(cx, cz, half, tr, wh, kw, gate, ruined = false) {
   const c = [[-half, -half], [half, -half], [half, half], [-half, half]];
@@ -183,14 +188,16 @@ export function windmill(x, z, rot) {
     b.add(boxGeo(1.9, 7.2, .05), M.sail, -s * 5.6 + c * 1.1, c * 5.6 + s * 1.1, .55, 0, 0, a);
   }
   const blades = b.build(); blades.position.set(0, 12.2, 3.1); g.add(blades); spinners.push(blades);
-  addThing(g, x, z, rot, { radius: 3.4, height: 19, mats: [M.plaster, M.wood, M.stone], batch: false });
+  const wm = addThing(g, x, z, rot, { radius: 3.4, height: 19, mats: [M.plaster, M.wood, M.stone], batch: false });
+  attachGlbToGroup(wm.group, 'bld_windmill', { targetHeight: 17.5 });
 }
 export function well(x, z) {
   const k = new Kit();
   k.add(cyl(1.4, 1.5, 1.1, 16), M.stone, 0, .55, 0);
   for (const s of [-1, 1]) k.add(boxGeo(.2, 2.6, .2), M.wood, s * 1.2, 1.6, 0);
   k.add(prism(3.2, 1, 3), M.roof, 0, 2.9, 0, 0, Math.PI / 2, 0);
-  addThing(k.build(), x, z, rand(0, 3), { radius: 1.6, height: 4, hp: 1, mats: [M.stone, M.wood] });
+  const wl = addThing(k.build(), x, z, rand(0, 3), { radius: 1.6, height: 4, hp: 1, mats: [M.stone, M.wood] });
+  attachGlbToGroup(wl.group, 'bld_well', { targetHeight: 3.8 });
 }
 export function bridge(x, z, rot, L) {
   const k = new Kit(), y = Math.max(heightAt(x + Math.cos(rot) * L / 2, z - Math.sin(rot) * L / 2), heightAt(x - Math.cos(rot) * L / 2, z + Math.sin(rot) * L / 2)) + .3;

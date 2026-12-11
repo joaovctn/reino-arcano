@@ -1,0 +1,6 @@
+{
+  "style": "semi-realistic-wow-diablo",
+  "note": "Gerado automaticamente por tools/optimize-assets.mjs — solte arquivos .glb em public/assets/<categoria>/ e rode novamente.",
+  "models": {},
+  "textures": {}
+}

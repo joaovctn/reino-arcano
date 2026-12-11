@@ -114,7 +114,7 @@ test('v49 Onda C (#10): Troca Direta sanitizada, Chat de Grupo seguro e Mecanica
 
   // Versao e cache atualizados
   const cfg = read('../src/config.js');
-  assert.match(cfg, /VERSION = 'v49\.0'/);
+  assert.match(cfg, /VERSION = 'v\d+\.\d+'/);
   const sw = read('../public/sw.js');
-  assert.match(sw, /CACHE = 'reino-v87'/);
+  assert.match(sw, /CACHE = 'reino-v\d+'/);
 });

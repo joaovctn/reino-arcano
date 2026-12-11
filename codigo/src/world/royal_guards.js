@@ -14,6 +14,7 @@ import { sound } from '../core/audio.js';
 import { glow } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { ROYAL_GUARD_POSTS, applyKillKarma, cleanseCost, karmaStatus } from '../meta/karma_calc.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 // Inspirado em Lineage II: alternar 🛡️ Pacífico / ☠️ Caos (PK), Nome Vermelho + aura carmesim nos pés,
 // Guardas Reais patrulham os portões e perseguem Foras-da-Lei, e purificação no Altar de Valdória.
@@ -116,6 +117,7 @@ export function buildRoyalGuards() {
     mesh.position.set(post.x, y, post.z);
     mesh.rotation.y = post.yaw;
     scene.add(mesh);
+    attachGlbToGroup(mesh, 'royal_guard');
     royalGuards.push({
       id: post.id,
       home: { x: post.x, z: post.z, yaw: post.yaw },

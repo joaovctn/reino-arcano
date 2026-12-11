@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { scene } from '../core/engine.js';
 import { groundY } from './buildings.js';
 import { M } from '../core/materials.js';
+import { applyBiomePbrMood } from '../core/pbr_biomes.js';
 // @imports-end
 // Cada um dos 4 reinos abertos ganha arquitetura, obeliscos/pirâmides/espirais vulcânicas
 // e tonalidade de terreno próprias ao atravessar o portal!
@@ -94,13 +95,8 @@ export function setRealmVisualProps(realmId = 'valdoria') {
   if (realmId !== 'valdoria' && realmId !== 'lost_tower') {
     buildGroupForRealm(realmId).visible = true;
   }
-  // Adapta cor das folhas/pinheiros para refletir o bioma do Reino ativo!
-  if (M.leaves && M.pine) {
-    if (realmId === 'borealis') { M.leaves.color.set('#b8d4e8'); M.pine.color.set('#8cb0cc'); }
-    else if (realmId === 'tarkan') { M.leaves.color.set('#9e7442'); M.pine.color.set('#7a5934'); }
-    else if (realmId === 'abyss') { M.leaves.color.set('#3d2226'); M.pine.color.set('#2b181c'); }
-    else { M.leaves.color.set('#ffffff'); M.pine.color.set('#ffffff'); }
-  }
+  // Aplica iluminação IBL/PMREM e paleta PBR semi-realista WoW/Diablo própria do Reino!
+  applyBiomePbrMood(realmId);
 }
 
 export function getActiveRealmPropsId() { return activePropRealm; }

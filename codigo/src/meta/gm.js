@@ -23,6 +23,7 @@ import { openStablesModal, unlockAllMmoMountsAdm } from '../world/mmo_mounts.js'
 import { startCastleSiege } from '../world/guild_siege.js';
 import { openKarmaModal } from '../world/royal_guards.js';
 import { openPartyChatModal } from '../net/coop_social.js';
+import { openAssetStudioModal } from '../core/assets3d.js';
 // @imports-end
 // Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
 
@@ -142,6 +143,7 @@ function renderGm() {
       <button class="alt" id="gmsiege">🏰 Cerco ao Castelo</button>
       <button class="alt" id="gmkarma">⚖️ Karma / PK</button>
       <button class="alt" id="gmchat">💬 Chat & Troca</button>
+      <button class="alt" id="gmassets">📦 Estúdio 3D (.glb)</button>
     </div>
     <div class="row" style="justify-content:space-between;margin-top:8px">
       <button class="alt" id="gmplayer">⚔️ Trocar p/ Jogador (Nv 1)</button>
@@ -171,6 +173,7 @@ function renderGm() {
   el.querySelector('#gmsiege').onclick = () => { markGm(); el.hidden = true; startCastleSiege(); };
   el.querySelector('#gmkarma').onclick = () => { el.hidden = true; openKarmaModal(); };
   el.querySelector('#gmchat').onclick = () => { el.hidden = true; openPartyChatModal(); };
+  el.querySelector('#gmassets').onclick = () => { el.hidden = true; openAssetStudioModal(); };
   el.querySelector('#gmgold').onclick = () => { meta.gold = (meta.gold || 0) + 1000; markGm(); saveMeta(); renderGm(); };
   el.querySelector('#gmcrys').onclick = () => { meta.crystals = (meta.crystals || 0) + 500; markGm(); saveMeta(); renderGm(); };
   el.querySelector('#gmjewels').onclick = () => {
