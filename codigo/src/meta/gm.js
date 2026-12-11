@@ -20,6 +20,9 @@ import { V } from '../core/util.js';
 import { enterBloodCastle } from '../world/blood_castle.js';
 import { spawnTreasureGoblin } from '../world/treasure_goblin.js';
 import { openStablesModal, unlockAllMmoMountsAdm } from '../world/mmo_mounts.js';
+import { startCastleSiege } from '../world/guild_siege.js';
+import { openKarmaModal } from '../world/royal_guards.js';
+import { openPartyChatModal } from '../net/coop_social.js';
 // @imports-end
 // Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
 
@@ -136,6 +139,9 @@ function renderGm() {
       <button class="alt" id="gmbc">🩸 Castelo de Sangue</button>
       <button class="alt" id="gmgob">👺 Goblin Dourado</button>
       <button class="alt" id="gmmnt">🐎 Liberar Montarias</button>
+      <button class="alt" id="gmsiege">🏰 Cerco ao Castelo</button>
+      <button class="alt" id="gmkarma">⚖️ Karma / PK</button>
+      <button class="alt" id="gmchat">💬 Chat & Troca</button>
     </div>
     <div class="row" style="justify-content:space-between;margin-top:8px">
       <button class="alt" id="gmplayer">⚔️ Trocar p/ Jogador (Nv 1)</button>
@@ -162,6 +168,9 @@ function renderGm() {
     toast('🐎 Montarias ADM', 'Todas as 3 Montarias Blindadas desbloqueadas no Estábulo!');
     el.hidden = true; openStablesModal();
   };
+  el.querySelector('#gmsiege').onclick = () => { markGm(); el.hidden = true; startCastleSiege(); };
+  el.querySelector('#gmkarma').onclick = () => { el.hidden = true; openKarmaModal(); };
+  el.querySelector('#gmchat').onclick = () => { el.hidden = true; openPartyChatModal(); };
   el.querySelector('#gmgold').onclick = () => { meta.gold = (meta.gold || 0) + 1000; markGm(); saveMeta(); renderGm(); };
   el.querySelector('#gmcrys').onclick = () => { meta.crystals = (meta.crystals || 0) + 500; markGm(); saveMeta(); renderGm(); };
   el.querySelector('#gmjewels').onclick = () => {

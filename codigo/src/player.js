@@ -56,6 +56,7 @@ import { interactNearestTownNpc } from './world/town_npcs.js';
 import { activeMmoSetBonuses } from './meta/gear_mmo.js';
 import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
+import { applyGuildCapeCrest } from './world/guild_siege.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -252,8 +253,9 @@ function updateAvatar(dt) {
     myAvatar = buildWizard();
     applyLook(myAvatar);
     applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {});
-    onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); } });
-    onGearLook((eq, lk) => { if (myAvatar) applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); });
+    applyGuildCapeCrest(myAvatar, meta.guild);
+    onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); } });
+    onGearLook((eq, lk) => { if (myAvatar) { applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); } });
     scene.add(myAvatar);
   }
   myAvatar.visible = true;

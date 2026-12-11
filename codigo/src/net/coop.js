@@ -40,6 +40,7 @@ import { MMO_REALM_IDS } from '../world/realms_calc.js';
 import { lvl } from '../meta/progress.js';
 import { getActiveRealmId } from '../world/realms_mmo.js';
 import { buildMmoMountModel, mmoMountCoopCode } from '../world/mmo_mounts.js';
+import { onIncomingCoopChat, onIncomingCoopTrade } from './coop_social.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -383,6 +384,9 @@ function handleData(d, peer) {
       realm: typeof d.party.realm === 'string' && MMO_REALM_IDS.includes(d.party.realm) ? d.party.realm : 'valdoria'
     };
   }
+  // v49.0: Chat de Grupo e Troca Direta sanitizados no Cooperativo
+  if (typeof d.chat === 'string' && sender) onIncomingCoopChat(d.chat, sender.name);
+  if (d.trade && typeof d.trade === 'object' && sender) onIncomingCoopTrade(d.trade, sender.name);
   // comunicação rápida (item 6): ping no mundo e emotes — validados, como o resto.
   // Ping de cada remetente vale no máximo 1× por segundo (anti-spam).
   if (validPing(d.ping) && sender) { const now = performance.now(); if (now - (sender.lastPingAt || 0) >= 1000) { sender.lastPingAt = now; showPing(V(d.ping[0], d.ping[1], d.ping[2]), sender.name); } }

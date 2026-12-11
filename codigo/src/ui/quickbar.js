@@ -25,6 +25,9 @@ import { openMageMasterModal, openQuestCaptainModal } from '../meta/rpg_state.js
 import { openWorldMapModal } from '../world/realms_mmo.js';
 import { openStablesModal } from '../world/mmo_mounts.js';
 import { enterBloodCastle } from '../world/blood_castle.js';
+import { openGuildModal } from '../world/guild_siege.js';
+import { openKarmaModal } from '../world/royal_guards.js';
+import { openPartyChatModal, openTradeModal } from '../net/coop_social.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -46,6 +49,10 @@ const CORE_BTNS = [
 const EXTRA_BTNS = [
   { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => openStablesModal() },
   { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },
+  { id: 'guild', icon: '🏰', key: 'Y', show: () => true, go: () => openGuildModal() },
+  { id: 'karma', icon: '⚖️', key: 'P', show: () => true, go: () => openKarmaModal() },
+  { id: 'chat', icon: '💬', key: 'Enter', show: () => true, go: () => openPartyChatModal() },
+  { id: 'trade', icon: '🤝', key: 'X', show: () => true, go: () => openTradeModal() },
   { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => { renderEvolutions(); const o = document.getElementById('evoov'); if (o) o.hidden = false; } },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', key: 'U', show: () => true, go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },

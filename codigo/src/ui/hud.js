@@ -66,6 +66,7 @@ import { activeAccountLabel } from '../meta/account.js';
 import { inSafeZone, targetDifficulty } from '../meta/mmo_core.js';
 import { renderAttributesBlock } from '../meta/rpg_state.js';
 import { getActiveRealm } from '../world/realms_mmo.js';
+import { getKarmaStatus } from '../world/royal_guards.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -518,7 +519,12 @@ export function updateHud(dt, now) {
     if ($('xpstripfill')) $('xpstripfill').style.width = (xfrac * 100).toFixed(1) + '%';
     if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${lvl.level} · ${Math.floor(lvl.xp || 0)} / ${xneed} XP`;
     if ($('uflv')) $('uflv').textContent = String(lvl.level || 1);
-    if ($('ufname')) $('ufname').textContent = activeAccountLabel();
+    if ($('ufname')) {
+      const gTag = meta.guild?.tag ? `[${meta.guild.tag}] ` : '';
+      const outlaw = getKarmaStatus() === 'outlaw';
+      $('ufname').textContent = (outlaw ? '☠️ ' : '') + gTag + activeAccountLabel();
+      $('ufname').style.color = outlaw ? '#f87171' : '';
+    }
     if ($('ufzone')) {
       const rlm = getActiveRealm();
       $('ufzone').textContent = S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
@@ -534,7 +540,7 @@ export function updateHud(dt, now) {
   if (mission.bar) { $('objlabel').textContent = mission.bar.label; $('objfill').style.width = Math.max(0, mission.bar.frac) * 100 + '%'; }
   $('cam').classList.toggle('show', !!(S.showCam || S.camPref));
   const boss = battle.boss;
-  if (boss) $('bossname').textContent = boss.bossLabel || BOSS_NAMES[boss.type] || 'Chefe'; // chefe de mundo traz o nome dele (Colosso do Mundo / Ancião)
+  if (boss) $('bossname').textContent = boss.mmoName || boss.bossLabel || BOSS_NAMES[boss.type] || 'Chefe'; // chefe de mundo / raide traz o nome dele
   $('bossbar').classList.toggle('hide', !boss); if (boss) $('bosshp').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%';
   $('combo').textContent = S.combo >= 2 && S.comboT > 0 ? `Combo x${S.combo}` : '';
   // bússola (item 20): objetivo ★, chefe 👑, amigo no coop 👥
