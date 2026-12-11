@@ -1,4 +1,7 @@
 // Loot 3D visível no chão com feixes de luz coloridos por raridade (estilo MU Online / Diablo).
+// @imports-begin
+import { MMO_GEMS, MMO_GEM_KEYS } from '../meta/gear_mmo.js';
+// @imports-end
 // Ao derrotar inimigos, caem moedas de Ouro, Jóias (Bênção/Alma), Equipamentos ou Livros de Magia
 // que você coleta passando perto!
 import * as THREE from 'three';
@@ -99,6 +102,52 @@ export function spawnLootFromEnemy(e) {
       payload: { item: it, ownMat: itemMat }
     });
   }
+
+  // 4. Chance de Gema de Engaste (12% comum / 75% chefe)
+  if (boss ? Math.random() < 0.75 : Math.random() < 0.12) {
+    const gid = MMO_GEM_KEYS[Math.floor(Math.random() * MMO_GEM_KEYS.length)];
+    spawnGemDrop(px + (Math.random() - 0.5) * 2.4, pz + (Math.random() - 0.5) * 2.4, gid);
+  }
+}
+
+export function spawnGemDrop(x, z, gemId) {
+  const g = MMO_GEMS[gemId] || MMO_GEMS.ruby;
+  const col = new THREE.Color(g.color);
+  const rgb = [col.r * 3.6, col.g * 3.6, col.b * 3.6];
+  const gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(...rgb) });
+  gm.userData.pd = true;
+  spawnBeamDrop({
+    x, z, kind: 'gem',
+    label: `${g.icon} ${g.name}`,
+    beamRgb: rgb,
+    mat: gm,
+    payload: { gemId: g.id, ownMat: gm }
+  });
+}
+
+// Fonte de Loot 3D (usada pelo Goblin do Tesouro Dourado e Castelo de Sangue!)
+export function spawnLootFountain(x, z, mobLv = 10, gearCount = 3) {
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.random() * 0.4, r = 1.6 + Math.random() * 2.5;
+    spawnBeamDrop({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, kind: 'gold', label: `+${140 + mobLv * 18} 🪙`, beamRgb: [3.4, 2.4, 0.4], mat: goldMat, payload: { gold: 140 + mobLv * 18 } });
+  }
+  for (let i = 0; i < 2; i++) {
+    const a = Math.random() * Math.PI * 2, r = 1.8 + Math.random() * 2.5;
+    const isSoul = i === 1 || mobLv >= 12;
+    spawnBeamDrop({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, kind: isSoul ? 'soul' : 'bless', label: isSoul ? '🟣 Jóia da Alma' : '🔷 Jóia da Bênção', beamRgb: isSoul ? [2.8, 0.7, 4.4] : [0.5, 2.4, 4.2], mat: isSoul ? soulMat : blessMat, payload: { jewel: isSoul ? 'soul' : 'bless' } });
+  }
+  for (let i = 0; i < 2; i++) {
+    const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 2.5;
+    spawnGemDrop(x + Math.cos(a) * r, z + Math.sin(a) * r, MMO_GEM_KEYS[Math.floor(Math.random() * MMO_GEM_KEYS.length)]);
+  }
+  for (let i = 0; i < gearCount; i++) {
+    const a = (i / Math.max(1, gearCount)) * Math.PI * 2, r = 2.2 + Math.random() * 2.4;
+    const it = rollMmoItemForLevel(mobLv, { minRar: i === 0 ? 3 : 2 });
+    const R = MMO_RARITY[it.rar] || MMO_RARITY[2];
+    const itemMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...R.beam) });
+    itemMat.userData.pd = true;
+    spawnBeamDrop({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, kind: 'gear', label: `${MMO_SLOTS[it.slot]?.icon || '🎒'} ${itemDisplayName(it)}`, beamRgb: R.beam, mat: itemMat, payload: { item: it, ownMat: itemMat } });
+  }
 }
 
 export function spawnSpellbookDrop(x, z, book) {
@@ -115,6 +164,7 @@ export function spawnSpellbookDrop(x, z, book) {
 
 function collectDrop(d) {
   meta.jewels ??= { bless: 0, soul: 0 };
+  meta.gems ??= { ruby: 0, sapphire: 0, topaz: 0, onyx: 0, emerald: 0 };
   meta.inv ??= [];
   if (d.kind === 'gold') {
     meta.gold = (meta.gold || 0) + d.payload.gold;
@@ -123,6 +173,11 @@ function collectDrop(d) {
     meta.jewels[d.payload.jewel] = (meta.jewels[d.payload.jewel] || 0) + 1;
     toast(d.label, 'Use no Ferreiro (🎒 Equipamento) para aprimorar até +15!');
     sound.perk?.();
+  } else if (d.kind === 'gem') {
+    meta.gems[d.payload.gemId] = (meta.gems[d.payload.gemId] || 0) + 1;
+    toast(d.label, 'Engaste no Ferreiro (🎒 Equipamento) para mudar as runas 3D!');
+    sound.perk?.();
+    d.payload.ownMat?.dispose?.();
   } else if (d.kind === 'gear') {
     if (meta.inv.length >= 36) {
       meta.gold = (meta.gold || 0) + (MMO_RARITY[d.payload.item.rar]?.sellGold || 40);

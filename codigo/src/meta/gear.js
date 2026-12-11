@@ -14,7 +14,7 @@ import { lvl } from './progress.js';
 import { isAdmin } from './account.js';
 import { spawnLootFromEnemy } from '../world/loot3d.js';
 import { refreshGearPreview } from '../ui/gearpreview3d.js';
-import { MMO_RARITY, MMO_SLOTS, MMO_SLOT_KEYS, canEquipItem, describeMmoItem, enchantAuraSpec, itemDisplayName, merchantCatalog, mmoGearTotals, tryUpgradeItem, upgradeCost } from './gear_mmo.js';
+import { MMO_GEMS, MMO_GEM_KEYS, MMO_RARITY, MMO_SLOTS, MMO_SLOT_KEYS, WEAPON_STYLES, activeMmoSetBonuses, canEquipItem, describeMmoItem, enchantAuraSpec, itemDisplayName, merchantCatalog, mmoGearTotals, socketGem, socketsForRarity, tryUpgradeItem, upgradeCost } from './gear_mmo.js';
 // @imports-end
 // prévia 3D giratória em tempo real, Ferreiro +1..+15 com Jóias da Bênção/Alma e Loja de Equipamentos por Nível.
 import { RARITY, RINGS, SLOT, describe, rollItem as rollItemCalc } from './gearcalc.js';
@@ -25,6 +25,7 @@ export function ensureGearState() {
   meta.eq ??= {};
   for (const k of MMO_SLOT_KEYS) if (!(k in meta.eq)) meta.eq[k] = null;
   meta.jewels ??= { bless: 0, soul: 0 };
+  meta.gems ??= { ruby: 0, sapphire: 0, topaz: 0, onyx: 0, emerald: 0 };
   meta.gold ??= 0;
 }
 ensureGearState();
@@ -47,6 +48,8 @@ export function serializeEq3D(eq = meta.eq) {
     out[k] = {
       tier: it.tier || 0,
       plus: it.plus || 0,
+      weaponStyle: k === 'staff' ? (it.weaponStyle || 'staff') : undefined,
+      gems: Array.isArray(it.gems) ? it.gems.slice(0, 3) : [],
       color: it.color || '#242938',
       plate: it.plate || '#373e4c',
       trim: it.trim || '#c89b3c',
@@ -69,6 +72,7 @@ export function applyGear() {
   mods.cost *= tot.costMul;
   mods.moveSpeed = (mods.moveSpeed || 1) * tot.speedMul;
   mods.crit = Math.min(0.65, (mods.crit || 0) + tot.critChance);
+  if (tot.vamp) mods.vamp = (mods.vamp || 0) + tot.vamp;
   // v31.0: bônus de conjunto legado (2 ou 3 peças iguais)
   for (const { set, count } of activeSetBonuses(e)) {
     const k = count >= 3 ? 3 : 2;
@@ -249,6 +253,45 @@ function renderShop() {
   };
 }
 
+function renderGems() {
+  const box = $('geargems');
+  if (!box) return;
+  meta.gems ??= { ruby: 0, sapphire: 0, topaz: 0, onyx: 0, emerald: 0 };
+  const bagLine = `<div class="small" style="grid-column:1/-1;text-align:center;margin-bottom:4px">Suas Gemas: ${MMO_GEM_KEYS.map(k => `${MMO_GEMS[k].icon} <b>${meta.gems[k] || 0}</b> ${MMO_GEMS[k].name.split(' ')[0]}`).join(' · ')}</div>`;
+  const socketables = MMO_SLOT_KEYS.map(s => meta.eq[s]).filter(it => it && (it.sockets ?? socketsForRarity(it.rar || 0)) > 0);
+  if (!socketables.length) {
+    box.innerHTML = bagLine + '<p class="small" style="grid-column:1/-1">Equipe um item Raro, Épico, Lendário ou Mítico para engastar gemas!</p>';
+    return;
+  }
+  box.innerHTML = bagLine + socketables.map(it => {
+    const maxS = it.sockets ?? socketsForRarity(it.rar || 0);
+    const cur = it.gems || [];
+    const free = maxS - cur.length;
+    const gemIcons = cur.map(g => MMO_GEMS[g]?.icon || '◆').join('') + '◇'.repeat(Math.max(0, free));
+    const btns = free > 0 ? MMO_GEM_KEYS.map(gid => {
+      const g = MMO_GEMS[gid], n = meta.gems[gid] || 0;
+      return `<button class="alt sock" data-slot="${it.slot}" data-gem="${gid}" ${n > 0 ? '' : 'disabled'} style="padding:4px 7px;font-size:11px">${g.icon}+</button>`;
+    }).join('') : '<small class="small">✅ Engastes cheios</small>';
+    return `<div class="ginv">
+      <button class="gear r${it.rar}" disabled><big>${slotIcon(it.slot)}</big><b>${itemDisplayName(it)}</b><small>Sockets: ${gemIcons}</small></button>
+      <div style="display:flex;gap:3px;justify-content:center;flex-wrap:wrap">${btns}</div>
+    </div>`;
+  }).join('');
+  for (const b of box.querySelectorAll('.sock')) {
+    b.onclick = () => {
+      const it = meta.eq[b.dataset.slot];
+      const res = socketGem(it, b.dataset.gem, meta.gems);
+      if (!res.ok) { toast('💎 Gemas', 'Sem gemas ou sem engaste livre.'); return; }
+      saveMeta();
+      if (S.playing) liveStatsRefresher?.();
+      gearLook();
+      sound.perk?.();
+      toast('💎 Gema Engastada!', `${res.gem.icon} ${res.gem.name} aplicada em ${it.name}!`);
+      renderGear();
+    };
+  }
+}
+
 export function renderGear() {
   ensureGearState();
   const e = meta.eq, lv = lvl.level || 1, adm = isAdmin();
@@ -257,19 +300,22 @@ export function renderGear() {
     const locked = act === 'on' && !canEquipItem(it, lv, adm);
     const title = itemDisplayName(it);
     const rarName = itemRarInfo(it).name;
+    const icon = it.slot === 'staff' && it.weaponStyle && WEAPON_STYLES[it.weaponStyle] ? WEAPON_STYLES[it.weaponStyle].icon : slotIcon(it.slot);
     return `<button class="gear r${it.rar}${locked ? ' locked' : ''}" data-act="${act}" data-id="${it.id}">
-      <big>${slotIcon(it.slot)}</big>
+      <big>${icon}</big>
       <b>${title}</b>
       <small>${rarName} · ${itemDesc(it)}${locked ? ` · 🔒 Nv ${it.reqLv}` : ''}</small>
     </button>`;
   };
   const sets = activeSetBonuses(e);
-  const setHtml = sets.length ? `<div class="small" style="width:100%;text-align:center;color:#fde047;margin-top:4px">${sets.map(s => `${s.set.icon} <b>Conjunto ${s.set.name} (${s.count}/3)</b>: ${s.count >= 3 ? s.set.bonus3 : s.set.bonus2}`).join(' · ')}</div>` : '';
-  const fuseHtml = `<div style="width:100%;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px">
+  const mmoSets = activeMmoSetBonuses(e);
+  const mmoSetHtml = mmoSets.length ? `<div class="small" style="grid-column:1/-1;text-align:center;color:#facc15;margin-top:4px">${mmoSets.map(s => `🔥 <b>Set ${s.tag} (${s.count}/6 · Nível ${s.rank})</b>: +${Math.round(s.bonus.dmgPct * 100)}% dano · +${s.bonus.hpFlat} vida${s.rank === 6 ? ' · ✨ Halo 3D Ativo!' : ''}`).join(' · ')}</div>` : '';
+  const setHtml = sets.length ? `<div class="small" style="grid-column:1/-1;text-align:center;color:#fde047;margin-top:4px">${sets.map(s => `${s.set.icon} <b>Conjunto ${s.set.name} (${s.count}/3)</b>: ${s.count >= 3 ? s.set.bonus3 : s.set.bonus2}`).join(' · ')}</div>` : '';
+  const fuseHtml = `<div style="grid-column:1/-1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px">
     <button class="alt" data-fuse="0" ${canFuse(meta.inv, 0) ? '' : 'disabled'}>⚒️ Fundir 3 Comuns → Raro</button>
     <button class="alt" data-fuse="1" ${canFuse(meta.inv, 1) ? '' : 'disabled'}>⚒️ Fundir 3 Raros → Épico</button>
   </div>`;
-  $('gearslots').innerHTML = MMO_SLOT_KEYS.map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${MMO_SLOTS[s].icon}</big><b>${MMO_SLOTS[s].label}</b><small>vazio</small></div>`).join('') + setHtml + fuseHtml;
+  $('gearslots').innerHTML = MMO_SLOT_KEYS.map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${MMO_SLOTS[s].icon}</big><b>${MMO_SLOTS[s].label}</b><small>vazio</small></div>`).join('') + mmoSetHtml + setHtml + fuseHtml;
   $('gearinv').innerHTML = meta.inv.length ? meta.inv.map(it => {
     const sv = itemSellValue(it);
     return `<div class="ginv">${cell(it, 'on')}${compareItem(it)}<button class="alt sell" data-id="${it.id}">vender ${sv.amount} ${sv.unit}</button></div>`;
@@ -313,6 +359,7 @@ export function renderGear() {
   };
   renderSummary();
   renderForge();
+  renderGems();
   renderMmoShop();
   renderShop();
   requestAnimationFrame(() => refreshGearPreview(meta.eq, meta.look || {}));

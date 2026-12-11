@@ -361,6 +361,8 @@ function handleData(d, peer) {
       cleanEq[slot] = {
         tier: Math.max(0, Math.min(5, Math.round(num(raw.tier, 0, 5) ?? 0))),
         plus: Math.max(0, Math.min(15, Math.round(num(raw.plus, 0, 15) ?? 0))),
+        weaponStyle: slot === 'staff' && ['staff', 'sword_shield', 'grimoire_orb'].includes(raw.weaponStyle) ? raw.weaponStyle : 'staff',
+        gems: Array.isArray(raw.gems) ? raw.gems.filter(g => ['ruby', 'sapphire', 'topaz', 'onyx', 'emerald'].includes(g)).slice(0, 3) : [],
         color: hex(raw.color) || '#242938',
         plate: hex(raw.plate) || '#373e4c',
         trim: hex(raw.trim) || '#c89b3c',

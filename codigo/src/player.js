@@ -53,6 +53,7 @@ import { inSafeZone } from './meta/mmo_core.js';
 import { applyPaperdoll3D } from './world/paperdoll3d.js';
 import { onGearLook } from './meta/gear.js';
 import { interactNearestTownNpc } from './world/town_npcs.js';
+import { activeMmoSetBonuses } from './meta/gear_mmo.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -265,6 +266,13 @@ function updateAvatar(dt) {
   // luz quente do orbe: o mago brilha no entardecer e à noite, como a mão dourada do vídeo
   if (!u.orbLight) { u.orbLight = new THREE.PointLight('#ffb347', 0, 9, 1.8); u.orbLight.position.set(.45, 2.1, .15); myAvatar.add(u.orbLight); }
   u.orbLight.intensity = 2 + .8 * Math.sin(performance.now() / 280) + (player.castT > 0 ? 2.5 : 0);
+  // #6: partículas discretas de Conjunto Completo 6/6 nos pés/ombros (SEM ASAS!)
+  const fullSet = activeMmoSetBonuses(meta.eq || {}).find(s => s.rank === 6);
+  if (fullSet && Math.random() < 0.22) {
+    const c = new THREE.Color(fullSet.color);
+    const a = Math.random() * 6.28, r = 0.45 + Math.random() * 0.25;
+    glow.add(player.x + Math.cos(a) * r, gy + 0.15 + Math.random() * 1.1, player.z + Math.sin(a) * r, 0, 1.4, 0, 0.55, 0.22, 0.04, [c.r * 3.5, c.g * 3.5, c.b * 3.5], [c.r, c.g, c.b], 0.85, 0, 0);
+  }
 }
 
 export function updatePlayer(dt) {

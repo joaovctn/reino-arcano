@@ -1,8 +1,9 @@
-// Paperdoll 3D em tempo real (v43.0): aplica túnica/armadura, luvas com runas brilhantes,
-// elmo/capuz/coroa, botas/grevas, capa (sem asas) e cajado + brilho de encantamento (+7 a +15)
-// diretamente sobre o modelo 3D do herói (jogador, prévia giratória e amigos no coop!).
+// Paperdoll 3D em tempo real (v47.0):
+// - Túnica/armadura, luvas com runas, elmo/capuz/coroa, botas/grevas, capa (SEM ASAS!) + brasão de guilda
+// - 3 Tipos de Arma 3D no herói: Cajado Gótico | Espada Rúnica + Escudo Blindado | Grimório Flutuante + Orbe
+// - Brilho de Encantamento (+7..+15) + Cor das Runas alterada pelas Gemas engastadas + Halo de Conjunto 6/6!
 import * as THREE from 'three';
-import { enchantAuraSpec } from '../meta/gear_mmo.js';
+import { activeMmoSetBonuses, enchantAuraSpec, itemRuneColor } from '../meta/gear_mmo.js';
 
 function clearChildren(grp) {
   if (!grp) return;
@@ -27,7 +28,6 @@ function pdMat(opts) {
   return m;
 }
 
-// Aplica todos os equipamentos equipados no modelo 3D (buildWizard)
 export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
   const u = wizardGroup?.userData;
   if (!u || !u.rig) return;
@@ -39,12 +39,20 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
   const cloak = eq.cloak;
   const staff = eq.staff;
 
-  // --- 1. TÚNICA / ARMADURA (peito, ombreiras, placas, brilho +7..+15) ---
+  // Garante grupo da mão esquerda (Escudo Blindado ou Grimório Flutuante)
+  if (!u.offhand && u.rig.hands?.[0]) {
+    u.offhand = new THREE.Group();
+    u.rig.hands[0].add(u.offhand);
+  }
+  if (u.offhand) clearChildren(u.offhand);
+
+  // --- 1. TÚNICA / ARMADURA ---
   const aCol = armor?.color || look.robe || '#242938';
   const aPlate = armor?.plate || '#373e4c';
   const aTrim = armor?.trim || '#c89b3c';
   const aTier = armor?.tier ?? 0;
   const aAura = enchantAuraSpec(armor?.plus || 0);
+  const aRuneHex = itemRuneColor(armor) || itemRuneColor(gloves) || '#60a5fa';
   u.robe?.color.set(aCol);
   u.robeDark?.color.set(aCol).multiplyScalar(0.58);
   u.armorMat?.color.set(aPlate);
@@ -55,11 +63,9 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
     else { u.armorMat.emissive.set('#000000'); u.armorMat.emissiveIntensity = 0; }
   }
   u.trim?.color.set(aTrim);
-  // Reconstrói ombreiras/peitoral para refletir o nível da armadura (aprendiz → dracônica/obsidiana!)
   if (u.armorPlates) {
     clearChildren(u.armorPlates);
-    const chest = pdMesh(new THREE.BoxGeometry(.36 + aTier * .012, .34, .26 + aTier * .008), u.armorMat, 0, .40, .02);
-    u.armorPlates.add(chest);
+    u.armorPlates.add(pdMesh(new THREE.BoxGeometry(.36 + aTier * .012, .34, .26 + aTier * .008), u.armorMat, 0, .40, .02));
     u.armorPlates.add(pdMesh(new THREE.BoxGeometry(.39 + aTier * .014, .04, .28 + aTier * .008), u.trim, 0, .55, .02));
     const chestGem = pdMesh(new THREE.OctahedronGeometry(.04 + aTier * .006), u.gloveRuneMat, 0, .42, .165 + aTier * .004);
     chestGem.scale.set(.8, 1.3, .45);
@@ -72,7 +78,7 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
         const rim = pdMesh(new THREE.BoxGeometry(.16 + aTier * .015, .038, .20), u.trim, s * (.33 + aTier * .01), .50, 0);
         rim.rotation.z = -s * .45;
         u.armorPlates.add(rim);
-        if (aTier >= 3) { // espinhos/cristas em armaduras épicas/dracônicas/obsidiana
+        if (aTier >= 3) {
           const sp = pdMesh(new THREE.ConeGeometry(.032, .14 + (aTier - 3) * .04, 5), u.trim, s * (.38 + aTier * .01), .63, 0);
           sp.rotation.z = -s * .55;
           u.armorPlates.add(sp);
@@ -84,9 +90,9 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
     u.armorPlates.add(col);
   }
 
-  // --- 2. LUVAS / MANOPLAS VISÍVEIS NAS DUAS MÃOS (com runas brilhantes!) ---
+  // --- 2. LUVAS / MANOPLAS VISÍVEIS NAS DUAS MÃOS (runas mudam de cor com Gemas!) ---
   const gCol = gloves?.plate || gloves?.color || '#2b313e';
-  const gRune = gloves?.rune || '#60a5fa';
+  const gRune = itemRuneColor(gloves) || aRuneHex;
   const gTier = gloves?.tier ?? 0;
   const gAura = enchantAuraSpec(gloves?.plus || 0);
   if (u.gloveMat) {
@@ -97,8 +103,8 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
     else { u.gloveMat.emissive.set('#000000'); u.gloveMat.emissiveIntensity = 0; }
   }
   if (u.gloveRuneMat) {
-    const rc = new THREE.Color(gAura.active ? gAura.color : gRune);
-    const boost = gloves ? (2.2 + gTier * 0.5 + (gloves.plus || 0) * 0.12) : 1.0;
+    const rc = new THREE.Color(gRune || (gAura.active ? gAura.color : '#60a5fa'));
+    const boost = gloves || armor?.gems?.length ? (2.4 + gTier * 0.5 + (gloves?.plus || 0) * 0.12) : 1.0;
     u.gloveRuneMat.color.setRGB(rc.r * boost, rc.g * boost, rc.b * boost);
   }
   if (Array.isArray(u.gloves)) {
@@ -113,7 +119,7 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
         const rune = pdMesh(new THREE.BoxGeometry(.036 + gTier * .005, .065 + gTier * .008, .025), u.gloveRuneMat, 0, .06, rBot + .005);
         rune.castShadow = false;
         gg.add(rune);
-        if (gTier >= 2) { // anel rúnico brilhante ao redor da manopla arcana/dracônica
+        if (gTier >= 2) {
           const ring = pdMesh(new THREE.TorusGeometry(rBot + .018, .01, 6, 16), u.gloveRuneMat, 0, .05, 0);
           ring.rotation.x = Math.PI / 2; ring.castShadow = false;
           gg.add(ring);
@@ -122,7 +128,7 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
     }
   }
 
-  // --- 3. ELMO / CAPUZ / COROA NA CABEÇA ---
+  // --- 3. ELMO / CAPUZ / COROA ---
   const hCol = helm?.color || look.hat || '#1d2230';
   const hPlate = helm?.plate || '#373e4c';
   const hTier = helm?.tier ?? 0;
@@ -130,21 +136,19 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
   if (u.helmGroup) {
     clearChildren(u.helmGroup);
     const hm = pdMat({ color: hTier >= 2 ? hPlate : hCol, metalness: hTier >= 2 ? .88 : .2, roughness: hTier >= 2 ? .28 : .7 });
-    if (hTier <= 1) { // Capuz medieval ajustado + tiara
+    if (hTier <= 1) {
       const cowl = pdMesh(new THREE.SphereGeometry(.188, 14, 10, 0, Math.PI * 2, 0, Math.PI * .68), hm, 0, .02, -.018);
       cowl.scale.set(1.04, 1.08, 1.12); u.helmGroup.add(cowl);
       const circ = pdMesh(new THREE.TorusGeometry(.168, .015, 8, 20), u.trim, 0, .075, .005);
       circ.rotation.x = Math.PI / 2; u.helmGroup.add(circ);
-    } else if (hTier === 2) { // Diadema Arcano Rúnico
+    } else if (hTier === 2) {
       const circ = pdMesh(new THREE.TorusGeometry(.172, .02, 8, 22), u.trim, 0, .085, 0);
       circ.rotation.x = Math.PI / 2; u.helmGroup.add(circ);
       const gem = pdMesh(new THREE.OctahedronGeometry(.042), u.gloveRuneMat, 0, .11, .175);
       gem.scale.set(.8, 1.5, .5); u.helmGroup.add(gem);
-    } else { // Elmo de Batalha com chifres/crista (Crepúsculo / Dracônico / Obsidiana)
-      const dome = pdMesh(new THREE.SphereGeometry(.196, 14, 10, 0, Math.PI * 2, 0, Math.PI * .66), hm, 0, .03, 0);
-      u.helmGroup.add(dome);
-      const visor = pdMesh(new THREE.BoxGeometry(.28, .06, .08), u.trim, 0, .055, .145);
-      u.helmGroup.add(visor);
+    } else {
+      u.helmGroup.add(pdMesh(new THREE.SphereGeometry(.196, 14, 10, 0, Math.PI * 2, 0, Math.PI * .66), hm, 0, .03, 0));
+      u.helmGroup.add(pdMesh(new THREE.BoxGeometry(.28, .06, .08), u.trim, 0, .055, .145));
       for (const s of [-1, 1]) {
         const horn = pdMesh(new THREE.ConeGeometry(.032, .22 + (hTier - 3) * .06, 6), u.trim, s * .17, .16, .02);
         horn.rotation.z = -s * .55; horn.rotation.x = -.15;
@@ -174,49 +178,134 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
     u.capeMat.needsUpdate = true;
   }
 
-  // --- 6. CAJADO / ARMA NA MÃO DIREITA + BRILHO +7..+15 ---
+  // --- 6. ARMA EM 3D (3 ESTILOS REAIS: Cajado | Espada Rúnica + Escudo | Grimório Flutuante + Orbe) ---
   const sTier = staff?.tier ?? 0;
   const sAura = enchantAuraSpec(staff?.plus || 0);
-  const orbHex = sAura.active ? sAura.color : (staff?.rune || look.orb || '#60a5fa');
+  const wStyle = staff?.weaponStyle || 'staff';
+  const gemHex = itemRuneColor(staff);
+  const orbHex = gemHex || (sAura.active ? sAura.color : (look.orb || '#60a5fa'));
+  const oc = new THREE.Color(orbHex);
+  const boost = 2.4 + sTier * 0.45 + (staff?.plus || 0) * 0.16;
+  const glowMat = () => {
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(oc.r * boost, oc.g * boost, oc.b * boost) });
+    m.userData.pd = true;
+    return m;
+  };
+  const trimM = pdMat({ color: staff?.trim || aTrim, metalness: .94, roughness: .22 });
+  if (sAura.active) { trimM.emissive.set(sAura.color); trimM.emissiveIntensity = sAura.intensity * 0.7; }
+
   if (u.staff) {
     clearChildren(u.staff);
-    const shaftM = pdMat({ color: sTier >= 3 ? '#1a1820' : sTier >= 1 ? '#363b45' : '#4a3522', metalness: sTier >= 1 ? .75 : .15, roughness: sTier >= 1 ? .32 : .72 });
-    const trimM = pdMat({ color: staff?.trim || aTrim, metalness: .94, roughness: .22 });
-    if (sAura.active) { trimM.emissive.set(sAura.color); trimM.emissiveIntensity = sAura.intensity * 0.7; }
-    u.staff.add(pdMesh(new THREE.CylinderGeometry(.022, .030, 1.98 + sTier * .04, 10), shaftM, 0, .24, 0));
-    u.staff.add(pdMesh(new THREE.CylinderGeometry(.032, .032, .28, 8), pdMat({ color: '#2b1d14', roughness: .8 }), 0, -.02, 0));
-    for (const y of [.45, .94, 1.08]) u.staff.add(pdMesh(new THREE.CylinderGeometry(.042, .044, .04, 10), trimM, 0, y, 0));
+    if (wStyle === 'sword_shield') {
+      // ⚔️ ESPADA RÚNICA NA MÃO DIREITA
+      const bladeM = pdMat({ color: sTier >= 4 ? '#e5e7eb' : '#9ca3af', metalness: 0.96, roughness: 0.16, emissive: orbHex, emissiveIntensity: 0.35 + (staff?.plus || 0) * 0.04 });
+      u.staff.add(pdMesh(new THREE.CylinderGeometry(.024, .026, .28, 8), pdMat({ color: '#2b1d14', roughness: .8 }), 0, .02, 0)); // cabo
+      u.staff.add(pdMesh(new THREE.SphereGeometry(.042, 8, 8), trimM, 0, -.13, 0)); // pomo
+      u.staff.add(pdMesh(new THREE.BoxGeometry(.34, .048, .065), trimM, 0, .17, 0)); // guarda cruzada
+      const blade = pdMesh(new THREE.BoxGeometry(.09, 1.25 + sTier * .06, .022), bladeM, 0, .82 + sTier * .03, 0);
+      u.staff.add(blade);
+      const tip = pdMesh(new THREE.ConeGeometry(.062, .22, 4), bladeM, 0, 1.54 + sTier * .06, 0);
+      tip.rotation.y = Math.PI / 4;
+      u.staff.add(tip);
+      // Filete rúnico brilhante ao longo da lâmina
+      const runeStrip = pdMesh(new THREE.BoxGeometry(.022, .95, .028), glowMat(), 0, .75, 0);
+      runeStrip.castShadow = false;
+      u.staff.add(runeStrip);
+      u.orb = runeStrip;
+      u.orbRing = null;
 
-    // Cabeçote muda conforme o tier da arma!
-    const crown = new THREE.Group(); crown.position.y = 1.24; u.staff.add(crown);
-    const claws = sTier >= 4 ? 4 : sTier >= 2 ? 3 : 2;
-    for (let i = 0; i < claws; i++) {
-      const a = i / claws * Math.PI * 2;
-      const claw = pdMesh(new THREE.BoxGeometry(.024, .22 + sTier * .035, .036), trimM, Math.cos(a) * .11, .02, Math.sin(a) * .11);
-      claw.rotation.y = -a; claw.rotation.z = -.24;
-      crown.add(claw);
+      // 🛡️ ESCUDO BLINDADO NA MÃO ESQUERDA
+      if (u.offhand) {
+        const shPlate = pdMat({ color: staff?.plate || aPlate, metalness: 0.88, roughness: 0.28 });
+        const sh = pdMesh(new THREE.CylinderGeometry(.34, .28, .06, 6), shPlate, -.08, .04, .12);
+        sh.rotation.z = Math.PI / 2; sh.scale.set(1.25, 1, 0.92);
+        u.offhand.add(sh);
+        const rim = pdMesh(new THREE.TorusGeometry(.32, .026, 6, 6), trimM, -.11, .04, .12);
+        rim.rotation.y = Math.PI / 2;
+        u.offhand.add(rim);
+        const boss = pdMesh(new THREE.OctahedronGeometry(.075, 0), glowMat(), -.13, .04, .12);
+        boss.castShadow = false;
+        u.offhand.add(boss);
+      }
+    } else if (wStyle === 'grimoire_orb') {
+      // 📖 ORBE ARCANO NA MÃO DIREITA + GRIMÓRIO ABERTO FLUTUANDO AO LADO DA MÃO ESQUERDA
+      const orb = pdMesh(new THREE.OctahedronGeometry(.115 + sTier * .01, 1), glowMat(), 0, .18, .10);
+      orb.castShadow = false;
+      u.staff.add(orb);
+      u.orb = orb;
+      const orbRing = pdMesh(new THREE.TorusGeometry(.18, .014, 8, 22), trimM, 0, .18, .10);
+      orbRing.rotation.set(1.1, 0, .3); orbRing.castShadow = false;
+      u.staff.add(orbRing);
+      u.orbRing = orbRing;
+
+      if (u.offhand) {
+        const bookG = new THREE.Group();
+        bookG.position.set(-.22, .28, .22);
+        bookG.rotation.set(-.35, .4, .15);
+        const coverM = pdMat({ color: staff?.color || '#2b1224', roughness: 0.65, metalness: 0.3 });
+        const pageM = pdMat({ color: '#f3e7c9', roughness: 0.85, emissive: orbHex, emissiveIntensity: 0.3 });
+        for (const s of [-1, 1]) {
+          const cov = pdMesh(new THREE.BoxGeometry(.22, .30, .022), coverM, s * .11, 0, 0);
+          cov.rotation.y = -s * .38;
+          bookG.add(cov);
+          const pg = pdMesh(new THREE.BoxGeometry(.19, .26, .016), pageM, s * .10, 0, .018);
+          pg.rotation.y = -s * .32;
+          bookG.add(pg);
+        }
+        const sigil = pdMesh(new THREE.TorusGeometry(.14, .012, 6, 18), glowMat(), 0, .02, .12);
+        sigil.castShadow = false;
+        bookG.add(sigil);
+        u.offhand.add(bookG);
+      }
+    } else {
+      // 🪄 CAJADO GÓTICO CLÁSSICO
+      const shaftM = pdMat({ color: sTier >= 3 ? '#1a1820' : sTier >= 1 ? '#363b45' : '#4a3522', metalness: sTier >= 1 ? .75 : .15, roughness: sTier >= 1 ? .32 : .72 });
+      u.staff.add(pdMesh(new THREE.CylinderGeometry(.022, .030, 1.98 + sTier * .04, 10), shaftM, 0, .24, 0));
+      u.staff.add(pdMesh(new THREE.CylinderGeometry(.032, .032, .28, 8), pdMat({ color: '#2b1d14', roughness: .8 }), 0, -.02, 0));
+      for (const y of [.45, .94, 1.08]) u.staff.add(pdMesh(new THREE.CylinderGeometry(.042, .044, .04, 10), trimM, 0, y, 0));
+
+      const crown = new THREE.Group(); crown.position.y = 1.24; u.staff.add(crown);
+      const claws = sTier >= 4 ? 4 : sTier >= 2 ? 3 : 2;
+      for (let i = 0; i < claws; i++) {
+        const a = i / claws * Math.PI * 2;
+        const claw = pdMesh(new THREE.BoxGeometry(.024, .22 + sTier * .035, .036), trimM, Math.cos(a) * .11, .02, Math.sin(a) * .11);
+        claw.rotation.y = -a; claw.rotation.z = -.24;
+        crown.add(claw);
+      }
+      const orb = pdMesh(new THREE.OctahedronGeometry(.085 + sTier * .012, 1), glowMat(), 0, 1.26, 0);
+      orb.castShadow = false;
+      u.staff.add(orb);
+      u.orb = orb;
+
+      const orbRing = pdMesh(new THREE.TorusGeometry(.145 + sTier * .012, .013, 8, 22), trimM, 0, 1.26, 0);
+      orbRing.rotation.set(1.1, 0, .3); orbRing.castShadow = false;
+      u.staff.add(orbRing);
+      u.orbRing = orbRing;
     }
-    const oc = new THREE.Color(orbHex);
-    const boost = 2.4 + sTier * 0.45 + (staff?.plus || 0) * 0.16;
-    const orbM = new THREE.MeshBasicMaterial({ color: new THREE.Color(oc.r * boost, oc.g * boost, oc.b * boost) });
-    orbM.userData.pd = true;
-    const orb = pdMesh(new THREE.OctahedronGeometry(.085 + sTier * .012, 1), orbM, 0, 1.26, 0);
-    orb.castShadow = false;
-    u.staff.add(orb);
-    u.orb = orb;
 
-    const orbRing = pdMesh(new THREE.TorusGeometry(.145 + sTier * .012, .013, 8, 22), trimM, 0, 1.26, 0);
-    orbRing.rotation.set(1.1, 0, .3); orbRing.castShadow = false;
-    u.staff.add(orbRing);
-    u.orbRing = orbRing;
-
-    // Anel extra de aura giratória para armas +9 a +15 (estilo MU Online!)
+    // Anel extra de aura giratória para armas +9..+15
     if (sAura.ring) {
       const auraM = new THREE.MeshBasicMaterial({ color: new THREE.Color(...sAura.rgb), transparent: true, opacity: .82, blending: THREE.AdditiveBlending, depthWrite: false });
       auraM.userData.pd = true;
-      const halo = pdMesh(new THREE.TorusGeometry(.22, .016, 8, 24), auraM, 0, 1.26, 0);
+      const halo = pdMesh(new THREE.TorusGeometry(.22, .016, 8, 24), auraM, 0, wStyle === 'staff' ? 1.26 : .45, 0);
       halo.rotation.set(.4, .7, 0); halo.castShadow = false;
       u.staff.add(halo);
     }
+  }
+
+  // --- 7. HALO DE CONJUNTO COMPLETO (6/6) NOS PÉS (DISCRETO, SEM ASAS!) ---
+  if (!u.setRingGroup) {
+    u.setRingGroup = new THREE.Group();
+    wizardGroup.add(u.setRingGroup);
+  }
+  clearChildren(u.setRingGroup);
+  const fullSet = activeMmoSetBonuses(eq).find(s => s.rank === 6);
+  if (fullSet) {
+    const sc = new THREE.Color(fullSet.color);
+    const sMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(sc.r * 2.6, sc.g * 2.6, sc.b * 2.6), transparent: true, opacity: .55, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+    sMat.userData.pd = true;
+    const ring = pdMesh(new THREE.RingGeometry(.52, .64, 28).rotateX(-Math.PI / 2), sMat, 0, .06, 0);
+    ring.castShadow = false;
+    u.setRingGroup.add(ring);
   }
 }

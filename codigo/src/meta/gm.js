@@ -101,8 +101,11 @@ function renderGm() {
       <button class="alt" id="gmgold">+1000 🪙 Ouro</button>
       <button class="alt" id="gmcrys">+500 💎 Cristais</button>
       <button class="alt" id="gmjewels">+10 🔷/🟣 Jóias</button>
+      <button class="alt" id="gmgems">+5 🔴🔵🟡 Gemas</button>
       <button class="alt" id="gmpts">+10 Pontos</button>
-      <button class="alt" id="gmkit">👑 Kit Lendário +13 (3D)</button>
+      <button class="alt" id="gmkit">👑 Kit Cajado +13</button>
+      <button class="alt" id="gmkitsw">⚔️ Kit Espada+Escudo +13</button>
+      <button class="alt" id="gmkitgr">📖 Kit Grimório+Orbe +13</button>
       <button class="alt" id="gmheal">❤️ Curar 100%</button>
     </div>
     <h3 class="mmo-sec">⚡ Modos de Teste</h3>
@@ -153,14 +156,24 @@ function renderGm() {
     toast('🛡️ ADM', '+10 🔷 Bênção e +10 🟣 Alma adicionadas!');
     renderGm();
   };
+  el.querySelector('#gmgems').onclick = () => {
+    meta.gems ??= { ruby: 0, sapphire: 0, topaz: 0, onyx: 0, emerald: 0 };
+    for (const k of ['ruby', 'sapphire', 'topaz', 'onyx', 'emerald']) meta.gems[k] = (meta.gems[k] || 0) + 5;
+    markGm(); saveMeta(); sound.pickup?.();
+    toast('💎 Gemas ADM', '+5 de cada Gema (Rubi, Safira, Topázio, Ônix e Esmeralda)!');
+    renderGm();
+  };
   el.querySelector('#gmpts').onclick = () => { lvl.points = (lvl.points || 0) + 10; lvl.statPoints = (lvl.statPoints || 0) + 10; markGm(); saveMeta(); renderGm(); };
-  el.querySelector('#gmkit').onclick = () => {
-    meta.eq = adminLegendaryKit();
+  const equipKit = style => {
+    meta.eq = adminLegendaryKit(style);
     markGm(); saveMeta(); refreshLiveStats(); gearLook();
     sound.perk?.();
     toast('👑 Kit Lendário +13', 'Todos os 7 slots equipados em 3D no seu herói!');
     renderGm();
   };
+  el.querySelector('#gmkit').onclick = () => equipKit('staff');
+  el.querySelector('#gmkitsw').onclick = () => equipKit('sword_shield');
+  el.querySelector('#gmkitgr').onclick = () => equipKit('grimoire_orb');
   el.querySelector('#gmheal').onclick = () => { stats.hp = stats.maxHp; stats.mp = 100; markGm(); sound.heal?.(V(player.x, groundY(player.x, player.z), player.z)); toast('🛡️ ADM', 'HP e MP restaurados!'); };
   el.querySelector('#gmgod').onclick = () => { gmState.god = !gmState.god; markGm(); renderGm(); };
   el.querySelector('#gmmana').onclick = () => { gmState.infMana = !gmState.infMana; markGm(); renderGm(); };

@@ -18,6 +18,7 @@ import { toast } from '../meta/achievements.js';
 import { sound } from '../core/audio.js';
 import { shockRing } from '../fx/spellfx.js';
 import { V } from '../core/util.js';
+import { setRealmVisualProps } from './realms_props.js';
 // @imports-end
 
 let activeRealmId = 'valdoria';
@@ -110,6 +111,7 @@ export function travelToRealm(realmId) {
   activeRealmId = r.id;
   resetLoot3D();
   resetMobsMmo(r.id);
+  setRealmVisualProps(r.id);
   player.x = 0; player.z = 14; player.yaw = 0; player.jump = 0; player.vy = 0; player.mx = 0; player.mz = 0;
   applyRealmAtmosphere(r);
   sound.blink?.();
@@ -120,6 +122,7 @@ export function travelToRealm(realmId) {
 
 export function resetRealmState() {
   activeRealmId = 'valdoria';
+  setRealmVisualProps('valdoria');
 }
 
 export function openWorldMapModal() {
