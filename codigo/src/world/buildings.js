@@ -11,6 +11,7 @@ import { WATER, nearLake } from './mapdata.js';
 import { dungeonGround } from './dungeon.js';
 import { SKY_ISLAND } from './grand35calc.js';
 import { player } from '../state.js';
+import { bloodCastleGround } from './blood_castle.js';
 // @imports-end
 // @exported
 export const chimneys = [], spinners = [], boats = [];
@@ -202,6 +203,7 @@ export function bridge(x, z, rot, L) {
 }
 export const walkSurfaces = [];
 export function groundY(x, z) {
+  const bc = bloodCastleGround(x, z); if (bc !== null) return bc; // ponte do Castelo de Sangue
   const dg = dungeonGround(x, z); if (dg !== null) return dg; // chão da masmorra
   let h = heightAt(x, z);
   if (nearLake(x, z) > .9) h = Math.max(h, WATER - 1.2);

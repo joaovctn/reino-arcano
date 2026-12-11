@@ -19,6 +19,7 @@ import { sound } from '../core/audio.js';
 import { shockRing } from '../fx/spellfx.js';
 import { V } from '../core/util.js';
 import { setRealmVisualProps } from './realms_props.js';
+import { enterBloodCastle, leaveBloodCastle } from './blood_castle.js';
 // @imports-end
 
 let activeRealmId = 'valdoria';
@@ -101,6 +102,7 @@ export function travelToRealm(realmId) {
     return false;
   }
   if (modalEl) modalEl.hidden = true;
+  leaveBloodCastle(true);
   if (r.dungeon) {
     activeRealmId = r.id;
     enterDungeon(1, false);
@@ -153,12 +155,23 @@ export function openWorldMapModal() {
         <p class="small" style="color:#f59e0b;margin-bottom:8px">👑 Chefe: ${r.bossName}</p>
         <button class="${cur || !ok ? 'alt' : ''}" data-realm="${r.id}" ${cur || !ok ? 'disabled' : ''} style="width:100%">${btn}</button>
       </div>`;
-    }).join('')}</div>
+    }).join('')}
+      <div class="mmo-card" style="padding:12px;border-color:#ef4444aa;background:linear-gradient(180deg,#2a0b12ee,#12070cf2)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+          <b>🩸 Castelo de Sangue</b>
+          <span style="color:#f87171;font-size:11px;font-weight:700">Instância · 3 min</span>
+        </div>
+        <p class="small" style="margin:4px 0 6px">Atravesse a ponte sobre o abismo, quebre o Portão de Obsidiana e a Estátua de Cristal antes do tempo acabar!</p>
+        <p class="small" style="color:#facc15;margin-bottom:8px">🏆 Prêmio: Fonte de Loot 3D + Jóias + Gemas</p>
+        <button id="realmbc" style="width:100%">🩸 Entrar no Castelo de Sangue</button>
+      </div>
+    </div>
     <div class="row"><button id="realmclose" class="alt">Fechar</button></div>
   </div>`;
   modalEl.hidden = false;
   for (const b of modalEl.querySelectorAll('[data-realm]')) {
     b.onclick = () => { if (S.playing) travelToRealm(b.dataset.realm); else toast('🌀 Portais', 'Entre no mundo primeiro para viajar!'); };
   }
+  modalEl.querySelector('#realmbc').onclick = () => { modalEl.hidden = true; enterBloodCastle(); };
   modalEl.querySelector('#realmclose').onclick = () => { modalEl.hidden = true; };
 }

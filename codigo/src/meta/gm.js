@@ -17,6 +17,9 @@ import { adminLegendaryKit } from './gear_mmo.js';
 import { gearLook, refreshLiveStats } from './gear.js';
 import { travelToRealm } from '../world/realms_mmo.js';
 import { V } from '../core/util.js';
+import { enterBloodCastle } from '../world/blood_castle.js';
+import { spawnTreasureGoblin } from '../world/treasure_goblin.js';
+import { openStablesModal, unlockAllMmoMountsAdm } from '../world/mmo_mounts.js';
 // @imports-end
 // Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
 
@@ -130,6 +133,9 @@ function renderGm() {
       <button class="alt" data-rlm="tarkan">🏜️ Tarkan (Nv 22–34)</button>
       <button class="alt" data-rlm="abyss">🌋 Abismo (Nv 34–50)</button>
       <button class="alt" data-rlm="lost_tower">🗼 Torre Perdida</button>
+      <button class="alt" id="gmbc">🩸 Castelo de Sangue</button>
+      <button class="alt" id="gmgob">👺 Goblin Dourado</button>
+      <button class="alt" id="gmmnt">🐎 Liberar Montarias</button>
     </div>
     <div class="row" style="justify-content:space-between;margin-top:8px">
       <button class="alt" id="gmplayer">⚔️ Trocar p/ Jogador (Nv 1)</button>
@@ -145,6 +151,16 @@ function renderGm() {
     markGm();
     travelToRealm(b.dataset.rlm);
     el.hidden = true;
+  };
+  el.querySelector('#gmbc').onclick = () => { markGm(); el.hidden = true; enterBloodCastle(); };
+  el.querySelector('#gmgob').onclick = () => {
+    if (!S.playing) { toast('🛡️ ADM', 'Entre no mundo primeiro'); return; }
+    markGm(); el.hidden = true; spawnTreasureGoblin();
+  };
+  el.querySelector('#gmmnt').onclick = () => {
+    unlockAllMmoMountsAdm(); markGm(); sound.perk?.();
+    toast('🐎 Montarias ADM', 'Todas as 3 Montarias Blindadas desbloqueadas no Estábulo!');
+    el.hidden = true; openStablesModal();
   };
   el.querySelector('#gmgold').onclick = () => { meta.gold = (meta.gold || 0) + 1000; markGm(); saveMeta(); renderGm(); };
   el.querySelector('#gmcrys').onclick = () => { meta.crystals = (meta.crystals || 0) + 500; markGm(); saveMeta(); renderGm(); };

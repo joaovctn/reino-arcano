@@ -450,8 +450,8 @@ export function killEnemy(e, from, force, silentBody = false) {
   // os vizinhos ficam com medo
   for (const o of enemies) if (o.alive && distXZ(o.pos, e.pos) < 15) o.fear += .25;
   if (e.shell) { e.g.remove(e.shell); e.shell = null; for (let i = 0; i < 20; i++) glow.add(e.pos.x, e.pos.y + 1, e.pos.z, rv(6), rand(2, 8), rv(6), rand(.5, 1), .5, .1, [1.5, 3, 4], [.4, .8, 1], 1, .5, 10); }
-  varietyDeath(e); killedEnemy(e.type); nemesisKilled(e); if (e.huge && !e.type.startsWith('titan')) { epicMoment(60, 'chefe'); if (BOSS_NAMES[e.type]) killCam(e); } // antes do retorno silencioso: inimigo cortado também conta e some o monte de terra
-  if (silentBody) { e.gone = true; return; }
+  varietyDeath(e); killedEnemy(e.type); nemesisKilled(e); e.onCustomKill?.(e); if (e.huge && !e.type.startsWith('titan')) { epicMoment(60, 'chefe'); if (BOSS_NAMES[e.type]) killCam(e); } // antes do retorno silencioso: inimigo cortado também conta e some o monte de terra
+  if (e.staticTarget || silentBody) { e.gone = true; return; }
   if (e.type === 'titan') { for (const p of [...(e.armsE || []), ...(e.platesE || [])]) if (p.alive) killEnemy(p, e.pos, 0); titanDeath(e); e.gone = true; return; } // desmorona (enemies/titan.js)
   if (e.type === 'tentacle' || e.type === 'kraken') { // afunda no lago, espirrando água
     for (let i = 0; i < 30; i++) glow.add(e.pos.x + rv(3), WATER + .3, e.pos.z + rv(3), rv(4), rand(4, 10), rv(4), 1, .7, .2, [1.8, 2, 2.2], [.6, .7, .8], .8, .3, 12);
@@ -705,6 +705,7 @@ export function updateEnemies(dt, now) {
     for (const m of e.mats) m.emissive?.setRGB(e.flash * 2.6 + (e.frozen > 0 ? .2 : 0), e.flash * 2.2 + (e.frozen > 0 ? .5 : 0), e.flash * 1.9 + (e.frozen > 0 ? .8 : 0)); // v25: clarão branco-quente (antes vermelho, se confundia com fogo)
     if (e.held) continue; // na telecinese: quem manda é o jogador
     if (e.dummy) continue; // alvo de treino: fica parado e não ataca — só recebe dano
+    if (e.staticTarget || e.treasureGoblin) continue; // estrutura destrutível / goblin do tesouro
     if (e.puppet) { puppetTick(e, dt); continue; } // cooperativo: inimigo do servidor
     if (e.type === 'dragon') { updateDragon(e, dt, now); continue; }
     if (updateBoss(e, dt, now)) continue;

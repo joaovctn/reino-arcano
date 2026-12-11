@@ -27,7 +27,7 @@ import { EMOTES, PING_MS, isValidEmote, validPing } from './quickchat.js';
 import { validMutators } from '../enemies/mutators.js';
 import { aimPoint } from '../aim.js';
 import { settings } from '../core/settings.js';
-import { MOUNT_DRAGON, MOUNT_NONE, MOUNT_WOLF, applyMountCode, bankFor, mountCodeOf } from './mountsync.js';
+import { MOUNT_DARKSTEED, MOUNT_DRAGON, MOUNT_FENRIR, MOUNT_NONE, MOUNT_WARHORSE, MOUNT_WOLF, applyMountCode, bankFor, mountCodeOf } from './mountsync.js';
 import { buildWolf, mount, wolf } from '../world/mount.js';
 import { applySeatedPose } from '../enemies/pose.js';
 import { createRemoteTarget } from './remotetarget.js';
@@ -39,6 +39,7 @@ import { applyPaperdoll3D } from '../world/paperdoll3d.js';
 import { MMO_REALM_IDS } from '../world/realms_calc.js';
 import { lvl } from '../meta/progress.js';
 import { getActiveRealmId } from '../world/realms_mmo.js';
+import { buildMmoMountModel, mmoMountCoopCode } from '../world/mmo_mounts.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -386,7 +387,7 @@ function handleData(d, peer) {
   // Ping de cada remetente vale no máximo 1× por segundo (anti-spam).
   if (validPing(d.ping) && sender) { const now = performance.now(); if (now - (sender.lastPingAt || 0) >= 1000) { sender.lastPingAt = now; showPing(V(d.ping[0], d.ping[1], d.ping[2]), sender.name); } }
   if (isValidEmote(d.emote) && sender) sender.emote = { icon: EMOTES[d.emote].icon, until: performance.now() + PING_MS };
-  if (Array.isArray(d.p) && sender) { const x = num(d.p[0], -1000, 1000), z = num(d.p[1], -1000, 1000), yaw = num(d.p[2], -100, 100), fly = num(d.p[3] ?? 0, 0, 500); if (x !== null && z !== null && yaw !== null && fly !== null) { const s = { x, z, yaw, fly, t: performance.now() }; push(sender.buf, s); if (!sender.avatar) buildAvatar(sender); applyMountCode(sender, d.p[4] ?? MOUNT_NONE); } } // o 5º número é a montaria (0/1/2); cliente antigo não manda e fica sem
+  if (Array.isArray(d.p) && sender) { const x = num(d.p[0], -1000, 1000), z = num(d.p[1], -1000, 1000), yaw = num(d.p[2], -100, 100), fly = num(d.p[3] ?? 0, 0, 500); if (x !== null && z !== null && yaw !== null && fly !== null) { const s = { x, z, yaw, fly, t: performance.now() }; push(sender.buf, s); if (!sender.avatar) buildAvatar(sender); applyMountCode(sender, d.p[4] ?? MOUNT_NONE); sender.mmoMount = (d.p[5] === 3 || d.p[5] === 4 || d.p[5] === 5) ? d.p[5] : 0; } } // o 5º número é dragão/lobo (0/1/2) e o 6º é montaria blindada MMORPG (3/4/5)
   if (CASTS.includes(d.c) && Array.isArray(d.t)) {
     const tx = num(d.t[0], -1000, 1000), ty = num(d.t[1], -100, 1000), tz = num(d.t[2], -1000, 1000);
     if (tx === null || ty === null || tz === null) return;
@@ -592,11 +593,15 @@ function removeAvatar(peer) { if (!peer) return; if (peer.avatar) { scene.remove
 // da montaria local (world/mount.js), com os dados que chegam no pacote {p}.
 function syncPeerMount(peer, r, sp, dt) {
   const a = peer.avatar; if (!a) return;
-  const code = peer.mount || MOUNT_NONE;
+  const code = peer.mmoMount || peer.mount || MOUNT_NONE;
   if (code !== (peer.mountShown ?? MOUNT_NONE)) {
     if (peer.mountG) { scene.remove(peer.mountG.g); peer.mountG = null; }
     if (code === MOUNT_DRAGON) { const m = dragonModel(mm => mm.clone()); m.g.scale.setScalar(.85); scene.add(m.g); peer.mountG = { type: code, g: m.g, ud: m.g.userData, flap: 0 }; }
     else if (code === MOUNT_WOLF) { const w = buildWolf(); scene.add(w.g); peer.mountG = { type: code, g: w.g, legs: w.legs, ph: 0 }; }
+    else if (code === 3 || code === 4 || code === 5) {
+      const mid = code === 5 ? 'fenrir' : code === 4 ? 'dark_steed' : 'warhorse';
+      const bm = buildMmoMountModel(mid); scene.add(bm.g); peer.mountG = { type: code, g: bm.g, legs: bm.legs, ph: 0 };
+    }
     peer.mountShown = code;
   }
   const mg = peer.mountG; if (!mg) return;
@@ -612,7 +617,7 @@ function syncPeerMount(peer, r, sp, dt) {
     mg.lastYaw = yawA;
     mg.ud.wings?.forEach((w, i) => { w.rotation.z = Math.sin(mg.flap) * .7 * (i ? 1 : -1); });
     mg.ud.tail?.forEach((s, i) => { s.position.x = Math.sin(performance.now() / 300 - i * .5) * .15 * i; });
-  } else if (mg.type === MOUNT_WOLF) {
+  } else if (mg.type === MOUNT_WOLF || mg.type === 3 || mg.type === 4 || mg.type === 5) {
     mg.ph += dt * (2 + sp * .35);
     mg.g.position.set(a.position.x - fx * .2, gy, a.position.z - fz * .2);
     mg.g.rotation.y = Math.atan2(fx, fz);
@@ -633,19 +638,19 @@ export function coopPartyPeers() {
 export function updateCoop(dt) {
   const h = !coop.on; if (coopbarHidden !== h) { coopbarHidden = h; $('coopbar').hidden = h; } // barra de ping/emotes só existe em partida coop (escrever só quando muda)
   if (!coop.on) return;
-  if ((coop.sendT -= dt) <= 0) { coop.sendT = .1; send({ p: [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(3), +(player.fly || 0).toFixed(1), mountCodeOf({ dragon: mount.on, wolf: wolf.on })] }); } // 10x por segundo; o 5º número é a montaria (0 nenhuma, 1 dragão, 2 lobo)
+  if ((coop.sendT -= dt) <= 0) { coop.sendT = .1; send({ p: [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(3), +(player.fly || 0).toFixed(1), mountCodeOf({ dragon: mount.on, wolf: wolf.on }), mmoMountCoopCode()] }); } // 10x por segundo; 5º = dragão/lobo (0..2), 6º = montaria blindada (3..5)
   if ((partySendT -= dt) <= 0) { partySendT = 1.0; send({ party: { lv: lvl.level || 1, hp: Math.round(stats.hp || 0), maxHp: Math.round(stats.maxHp || 100), realm: getActiveRealmId() } }); }
   for (const peer of peers.values()) {
     const a = peer.avatar, r = sampleAt(peer.buf, performance.now() - netDelay()); if (!r || !a) continue;
     const k = 1 - Math.pow(.00001, dt); // já vem suave do buffer: só um alisamento final leve
     a.position.x += (r.x - a.position.x) * k; a.position.z += (r.z - a.position.z) * k;
-    a.position.y = groundY(a.position.x, a.position.z) + r.fly + (peer.mount === MOUNT_WOLF ? .9 : 0); // lobo: o mago fica 0,9 m acima do chão, como no local
+    a.position.y = groundY(a.position.x, a.position.z) + r.fly + (peer.mount === MOUNT_WOLF ? .9 : 0) + (peer.mmoMount ? 1.05 : 0); // montaria de chão: o mago fica na sela
     a.rotation.y = r.yaw + Math.PI;
     { // anda com as pernas de verdade: a velocidade sai de quanto o boneco se moveu neste quadro
       // (a posição anterior fica em dois números — antes eram dois clone() por quadro, 60/s)
       const u = a.userData, lx = u.lastX ?? a.position.x, lz = u.lastZ ?? a.position.z, sp = Math.hypot(a.position.x - lx, a.position.z - lz) / Math.max(dt, 1e-3);
       u.lastX = a.position.x; u.lastZ = a.position.z;
-      const mounted = (peer.mount || MOUNT_NONE) !== MOUNT_NONE; // Parte B, item 4: montado não anda — senta, como o jogador local
+      const mounted = (peer.mount || MOUNT_NONE) !== MOUNT_NONE || !!peer.mmoMount; // Parte B, item 4: montado não anda — senta, como o jogador local
       u.castT = Math.max(0, (u.castT || 0) - dt);
       animateWizard(a, { speed: mounted ? 0 : sp, dt, mounted, air: r.fly > .4, castT: u.castT });
       syncPeerMount(peer, r, sp, dt);
@@ -663,7 +668,7 @@ export function drawCoopName(g2d, toScreen) {
     if (!s.front) continue;
     g2d.font = 'bold 13px system-ui'; g2d.textAlign = 'center';
     if (peer.emote && performance.now() < peer.emote.until) { g2d.font = '22px system-ui'; g2d.fillText(peer.emote.icon, s.x, s.y - 22); g2d.font = 'bold 13px system-ui'; }
-    const mi = peer.mount === MOUNT_DRAGON ? ' 🐉' : peer.mount === MOUNT_WOLF ? ' 🐺' : ''; // Parte B, item 4: a montaria do amigo aparece no nome
+    const mi = (peer.mount === MOUNT_DRAGON ? ' 🐉' : peer.mount === MOUNT_WOLF ? ' 🐺' : '') + (peer.mmoMount === 3 ? ' 🐴' : peer.mmoMount === 4 ? ' 🖤' : peer.mmoMount === 5 ? ' 🐺' : ''); // Parte B, item 4: a montaria do amigo aparece no nome
     g2d.fillStyle = '#000a'; g2d.fillText(`👥 ${peer.name}${mi}`, s.x + 1, s.y + 1); g2d.fillStyle = '#fde68a'; g2d.fillText(`👥 ${peer.name}${mi}`, s.x, s.y);
   }
   const now = performance.now();

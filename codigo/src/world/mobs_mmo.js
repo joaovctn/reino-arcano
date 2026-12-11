@@ -10,6 +10,7 @@ import { inSafeZone } from '../meta/mmo_core.js';
 import { mobStatsForSpecies, worldBossesForRealm, zoneNeedsSpawn, zonesForRealm } from './mobs_mmo_calc.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
+import { bloodCastle } from './blood_castle.js';
 // @imports-end
 // - Territórios fixos por reino com streaming por distância (135 m spawn / 185 m despawn)
 // - Respawn automático (18–30 s) após cada abate
@@ -92,7 +93,7 @@ function spawnRealmBoss(spec) {
 }
 
 export function updateMobsMmo(dt, now) {
-  if (!S.playing || S.paused || S.mode !== 'mmorpg' || dungeon.on) return;
+  if (!S.playing || S.paused || S.mode !== 'mmorpg' || dungeon.on || bloodCastle.on) return;
   tickAcc += dt;
   if (tickAcc < 0.35) return;
   const step = tickAcc;

@@ -54,6 +54,8 @@ import { applyPaperdoll3D } from './world/paperdoll3d.js';
 import { onGearLook } from './meta/gear.js';
 import { interactNearestTownNpc } from './world/town_npcs.js';
 import { activeMmoSetBonuses } from './meta/gear_mmo.js';
+import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
+import { bloodCastle } from './world/blood_castle.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -258,7 +260,7 @@ function updateAvatar(dt) {
   const gy = groundY(player.x, player.z);
   myAvatar.position.set(player.x, gy + player.jump + (player.fly || 0) + (player.ride || 0), player.z);
   myAvatar.rotation.y = player.yaw + Math.PI; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
-  const mounted = mount.on || wolf.on; // Parte B, item 3: montado não há corrida — o mago senta
+  const mounted = mount.on || wolf.on || mmoMount.on; // Parte B, item 3: montado não há corrida — o mago senta
   const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
   player.castT = Math.max(0, (player.castT || 0) - dt);
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: player.castT });
@@ -278,7 +280,7 @@ function updateAvatar(dt) {
 export function updatePlayer(dt) {
   if (locked() && (!S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus precisam da seta
   const stepper = updatePlayer.stepper || (updatePlayer.stepper = createStepper()); // passos (item 23)
-  let f = 0, s = 0, speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * wolfSpeed() * (speedBuff.t > 0 ? 1.6 : 1); // lobo: 2,6x · poção de velocidade: 1,6x
+  let f = 0, s = 0, speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * Math.max(wolfSpeed(), mmoMountSpeed()) * (speedBuff.t > 0 ? 1.6 : 1); // montaria: até 2,8x · poção: 1,6x
   if (S.playing && !S.paused) {
     if (keys.KeyW || keys.ArrowUp) f++;
     if (keys.KeyS || keys.ArrowDown) f--;
@@ -304,7 +306,7 @@ export function updatePlayer(dt) {
   player.mx = playerAccel(player.mx || 0, wantVx, dt, traction);
   player.mz = playerAccel(player.mz || 0, wantVz, dt, traction);
   // #3: escorregar em encostas muito íngremes (só a pé no chão)
-  if (!mount.on && !(player.fly > 1) && player.jump <= .1 && !dungeon.on) {
+  if (!mount.on && !(player.fly > 1) && player.jump <= .1 && !dungeon.on && !bloodCastle.on) {
     const gx = (heightAt(player.x + 1, player.z) - heightAt(player.x - 1, player.z)) * .5;
     const gz = (heightAt(player.x, player.z + 1) - heightAt(player.x, player.z - 1)) * .5;
     const sl = slopeSlide(gx, gz);
@@ -316,7 +318,7 @@ export function updatePlayer(dt) {
   const decay = Math.pow(.02, dt); player.pushX = (player.pushX || 0) * decay; player.pushZ = (player.pushZ || 0) * decay;
   player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE);
   if (dungeon.on) clampInsideDungeon(player, .5); // Parte B, item 2 (M29): rede de segurança — dentro da masmorra, o jogador nunca sai do retângulo, nem voando
-  if (!(player.fly > 4)) pushOut(player, .5); // voando, passa por cima das casas
+  if (!bloodCastle.on) { if (!(player.fly > 4)) pushOut(player, .5); } // voando ou na ponte do Castelo de Sangue, ignora casas lá embaixo
   // velocidade real (os arqueiros usam para mirar na frente de quem corre)
   const k = 1 - Math.pow(.01, dt);
   player.vx += ((player.x - ox) / Math.max(dt, .001) - player.vx) * k;

@@ -23,6 +23,8 @@ import { renderGear } from '../meta/gear.js';
 import { renderEvolutions } from '../meta/progress.js';
 import { openMageMasterModal, openQuestCaptainModal } from '../meta/rpg_state.js';
 import { openWorldMapModal } from '../world/realms_mmo.js';
+import { openStablesModal } from '../world/mmo_mounts.js';
+import { enterBloodCastle } from '../world/blood_castle.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -40,8 +42,10 @@ const CORE_BTNS = [
   { id: 'more', icon: '✨', key: '+', show: () => true, go: () => { moreOpen = !moreOpen; if (moreEl) moreEl.hidden = !moreOpen; } }
 ];
 
-// Gaveta expansível ✨: poderes especiais, mapa grande, grimório, montarias e forja
+// Gaveta expansível ✨: poderes especiais, mapa grande, grimório, estábulo, castelo de sangue e forja
 const EXTRA_BTNS = [
+  { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => openStablesModal() },
+  { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },
   { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => { renderEvolutions(); const o = document.getElementById('evoov'); if (o) o.hidden = false; } },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', key: 'U', show: () => true, go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
