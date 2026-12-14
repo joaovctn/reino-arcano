@@ -26,6 +26,7 @@ import { flushStats, stat, stats2 } from '../meta/stats.js';
 import { elemMul, react } from '../magic/elements.js';
 import { animateRig, ball, humanoid, lathe, skinRig } from '../enemies/rig.js';
 import { mergeStatic } from '../core/merge.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 // marcas no chão (queimado e brasa) e vaga-lumes e estrelas cadentes à noite.
 import { level as tLevel } from '../meta/talents.js';
@@ -147,6 +148,7 @@ function buildPeople() {
     skinRig(g, rig);
     let x, z, k = 0; do { const a = Math.random() * 7, d = Math.random() * v.r; x = v.x + Math.cos(a) * d; z = v.z + Math.sin(a) * d; } while (flagAt(x, z) & F_BUILD && ++k < 30);
     g.position.set(x, groundY(x, z), z); scene.add(g);
+    attachGlbToGroup(g, i % 2 === 0 ? 'npc_blacksmith' : 'npc_alchemist');
     people.push({ g, legs, rig, swing: 0, phase: Math.random() * 7, pos: g.position, home: v, target: null, wait: Math.random() * 4, flee: 0, ph: Math.random() * 7 });
   }
 }
@@ -186,6 +188,9 @@ function updatePeople(dt) {
       if (Math.hypot(p.pos.x - p.home.x, p.pos.z - p.home.z) > p.home.r * 1.6) p.target = { x: p.home.x, z: p.home.z }, p.flee = 0;
     }
     pushOut(p.pos, .4); p.pos.y = groundY(p.pos.x, p.pos.z);
+    if (p.g.userData.__glbAnim) {
+      p.g.userData.__glbAnim.play(speed > 4 ? 'run' : speed > 0.2 ? 'walk' : 'idle');
+    }
     p.ph += dt * speed * 1.6; const sw = Math.sin(p.ph) * (speed ? .7 : 0);
     p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw;
     p.rig.arms[0].rotation.x = -sw * .6; p.rig.arms[1].rotation.x = sw * .6;

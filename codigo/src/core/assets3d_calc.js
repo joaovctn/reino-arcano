@@ -34,37 +34,68 @@ export const ASSET_CATALOG = [
   { id: 'mob_treasure_goblin', cat: 'enemies', label: '💰 Goblin do Tesouro', targetHeight: 1.5, animated: true, path: 'assets/enemies/treasure_goblin.glb' },
   { id: 'mob_skeleton', cat: 'enemies', label: '💀 Esqueleto Guerreiro', targetHeight: 1.9, animated: true, path: 'assets/enemies/skeleton.glb' },
   { id: 'mob_bandit', cat: 'enemies', label: '🗡️ Bandido das Ruínas', targetHeight: 1.9, animated: true, path: 'assets/enemies/bandit.glb' },
-  { id: 'mob_spider', cat: 'enemies', label: '🕷️ Aranha Sombria', targetHeight: 1.4, animated: true, path: 'assets/enemies/spider.glb' },
-  { id: 'mob_shaman', cat: 'enemies', label: '🔮 Xamã Goblin', targetHeight: 1.65, animated: true, path: 'assets/enemies/shaman.glb' },
+  { id: 'mob_archer', cat: 'enemies', label: '🏹 Arqueiro Patrulheiro', targetHeight: 1.9, animated: true, path: 'assets/enemies/archer.glb' },
+  { id: 'mob_spider', cat: 'enemies', label: '🕷️ Aranha Sombria', targetHeight: 1.4, animated: false, path: 'assets/enemies/spider.glb' },
+  { id: 'mob_shaman', cat: 'enemies', label: '🔮 Xamã / Guardião Anúbis', targetHeight: 2.1, animated: true, path: 'assets/enemies/shaman.glb' },
   { id: 'mob_orc', cat: 'enemies', label: '👹 Orc Brutamontes', targetHeight: 2.35, animated: true, path: 'assets/enemies/orc.glb' },
   { id: 'mob_cursed_knight', cat: 'enemies', label: '⚔️ Cavaleiro Amaldiçoado', targetHeight: 2.2, animated: true, path: 'assets/enemies/cursed_knight.glb' },
-  { id: 'mob_necromancer', cat: 'enemies', label: '☠️ Necromante', targetHeight: 2.0, animated: true, path: 'assets/enemies/necromancer.glb' },
-  { id: 'mob_frost_troll', cat: 'enemies', label: '❄️ Troll de Gelo', targetHeight: 2.8, animated: true, path: 'assets/enemies/frost_troll.glb' },
-  { id: 'mob_gargoyle', cat: 'enemies', label: '🦇 Gárgula de Basalto', targetHeight: 2.4, animated: true, path: 'assets/enemies/gargoyle.glb' },
-  { id: 'mob_minotaur', cat: 'enemies', label: '🐂 Minotauro', targetHeight: 2.9, animated: true, path: 'assets/enemies/minotaur.glb' },
+  { id: 'mob_necromancer', cat: 'enemies', label: '☠️ Necromante / Espectro', targetHeight: 2.0, animated: true, path: 'assets/enemies/necromancer.glb' },
+  { id: 'mob_troll', cat: 'enemies', label: '🧌 Troll das Cavernas', targetHeight: 2.8, animated: true, path: 'assets/enemies/troll.glb' },
+  { id: 'mob_frost_troll', cat: 'enemies', label: '❄️ Yeti / Troll de Gelo', targetHeight: 2.85, animated: true, path: 'assets/enemies/frost_troll.glb' },
+  { id: 'mob_gargoyle', cat: 'enemies', label: '🦇 Gárgula / Morcego Abissal', targetHeight: 2.2, animated: false, path: 'assets/enemies/gargoyle.glb' },
+  { id: 'mob_minotaur', cat: 'enemies', label: '🐂 Minotauro de Tarkan', targetHeight: 2.95, animated: true, path: 'assets/enemies/minotaur.glb' },
+  { id: 'mob_magma_elem', cat: 'enemies', label: '🔥 Elemental de Magma', targetHeight: 2.8, animated: true, path: 'assets/enemies/magma_elem.glb' },
+  { id: 'mob_golem', cat: 'enemies', label: '🗿 Golem Rúnico de Pedra', targetHeight: 3.1, animated: true, path: 'assets/enemies/golem.glb' },
+  { id: 'mob_zombie', cat: 'enemies', label: '🧟 Zumbi das Catacumbas', targetHeight: 1.85, animated: true, path: 'assets/enemies/zombie.glb' },
+  { id: 'mob_werewolf', cat: 'enemies', label: '🐺 Lobisomem Sombrio', targetHeight: 2.3, animated: true, path: 'assets/enemies/werewolf.glb' },
   { id: 'mob_abyss_demon', cat: 'enemies', label: '😈 Demônio Abissal', targetHeight: 3.1, animated: true, path: 'assets/enemies/abyss_demon.glb' },
-  { id: 'mob_wyvern', cat: 'enemies', label: '🐲 Wyvern Ancião', targetHeight: 3.8, animated: true, path: 'assets/enemies/wyvern.glb' },
-  { id: 'boss_world', cat: 'enemies', label: '👑 Chefe de Mundo / Colosso', targetHeight: 5.5, animated: true, path: 'assets/enemies/world_boss.glb' },
+  { id: 'mob_wyvern', cat: 'enemies', label: '🐲 Wyvern / Dragão Ancião', targetHeight: 3.8, animated: false, path: 'assets/mounts/dragon.glb' },
+  { id: 'boss_world', cat: 'enemies', label: '👑 Chefe de Mundo / Colosso', targetHeight: 5.2, animated: true, path: 'assets/enemies/world_boss.glb' },
 
   // Construções, Vilas & Castelo
   { id: 'bld_house_timber', cat: 'buildings', label: '🏠 Casa Medieval Enxaimel', targetHeight: 6.5, animated: false, path: 'assets/buildings/house_timber.glb' },
-  { id: 'bld_house_stone', cat: 'buildings', label: '🏘️ Casa de Pedra', targetHeight: 6.8, animated: false, path: 'assets/buildings/house_stone.glb' },
+  { id: 'bld_house_stone', cat: 'buildings', label: '🏘️ Casa de Pedra', targetHeight: 6.8, animated: false, path: 'assets/buildings/house_timber.glb' },
   { id: 'bld_house_big', cat: 'buildings', label: '🏛️ Taverna / Mansão', targetHeight: 9.8, animated: false, path: 'assets/buildings/house_big.glb' },
   { id: 'bld_tower', cat: 'buildings', label: '🗼 Torre de Vigia', targetHeight: 16.0, animated: false, path: 'assets/buildings/tower.glb' },
-  { id: 'bld_keep', cat: 'buildings', label: '🏰 Castelo Central (Keep)', targetHeight: 24.0, animated: false, path: 'assets/buildings/keep.glb' },
-  { id: 'bld_well', cat: 'buildings', label: '⛲ Poço Medieval', targetHeight: 3.8, animated: false, path: 'assets/buildings/well.glb' },
+  { id: 'bld_keep', cat: 'buildings', label: '🏰 Castelo Central (PBR Pedra)', targetHeight: 24.0, animated: false, path: 'assets/buildings/keep.glb' },
+  { id: 'bld_well', cat: 'buildings', label: '⛲ Fonte / Poço Medieval', targetHeight: 3.4, animated: false, path: 'assets/buildings/well.glb' },
   { id: 'bld_windmill', cat: 'buildings', label: '🌬️ Moinho de Vento', targetHeight: 17.5, animated: false, path: 'assets/buildings/windmill.glb' },
 
   // Árvores, Rochas & Natureza dos Biomas
   { id: 'tree_oak', cat: 'nature', label: '🌳 Carvalho Realista', targetHeight: 8.5, animated: false, path: 'assets/nature/tree_oak.glb' },
   { id: 'tree_pine', cat: 'nature', label: '🌲 Pinheiro Nórdico', targetHeight: 10.5, animated: false, path: 'assets/nature/tree_pine.glb' },
-  { id: 'tree_birch', cat: 'nature', label: '🌿 Bétula Alta', targetHeight: 10.0, animated: false, path: 'assets/nature/tree_birch.glb' },
+  { id: 'tree_birch', cat: 'nature', label: '🌿 Árvore Rubra / Retorcida', targetHeight: 10.0, animated: false, path: 'assets/nature/tree_birch.glb' },
   { id: 'rock_boulder', cat: 'nature', label: '🪨 Rocha Esculpida', targetHeight: 2.2, animated: false, path: 'assets/nature/rock.glb' },
   { id: 'prop_barrel', cat: 'nature', label: '🛢️ Barril Medieval', targetHeight: 1.1, animated: false, path: 'assets/nature/barrel.glb' },
   { id: 'prop_crate', cat: 'nature', label: '📦 Caixa de Madeira', targetHeight: 0.95, animated: false, path: 'assets/nature/crate.glb' }
 ];
 
 export const ASSET_BY_ID = Object.fromEntries(ASSET_CATALOG.map(a => [a.id, a]));
+
+// Mapeia IDs legados/alternativos de inimigos para o asset .glb correspondente
+export const ASSET_ALIASES = {
+  mob_elder_wyvern: 'mob_wyvern',
+  mob_dragon: 'mob_wyvern',
+  mob_necro: 'mob_necromancer',
+  mob_specter: 'mob_necromancer',
+  mob_wraith: 'mob_necromancer',
+  mob_knight: 'mob_cursed_knight',
+  mob_warden: 'mob_cursed_knight',
+  mob_assassin: 'mob_bandit',
+  mob_bat: 'mob_gargoyle',
+  mob_harpy: 'mob_gargoyle',
+  mob_eice: 'mob_frost_troll',
+  mob_efire: 'mob_magma_elem',
+  mob_estorm: 'mob_necromancer',
+  mob_boss: 'boss_world',
+  mob_lich: 'mob_necromancer',
+  mob_titan: 'boss_world',
+  mob_acid_slime: 'mob_slime'
+};
+
+export function resolveAssetId(id) {
+  return ASSET_ALIASES[id] || id;
+}
 
 // Paletas PBR Semi-Realistas (World of Warcraft + Diablo IV) por Bioma:
 // Controlam o HDRI procedural (PMREM), exposição, reflexo metálico e tonalidade atmosférica!
@@ -163,8 +194,8 @@ const CLIP_PATTERNS = {
   idle: [/idle/i, /stand/i, /breath/i, /wait/i],
   walk: [/walk/i, /patrol/i, /stroll/i],
   run: [/run/i, /sprint/i, /gallop/i, /charge/i, /jog/i],
-  attack: [/attack/i, /slash/i, /punch/i, /bite/i, /swing/i, /strike/i, /melee/i],
-  cast: [/cast/i, /spell/i, /magic/i, /channel/i, /shoot/i],
+  attack: [/attack/i, /slash/i, /sword/i, /punch/i, /bite/i, /swing/i, /strike/i, /melee/i],
+  cast: [/cast/i, /spell/i, /magic/i, /channel/i, /shoot/i, /attack/i],
   hit: [/hit/i, /hurt/i, /damage/i, /flinch/i, /impact/i],
   die: [/die/i, /death/i, /dead/i, /fall/i]
 };
@@ -179,11 +210,12 @@ export function matchClipName(clipNames = [], action = 'idle') {
 }
 
 // Mapeia ossos padrão Mixamo / Rigify / Quaternius / UE para encaixar armas/elmo/capa em tempo real
+// Padrões ancorados no fim ($) evitam casar dedos como "mixamorig:RightHandMiddle4"!
 const BONE_PATTERNS = {
-  rightHand: [/righthand/i, /hand[._-]?r$/i, /r[._-]?hand/i, /wrist[._-]?r/i],
-  leftHand: [/lefthand/i, /hand[._-]?l$/i, /l[._-]?hand/i, /wrist[._-]?l/i],
-  head: [/head$/i, /mixamorighead/i, /neck/i],
-  back: [/spine2/i, /spine1/i, /chest/i, /upperchest/i, /torso/i]
+  rightHand: [/(^|[:._-])righthand$/i, /hand[._-]?r$/i, /r[._-]?hand$/i, /wrist[._-]?r$/i, /righthand$/i],
+  leftHand: [/(^|[:._-])lefthand$/i, /hand[._-]?l$/i, /l[._-]?hand$/i, /wrist[._-]?l$/i, /lefthand$/i],
+  head: [/(^|[:._-])head$/i, /head$/i, /neck$/i],
+  back: [/(^|[:._-])spine2$/i, /spine2$/i, /spine_03$/i, /spine_02$/i, /spine1$/i, /upperchest$/i, /chest$/i, /torso$/i]
 };
 
 export function matchBoneName(boneNames = [], slot = 'rightHand') {
@@ -197,6 +229,7 @@ export function matchBoneName(boneNames = [], slot = 'rightHand') {
 
 // Sanitiza manifest.json (somente caminhos relativos seguros dentro de assets/)
 const SAFE_PATH = /^assets\/[a-zA-Z0-9/_-]+\.(glb|gltf|webp|png|jpg|jpeg)$/i;
+const SAFE_HEX = /^#[0-9a-fA-F]{3,8}$/;
 
 export function sanitizeManifest(raw) {
   const out = { style: ASSET_STYLE, models: {}, textures: {} };
@@ -205,12 +238,17 @@ export function sanitizeManifest(raw) {
     for (const [id, entry] of Object.entries(raw.models)) {
       const path = typeof entry === 'string' ? entry : entry?.path;
       if (typeof path === 'string' && SAFE_PATH.test(path) && !path.includes('..')) {
-        out.models[id] = {
+        const clean = {
           path,
           targetHeight: Number.isFinite(entry?.targetHeight) ? Math.max(0.2, Math.min(80, entry.targetHeight)) : (ASSET_BY_ID[id]?.targetHeight || 2),
           rotY: Number.isFinite(entry?.rotY) ? entry.rotY : 0,
           scaleMul: Number.isFinite(entry?.scaleMul) ? Math.max(0.1, Math.min(10, entry.scaleMul)) : 1
         };
+        if (typeof entry?.tint === 'string' && SAFE_HEX.test(entry.tint)) clean.tint = entry.tint;
+        if (typeof entry?.emissive === 'string' && SAFE_HEX.test(entry.emissive)) clean.emissive = entry.emissive;
+        if (Number.isFinite(entry?.emissiveIntensity)) clean.emissiveIntensity = Math.max(0, Math.min(5, entry.emissiveIntensity));
+        if (typeof entry?.animLib === 'string' && SAFE_PATH.test(entry.animLib) && !entry.animLib.includes('..')) clean.animLib = entry.animLib;
+        out.models[id] = clean;
       }
     }
   }

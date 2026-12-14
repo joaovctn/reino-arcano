@@ -1,4 +1,4 @@
-// Motor Universal de Assets 3D (.glb / .gltf) com Draco, SkeletonUtils, AnimationMixer,
+// Motor Universal de Assets 3D (.glb / .gltf) com Draco, Meshopt, SkeletonUtils, AnimationMixer,
 // @imports-begin
 import * as THREE from 'three';
 import { scene } from './engine.js';
@@ -6,15 +6,17 @@ import { ANISO } from './textures.js';
 import { applyBiomePbrMood, applyExternalBiomeTextures } from './pbr_biomes.js';
 import { S, player } from '../state.js';
 import { groundY } from '../world/buildings.js';
-import { KINDS, treeMesh } from '../world/vegetation.js';
+import { unbatchThing } from '../world/things.js';
+import { KINDS, TREE, treeMesh } from '../world/vegetation.js';
 import { toast } from '../meta/achievements.js';
 import { banner } from '../ui/hud.js';
-import { ASSET_BY_ID, ASSET_CATALOG, ASSET_STYLE, computeNormalizeTransform, matchBoneName, matchClipName, sanitizeManifest } from './assets3d_calc.js';
+import { ASSET_BY_ID, ASSET_CATALOG, ASSET_STYLE, computeNormalizeTransform, matchBoneName, matchClipName, resolveAssetId, sanitizeManifest } from './assets3d_calc.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-// Soquetes de Ossos, InstancedMesh para Florestas e Estúdio de Teste Local ao Vivo (v50.0 Fase A1).
+// Soquetes de Ossos, InstancedMesh para Florestas e Estúdio de Teste Local ao Vivo (v51.0).
 
 const DRACO_CDN = 'https://www.gstatic.com/draco/versioned/decoders/1.5.7/';
 
@@ -22,6 +24,9 @@ let loader = null;
 function getLoader() {
   if (loader) return loader;
   loader = new GLTFLoader();
+  try {
+    loader.setMeshoptDecoder(MeshoptDecoder);
+  } catch { /* sem Meshopt disponível */ }
   try {
     const draco = new DRACOLoader();
     draco.setDecoderPath(DRACO_CDN);
@@ -38,17 +43,24 @@ export const assetsState = {
   customPreviews: []
 };
 
-const templateCache = new Map(); // assetId -> Promise<{ scene, clips, spec }>
+const rawGlbCache = new Map();   // path -> Promise<gltf> (evita baixar/parsear o mesmo .glb 2x para variantes com tint!)
+const templateCache = new Map(); // assetId -> Promise<{ template, clips, entry, baseHeight }>
 const activeMixers = new Set();  // { mixer, root, actions, current, play, dispose }
+const pendingAttachments = [];   // fila para chamadas antes de manifest.json terminar de carregar
+const glbBuildings = [];         // construções .glb com culling automático por distância (60 FPS no celular!)
+let _cullAccum = 0;
 let studioEl = null;
 
 // Sintonia PBR Semi-Realista WoW/Diablo em qualquer malha .glb carregada
-function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1) {
+function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry = null, isBuilding = false, useMaxDim = false) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
   box.getSize(size);
-  const norm = computeNormalizeTransform(size, box.min, targetHeight * scaleMul);
+  const finalH = targetHeight * scaleMul;
+  // Armas horizontais (ex.: espadas ao longo de X) normalizam pelo maior eixo em vez de Y
+  const refSize = useMaxDim ? { x: size.x, y: Math.max(size.x, size.y, size.z, 0.001), z: size.z } : size;
+  const norm = computeNormalizeTransform(refSize, box.min, finalH);
 
   const wrapper = new THREE.Group();
   wrapper.userData.__glbWrapper = true;
@@ -56,48 +68,75 @@ function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1) {
   root.position.set(norm.offsetX, norm.offsetY, norm.offsetZ);
   if (rotY) root.rotation.y += rotY;
 
+  const tintCol = entry?.tint ? new THREE.Color(entry.tint) : null;
+  const emisCol = entry?.emissive ? new THREE.Color(entry.emissive) : null;
+
   root.traverse(o => {
     if (!o.isMesh) return;
-    o.castShadow = true;
+    // Construções high-poly só projetam sombra de perto (evita 2x passadas pesadas no celular)
+    o.castShadow = !isBuilding;
     o.receiveShadow = true;
     const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const m of mats) {
-      if (!m) continue;
+    const tuned = mats.map(orig => {
+      if (!orig) return orig;
+      const m = (tintCol || emisCol) ? orig.clone() : orig;
       if ('envMapIntensity' in m) m.envMapIntensity = 1.15;
       if (m.map) m.map.anisotropy = ANISO;
       if (m.normalMap) m.normalMap.anisotropy = ANISO;
-    }
+      if (tintCol && m.color) m.color.multiply(tintCol);
+      if (emisCol && m.emissive) {
+        m.emissive.copy(emisCol);
+        m.emissiveIntensity = entry.emissiveIntensity ?? 0.45;
+      }
+      return m;
+    });
+    o.material = Array.isArray(o.material) ? tuned : tuned[0];
   });
 
   wrapper.add(root);
-  return wrapper;
+  return { wrapper, baseHeight: finalH };
 }
 
 export function hasManifestAsset(assetId) {
-  return !!(assetsState.manifest.models && assetsState.manifest.models[assetId]);
+  const id = resolveAssetId(assetId);
+  return !!(assetsState.manifest.models && assetsState.manifest.models[id]);
 }
 
-export function loadGlbAsset(assetId) {
-  const entry = assetsState.manifest.models?.[assetId];
-  if (!entry?.path) return Promise.resolve(null);
-  if (templateCache.has(assetId)) return templateCache.get(assetId);
-
+function fetchRawGlb(path) {
+  if (rawGlbCache.has(path)) return rawGlbCache.get(path);
   const p = new Promise(resolve => {
     getLoader().load(
-      './' + entry.path,
-      gltf => {
-        const wrapper = tuneLoadedModel(gltf.scene, entry.targetHeight || ASSET_BY_ID[assetId]?.targetHeight || 2, entry.rotY || 0, entry.scaleMul || 1);
-        assetsState.loadedIds.add(assetId);
-        resolve({ template: wrapper, clips: gltf.animations || [], entry });
-      },
+      './' + path,
+      gltf => resolve(gltf),
       undefined,
-      () => {
-        templateCache.delete(assetId);
-        resolve(null); // fallback silencioso para o modelo procedural
+      err => {
+        console.warn('[assets3d]', path, err?.message || err);
+        rawGlbCache.delete(path);
+        resolve(null);
       }
     );
   });
-  templateCache.set(assetId, p);
+  rawGlbCache.set(path, p);
+  return p;
+}
+
+export function loadGlbAsset(assetId) {
+  const id = resolveAssetId(assetId);
+  const entry = assetsState.manifest.models?.[id];
+  if (!entry?.path) return Promise.resolve(null);
+  if (templateCache.has(id)) return templateCache.get(id);
+
+  const isBuilding = id.startsWith('bld_');
+  const isWeapon = id.startsWith('weapon_');
+  const p = fetchRawGlb(entry.path).then(gltf => {
+    if (!gltf) { templateCache.delete(id); return null; }
+    const th = entry.targetHeight || ASSET_BY_ID[id]?.targetHeight || 2;
+    const clonedScene = cloneSkinned(gltf.scene);
+    const { wrapper, baseHeight } = tuneLoadedModel(clonedScene, th, entry.rotY || 0, entry.scaleMul || 1, entry, isBuilding, isWeapon);
+    assetsState.loadedIds.add(id);
+    return { template: wrapper, clips: gltf.animations || [], entry, baseHeight };
+  });
+  templateCache.set(id, p);
   return p;
 }
 
@@ -107,8 +146,8 @@ export function loadGlbFromBuffer(arrayBuffer, targetHeight = 2.0) {
       arrayBuffer,
       '',
       gltf => {
-        const wrapper = tuneLoadedModel(gltf.scene, targetHeight, 0, 1);
-        resolve({ template: wrapper, clips: gltf.animations || [] });
+        const { wrapper, baseHeight } = tuneLoadedModel(gltf.scene, targetHeight, 0, 1);
+        resolve({ template: wrapper, clips: gltf.animations || [], baseHeight });
       },
       err => reject(err)
     );
@@ -165,24 +204,34 @@ export function findModelBoneSockets(root) {
 
 // Substitui a malha procedural dentro de um THREE.Group por um .glb animado ou estático mantendo hitbox/IA/física!
 export function attachGlbToGroup(containerGroup, assetId, opts = {}) {
-  if (!containerGroup || !hasManifestAsset(assetId)) return Promise.resolve(false);
-  return loadGlbAsset(assetId).then(loaded => {
-    if (!loaded || !containerGroup) return false;
-    return mountLoadedTemplate(containerGroup, loaded, opts);
+  if (!containerGroup) return Promise.resolve(false);
+  const id = resolveAssetId(assetId);
+  if (!assetsState.ready) {
+    return new Promise(resolve => {
+      pendingAttachments.push({ containerGroup, assetId: id, opts, resolve });
+    });
+  }
+  if (!hasManifestAsset(id)) return Promise.resolve(false);
+  return loadGlbAsset(id).then(loaded => {
+    if (!loaded || !containerGroup || opts.thing?.dead) return false;
+    if (opts.thing) unbatchThing(opts.thing);
+    const ok = mountLoadedTemplate(containerGroup, loaded, opts);
+    if (ok && id.startsWith('bld_')) {
+      glbBuildings.push({ group: containerGroup, thing: opts.thing || null, maxDist: opts.maxDist || 155 });
+    }
+    return ok;
   });
 }
 
 export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
   if (!containerGroup || !loaded?.template) return false;
-  // Remove instância GLB anterior se houver
   if (containerGroup.userData.__glbInstance) {
     containerGroup.remove(containerGroup.userData.__glbInstance);
     containerGroup.userData.__glbAnim?.dispose?.();
   }
-  // Esconde malhas procedurais originais (sem destruir rig/hitboxes/referências!)
   if (opts.hideExisting !== false) {
     for (const child of containerGroup.children) {
-      if (!child.userData.__glbWrapper) {
+      if (!child.userData.__glbWrapper && !child.userData.__keepVisible && !child.isLight) {
         child.visible = false;
         child.userData.__procHidden = true;
       }
@@ -190,6 +239,9 @@ export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
   }
   const inst = cloneSkinned(loaded.template);
   inst.userData.__glbWrapper = true;
+  if (opts.targetHeight && loaded.baseHeight > 0.01) {
+    inst.scale.multiplyScalar(opts.targetHeight / loaded.baseHeight);
+  }
   if (opts.scaleMul) inst.scale.multiplyScalar(opts.scaleMul);
   if (opts.offsetY) inst.position.y += opts.offsetY;
   containerGroup.add(inst);
@@ -201,7 +253,55 @@ export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
   return true;
 }
 
-// Aplica um .glb de árvore/rocha diretamente nas InstancedMesh da vegetação (1 draw call para milhares!)
+// Encaixa armas 3D reais (.glb) diretamente nos ossos das mãos do Herói (Cajado / Espada+Escudo / Orbe)
+const _tmpWorldScale = new THREE.Vector3();
+function clearBoneWeapon(bone) {
+  if (!bone) return;
+  for (let i = bone.children.length - 1; i >= 0; i--) {
+    if (bone.children[i].userData.__glbWeapon) bone.remove(bone.children[i]);
+  }
+}
+
+async function attachWeaponToBone(bone, assetId, pose = {}) {
+  if (!bone || !hasManifestAsset(assetId)) return;
+  const loaded = await loadGlbAsset(assetId);
+  if (!loaded || !bone.parent) return;
+  clearBoneWeapon(bone);
+  bone.updateWorldMatrix(true, false);
+  bone.getWorldScale(_tmpWorldScale);
+  const inst = loaded.template.clone(true);
+  inst.userData.__glbWeapon = true;
+  inst.scale.set(
+    (pose.scale || 1) / Math.max(0.001, _tmpWorldScale.x),
+    (pose.scale || 1) / Math.max(0.001, _tmpWorldScale.y),
+    (pose.scale || 1) / Math.max(0.001, _tmpWorldScale.z)
+  );
+  if (pose.pos) inst.position.set(pose.pos[0] / Math.max(0.001, _tmpWorldScale.x), pose.pos[1] / Math.max(0.001, _tmpWorldScale.y), pose.pos[2] / Math.max(0.001, _tmpWorldScale.z));
+  if (pose.rot) inst.rotation.set(pose.rot[0], pose.rot[1], pose.rot[2]);
+  bone.add(inst);
+}
+
+export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
+  const sockets = avatarGroup?.userData?.__glbSockets;
+  if (!sockets) return;
+  const wStyle = eq?.staff?.weaponStyle || 'staff';
+  const rHand = sockets.rightHand;
+  const lHand = sockets.leftHand;
+  clearBoneWeapon(rHand);
+  clearBoneWeapon(lHand);
+  if (wStyle === 'sword_shield') {
+    // Mixamo RightHand +Y aponta para baixo ao longo dos dedos: -PI/2 aponta a lâmina para cima/frente!
+    attachWeaponToBone(rHand, 'weapon_sword', { scale: 1.0, pos: [0.02, 0.06, 0.36], rot: [0.35, 0, -Math.PI * 0.5] });
+    attachWeaponToBone(lHand, 'weapon_shield', { scale: 0.95, pos: [0.08, 0.04, 0.08], rot: [0, Math.PI * 0.5, 0] });
+  } else if (wStyle === 'grimoire_orb') {
+    attachWeaponToBone(rHand, 'weapon_orb', { scale: 1.0, pos: [0, 0.14, 0.08], rot: [Math.PI, 0, 0] });
+  } else {
+    // Gira PI em X/Z para o cristal brilhante do cajado subir acima do ombro direito do mago!
+    attachWeaponToBone(rHand, 'weapon_staff', { scale: 1.0, pos: [0.02, 0.85, 0.08], rot: [Math.PI - 0.18, 0, 0] });
+  }
+}
+
+// Aplica um .glb de árvore/rocha nas InstancedMesh de PERTO (hiT/hiL); longe (loT/loL/far) segue LOD ultraleve!
 async function applyManifestNatureSwaps() {
   const treeMap = { oak: 'tree_oak', pine: 'tree_pine', birch: 'tree_birch' };
   for (const [type, assetId] of Object.entries(treeMap)) {
@@ -212,19 +312,29 @@ async function applyManifestNatureSwaps() {
     loaded.template.updateMatrixWorld(true);
     loaded.template.traverse(o => { if (o.isMesh && o.geometry) meshes.push(o); });
     if (!meshes.length) continue;
-    // Aplica geometria/material do .glb nos slots hiT (tronco/principal) e hiL (copa, se 2+ submalhas)
     const tm = treeMesh[type];
-    const applySub = (im, srcMesh) => {
-      if (!im || !srcMesh) return;
+    const bakeMesh = srcMesh => {
       const g = srcMesh.geometry.clone();
       g.applyMatrix4(srcMesh.matrixWorld);
-      im.geometry = g;
-      im.material = srcMesh.material;
+      return { geo: g, mat: srcMesh.material };
     };
-    applySub(tm.hiT, meshes[0]);
-    if (meshes[1]) applySub(tm.hiL, meshes[1]);
-    else if (tm.hiL) tm.hiL.visible = false;
+    const bark = bakeMesh(meshes[0]);
+    const leaf = meshes[1] ? bakeMesh(meshes[1]) : null;
+
+    if (tm.hiT) { tm.hiT.geometry = bark.geo; tm.hiT.material = bark.mat; }
+    if (leaf) {
+      if (tm.hiL) { tm.hiL.geometry = leaf.geo; tm.hiL.material = leaf.mat; }
+    } else if (tm.hiL) {
+      tm.hiL.visible = false;
+    }
     if (tm.hiC) tm.hiC.visible = false;
+    // Atualiza também TREE[type] para quando a árvore for cortada ou explodida (takeTree)
+    if (TREE[type]) {
+      TREE[type].hi = leaf ? [bark.geo, leaf.geo] : [bark.geo, bark.geo];
+      TREE[type].bark = bark.mat;
+      if (leaf) TREE[type].leaf = leaf.mat;
+      TREE[type].cards = null;
+    }
   }
 
   const propMap = { rock: 'rock_boulder', barrel: 'prop_barrel', crate: 'prop_crate' };
@@ -240,6 +350,7 @@ async function applyManifestNatureSwaps() {
       g.applyMatrix4(firstMesh.matrixWorld);
       KINDS[k].meshes[0].geometry = g;
       KINDS[k].meshes[0].material = firstMesh.material;
+      KINDS[k].parts = [{ geo: g, mat: firstMesh.material }];
       for (let i = 1; i < KINDS[k].meshes.length; i++) KINDS[k].meshes[i].visible = false;
     }
   }
@@ -253,19 +364,40 @@ export async function initAssets3D() {
       const raw = await res.json();
       assetsState.manifest = sanitizeManifest(raw);
       applyExternalBiomeTextures(assetsState.manifest.textures);
-      await applyManifestNatureSwaps();
     }
   } catch { /* sem manifest ainda: segue liso com PBR WoW/Diablo procedural */ }
   assetsState.ready = true;
+  // Prioriza Herói, NPCs e Guardas Reais primeiro; depois construções e árvores!
+  const queued = pendingAttachments.splice(0, pendingAttachments.length);
+  queued.sort((a, b) => (a.assetId.startsWith('bld_') ? 1 : 0) - (b.assetId.startsWith('bld_') ? 1 : 0));
+  for (const item of queued) {
+    attachGlbToGroup(item.containerGroup, item.assetId, item.opts).then(item.resolve);
+  }
+  await applyManifestNatureSwaps();
   return assetsState.manifest;
 }
 
 export function updateAssets3D(dt) {
-  if (!activeMixers.size || !(dt > 0)) return;
-  for (const ctrl of activeMixers) {
-    // Limpa mixers de modelos removidos da cena
-    if (!ctrl.root.parent) { activeMixers.delete(ctrl); continue; }
-    ctrl.mixer.update(dt);
+  if (!(dt > 0)) return;
+  if (activeMixers.size) {
+    for (const ctrl of activeMixers) {
+      if (!ctrl.root.parent) { activeMixers.delete(ctrl); continue; }
+      ctrl.mixer.update(dt);
+    }
+  }
+  if (glbBuildings.length) {
+    _cullAccum += dt;
+    if (_cullAccum >= 0.35) {
+      _cullAccum = 0;
+      const px = player.x || 0, pz = player.z || 0;
+      for (let i = glbBuildings.length - 1; i >= 0; i--) {
+        const b = glbBuildings[i];
+        if (b.thing?.dead || !b.group.parent) { glbBuildings.splice(i, 1); continue; }
+        const dx = b.group.position.x - px, dz = b.group.position.z - pz;
+        const d2 = dx * dx + dz * dz;
+        b.group.visible = d2 <= b.maxDist * b.maxDist;
+      }
+    }
   }
 }
 

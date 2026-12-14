@@ -378,7 +378,7 @@ export function spawnEnemy(type, at) {
     e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * lvlScale.hpMul * 10) / 10; e.speed *= dailyFx.speed * waveSpdK * mutSpeed(); e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK * lvlScale.dmgMul; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js) // lvlScale: nível do jogador (meta/levels.js)
     e.pos = e.g.position; e.pos.set(x, groundY(x, z) + (type === 'dragon' ? 45 : 0), z);
     scene.add(e.g); trackGeometries(e.g); enemies.push(e); if (e.role === "portal") e.home = e.pos.clone();
-    attachGlbToGroup(e.g, type === 'boss' ? 'boss_world' : 'mob_' + type);
+    attachGlbToGroup(e.g, type === 'boss' || BOSS_TYPES[type] ? 'boss_world' : 'mob_' + type);
     dust(e.pos, type === 'boss' ? 30 : 6, type === 'boss' ? 6 : 2, type === 'boss' ? 6 : 2);
     if (BOSS_NAMES[type]) setTimeout(() => e.alive && bossIntro(e), 400); // apresentação de chefe (fx/cinema.js)
     return e;

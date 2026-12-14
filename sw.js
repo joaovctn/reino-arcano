@@ -3,7 +3,7 @@
 // - Bibliotecas da CDN (three.js, MediaPipe): cache primeiro, porque a versão é fixa na URL e nunca muda.
 // Dois caches: o do JOGO muda a cada versão; o das BIBLIOTECAS (versão fixa na URL) fica para sempre.
 // Antes era um cache só, e cada versão nova apagava também as bibliotecas e o modelo da mão (~8 MB).
-const CACHE = 'reino-v88', LIBS = 'reino-libs-2';
+const CACHE = 'reino-v89', LIBS = 'reino-libs-2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // pré-baixadas em segundo plano: assim o jogo abre e reconhece a mão mesmo offline,
 // mesmo que a pessoa nunca tenha aberto a câmera com internet
@@ -37,6 +37,14 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin === location.origin) {
+    // modelos 3D (.glb) e texturas PBR (.jpg/.webp) são pesados e imutáveis: cache primeiro para abrir rápido no 4G!
+    if (/\/assets\/.*\.(glb|gltf|jpg|jpeg|webp|png)$/i.test(url.pathname)) {
+      e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
+        if (res.ok) { const copy = res.clone(); caches.open(LIBS).then(c => c.put(req, copy)); }
+        return res;
+      })));
+      return;
+    }
     // arquivos do jogo (.js/.mjs/.wasm/.task/...): NUNCA devolva index.html no lugar
     // deles e NUNCA guarde resposta com erro — uma página 404 em HTML guardada sob
     // a URL de um .mjs quebra o import com "Unexpected token '<'" e fica persistindo

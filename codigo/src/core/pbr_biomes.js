@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { renderer, scene } from './engine.js';
 import { M } from './materials.js';
 import { ANISO } from './textures.js';
+import { terrainMat } from '../world/terrain.js';
 import { biomePbrPreset } from './assets3d_calc.js';
 // @imports-end
 // Gera um mapa de ambiente HDR leve por bioma (0 MB de download!) e aplica reflexos realistas
@@ -113,7 +114,7 @@ const texLoader = new THREE.TextureLoader();
 export function applyExternalBiomeTextures(texturesMap = {}) {
   let applied = 0;
   for (const [matKey, spec] of Object.entries(texturesMap || {})) {
-    const mat = M[matKey];
+    const mat = matKey === 'ground' ? terrainMat : M[matKey];
     if (!mat || !spec) continue;
     for (const mapName of ['map', 'normalMap', 'roughnessMap']) {
       if (!spec[mapName]) continue;
@@ -125,7 +126,11 @@ export function applyExternalBiomeTextures(texturesMap = {}) {
           tex.anisotropy = ANISO;
           if (mapName === 'map') tex.colorSpace = THREE.SRGBColorSpace;
           mat[mapName] = tex;
-          if (mapName === 'normalMap') mat.normalScale = new THREE.Vector2(1.2, 1.2);
+          if (mapName === 'normalMap') {
+            mat.normalScale = new THREE.Vector2(matKey === 'ground' ? 0.9 : 1.35, matKey === 'ground' ? 0.9 : 1.35);
+            mat.bumpMap = null;
+          }
+          if (mapName === 'roughnessMap') mat.roughness = 0.95;
           mat.needsUpdate = true;
         },
         undefined,

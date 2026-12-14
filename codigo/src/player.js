@@ -57,7 +57,7 @@ import { activeMmoSetBonuses } from './meta/gear_mmo.js';
 import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
-import { attachGlbToGroup, registerHeroAvatarRef } from './core/assets3d.js';
+import { attachGlbToGroup, registerHeroAvatarRef, syncHeroGlbWeapons } from './core/assets3d.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -256,9 +256,9 @@ function updateAvatar(dt) {
     applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {});
     applyGuildCapeCrest(myAvatar, meta.guild);
     registerHeroAvatarRef(myAvatar);
-    attachGlbToGroup(myAvatar, 'hero');
-    onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); } });
-    onGearLook((eq, lk) => { if (myAvatar) { applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); } });
+    attachGlbToGroup(myAvatar, 'hero', { onReady: () => syncHeroGlbWeapons(myAvatar, meta.eq || {}) });
+    onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); syncHeroGlbWeapons(myAvatar, meta.eq || {}); } });
+    onGearLook((eq, lk) => { if (myAvatar) { applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); syncHeroGlbWeapons(myAvatar, eq || meta.eq || {}); } });
     scene.add(myAvatar);
   }
   myAvatar.visible = true;

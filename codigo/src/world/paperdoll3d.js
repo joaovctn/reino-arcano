@@ -296,6 +296,7 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
   // --- 7. HALO DE CONJUNTO COMPLETO (6/6) NOS PÉS (DISCRETO, SEM ASAS!) ---
   if (!u.setRingGroup) {
     u.setRingGroup = new THREE.Group();
+    u.setRingGroup.userData.__keepVisible = true;
     wizardGroup.add(u.setRingGroup);
   }
   clearChildren(u.setRingGroup);

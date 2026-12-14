@@ -77,9 +77,9 @@ test('v50 Fase A1: Motor GLB/Draco, IBL/PMREM por Bioma, Estudio ao Vivo, Guia e
   assert.match(pbr, /PMREMGenerator/);
   assert.match(pbr, /scene\.environment/);
   const cfg = read('../src/config.js');
-  assert.match(cfg, /VERSION = 'v50\.0'/);
+  assert.match(cfg, /VERSION = 'v5\d+\.\d+'/);
   const sw = read('../public/sw.js');
-  assert.match(sw, /CACHE = 'reino-v88'/);
+  assert.match(sw, /CACHE = 'reino-v\d+'/);
   const guide = read('../../ASSETS_GUIDE.md');
   assert.match(guide, /Semi-Realista WoW \/ Diablo/);
 });

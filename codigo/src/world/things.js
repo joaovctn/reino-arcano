@@ -69,6 +69,31 @@ export function rebuildBatches() {
     }
   }
 }
+let _unbatchTimer = null;
+export function unbatchThing(t) {
+  if (!t || t.dead) return false;
+  if (t.cell != null) {
+    const bb = batches.get(t.cell);
+    if (bb && bb.things.has(t)) {
+      bb.things.delete(t);
+      bb.dirty = true;
+    }
+    if (t.parts) {
+      for (const p of t.parts) p.geo?.dispose?.();
+      t.parts = null;
+    }
+    t.cell = null;
+    if (!_unbatchTimer) {
+      _unbatchTimer = setTimeout(() => { _unbatchTimer = null; rebuildBatches(); }, 60);
+    }
+  }
+  if (t.group) {
+    if (!t.group.parent) scene.add(t.group);
+    t.group.updateMatrixWorld(true);
+    t.take = function () { return this.group; };
+  }
+  return true;
+}
 export function blocked(x, z, r) { // posição livre para construir ou plantar
   if (Math.abs(x) > EDGE || Math.abs(z) > EDGE) return true;
   for (let gz = z - r; gz <= z + r; gz += GF) for (let gx = x - r; gx <= x + r; gx += GF) if (flagAt(gx, gz) & (F_ROAD | F_WATER | F_BUILD | F_FIELD)) return true;

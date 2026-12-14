@@ -1147,7 +1147,17 @@ export const EN2 = {
   '🌲 Pinheiro Nórdico': '🌲 Nordic Pine',
   '🌿 Bétula Alta': '🌿 Tall Birch',
   'Valdória (Fantasia Clássica)': 'Valdoria (Classic Fantasy)',
-  '📦 Estúdio 3D (.glb)': '📦 3D Studio (.glb)'
+  '📦 Estúdio 3D (.glb)': '📦 3D Studio (.glb)',
+  // v51.0 Pacote 3D Real Semi-Realista WoW/Diablo + Poly Haven PBR
+  '🏹 Arqueiro Patrulheiro': '🏹 Ranger Archer',
+  '🔮 Xamã / Guardião Anúbis': '🔮 Shaman / Anubis Guardian',
+  '❄️ Yeti / Troll de Gelo': '❄️ Yeti / Frost Troll',
+  '🦇 Gárgula / Morcego Abissal': '🦇 Gargoyle / Abyssal Bat',
+  '🗿 Golem Rúnico de Pedra': '🗿 Runic Stone Golem',
+  '🐲 Wyvern / Dragão Ancião': '🐲 Wyvern / Elder Dragon',
+  '🏰 Castelo Central (PBR Pedra)': '🏰 Central Castle (Stone PBR)',
+  '⛲ Fonte / Poço Medieval': '⛲ Medieval Fountain / Well',
+  '🌿 Árvore Rubra / Retorcida': '🌿 Crimson / Twisted Tree'
 };
 
 

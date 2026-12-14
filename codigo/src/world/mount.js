@@ -18,6 +18,7 @@ import { EDGE } from './mapdata.js';
 import { dungeon } from './dungeon.js';
 import { breathReady, inBreathCone, mountForwardInput, mountWantSpeed } from './mountlogic.js';
 import { igniteArea, mark } from './extras.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 // Olhar para baixo desce, olhar para cima sobe; andar para frente acelera.
 // O jogador continua lançando magias lá de cima.
@@ -28,7 +29,7 @@ export function toggleMount() {
   if (dungeon.on) { banner('🐉 Não dá para voar dentro da masmorra', 2.5); return; } // Parte B, item 2: teto baixo e saída só pelo portal
   if (!mountUnlocked()) { banner('Derrote o dragão para poder montá-lo 🐉', 2.5); return; }
   if (mount.on) { mount.landing = true; banner('Pousando...', 1.5); return; }
-  if (!mount.model) { mount.model = dragonModel(m => m.clone()); mount.model.g.scale.setScalar(.85); scene.add(mount.model.g); }
+  if (!mount.model) { mount.model = dragonModel(m => m.clone()); mount.model.g.scale.setScalar(.85); scene.add(mount.model.g); attachGlbToGroup(mount.model.g, 'mount_dragon', { targetHeight: 4.8 }); }
   mount.model.g.visible = true; mount.on = true; mount.landing = false; mount.alt = 0; mount.speed = 6;
   dust(V(player.x, groundY(player.x, player.z), player.z), 30, 5, 6); sound.roar(); banner('🐉 Voe! Olhe para cima para subir e para baixo para descer', 3); stat('flights', 1);
 }

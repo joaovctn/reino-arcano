@@ -102,11 +102,13 @@ export function registerTownNpc(spec) {
     new THREE.MeshStandardMaterial({ color: '#222633', metalness: 0.5, roughness: 0.6 })
   );
   ped.position.y = 0.08;
+  ped.userData.__keepVisible = true;
   g.add(ped);
 
   const markerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(...(spec.beaconColor || [3.5, 2.8, 0.6])) });
   const marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), markerMat);
   marker.position.y = 2.65;
+  marker.userData.__keepVisible = true;
   g.add(marker);
 
   scene.add(g);

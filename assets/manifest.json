@@ -1,6 +1,86 @@
 {
   "style": "semi-realistic-wow-diablo",
-  "note": "Gerado automaticamente por tools/optimize-assets.mjs — solte arquivos .glb em public/assets/<categoria>/ e rode novamente.",
-  "models": {},
-  "textures": {}
+  "version": "51.0",
+  "models": {
+    "hero": { "path": "assets/characters/hero.glb", "targetHeight": 1.95 },
+    "npc_blacksmith": { "path": "assets/characters/npc_blacksmith.glb", "targetHeight": 1.96 },
+    "npc_mage": { "path": "assets/characters/hero.glb", "targetHeight": 1.94, "tint": "#9cb8ff" },
+    "npc_alchemist": { "path": "assets/characters/npc_alchemist.glb", "targetHeight": 1.84 },
+    "npc_captain": { "path": "assets/characters/royal_guard.glb", "targetHeight": 2.02, "tint": "#f5d79b" },
+    "npc_gatekeeper": { "path": "assets/characters/npc_gatekeeper.glb", "targetHeight": 1.88 },
+    "royal_guard": { "path": "assets/characters/royal_guard.glb", "targetHeight": 2.06 },
+
+    "weapon_staff": { "path": "assets/weapons/staff.glb", "targetHeight": 1.95 },
+    "weapon_sword": { "path": "assets/weapons/sword.glb", "targetHeight": 1.28 },
+    "weapon_shield": { "path": "assets/weapons/shield.glb", "targetHeight": 0.78 },
+    "weapon_orb": { "path": "assets/weapons/orb.glb", "targetHeight": 0.32 },
+
+    "mount_warhorse": { "path": "assets/mounts/warhorse.glb", "targetHeight": 2.15 },
+    "mount_dark_steed": { "path": "assets/mounts/warhorse.glb", "targetHeight": 2.22, "tint": "#454c66", "emissive": "#4c1d95", "emissiveIntensity": 0.25 },
+    "mount_fenrir": { "path": "assets/mounts/fenrir.glb", "targetHeight": 2.05 },
+    "mount_dragon": { "path": "assets/mounts/dragon.glb", "targetHeight": 4.8 },
+
+    "mob_wolf": { "path": "assets/enemies/wolf.glb", "targetHeight": 1.25 },
+    "mob_boar": { "path": "assets/enemies/boar.glb", "targetHeight": 1.35 },
+    "mob_goblin": { "path": "assets/enemies/goblin.glb", "targetHeight": 1.4 },
+    "mob_treasure_goblin": { "path": "assets/enemies/goblin.glb", "targetHeight": 1.5, "tint": "#ffd447", "emissive": "#f59e0b", "emissiveIntensity": 0.45 },
+    "mob_skeleton": { "path": "assets/enemies/skeleton.glb", "targetHeight": 1.92 },
+    "mob_bandit": { "path": "assets/enemies/bandit.glb", "targetHeight": 1.92 },
+    "mob_archer": { "path": "assets/enemies/archer.glb", "targetHeight": 1.9 },
+    "mob_spider": { "path": "assets/enemies/spider.glb", "targetHeight": 1.35 },
+    "mob_shaman": { "path": "assets/enemies/shaman.glb", "targetHeight": 2.15 },
+    "mob_orc": { "path": "assets/enemies/orc.glb", "targetHeight": 2.35 },
+    "mob_cursed_knight": { "path": "assets/enemies/cursed_knight.glb", "targetHeight": 2.25 },
+    "mob_necromancer": { "path": "assets/enemies/necromancer.glb", "targetHeight": 2.05 },
+    "mob_troll": { "path": "assets/enemies/troll.glb", "targetHeight": 2.85 },
+    "mob_frost_troll": { "path": "assets/enemies/frost_troll.glb", "targetHeight": 2.9 },
+    "mob_gargoyle": { "path": "assets/enemies/gargoyle.glb", "targetHeight": 2.2 },
+    "mob_minotaur": { "path": "assets/enemies/minotaur.glb", "targetHeight": 2.95 },
+    "mob_magma_elem": { "path": "assets/enemies/magma_elem.glb", "targetHeight": 2.8, "tint": "#ff7a45", "emissive": "#ea580c", "emissiveIntensity": 0.55 },
+    "mob_golem": { "path": "assets/enemies/golem.glb", "targetHeight": 3.1 },
+    "mob_zombie": { "path": "assets/enemies/zombie.glb", "targetHeight": 1.88 },
+    "mob_werewolf": { "path": "assets/enemies/werewolf.glb", "targetHeight": 2.3 },
+    "mob_abyss_demon": { "path": "assets/enemies/abyss_demon.glb", "targetHeight": 3.1 },
+    "mob_wyvern": { "path": "assets/mounts/dragon.glb", "targetHeight": 3.8 },
+    "boss_world": { "path": "assets/enemies/world_boss.glb", "targetHeight": 5.2 },
+
+    "bld_house_timber": { "path": "assets/buildings/house_timber.glb", "targetHeight": 6.6 },
+    "bld_house_stone": { "path": "assets/buildings/house_timber.glb", "targetHeight": 6.8, "tint": "#c8d0dc" },
+    "bld_house_big": { "path": "assets/buildings/house_big.glb", "targetHeight": 9.8 },
+    "bld_tower": { "path": "assets/buildings/tower.glb", "targetHeight": 16.0 },
+    "bld_well": { "path": "assets/buildings/well.glb", "targetHeight": 1.45 },
+
+    "tree_oak": { "path": "assets/nature/tree_oak.glb", "targetHeight": 8.5 },
+    "tree_pine": { "path": "assets/nature/tree_pine.glb", "targetHeight": 10.5 },
+    "tree_birch": { "path": "assets/nature/tree_birch.glb", "targetHeight": 10.0 },
+    "rock_boulder": { "path": "assets/nature/rock.glb", "targetHeight": 2.2 },
+    "prop_barrel": { "path": "assets/nature/barrel.glb", "targetHeight": 1.1 },
+    "prop_crate": { "path": "assets/nature/crate.glb", "targetHeight": 0.95 }
+  },
+  "textures": {
+    "stone": {
+      "map": "assets/textures/stone_diff.jpg",
+      "normalMap": "assets/textures/stone_nor.jpg",
+      "roughnessMap": "assets/textures/stone_arm.jpg"
+    },
+    "rock": {
+      "map": "assets/textures/rock_diff.jpg",
+      "normalMap": "assets/textures/rock_nor.jpg",
+      "roughnessMap": "assets/textures/rock_arm.jpg"
+    },
+    "plaster": {
+      "map": "assets/textures/plaster_diff.jpg",
+      "normalMap": "assets/textures/plaster_nor.jpg",
+      "roughnessMap": "assets/textures/plaster_arm.jpg"
+    },
+    "bark": {
+      "map": "assets/textures/bark_diff.jpg",
+      "normalMap": "assets/textures/bark_nor.jpg",
+      "roughnessMap": "assets/textures/bark_arm.jpg"
+    },
+    "ground": {
+      "normalMap": "assets/textures/ground_nor.jpg",
+      "roughnessMap": "assets/textures/ground_arm.jpg"
+    }
+  }
 }
