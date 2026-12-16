@@ -11,6 +11,7 @@ import { damageEnemy, enemies } from '../enemies/enemies.js';
 // É desbloqueado pelo talento "Familiar"; cada nível atira mais rápido e mais forte.
 import { level as tLevel } from '../meta/talents.js';
 
+export const FAMILIAR_DISABLED = true; // v55.0: fadinha removida do gameplay a pedido do jogador
 export const fam = { g: null, wings: [], cd: 1, pos: null };
 const bolts = [];
 const add = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
@@ -26,6 +27,11 @@ function build() {
 }
 export function resetFamiliar() { for (const b of bolts) scene.remove(b.m); bolts.length = 0; fam.cd = 1.5; }
 export function updateFamiliar(dt, now) {
+  if (FAMILIAR_DISABLED) {
+    if (fam.g) fam.g.visible = false;
+    if (bolts.length) resetFamiliar();
+    return;
+  }
   const lvl = tLevel('familiar');
   if (!lvl || !S.playing) { if (fam.g) fam.g.visible = false; return; }
   const fresh = !fam.g || !fam.g.visible;

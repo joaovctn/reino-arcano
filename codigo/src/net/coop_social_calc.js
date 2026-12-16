@@ -42,7 +42,7 @@ export function sanitizeTradePayload(raw) {
     const plus = Math.max(0, Math.min(15, Math.floor(Number(it.plus) || 0)));
     const reqLv = Math.max(1, Math.min(50, Math.floor(Number(it.reqLv) || 1)));
     const power = Math.max(0.5, Math.min(40, Number(it.power) || 1));
-    const weaponStyle = ['staff', 'sword_shield', 'grimoire_orb'].includes(it.weaponStyle) ? it.weaponStyle : 'staff';
+    const weaponStyle = ['staff', 'sword_1h', 'dual_sword', 'sword_shield', 'bow', 'grimoire_orb'].includes(it.weaponStyle) ? it.weaponStyle : 'staff';
     const sockets = Math.max(0, Math.min(3, Math.floor(Number(it.sockets) || 0)));
     const gems = Array.isArray(it.gems) ? it.gems.filter(g => MMO_GEM_KEYS.includes(g)).slice(0, sockets) : [];
     const name = sanitizeChatText(String(it.name || 'Equipamento')).slice(0, 48) || 'Equipamento';

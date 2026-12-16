@@ -58,7 +58,7 @@ import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
 import { attachGlbToGroup, registerHeroAvatarRef, syncHeroGlbWeapons } from './core/assets3d.js';
-import { castClassSkill, classDamageTakenMul, classTempSpeedMul, getActiveHeroClass, isShieldWallActive } from './magic/class_skills.js';
+import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal } from './magic/class_skills.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -118,11 +118,18 @@ addEventListener('keydown', e => {
   // a tecla LANÇA a magia na hora (e a deixa selecionada). Exceções: o Corte só é
   // armado (corta arrastando o botão esquerdo) e as de segurar (Nevasca, Escudo,
   // Tempestade) canalizam enquanto a tecla fica apertada — o loop lê keys[spellKey(...)].
-  // Classes MMORPG (Guerreiro, Arqueiro, Mago das Trevas): teclas 1-5 lançam habilidades exclusivas da classe
-  const clsIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
-  if (clsIdx >= 0 && getActiveHeroClass().id !== 'mage') {
-    castClassSkill(clsIdx);
-    return;
+  // Classes MMORPG (Guerreiro, Arqueiro, Mago das Trevas): teclas 1-5 lançam skills base e 6-7 os slots comprados da classe
+  const curCls = getActiveHeroClass();
+  if (curCls.id !== 'mage') {
+    const clsIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
+    if (clsIdx >= 0) { castClassSkill(clsIdx); return; }
+    const extraIdx = ['Digit6', 'Digit7'].indexOf(e.code);
+    if (extraIdx >= 0) {
+      const skId = meta.classSlots?.[curCls.id]?.[extraIdx];
+      if (skId) castClassSkill(skId);
+      else openClassShopModal(extraIdx);
+      return;
+    }
   }
   const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code);
   if (dn) {
@@ -196,7 +203,10 @@ world.onpointerdown = e => {
     // v26: a câmera continua girando enquanto você corta. Guardamos o ponto do mundo bem na mira
     // (30 m à frente); o traço vai desse ponto até a mira atual. Girar = riscar o mundo.
     if (e.button === 2) { lockNearest(); return; } // direito: trava no inimigo mais perto da mira
-    if (e.button === 0) { const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); vc = { w0: camera.position.clone().addScaledVector(d, 30) }; strokeDown(center(), performance.now(), 'mouse'); }
+    if (e.button === 0) {
+      if (getActiveHeroClass().id !== 'mage') { castBasicClassAttack(); return; }
+      const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); vc = { w0: camera.position.clone().addScaledVector(d, 30) }; strokeDown(center(), performance.now(), 'mouse');
+    }
     return;
   }
   if (e.pointerType === 'mouse' && worldClickRelocks({ locked: locked(), cursorFree })) { cursorFree = false; tryLock(); return; } // cursor solto (Tab): o clique só trava de novo — não lança, não desenha, não gira a câmera (Q-101)
@@ -204,7 +214,13 @@ world.onpointerdown = e => {
   try { world.setPointerCapture(e.pointerId); } catch { /* evento sintético */ }
   const t = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
   if (e.pointerType === 'mouse' && e.button === 2) { lockNearest(); return; }
-  if (e.pointerType === 'mouse') { if (e.button === 0) strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse'); return; } // destravado: esquerdo desenha o traço; o direito não faz nada
+  if (e.pointerType === 'mouse') {
+    if (e.button === 0) {
+      if (getActiveHeroClass().id !== 'mage') { castBasicClassAttack(); return; }
+      strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse');
+    }
+    return;
+  }
   // celular sem câmera: esquerda = movimento (joystick), direita = câmera livre, Corte armado = riscar na tela
   const zone = touchZoneAction({ clientX: e.clientX, width: innerWidth, slashArmed: slashTouch.armed, legacyGesture: touchOn() });
   if (zone === 'slash') { slashTouch.id = e.pointerId; strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'touch'); return; }

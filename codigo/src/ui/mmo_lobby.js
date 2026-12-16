@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { buildWizard } from '../net/coop.js';
 import { applyPaperdoll3D } from '../world/paperdoll3d.js';
-import { account, isAdmin, login, switchProfileAccount } from '../meta/account.js';
+import { account, isAdmin, login } from '../meta/account.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
@@ -135,14 +135,17 @@ function startStage3D(canvas, heroClassId, level = 1) {
 
     prevHero = buildWizard();
     prevScene.add(prevHero);
+    const tier = level >= 20 ? 3 : level >= 10 ? 2 : level >= 5 ? 1 : 0;
+    const plus = level >= 15 ? Math.min(12, Math.floor(level / 3)) : 0;
     const mockEq = {
       ...(meta.eq || {}),
       staff: {
         ...(meta.eq?.staff || {}),
         weaponStyle: cls.weaponStyle,
+        tier,
+        plus,
         color: cls.resourceColor,
-        trim: '#e5b94c',
-        plus: Math.min(15, Math.max(7, Math.floor(level / 3) + 5))
+        trim: '#e5b94c'
       }
     };
     applyPaperdoll3D(prevHero, mockEq, meta.look || {});
@@ -203,7 +206,16 @@ export function openMmoLobby(startStep = 'login') {
 
     // ---------- PASSO 1: PORTAL DE LOGIN & SENHA (Lineage II × MU Online) ----------
     if (step === 'login') {
-      const savedUser = account.user || (account.profile === 'adm' ? 'ADM' : '');
+      const savedUser = account.user || '';
+      const localAccs = Object.values(readLocalAccounts());
+      const savedChips = localAccs.length
+        ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #c89b3c33">
+            <div style="font-size:11px;opacity:.75;margin-bottom:6px">Contas salvas neste aparelho</div>
+            <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+              ${localAccs.map(a => `<button type="button" data-pickacc="${escHtml(a.user)}" class="alt" style="font-size:12px;padding:6px 11px">👤 ${escHtml(a.user)}</button>`).join('')}
+            </div>
+          </div>`
+        : '';
       lobbyEl.innerHTML = `<div style="width:min(440px,94vw);margin:auto;background:linear-gradient(175deg,#121526f5,#090b14fa);border:2px solid #c89b3caa;border-radius:16px;padding:20px;box-shadow:0 0 42px #c89b3c28,inset 0 0 24px #000c;text-align:center;color:#f3e8d2">
         <div style="font-size:11px;letter-spacing:3px;color:#c89b3c;text-transform:uppercase;margin-bottom:4px">Portal dos Cinco Reinos</div>
         <h1 style="margin:0 0 4px;font-size:28px;background:linear-gradient(180deg,#fff3c4,#c89b3c);-webkit-background-clip:text;-webkit-text-fill-color:transparent">⚔️ Reino Arcano</h1>
@@ -221,14 +233,7 @@ export function openMmoLobby(startStep = 'login') {
             <button type="button" id="lbreg" ${loginBusy ? 'disabled' : ''} style="padding:11px;font-weight:700;background:linear-gradient(135deg,#312e81,#1e1b4b);border:1.5px solid #818cf8;border-radius:10px;color:#fff;cursor:pointer">✨ Criar Conta</button>
           </div>
         </form>
-        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #c89b3c33">
-          <div style="font-size:11px;opacity:.7;margin-bottom:8px">Acesso rápido de teste</div>
-          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-            <button type="button" id="lbadm" class="alt" style="font-size:12px;padding:7px 12px">🛡️ Conta ADM</button>
-            <button type="button" id="lbp1" class="alt" style="font-size:12px;padding:7px 12px">⚔️ Jogador Nv 1</button>
-            <button type="button" id="lbmenu" class="alt" style="font-size:12px;padding:7px 12px">☰ Menu</button>
-          </div>
-        </div>
+        ${savedChips}
       </div>`;
 
       const doAuth = async isRegister => {
@@ -274,15 +279,12 @@ export function openMmoLobby(startStep = 'login') {
 
       lobbyEl.querySelector('#lbform').onsubmit = e => { e.preventDefault(); doAuth(false); };
       lobbyEl.querySelector('#lbreg').onclick = () => doAuth(true);
-      lobbyEl.querySelector('#lbadm').onclick = () => {
-        if (account.profile !== 'adm') { switchProfileAccount('adm'); return; }
-        step = 'roster'; render();
-      };
-      lobbyEl.querySelector('#lbp1').onclick = () => {
-        if (account.profile !== 'jogador_nv1') { switchProfileAccount('jogador_nv1'); return; }
-        step = 'roster'; render();
-      };
-      lobbyEl.querySelector('#lbmenu').onclick = () => closeMmoLobby();
+      lobbyEl.querySelectorAll('[data-pickacc]').forEach(btn => {
+        btn.onclick = () => {
+          const inp = lobbyEl.querySelector('#lbuser');
+          if (inp) { inp.value = btn.dataset.pickacc; lobbyEl.querySelector('#lbpass')?.focus(); }
+        };
+      });
       return;
     }
 

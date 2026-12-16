@@ -196,36 +196,96 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
 
   if (u.staff) {
     clearChildren(u.staff);
-    if (wStyle === 'sword_shield') {
-      // ⚔️ ESPADA RÚNICA NA MÃO DIREITA
-      const bladeM = pdMat({ color: sTier >= 4 ? '#e5e7eb' : '#9ca3af', metalness: 0.96, roughness: 0.16, emissive: orbHex, emissiveIntensity: 0.35 + (staff?.plus || 0) * 0.04 });
-      u.staff.add(pdMesh(new THREE.CylinderGeometry(.024, .026, .28, 8), pdMat({ color: '#2b1d14', roughness: .8 }), 0, .02, 0)); // cabo
-      u.staff.add(pdMesh(new THREE.SphereGeometry(.042, 8, 8), trimM, 0, -.13, 0)); // pomo
-      u.staff.add(pdMesh(new THREE.BoxGeometry(.34, .048, .065), trimM, 0, .17, 0)); // guarda cruzada
-      const blade = pdMesh(new THREE.BoxGeometry(.09, 1.25 + sTier * .06, .022), bladeM, 0, .82 + sTier * .03, 0);
-      u.staff.add(blade);
-      const tip = pdMesh(new THREE.ConeGeometry(.062, .22, 4), bladeM, 0, 1.54 + sTier * .06, 0);
+    const buildSwordMesh = (targetGroup, mirror = false) => {
+      const isStarter = sTier === 0 && (staff?.plus || 0) === 0;
+      const bladeM = pdMat({
+        color: isStarter ? '#71717a' : sTier >= 4 ? '#e5e7eb' : '#9ca3af',
+        metalness: isStarter ? 0.55 : 0.96,
+        roughness: isStarter ? 0.58 : 0.16,
+        emissive: isStarter ? '#000000' : orbHex,
+        emissiveIntensity: isStarter ? 0 : 0.35 + (staff?.plus || 0) * 0.04
+      });
+      const bladeLen = isStarter ? 0.88 : 1.25 + sTier * .06;
+      const hiltM = pdMat({ color: '#3b2416', roughness: .85 });
+      const guardM = isStarter ? pdMat({ color: '#52525b', metalness: 0.5, roughness: 0.6 }) : trimM;
+      const sg = new THREE.Group();
+      if (mirror) { sg.position.set(-.04, .02, .06); sg.rotation.set(.18, 0, .12); }
+      sg.add(pdMesh(new THREE.CylinderGeometry(.022, .024, .25, 8), hiltM, 0, .02, 0));
+      sg.add(pdMesh(new THREE.SphereGeometry(.036, 8, 8), guardM, 0, -.11, 0));
+      sg.add(pdMesh(new THREE.BoxGeometry(isStarter ? .24 : .34, .042, .055), guardM, 0, .15, 0));
+      sg.add(pdMesh(new THREE.BoxGeometry(isStarter ? .068 : .09, bladeLen, .02), bladeM, 0, .17 + bladeLen * 0.5, 0));
+      const tip = pdMesh(new THREE.ConeGeometry(isStarter ? .048 : .062, .18, 4), bladeM, 0, .17 + bladeLen + .08, 0);
       tip.rotation.y = Math.PI / 4;
-      u.staff.add(tip);
-      // Filete rúnico brilhante ao longo da lâmina
-      const runeStrip = pdMesh(new THREE.BoxGeometry(.022, .95, .028), glowMat(), 0, .75, 0);
-      runeStrip.castShadow = false;
-      u.staff.add(runeStrip);
-      u.orb = runeStrip;
+      sg.add(tip);
+      let runeStrip = null;
+      if (!isStarter) {
+        runeStrip = pdMesh(new THREE.BoxGeometry(.02, bladeLen * 0.76, .026), glowMat(), 0, .17 + bladeLen * 0.48, 0);
+        runeStrip.castShadow = false;
+        sg.add(runeStrip);
+      }
+      targetGroup.add(sg);
+      return runeStrip;
+    };
+
+    if (wStyle === 'bow') {
+      // 🏹 ARCO DE MADEIRA NA MÃO ESQUERDA + FLECHA PRONTA NA MÃO DIREITA
+      const isStarter = sTier === 0 && (staff?.plus || 0) === 0;
+      const woodM = pdMat({ color: isStarter ? '#7c4f28' : '#4a2c15', roughness: isStarter ? 0.82 : 0.45, metalness: isStarter ? 0.05 : 0.35 });
+      const stringM = pdMat({ color: '#e5e7eb', roughness: 0.7, metalness: 0.1 });
+      const tipM = pdMat({ color: isStarter ? '#71717a' : '#d4d4d8', metalness: 0.8, roughness: 0.3 });
+
+      // Flecha na mão direita
+      const shaft = pdMesh(new THREE.CylinderGeometry(.010, .010, .74, 6), woodM, 0, .28, .08);
+      shaft.rotation.x = Math.PI * 0.35;
+      u.staff.add(shaft);
+      const arrowHead = pdMesh(new THREE.ConeGeometry(.028, .10, 4), tipM, 0, .44, .41);
+      arrowHead.rotation.x = Math.PI * 0.35;
+      u.staff.add(arrowHead);
+      u.orb = null;
       u.orbRing = null;
 
-      // 🛡️ ESCUDO BLINDADO NA MÃO ESQUERDA
+      // Arco recurvo na mão esquerda
       if (u.offhand) {
-        const shPlate = pdMat({ color: staff?.plate || aPlate, metalness: 0.88, roughness: 0.28 });
-        const sh = pdMesh(new THREE.CylinderGeometry(.34, .28, .06, 6), shPlate, -.08, .04, .12);
-        sh.rotation.z = Math.PI / 2; sh.scale.set(1.25, 1, 0.92);
+        const bowG = new THREE.Group();
+        bowG.position.set(-.06, .06, .16);
+        bowG.rotation.set(0.15, Math.PI * 0.5, 0.08);
+        const arc = pdMesh(new THREE.TorusGeometry(isStarter ? .48 : .56, isStarter ? .020 : .026, 7, 18, Math.PI * 0.94), woodM, 0, 0, 0);
+        arc.rotation.z = -Math.PI * 0.47;
+        bowG.add(arc);
+        const grip = pdMesh(new THREE.CylinderGeometry(.028, .028, .16, 8), pdMat({ color: '#3b2416', roughness: 0.9 }), isStarter ? .48 : .56, 0, 0);
+        bowG.add(grip);
+        const cord = pdMesh(new THREE.CylinderGeometry(.005, .005, isStarter ? .94 : 1.08, 5), stringM, 0.04, 0, 0);
+        bowG.add(cord);
+        if (!isStarter) {
+          const gem = pdMesh(new THREE.OctahedronGeometry(.038, 0), glowMat(), .58, 0, 0);
+          gem.castShadow = false;
+          bowG.add(gem);
+        }
+        u.offhand.add(bowG);
+      }
+    } else if (wStyle === 'sword_1h' || wStyle === 'dual_sword' || wStyle === 'sword_shield') {
+      // 🗡️ ESPADA NA MÃO DIREITA (fraca no tier 0, rúnica em tiers maiores)
+      u.orb = buildSwordMesh(u.staff, false);
+      u.orbRing = null;
+
+      if (wStyle === 'dual_sword' && u.offhand) {
+        // ⚔️ SEGUNDA ESPADA NA MÃO ESQUERDA
+        buildSwordMesh(u.offhand, true);
+      } else if (wStyle === 'sword_shield' && u.offhand) {
+        // 🛡️ ESCUDO NA MÃO ESQUERDA
+        const isStarter = sTier === 0 && (staff?.plus || 0) === 0;
+        const shPlate = pdMat({ color: isStarter ? '#6b4f35' : (staff?.plate || aPlate), metalness: isStarter ? 0.25 : 0.88, roughness: isStarter ? 0.72 : 0.28 });
+        const sh = pdMesh(new THREE.CylinderGeometry(.32, .26, .055, 6), shPlate, -.08, .04, .12);
+        sh.rotation.z = Math.PI / 2; sh.scale.set(1.22, 1, 0.92);
         u.offhand.add(sh);
-        const rim = pdMesh(new THREE.TorusGeometry(.32, .026, 6, 6), trimM, -.11, .04, .12);
+        const rim = pdMesh(new THREE.TorusGeometry(.30, .024, 6, 6), isStarter ? pdMat({ color: '#52525b', metalness: 0.6, roughness: 0.5 }) : trimM, -.11, .04, .12);
         rim.rotation.y = Math.PI / 2;
         u.offhand.add(rim);
-        const boss = pdMesh(new THREE.OctahedronGeometry(.075, 0), glowMat(), -.13, .04, .12);
-        boss.castShadow = false;
-        u.offhand.add(boss);
+        if (!isStarter) {
+          const boss = pdMesh(new THREE.OctahedronGeometry(.075, 0), glowMat(), -.13, .04, .12);
+          boss.castShadow = false;
+          u.offhand.add(boss);
+        }
       }
     } else if (wStyle === 'grimoire_orb') {
       // 📖 ORBE ARCANO NA MÃO DIREITA + GRIMÓRIO ABERTO FLUTUANDO AO LADO DA MÃO ESQUERDA

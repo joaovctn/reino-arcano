@@ -1,6 +1,12 @@
-// Lógica pura das 4 Classes Jogáveis MMORPG (v53.0 — Onda 1):
-// Mago Arcano, Guerreiro, Arqueiro e Mago das Trevas (Magia Negra).
+// Lógica pura das 4 Classes Jogáveis MMORPG (v55.0):
+// Mago Arcano, Guerreiro (1 Espada / 2 Espadas / Espada+Escudo), Arqueiro (Arco inicial fraco) e Mago das Trevas.
 // Sem Three.js / DOM — 100% testável no Node.
+
+export const WARRIOR_STANCES = [
+  { id: 'sword_1h',     icon: '🗡️', label: '1 Espada',         dmgMul: 1.0,  armorMul: 1.0,  cdMul: 1.0  },
+  { id: 'dual_sword',   icon: '⚔️', label: '2 Espadas',        dmgMul: 1.15, armorMul: 1.05, cdMul: 0.82 },
+  { id: 'sword_shield', icon: '🛡️', label: 'Espada + Escudo',  dmgMul: 0.94, armorMul: 0.82, cdMul: 1.0  }
+];
 
 export const HERO_CLASSES = [
   {
@@ -9,38 +15,47 @@ export const HERO_CLASSES = [
     icon: '🧙',
     role: 'Dano Elemental & Controle',
     weaponStyle: 'staff',
+    starterWeaponName: 'Cajado de Aprendiz',
     resourceName: 'Mana',
     resourceColor: '#38bdf8',
     accent: '#60a5fa',
     passive: '+15% Dano Mágico · +20% Regeneração de Mana',
     desc: 'Domina Fogo, Gelo, Raio e o Corte Arcano com cajado rúnico e feitiços de destruição em massa.',
     bonuses: { dmgMul: 1.15, hpMul: 1.0, armorMul: 1.0, speedMul: 1.0, critBonus: 0.05, manaRegenMul: 1.2, lifeSteal: 0 },
+    basicAttack: { id: 'basic_arcane', name: 'Raio de Cajado', icon: '🪄', cd: 450, desc: 'Disparo arcano básico.' },
     skills: [
       { id: 'arcane_bolt', name: 'Rajada Arcana', icon: '✨', cd: 1200, cost: 8, key: '1', desc: 'Dispara 3 mísseis arcanos teleguiados.' },
       { id: 'meteor', name: 'Meteoro', icon: '☄️', cd: 2800, cost: 28, key: '2', desc: 'Invoca um meteoro flamejante em área.' },
       { id: 'frost_nova', name: 'Nova Glacial', icon: '❄️', cd: 5500, cost: 24, key: '3', desc: 'Congela todos os inimigos ao redor.' },
       { id: 'chain_lightning', name: 'Relâmpago', icon: '⚡', cd: 4000, cost: 22, key: '4', desc: 'Raio em cadeia que salta entre inimigos.' },
       { id: 'arcane_shield', name: 'Barreira Arcana', icon: '🔮', cd: 9000, cost: 20, key: '5', desc: 'Escudo mágico que absorve impactos.' }
-    ]
+    ],
+    buyableSkills: []
   },
   {
     id: 'warrior',
     name: 'Guerreiro',
     icon: '⚔️',
     role: 'Tanque & Combate Corpo a Corpo',
-    weaponStyle: 'sword_shield',
+    weaponStyle: 'sword_1h',
+    starterWeaponName: 'Espada Enferrujada',
     resourceName: 'Fúria',
     resourceColor: '#ef4444',
     accent: '#f87171',
-    passive: '+35% Vida Máx · +25% Armadura · Gera Fúria ao lutar',
-    desc: 'Vanguarda blindada com Espada e Escudo. Esmaga hordas de perto e bloqueia golpes de chefes.',
+    passive: '+35% Vida Máx · +25% Armadura · Alterna 1 Espada / 2 Espadas / Escudo',
+    desc: 'Começa com uma espada simples e pode alternar entre 1 Espada, 2 Espadas ou Espada + Escudo.',
     bonuses: { dmgMul: 1.12, hpMul: 1.35, armorMul: 1.25, speedMul: 1.04, critBonus: 0.08, manaRegenMul: 1.0, lifeSteal: 0.04 },
+    basicAttack: { id: 'basic_sword', name: 'Golpe de Espada', icon: '🗡️', cd: 420, desc: 'Bate com a espada nos inimigos à frente e gera Fúria.' },
     skills: [
-      { id: 'heavy_cleave', name: 'Corte Pesado', icon: '⚔️', cd: 1400, cost: 0, gain: 18, key: '1', desc: 'Golpe em arco que corta inimigos à frente e gera Fúria.' },
-      { id: 'heroic_charge', name: 'Investida Heroica', icon: '💨', cd: 4500, cost: 15, key: '2', desc: 'Avança 14 m esmagando e atordoando inimigos no caminho.' },
-      { id: 'whirlwind', name: 'Redemoinho de Aço', icon: '🌀', cd: 5500, cost: 25, key: '3', desc: 'Gira a espada em 360° cortando tudo em volta.' },
-      { id: 'shield_wall', name: 'Muralha do Escudo', icon: '🛡️', cd: 9000, cost: 20, key: '4', desc: 'Reduz 60% do dano por 5 s e reflete golpes.' },
-      { id: 'seismic_slam', name: 'Terremoto da Espada', icon: '💥', cd: 8000, cost: 35, key: '5', desc: 'Crava a lâmina no chão e lança onda sísmica devastadora.' }
+      { id: 'heavy_cleave', name: 'Corte Pesado', icon: '🪓', cd: 1400, cost: 0, gain: 18, key: '1', desc: 'Golpe em arco que corta inimigos à frente e gera Fúria.' },
+      { id: 'heroic_charge', name: 'Investida Heroica', icon: '🦬', cd: 4500, cost: 15, key: '2', desc: 'Avança 14 m esmagando e atordoando inimigos no caminho.' },
+      { id: 'whirlwind', name: 'Redemoinho de Aço', icon: '🌪️', cd: 5500, cost: 25, key: '3', desc: 'Gira a lâmina em 360° cortando tudo em volta.' },
+      { id: 'shield_wall', name: 'Muralha do Escudo', icon: '🛡️', cd: 9000, cost: 20, key: '4', desc: 'Reduz 60% do dano por 5 s e bloqueia golpes.' },
+      { id: 'seismic_slam', name: 'Terremoto da Espada', icon: '🌋', cd: 8000, cost: 35, key: '5', desc: 'Crava a lâmina no chão e lança onda sísmica devastadora.' }
+    ],
+    buyableSkills: [
+      { id: 'war_flame_blade', name: 'Lâmina Flamejante', icon: '🔥', price: 180, cd: 5000, cost: 20, desc: 'Golpe incendiário exclusivo de Guerreiro que explode à frente.' },
+      { id: 'war_war_cry', name: 'Grito de Guerra', icon: '📣', price: 260, cd: 9500, cost: 0, gain: 35, desc: 'Gera +35 Fúria, cura 20% da vida e atordoa inimigos próximos.' }
     ]
   },
   {
@@ -48,19 +63,25 @@ export const HERO_CLASSES = [
     name: 'Arqueiro',
     icon: '🏹',
     role: 'Precisão, Crítico & Mobilidade',
-    weaponStyle: 'sword_shield',
+    weaponStyle: 'bow',
+    starterWeaponName: 'Arco Curto de Madeira',
     resourceName: 'Foco',
     resourceColor: '#22c55e',
     accent: '#4ade80',
     passive: '+20% Chance de Crítico · +18% Velocidade · Foco veloz',
-    desc: 'Patrulheiro ágil de longa distância. Dispara flechas perfurantes, chuva de flechas e armadilhas.',
+    desc: 'Começa com um arco simples de madeira. Dispara flechas precisas, perfurantes e chuva de flechas.',
     bonuses: { dmgMul: 1.10, hpMul: 0.95, armorMul: 0.95, speedMul: 1.18, critBonus: 0.20, manaRegenMul: 1.65, lifeSteal: 0 },
+    basicAttack: { id: 'basic_arrow', name: 'Lançar Flecha', icon: '🏹', cd: 380, desc: 'Dispara uma flecha rápida na direção da mira e gera Foco.' },
     skills: [
-      { id: 'rapid_shot', name: 'Disparo Rápido', icon: '🏹', cd: 900, cost: 6, key: '1', desc: 'Rajada de 3 flechas rápidas com alto crítico.' },
-      { id: 'piercing_arrow', name: 'Flecha Perfurante', icon: '🎯', cd: 3800, cost: 18, key: '2', desc: 'Flecha energética que atravessa todos em linha reta.' },
-      { id: 'arrow_rain', name: 'Chuva de Flechas', icon: '🌧️', cd: 6500, cost: 28, key: '3', desc: 'Faz chover 18 flechas numa grande área marcada.' },
-      { id: 'evasive_leap', name: 'Salto Evasivo', icon: '❄️', cd: 5500, cost: 16, key: '4', desc: 'Salta para trás deixando uma armadilha congelante.' },
+      { id: 'rapid_shot', name: 'Disparo Rápido', icon: '🎯', cd: 900, cost: 6, key: '1', desc: 'Rajada de 3 flechas rápidas com alto crítico.' },
+      { id: 'piercing_arrow', name: 'Flecha Perfurante', icon: '🌠', cd: 3800, cost: 18, key: '2', desc: 'Flecha energética que atravessa todos em linha reta.' },
+      { id: 'arrow_rain', name: 'Chuva de Flechas', icon: '🌧️', cd: 6500, cost: 28, key: '3', desc: 'Faz chover flechas numa grande área marcada.' },
+      { id: 'evasive_leap', name: 'Salto com Armadilha', icon: '🪤', cd: 5500, cost: 16, key: '4', desc: 'Salta para trás deixando uma armadilha congelante.' },
       { id: 'eagle_eye', name: 'Olho de Águia', icon: '🦅', cd: 12000, cost: 22, key: '5', desc: '+45% Crítico e +25% Velocidade por 7 s.' }
+    ],
+    buyableSkills: [
+      { id: 'arc_poison_arrow', name: 'Flecha Envenenada', icon: '🧪', price: 180, cd: 4200, cost: 14, desc: 'Flecha tóxica exclusiva de Arqueiro que reduz velocidade e causa alto dano.' },
+      { id: 'arc_wind_step', name: 'Passo do Vento', icon: '💨', price: 260, cd: 7000, cost: 18, desc: 'Avanço ágil que restaura Foco e dispara 5 flechas em leque.' }
     ]
   },
   {
@@ -69,18 +90,24 @@ export const HERO_CLASSES = [
     icon: '☠️',
     role: 'Magia Negra, Dreno & Necromancia',
     weaponStyle: 'grimoire_orb',
+    starterWeaponName: 'Grimório Rasgado',
     resourceName: 'Mana Negra',
     resourceColor: '#a855f7',
     accent: '#c084fc',
     passive: '+18% Roubo de Vida · Invoca Esqueletos Aliados',
     desc: 'Feiticeiro proibido do Abismo. Drena almas, lança maldições sombrias e ergue mortos-vivos aliados.',
     bonuses: { dmgMul: 1.18, hpMul: 1.02, armorMul: 1.0, speedMul: 1.02, critBonus: 0.10, manaRegenMul: 1.25, lifeSteal: 0.18 },
+    basicAttack: { id: 'basic_shadow', name: 'Esfera Sombria', icon: '🌑', cd: 440, desc: 'Projétil básico de magia negra que restaura Mana Negra.' },
     skills: [
       { id: 'shadow_lance', name: 'Lança Sombria', icon: '🟣', cd: 1200, cost: 10, key: '1', desc: 'Projétil de magia negra que amaldiçoa o alvo.' },
-      { id: 'soul_drain', name: 'Dreno de Alma', icon: '🩸', cd: 3800, cost: 18, key: '2', desc: 'Rouba energia vital dos inimigos à frente e cura você.' },
+      { id: 'soul_drain', name: 'Dreno de Alma', icon: '🦇', cd: 3800, cost: 18, key: '2', desc: 'Rouba energia vital dos inimigos à frente e cura você.' },
       { id: 'raise_dead', name: 'Erguer Mortos', icon: '💀', cd: 10000, cost: 30, key: '3', desc: 'Invoca até 3 Esqueletos aliados 3D para lutar por você.' },
       { id: 'abyss_pit', name: 'Poço do Abismo', icon: '🕳️', cd: 7500, cost: 26, key: '4', desc: 'Abre um vórtice sombrio que puxa e consome inimigos.' },
-      { id: 'shadow_nova', name: 'Nova das Trevas', icon: '🌑', cd: 8500, cost: 34, key: '5', desc: 'Explosão de trevas que aplica medo e dano massivo.' }
+      { id: 'shadow_nova', name: 'Nova das Trevas', icon: '👁️', cd: 8500, cost: 34, key: '5', desc: 'Explosão de trevas que aplica lentidão e dano massivo.' }
+    ],
+    buyableSkills: [
+      { id: 'dk_abyss_chains', name: 'Correntes do Abismo', icon: '⛓️', price: 200, cd: 6500, cost: 22, desc: 'Prende e atordoa inimigos em área com correntes sombrias.' },
+      { id: 'dk_necro_pact', name: 'Pacto Necrótico', icon: '🪦', price: 300, cd: 11000, cost: 15, desc: 'Restaura 40% da Vida e ergue um Esqueleto Aliado imediatamente.' }
     ]
   }
 ];
@@ -91,26 +118,56 @@ export function heroClassById(id) {
   return HERO_CLASS_BY_ID[id] || HERO_CLASSES[0];
 }
 
+export function warriorStanceById(id) {
+  return WARRIOR_STANCES.find(s => s.id === id) || WARRIOR_STANCES[0];
+}
+
+export function nextWarriorStance(currentId) {
+  const idx = WARRIOR_STANCES.findIndex(s => s.id === currentId);
+  return WARRIOR_STANCES[(idx + 1) % WARRIOR_STANCES.length];
+}
+
+export function starterWeaponForClass(classId, warriorStance = 'sword_1h') {
+  const cls = heroClassById(classId);
+  const ws = cls.id === 'warrior' ? warriorStanceById(warriorStance).id : cls.weaponStyle;
+  return {
+    id: 'starter_' + cls.id,
+    name: cls.starterWeaponName,
+    tier: 0,
+    rar: 0,
+    weaponStyle: ws,
+    plus: 0
+  };
+}
+
 export function heroClassBonuses(id = 'mage') {
   return { ...heroClassById(id).bonuses };
 }
 
 export function classSkillById(classId, skillId) {
   const cls = heroClassById(classId);
-  return cls.skills.find(s => s.id === skillId) || cls.skills[0];
+  return cls.skills.find(s => s.id === skillId)
+    || (cls.buyableSkills || []).find(s => s.id === skillId)
+    || (cls.basicAttack?.id === skillId ? cls.basicAttack : null)
+    || cls.skills[0];
 }
 
 export function calcClassSkillDamage(classId, skillId, baseDmg = 10, critRoll = 0.99) {
   const cls = heroClassById(classId);
   const mults = {
+    // Básicos
+    basic_arcane: 0.9, basic_sword: 1.05, basic_arrow: 0.95, basic_shadow: 1.0,
     // Mago
     arcane_bolt: 1.2, meteor: 2.8, frost_nova: 1.5, chain_lightning: 2.0, arcane_shield: 0,
     // Guerreiro
     heavy_cleave: 1.65, heroic_charge: 1.85, whirlwind: 2.3, shield_wall: 0, seismic_slam: 3.1,
+    war_flame_blade: 2.45, war_war_cry: 0.9,
     // Arqueiro
     rapid_shot: 1.45, piercing_arrow: 2.25, arrow_rain: 2.6, evasive_leap: 1.35, eagle_eye: 0,
+    arc_poison_arrow: 2.1, arc_wind_step: 1.75,
     // Mago das Trevas
-    shadow_lance: 1.6, soul_drain: 1.9, raise_dead: 0.9, abyss_pit: 2.4, shadow_nova: 3.0
+    shadow_lance: 1.6, soul_drain: 1.9, raise_dead: 0.9, abyss_pit: 2.4, shadow_nova: 3.0,
+    dk_abyss_chains: 1.95, dk_necro_pact: 0
   };
   const m = mults[skillId] ?? 1.5;
   const critChance = (cls.bonuses.critBonus || 0) + (skillId === 'piercing_arrow' ? 0.15 : 0);

@@ -5,7 +5,7 @@ import { buildWizard } from '../net/coop.js';
 import { applyPaperdoll3D } from '../world/paperdoll3d.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
-import { HERO_CLASSES, heroClassById } from '../meta/classes_calc.js';
+import { HERO_CLASSES, WARRIOR_STANCES, heroClassById } from '../meta/classes_calc.js';
 import { getActiveHeroClass, selectHeroClass } from '../magic/class_skills.js';
 import { unlockedHeroTitles } from '../meta/titles_calc.js';
 import { lvl } from '../meta/progress.js';
@@ -73,9 +73,13 @@ function startClassPreview(canvas, cls) {
 
     prevHero = buildWizard();
     prevScene.add(prevHero);
+    const lv = lvl.level || 1;
+    const tier = lv >= 20 ? 3 : lv >= 10 ? 2 : lv >= 5 ? 1 : 0;
+    const plus = lv >= 15 ? Math.min(12, Math.floor(lv / 3)) : 0;
+    const wStyle = cls.id === 'warrior' ? (meta.warriorStance || 'sword_1h') : cls.weaponStyle;
     const mockEq = {
       ...(meta.eq || {}),
-      staff: { ...(meta.eq?.staff || {}), weaponStyle: cls.weaponStyle, color: cls.resourceColor, trim: '#e5b94c', plus: meta.eq?.staff?.plus ?? 9 }
+      staff: { ...(meta.eq?.staff || {}), weaponStyle: wStyle, tier, plus, color: cls.resourceColor, trim: '#e5b94c' }
     };
     applyPaperdoll3D(prevHero, mockEq, meta.look || {});
 
@@ -134,6 +138,13 @@ export function openClassSelectModal(onConfirm = null) {
               <div style="font-size:12px;line-height:1.25"><b>[${sk.key}] ${sk.name}</b> <span style="opacity:.7;font-size:11px">(${sk.cost ? sk.cost + ' ' + cls.resourceName : 'Gera +' + (sk.gain || 0) + ' ' + cls.resourceName} · ${(sk.cd / 1000).toFixed(1)}s)</span><div style="opacity:.82;font-size:11px">${sk.desc}</div></div>
             </div>`).join('')}
           </div>
+          ${cls.id === 'warrior' ? `<div style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-size:12px;color:#fde68a;font-weight:700">⚔️ Postura:</span>
+            ${WARRIOR_STANCES.map(st => {
+              const cur = (meta.warriorStance || 'sword_1h') === st.id;
+              return `<button type="button" data-wst="${st.id}" style="padding:4px 9px;font-size:11px;border-radius:8px;border:1.5px solid ${cur ? '#facc15' : '#475569'};background:${cur ? '#3b1d12' : '#0f172a'};color:#fff;cursor:pointer">${st.icon} ${st.label}</button>`;
+            }).join('')}
+          </div>` : ''}
           <div style="margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <label style="font-size:12px;color:#fde68a"><b>🏅 Título:</b></label>
             <select id="clstitle" style="padding:5px 8px;border-radius:8px;background:#111827;color:#f8fafc;border:1px solid #c89b3c66;font-size:12px">
@@ -151,6 +162,9 @@ export function openClassSelectModal(onConfirm = null) {
 
     modalEl.querySelectorAll('button[data-cls]').forEach(b => {
       b.onclick = () => { chosenId = b.dataset.cls; render(); };
+    });
+    modalEl.querySelectorAll('button[data-wst]').forEach(b => {
+      b.onclick = () => { meta.warriorStance = b.dataset.wst; saveMeta(); render(); };
     });
     modalEl.querySelector('#clsclose').onclick = () => {
       modalEl.hidden = true;

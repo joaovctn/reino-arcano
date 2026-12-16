@@ -282,6 +282,43 @@ async function attachWeaponToBone(bone, assetId, pose = {}) {
   bone.add(inst);
 }
 
+function attachProceduralBow(rHand, lHand) {
+  const woodM = new THREE.MeshStandardMaterial({ color: '#7c4f28', roughness: 0.78, metalness: 0.08 });
+  const cordM = new THREE.MeshStandardMaterial({ color: '#e5e7eb', roughness: 0.65 });
+  const tipM = new THREE.MeshStandardMaterial({ color: '#9ca3af', metalness: 0.75, roughness: 0.35 });
+  if (lHand) {
+    lHand.updateMatrixWorld(true);
+    lHand.getWorldScale(_tmpWorldScale);
+    const bowG = new THREE.Group();
+    bowG.userData.__glbWeapon = true;
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.022, 7, 18, Math.PI * 0.94), woodM);
+    arc.rotation.z = -Math.PI * 0.47;
+    bowG.add(arc);
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.05, 5), cordM);
+    cord.position.x = 0.04;
+    bowG.add(cord);
+    bowG.scale.set(1 / Math.max(0.001, _tmpWorldScale.x), 1 / Math.max(0.001, _tmpWorldScale.y), 1 / Math.max(0.001, _tmpWorldScale.z));
+    bowG.position.set(0.05 / Math.max(0.001, _tmpWorldScale.x), 0.12 / Math.max(0.001, _tmpWorldScale.y), 0.04 / Math.max(0.001, _tmpWorldScale.z));
+    bowG.rotation.set(0.2, Math.PI * 0.5, 0.25);
+    lHand.add(bowG);
+  }
+  if (rHand) {
+    rHand.updateMatrixWorld(true);
+    rHand.getWorldScale(_tmpWorldScale);
+    const arrG = new THREE.Group();
+    arrG.userData.__glbWeapon = true;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.78, 6), woodM);
+    arrG.add(shaft);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.10, 4), tipM);
+    tip.position.y = 0.42;
+    arrG.add(tip);
+    arrG.scale.set(1 / Math.max(0.001, _tmpWorldScale.x), 1 / Math.max(0.001, _tmpWorldScale.y), 1 / Math.max(0.001, _tmpWorldScale.z));
+    arrG.position.set(0.06 / Math.max(0.001, _tmpWorldScale.x), 0.1 / Math.max(0.001, _tmpWorldScale.y), 0.08 / Math.max(0.001, _tmpWorldScale.z));
+    arrG.rotation.set(Math.PI * 0.45, 0, -0.2);
+    rHand.add(arrG);
+  }
+}
+
 export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
   const sockets = avatarGroup?.__glbSockets;
   if (!sockets) return;
@@ -290,10 +327,17 @@ export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
   const lHand = sockets.leftHand;
   clearBoneWeapon(rHand);
   clearBoneWeapon(lHand);
-  if (wStyle === 'sword_shield') {
+  if (wStyle === 'bow') {
+    attachProceduralBow(rHand, lHand);
+  } else if (wStyle === 'sword_1h') {
+    attachWeaponToBone(rHand, 'weapon_sword', { scale: 0.92, pos: [0.20, 0.04, 0.20], rot: [0, -0.75, 0.35] });
+  } else if (wStyle === 'dual_sword') {
+    attachWeaponToBone(rHand, 'weapon_sword', { scale: 0.98, pos: [0.22, 0.04, 0.22], rot: [0, -0.75, 0.35] });
+    attachWeaponToBone(lHand, 'weapon_sword', { scale: 0.98, pos: [-0.22, 0.04, 0.22], rot: [0, 0.75, -0.35] });
+  } else if (wStyle === 'sword_shield') {
     // Mixamo RightHand: +Y aponta para baixo, +X direita/frente, +Z esquerda/frente.
     // sword.glb tem lâmina ao longo de +X (empunhadura em -0.35): rot Y=-0.75 aponta lâmina para frente!
-    attachWeaponToBone(rHand, 'weapon_sword', { scale: 1.05, pos: [0.22, 0.04, 0.22], rot: [0, -0.75, 0.35] });
+    attachWeaponToBone(rHand, 'weapon_sword', { scale: 1.02, pos: [0.22, 0.04, 0.22], rot: [0, -0.75, 0.35] });
     // shield.glb tem face no plano XY (+Z normal): rot Y=PI aponta emblema para fora do antebraço esquerdo!
     attachWeaponToBone(lHand, 'weapon_shield', { scale: 0.92, pos: [0.04, -0.24, -0.08], rot: [0.35, Math.PI, 0.45] });
   } else if (wStyle === 'grimoire_orb') {

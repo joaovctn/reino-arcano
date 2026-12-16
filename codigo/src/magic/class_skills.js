@@ -1,4 +1,4 @@
-// Habilidades 3D Exclusivas das 4 Classes MMORPG (v53.0 — Onda 1):
+// Habilidades 3D Exclusivas das 4 Classes MMORPG (v55.0):
 // @imports-begin
 import * as THREE from 'three';
 import { scene } from '../core/engine.js';
@@ -13,10 +13,12 @@ import { banner, popNumber } from '../ui/hud.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { V, distXZ } from '../core/util.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
-import { calcClassSkillDamage, classSkillById, heroClassById } from '../meta/classes_calc.js';
+import { calcClassSkillDamage, classSkillById, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
 import { aimPoint } from '../aim.js';
+import { gearLook, refreshLiveStats } from '../meta/gear.js';
+import { toast } from '../meta/achievements.js';
 // @imports-end
-// Guerreiro (Fúria), Arqueiro (Foco), Mago das Trevas (Magia Negra + Esqueletos Aliados) e Mago Arcano.
+// Guerreiro (1 Espada / 2 Espadas / Espada+Escudo), Arqueiro (Arco + Flechas), Mago das Trevas (Magia Negra) e Mago Arcano.
 
 export const classState = {
   shieldWallT: 0,
@@ -28,9 +30,14 @@ export const classState = {
 };
 
 let barEl = null;
+let shopModalEl = null;
 
 export function getActiveHeroClass() {
   return heroClassById(meta.heroClass || 'mage');
+}
+
+export function getWarriorStance() {
+  return warriorStanceById(meta.warriorStance || 'sword_1h');
 }
 
 export function isShieldWallActive() {
@@ -38,7 +45,9 @@ export function isShieldWallActive() {
 }
 
 export function classDamageTakenMul() {
-  return classState.shieldWallT > 0 ? 0.40 : 1.0;
+  const cls = getActiveHeroClass();
+  const stanceMul = cls.id === 'warrior' ? getWarriorStance().armorMul : 1.0;
+  return (classState.shieldWallT > 0 ? 0.40 : 1.0) * stanceMul;
 }
 
 export function classMoveSpeedMul() {
@@ -53,6 +62,34 @@ export function classTempSpeedMul() {
 export function classCritBonus() {
   const cls = getActiveHeroClass();
   return (cls.bonuses.critBonus || 0) + (classState.eagleEyeT > 0 ? 0.45 : 0);
+}
+
+function ensureClassSlots(classId) {
+  meta.classSlots = meta.classSlots || {};
+  if (!Array.isArray(meta.classSlots[classId]) || meta.classSlots[classId].length !== 2) {
+    meta.classSlots[classId] = [null, null];
+  }
+  meta.classOwned = meta.classOwned || {};
+  if (!Array.isArray(meta.classOwned[classId])) {
+    meta.classOwned[classId] = [];
+  }
+  return meta.classSlots[classId];
+}
+
+export function cycleWarriorStance() {
+  if (getActiveHeroClass().id !== 'warrior') return null;
+  const next = nextWarriorStance(meta.warriorStance || 'sword_1h');
+  meta.warriorStance = next.id;
+  meta.eq = meta.eq || {};
+  if (meta.eq.staff) meta.eq.staff.weaponStyle = next.id;
+  else meta.eq.staff = starterWeaponForClass('warrior', next.id);
+  saveMeta();
+  gearLook?.();
+  refreshLiveStats?.();
+  refreshClassSkillBar();
+  sound.pickup?.();
+  banner(`${next.icon} Postura do Guerreiro: ${next.label}`, 2.0);
+  return next;
 }
 
 export function clearClassEntities() {
@@ -94,8 +131,9 @@ function applyLifeSteal(dmg) {
 function dealClassDmg(e, skillId, baseDmg, knock = 6, kind = 'blade') {
   if (!e || !e.alive) return 0;
   const cls = getActiveHeroClass();
+  const stanceDmg = cls.id === 'warrior' ? getWarriorStance().dmgMul : 1.0;
   const critRoll = Math.random() - (classState.eagleEyeT > 0 ? 0.45 : 0);
-  const { dmg, isCrit } = calcClassSkillDamage(cls.id, skillId, baseDmg * (mods.dmg || 1), critRoll);
+  const { dmg, isCrit } = calcClassSkillDamage(cls.id, skillId, baseDmg * (mods.dmg || 1) * stanceDmg, critRoll);
   const origin = V(player.x, groundY(player.x, player.z), player.z);
   withKind(kind, () => damageEnemy(e, dmg, origin, knock));
   applyLifeSteal(dmg);
@@ -120,7 +158,6 @@ function spawnClassProjectile({ pos, dir, speed, color, radius = 0.28, len = 1.4
 }
 
 function spawnAllySkeleton(x, z) {
-  // Limite de 3 esqueletos aliados simultâneos
   while (classState.skeletons.length >= 3) {
     const old = classState.skeletons.shift();
     old.g.__glbAnim?.dispose?.();
@@ -129,7 +166,6 @@ function spawnAllySkeleton(x, z) {
   const g = new THREE.Group();
   const y = groundY(x, z);
   g.position.set(x, y, z);
-  // Anel roxo sombrio sob os pés para distinguir claramente de monstros inimigos
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.45, 0.72, 20).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: '#c084fc', transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
@@ -137,7 +173,6 @@ function spawnAllySkeleton(x, z) {
   ring.position.y = 0.08;
   ring.userData.__keepVisible = true;
   g.add(ring);
-  // Fallback procedural rápido caso .glb ainda esteja carregando
   const fallback = new THREE.Mesh(
     new THREE.CylinderGeometry(0.28, 0.32, 1.7, 7),
     new THREE.MeshStandardMaterial({ color: '#d8b4fe', emissive: '#6b21a8', emissiveIntensity: 0.45 })
@@ -148,6 +183,50 @@ function spawnAllySkeleton(x, z) {
   attachGlbToGroup(g, 'mob_skeleton', { targetHeight: 1.85 });
   shockRing(V(x, y + 0.15, z), [2.6, 0.6, 4.2], 0.5, 4.5, 0.6, 0.3);
   classState.skeletons.push({ g, pos: V(x, y, z), life: 35, atkCd: 0 });
+}
+
+export function castBasicClassAttack() {
+  if (!S.playing || S.paused) return false;
+  const cls = getActiveHeroClass();
+  const atk = cls.basicAttack;
+  if (!atk) return false;
+  const now = performance.now();
+  const readyAt = classState.cooldowns[atk.id] || 0;
+  if (now < readyAt) return false;
+
+  const cdMul = cls.id === 'warrior' ? getWarriorStance().cdMul : 1.0;
+  classState.cooldowns[atk.id] = now + Math.round(atk.cd * cdMul);
+  player.castT = 0.24;
+
+  const gy = groundY(player.x, player.z);
+  const pos = V(player.x, gy, player.z);
+  const f = flatForward();
+  const baseDmg = 10 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 24)) * 2 : 0);
+
+  if (cls.id === 'warrior') {
+    const dual = getWarriorStance().id === 'dual_sword';
+    shockRing(pos.clone().addScaledVector(f, 1.8).setY(gy + 1.0), dual ? [5.0, 2.2, 0.5] : [3.8, 3.2, 2.0], 0.5, 3.8, 0.24, 0.25);
+    sound.slash?.();
+    let hits = 0;
+    for (const e of enemies) {
+      if (!e.alive || distXZ(e.pos, pos) > 5.4) continue;
+      const toE = e.pos.clone().sub(pos); toE.y = 0;
+      if (toE.lengthSq() > 0.01 && toE.normalize().dot(f) < 0.05) continue;
+      dealClassDmg(e, 'basic_sword', baseDmg, 5, 'blade');
+      hits++;
+    }
+    if (hits > 0) stats.mp = Math.min(stats.maxMp || 100, stats.mp + hits * 8);
+  } else if (cls.id === 'archer') {
+    sound.slash?.();
+    spawnClassProjectile({ pos: pos.clone().add(V(0, 1.45, 0)), dir: f, speed: 62, color: '#fde68a', radius: 0.22, len: 1.25, skillId: 'basic_arrow', baseDmg, kind: 'blade' });
+    stats.mp = Math.min(stats.maxMp || 100, stats.mp + 6);
+  } else if (cls.id === 'dark_mage') {
+    sound.slash?.();
+    spawnClassProjectile({ pos: pos.clone().add(V(0, 1.5, 0)), dir: f, speed: 46, color: '#9333ea', radius: 0.28, len: 0.9, skillId: 'basic_shadow', baseDmg, kind: 'shadow' });
+    stats.mp = Math.min(stats.maxMp || 100, stats.mp + 5);
+  }
+  refreshClassSkillBar();
+  return true;
 }
 
 export function castClassSkill(skillIdOrIndex) {
@@ -223,6 +302,26 @@ export function castClassSkill(skillIdOrIndex) {
     for (const e of enemies) {
       if (e.alive && distXZ(e.pos, hitP) <= 14.5) dealClassDmg(e, 'seismic_slam', baseDmg, 18, 'earth');
     }
+  } else if (skill.id === 'war_flame_blade') {
+    const hitP = pos.clone().addScaledVector(f, 4.5); hitP.y = groundY(hitP.x, hitP.z);
+    shockRing(hitP.clone().setY(hitP.y + 0.5), [5.5, 1.8, 0.2], 0.8, 10.5, 0.6, 0.4);
+    sparks(hitP.clone().add(V(0, 1.2, 0)), 22, [5.5, 2.2, 0.4], 10);
+    sound.boom?.(hitP);
+    for (const e of enemies) {
+      if (e.alive && distXZ(e.pos, hitP) <= 10.5) dealClassDmg(e, 'war_flame_blade', baseDmg, 12, 'fire');
+    }
+  } else if (skill.id === 'war_war_cry') {
+    const heal = Math.round((stats.maxHp || 100) * 0.2);
+    stats.hp = Math.min(stats.maxHp || 100, stats.hp + heal);
+    shockRing(pos.clone().setY(gy + 1.0), [5.0, 2.5, 0.5], 0.8, 11, 0.6, 0.35);
+    sound.roar?.(pos);
+    popNumber(pos.clone().add(V(0, 2.5, 0)), `📣 GRITO DE GUERRA! +${heal} HP`, '#f87171');
+    for (const e of enemies) {
+      if (e.alive && distXZ(e.pos, pos) <= 11) {
+        dealClassDmg(e, 'war_war_cry', baseDmg, 8, 'earth');
+        e.stun = Math.max(e.stun || 0, 1.6);
+      }
+    }
 
   // ===== ARQUEIRO =====
   } else if (skill.id === 'rapid_shot') {
@@ -249,7 +348,6 @@ export function castClassSkill(skillIdOrIndex) {
       if (e.alive && distXZ(e.pos, tgt) <= 13.5) dealClassDmg(e, 'arrow_rain', baseDmg, 7, 'blade');
     }
   } else if (skill.id === 'evasive_leap') {
-    // Pula para trás e deixa armadilha congelante
     player.mx = -f.x * 22; player.mz = -f.z * 22; player.vy = Math.max(player.vy || 0, 9.5);
     shockRing(pos.clone().setY(gy + 0.2), [1.2, 3.2, 5.2], 0.8, 8.5, 0.65, 0.35);
     sound.freeze?.();
@@ -264,6 +362,18 @@ export function castClassSkill(skillIdOrIndex) {
     shockRing(pos.clone().setY(gy + 1.0), [2.0, 4.8, 2.2], 0.6, 5.0, 0.6, 0.3);
     sound.perk?.();
     popNumber(pos.clone().add(V(0, 2.6, 0)), '🦅 OLHO DE ÁGUIA!', '#4ade80');
+  } else if (skill.id === 'arc_poison_arrow') {
+    sound.slash?.();
+    spawnClassProjectile({ pos: pos.clone().add(V(0, 1.45, 0)), dir: f, speed: 60, color: '#22c55e', radius: 0.32, len: 1.8, skillId: 'arc_poison_arrow', baseDmg, kind: 'shadow', curse: true });
+  } else if (skill.id === 'arc_wind_step') {
+    player.mx = f.x * 26; player.mz = f.z * 26;
+    stats.mp = Math.min(stats.maxMp || 100, stats.mp + 20);
+    sound.wave?.();
+    for (let i = -2; i <= 2; i++) {
+      const ang = i * 0.11;
+      const d = V(f.x * Math.cos(ang) - f.z * Math.sin(ang), -0.02, f.x * Math.sin(ang) + f.z * Math.cos(ang));
+      spawnClassProjectile({ pos: pos.clone().add(V(0, 1.45, 0)), dir: d, speed: 62, color: '#86efac', len: 1.4, skillId: 'arc_wind_step', baseDmg: baseDmg * 0.5, kind: 'blade' });
+    }
 
   // ===== MAGO DAS TREVAS (MAGIA NEGRA) =====
   } else if (skill.id === 'shadow_lance') {
@@ -319,8 +429,23 @@ export function castClassSkill(skillIdOrIndex) {
         e.slowT = Math.max(e.slowT || 0, 3.5);
       }
     }
+  } else if (skill.id === 'dk_abyss_chains') {
+    shockRing(pos.clone().setY(gy + 0.5), [3.5, 0.4, 4.8], 0.9, 13, 0.7, 0.4);
+    sound.wave?.();
+    for (const e of enemies) {
+      if (e.alive && distXZ(e.pos, pos) <= 13) {
+        dealClassDmg(e, 'dk_abyss_chains', baseDmg, 2, 'shadow');
+        e.stun = Math.max(e.stun || 0, 2.2);
+      }
+    }
+  } else if (skill.id === 'dk_necro_pact') {
+    const heal = Math.round((stats.maxHp || 100) * 0.4);
+    stats.hp = Math.min(stats.maxHp || 100, stats.hp + heal);
+    spawnAllySkeleton(player.x + f.x * 3, player.z + f.z * 3);
+    popNumber(pos.clone().add(V(0, 2.6, 0)), `🪦 PACTO NECRÓTICO! +${heal} HP`, '#c084fc');
+    sound.perk?.();
 
-  // ===== MAGO ARCANO (fallback se acionado pela barra de classe) =====
+  // ===== MAGO ARCANO (fallback) =====
   } else {
     shockRing(pos.clone().addScaledVector(f, 4).setY(gy + 0.8), [1.5, 3.2, 5.5], 0.8, 9, 0.5, 0.35);
     sound.slash?.();
@@ -333,6 +458,77 @@ export function castClassSkill(skillIdOrIndex) {
   return true;
 }
 
+export function openClassShopModal(slotIndex = 0) {
+  const cls = getActiveHeroClass();
+  const list = cls.buyableSkills || [];
+  if (!list.length) return;
+  if (!shopModalEl) {
+    shopModalEl = document.createElement('div');
+    shopModalEl.id = 'classshopov';
+    shopModalEl.className = 'overlay';
+    shopModalEl.style.zIndex = '60';
+    shopModalEl.hidden = true;
+    document.body.appendChild(shopModalEl);
+  }
+  const slots = ensureClassSlots(cls.id);
+  const owned = meta.classOwned[cls.id];
+
+  const renderShop = () => {
+    const gold = meta.gold || 0;
+    shopModalEl.innerHTML = `<div class="mmo-card" style="width:min(460px,94vw);text-align:left">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <h3 style="margin:0;color:${cls.accent}">${cls.icon} Técnicas Exclusivas · ${cls.name}</h3>
+        <span style="font-size:12px;color:#fde047;font-weight:700">🪙 ${gold} ouro</span>
+      </div>
+      <p class="small" style="margin:0 0 10px">Compre técnicas exclusivas de <b>${cls.name}</b> para equipar no Slot ${slotIndex + 1}:</p>
+      <div style="display:grid;gap:8px">
+        ${list.map(sk => {
+          const has = owned.includes(sk.id);
+          const eqHere = slots[slotIndex] === sk.id;
+          return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:#0f172acc;border:1px solid ${eqHere ? cls.resourceColor : '#334155'}">
+            <div>
+              <div style="font-weight:700;font-size:14px">${sk.icon} ${sk.name}</div>
+              <div style="font-size:11px;opacity:.82">${sk.desc}</div>
+            </div>
+            ${has
+              ? `<button data-eq-sk="${sk.id}" style="padding:7px 10px;font-size:12px;white-space:nowrap">${eqHere ? '✅ Equipado' : 'Equipar'}</button>`
+              : `<button data-buy-sk="${sk.id}" ${gold < sk.price ? 'disabled' : ''} style="padding:7px 10px;font-size:12px;white-space:nowrap">🪙 ${sk.price}</button>`}
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="row" style="margin-top:12px;justify-content:flex-end">
+        <button id="cshopclose" class="alt">Fechar</button>
+      </div>
+    </div>`;
+    shopModalEl.querySelector('#cshopclose').onclick = () => { shopModalEl.hidden = true; };
+    shopModalEl.querySelectorAll('[data-buy-sk]').forEach(b => {
+      b.onclick = () => {
+        const sk = list.find(x => x.id === b.dataset.buySk);
+        if (!sk || (meta.gold || 0) < sk.price) return;
+        meta.gold -= sk.price;
+        if (!owned.includes(sk.id)) owned.push(sk.id);
+        slots[slotIndex] = sk.id;
+        saveMeta();
+        sound.perk?.();
+        toast(`${sk.icon} Técnica aprendida!`, `${sk.name} equipada no Slot ${slotIndex + 1}`);
+        refreshClassSkillBar();
+        renderShop();
+      };
+    });
+    shopModalEl.querySelectorAll('[data-eq-sk]').forEach(b => {
+      b.onclick = () => {
+        slots[slotIndex] = b.dataset.eqSk;
+        saveMeta();
+        sound.pickup?.();
+        refreshClassSkillBar();
+        renderShop();
+      };
+    });
+  };
+  shopModalEl.hidden = false;
+  renderShop();
+}
+
 export function ensureClassSkillBar() {
   if (barEl) return barEl;
   barEl = document.createElement('div');
@@ -341,30 +537,82 @@ export function ensureClassSkillBar() {
   return barEl;
 }
 
+function syncMageSpellBarVisibility(isNonMageActive) {
+  const sp1 = document.getElementById('spells');
+  const sp2 = document.getElementById('spells2');
+  if (sp1) sp1.style.display = isNonMageActive ? 'none' : '';
+  if (sp2) sp2.style.display = isNonMageActive ? 'none' : '';
+  document.body.classList.toggle('class-bar-active', isNonMageActive);
+}
+
 export function refreshClassSkillBar() {
   const el = ensureClassSkillBar();
   const cls = getActiveHeroClass();
-  // Mago Arcano continua com a barra clássica completa de magias; as 3 novas classes ganham a barra dedicada acima!
-  if (!S.playing || cls.id === 'mage') {
+  const useClassBar = Boolean(S.playing && cls.id !== 'mage');
+  syncMageSpellBarVisibility(useClassBar);
+  if (!useClassBar) {
     el.style.display = 'none';
     return;
   }
   el.style.display = 'flex';
   const now = performance.now();
-  el.innerHTML = cls.skills.map((sk, idx) => {
+  const atk = cls.basicAttack;
+  const atkRem = atk ? Math.max(0, ((classState.cooldowns[atk.id] || 0) - now) / 1000) : 0;
+  const slots = ensureClassSlots(cls.id);
+  const stance = cls.id === 'warrior' ? getWarriorStance() : null;
+
+  const basicBtn = atk ? `<button data-cbasic="1" title="${atk.name}: ${atk.desc}" style="border:2px solid #facc15;background:linear-gradient(160deg,#3b1d12,#140c0a)">
+    <span>${atk.icon}</span>
+    <span style="font-size:8px;color:#fde68a;margin-top:-2px">ATK</span>
+    ${atkRem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:12px;color:#fde047">${atkRem.toFixed(1)}</span>` : ''}
+  </button>` : '';
+
+  const stanceBtn = stance ? `<button data-cstance="1" title="Trocar postura de arma: 1 Espada / 2 Espadas / Espada+Escudo" style="border:1.5px solid #e5b94c;background:linear-gradient(160deg,#272014,#0f0d0a)">
+    <span>${stance.icon}</span>
+    <span style="font-size:8px;color:#fde68a;margin-top:-2px">ARMA</span>
+  </button>` : '';
+
+  const skillBtns = cls.skills.map((sk, idx) => {
     const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
-    const cdTxt = rem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:13px;color:#fde047">${rem.toFixed(1)}</span>` : '';
+    const cdTxt = rem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:12px;color:#fde047">${rem.toFixed(1)}</span>` : '';
     return `<button data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid ${cls.accent}99;background:linear-gradient(160deg,#1e1b2ee8,#0b0d18f5)">
       <span>${sk.icon}</span>
       <span style="font-size:9px;opacity:.78;margin-top:-2px">${sk.key}</span>
       ${cdTxt}
     </button>`;
   }).join('');
+
+  const extraSlots = slots.map((skId, sIdx) => {
+    const sk = skId ? classSkillById(cls.id, skId) : null;
+    if (!sk) {
+      return `<button data-cslot-empty="${sIdx}" title="Slot vazio de ${cls.name}: toque para comprar/equipar técnica" style="border:1.5px dashed #c89b3c88;background:rgba(12,15,28,.65);color:#fde68a">
+        <span style="font-size:16px">＋</span>
+        <span style="font-size:8px;opacity:.75;margin-top:-2px">SLOT</span>
+      </button>`;
+    }
+    const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
+    const cdTxt = rem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:12px;color:#fde047">${rem.toFixed(1)}</span>` : '';
+    return `<button data-csk-id="${sk.id}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid #facc15aa;background:linear-gradient(160deg,#251b38,#0d0f1d)">
+      <span>${sk.icon}</span>
+      <span style="font-size:8px;color:#fde68a;margin-top:-2px">${sIdx + 6}</span>
+      ${cdTxt}
+    </button>`;
+  }).join('');
+
+  el.innerHTML = basicBtn + stanceBtn + skillBtns + extraSlots;
+
+  const bBtn = el.querySelector('[data-cbasic]');
+  if (bBtn) bBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castBasicClassAttack(); });
+  const stBtn = el.querySelector('[data-cstance]');
+  if (stBtn) stBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleWarriorStance(); });
   el.querySelectorAll('button[data-csk]').forEach(b => {
-    b.addEventListener('pointerdown', e => {
-      e.preventDefault(); e.stopPropagation();
-      castClassSkill(Number(b.dataset.csk));
-    });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(Number(b.dataset.csk)); });
+  });
+  el.querySelectorAll('button[data-csk-id]').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(b.dataset.cskId); });
+  });
+  el.querySelectorAll('button[data-cslot-empty]').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openClassShopModal(Number(b.dataset.cslotEmpty)); });
   });
 }
 
@@ -372,12 +620,12 @@ let barSyncAccum = 0;
 export function updateClassSkills(dt) {
   if (!S.playing) {
     if (barEl) barEl.style.display = 'none';
+    syncMageSpellBarVisibility(false);
     return;
   }
   if (classState.shieldWallT > 0) classState.shieldWallT = Math.max(0, classState.shieldWallT - dt);
   if (classState.eagleEyeT > 0) classState.eagleEyeT = Math.max(0, classState.eagleEyeT - dt);
 
-  // Projéteis de Arqueiro / Mago das Trevas
   for (let i = classState.projectiles.length - 1; i >= 0; i--) {
     const pr = classState.projectiles[i];
     pr.life -= dt;
@@ -406,7 +654,6 @@ export function updateClassSkills(dt) {
     }
   }
 
-  // Poços do Abismo (puxam inimigos e causam dano sombrio por segundo)
   for (let i = classState.pits.length - 1; i >= 0; i--) {
     const pit = classState.pits[i];
     pit.life -= dt;
@@ -429,7 +676,6 @@ export function updateClassSkills(dt) {
     }
   }
 
-  // Esqueletos Aliados 3D (Mago das Trevas — Erguer Mortos)
   for (let i = classState.skeletons.length - 1; i >= 0; i--) {
     const sk = classState.skeletons[i];
     sk.life -= dt;
@@ -440,7 +686,6 @@ export function updateClassSkills(dt) {
       classState.skeletons.splice(i, 1);
       continue;
     }
-    // Procura inimigo mais próximo em 28 m
     let target = null, bestD = 28;
     for (const e of enemies) {
       if (!e.alive) continue;
@@ -480,12 +725,14 @@ export function updateClassSkills(dt) {
 export function selectHeroClass(classId, onAfterSelect = null) {
   const cls = heroClassById(classId);
   meta.heroClass = cls.id;
-  // Ajusta o estilo da arma equipada para combinar com a classe escolhida
+  if (cls.id === 'warrior' && !meta.warriorStance) meta.warriorStance = 'sword_1h';
+  ensureClassSlots(cls.id);
   meta.eq = meta.eq || {};
-  if (meta.eq.staff) {
-    meta.eq.staff.weaponStyle = cls.weaponStyle;
+  const desiredStyle = cls.id === 'warrior' ? getWarriorStance().id : cls.weaponStyle;
+  if (!meta.eq.staff || String(meta.eq.staff.id || '').startsWith('starter_')) {
+    meta.eq.staff = starterWeaponForClass(cls.id, meta.warriorStance || 'sword_1h');
   } else {
-    meta.eq.staff = { id: 'starter_' + cls.id, name: cls.name, tier: 1, weaponStyle: cls.weaponStyle, plus: 0 };
+    meta.eq.staff.weaponStyle = desiredStyle;
   }
   saveMeta();
   clearClassEntities();

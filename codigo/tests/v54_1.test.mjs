@@ -49,6 +49,6 @@ test('v54.1 pente fino: XP real na coleta, stun/slow reais, Eagle Eye speed, lim
   assert.match(css, /#gatherbtn\{/);
 
   // 8. Versao e cache atualizados
-  assert.match(read('../src/config.js'), /VERSION = 'v54\.1'/);
-  assert.match(read('../public/sw.js'), /CACHE = 'reino-v96'/);
+  assert.match(read('../src/config.js'), /VERSION = 'v5\d+\.\d+'/);
+  assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });
