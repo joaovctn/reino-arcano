@@ -60,6 +60,7 @@ import { applyGuildCapeCrest } from './world/guild_siege.js';
 import { attachGlbToGroup, registerHeroAvatarRef, syncHeroClassAvatar, syncHeroGlbWeapons } from './core/assets3d.js';
 import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classState, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal } from './magic/class_skills.js';
 import { heroAvatarAssetForClass } from './meta/classes_calc.js';
+import { createContactShadow, updateContactShadowHeight } from './world/contact_shadows.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -279,6 +280,8 @@ function updateAvatar(dt) {
     applyLook(myAvatar);
     applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {});
     applyGuildCapeCrest(myAvatar, meta.guild);
+    myAvatar.__contactShadow = createContactShadow(0.86, 0.85);
+    myAvatar.add(myAvatar.__contactShadow);
     registerHeroAvatarRef(myAvatar);
     const initAsset = heroAvatarAssetForClass(meta.heroClass || 'mage');
     myAvatar.__glbAssetId = initAsset;
@@ -289,7 +292,9 @@ function updateAvatar(dt) {
   }
   myAvatar.visible = true;
   const gy = groundY(player.x, player.z);
-  myAvatar.position.set(player.x, gy + player.jump + (player.fly || 0) + (player.ride || 0), player.z);
+  const airH = player.jump + (player.fly || 0) + (player.ride || 0);
+  myAvatar.position.set(player.x, gy + airH, player.z);
+  updateContactShadowHeight(myAvatar.__contactShadow, airH, 0.86, 0.85);
   player.attackAnimT = Math.max(0, (player.attackAnimT || 0) - dt);
   player.castT = Math.max(0, (player.castT || 0) - dt);
   let swingTwist = 0;

@@ -111,7 +111,14 @@ terrainMat.onBeforeCompile = sh => {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap; uniform float snowK; uniform float uCloudT; varying float vRock; varying vec3 vWP;' + CLOUD_GLSL)
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 rk = texture2D(rockMap, vec2(vWP.x + vWP.y, vWP.z - vWP.y) * 0.09).rgb;
-      diffuseColor.rgb = mix(diffuseColor.rgb, rk * 0.95, vRock * 0.85);
+      diffuseColor.rgb = mix(diffuseColor.rgb, rk * 0.92, vRock * 0.85);
+      // v58.0 Onda 2: variação orgânica de musgo, terra úmida e relva medieval (elimina verde chapado)
+      float macroG = sin(vWP.x * 0.043) * cos(vWP.z * 0.039) * 0.5 + sin((vWP.x - vWP.z) * 0.017) * 0.5;
+      float patchSoil = smoothstep(0.25, 0.85, macroG);
+      float patchMoss = smoothstep(0.2, 0.85, -macroG);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.86, 0.82, 0.72), patchSoil * 0.42);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.74, 0.84, 0.68), patchMoss * 0.35);
+      diffuseColor.rgb *= vec3(0.90, 0.88, 0.84);
       // sombras das nuvens (item 24): manchas suaves que deslizam devagar sobre o chão
       diffuseColor.rgb *= 1.0 - cloudShadow(vWP.xz, uCloudT);
       // regiões (mesmos centros de regions.js): picos brancos, pântano lamacento, floresta escura

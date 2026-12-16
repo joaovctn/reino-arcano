@@ -12,8 +12,8 @@ export const windU = { value: 0 };
 export const M = {
   stone: std({ map: TEX.stone, bumpMap: TEX.stone, bumpScale: 2, roughness: .92 }),
   timber: std({ map: TEX.timber, roughness: .88 }),
-  plaster: std({ map: TEX.plaster, roughness: .9 }),
-  roof: std({ map: TEX.roof, bumpMap: TEX.roof, bumpScale: 2, roughness: .75 }),
+  plaster: std({ map: TEX.plaster, color: '#cbc0ac', roughness: .92 }),
+  roof: std({ map: TEX.roof, color: '#9c4232', bumpMap: TEX.roof, bumpScale: 2, roughness: .78 }),
   slate: std({ map: TEX.slate, bumpMap: TEX.slate, bumpScale: 2, roughness: .6 }),
   thatch: std({ map: TEX.thatch, bumpMap: TEX.thatch, bumpScale: 3, roughness: 1 }),
   wood: std({ map: TEX.wood, roughness: .85 }),

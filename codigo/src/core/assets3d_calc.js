@@ -112,10 +112,10 @@ export const BIOME_PBR_PRESETS = {
     rimColor: '#88b4e6',
     exposure: 0.72,
     envIntensity: 1.05,
-    stoneTint: '#dfd8cd',
-    roofTint: '#b84b36',
-    foliageTint: '#ffffff',
-    pineTint: '#eef6ee'
+    stoneTint: '#cfc6b8',
+    roofTint: '#963f2f',
+    foliageTint: '#c8d6b8',
+    pineTint: '#b8ccb8'
   },
   borealis: {
     id: 'borealis',

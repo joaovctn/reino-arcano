@@ -59,6 +59,7 @@ import { shouldAggro, shouldLeash } from '../world/mobs_mmo_calc.js';
 import { isBossRaidShielded, raidBuffDmgMul } from '../world/raid_mechanics.js';
 import { recordKarmaEvent } from '../world/royal_guards.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
+import { createContactShadow } from '../world/contact_shadows.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -378,6 +379,12 @@ export function spawnEnemy(type, at) {
     e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * lvlScale.hpMul * 10) / 10; e.speed *= dailyFx.speed * waveSpdK * mutSpeed(); e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK * lvlScale.dmgMul; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js) // lvlScale: nível do jogador (meta/levels.js)
     e.pos = e.g.position; e.pos.set(x, groundY(x, z) + (type === 'dragon' ? 45 : 0), z);
     scene.add(e.g); trackGeometries(e.g); enemies.push(e); if (e.role === "portal") e.home = e.pos.clone();
+    if (!e.fly && type !== 'dragon') {
+      const cs = createContactShadow(Math.max(0.75, (e.radius || 1) * 1.05), 0.78);
+      e.g.add(cs);
+      e.contactShadow = cs;
+      e.mats.push(cs.material);
+    }
     attachGlbToGroup(e.g, type === 'boss' || BOSS_TYPES[type] ? 'boss_world' : 'mob_' + type);
     dust(e.pos, type === 'boss' ? 30 : 6, type === 'boss' ? 6 : 2, type === 'boss' ? 6 : 2);
     if (BOSS_NAMES[type]) setTimeout(() => e.alive && bossIntro(e), 400); // apresentação de chefe (fx/cinema.js)
@@ -435,6 +442,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
 export function killEnemy(e, from, force, silentBody = false) {
   if (!e.alive) return;
   e.alive = false; e.held = false;
+  if (e.contactShadow) e.contactShadow.visible = false;
   if (e.dummy) { tokens.delete(e); const f = from || e.pos, dir = V(e.pos.x - f.x, 0, e.pos.z - f.z).normalize(); corpses.push({ e, v: dir.multiplyScalar(force * .3).add(V(0, force * .5, 0)), spin: V(rv(4), rv(2), rv(4)), life: 4 }); return; } // alvo de treino: cai, mas não dá ponto, XP nem prêmio
   const combo = S.comboT > 0 ? S.combo + 1 : 1; S.combo = combo; S.comboT = 3; match.kills++; match.maxCombo = Math.max(match.maxCombo, combo);
   S.score += Math.round(e.points * (1 + (combo - 1) * .25) * style.mult * (S.eventScore || 1) * (blood.on ? 2 : 1)); recKill(e.type, combo, style.mult); S.kills++; battle.kills++; stat('kills', 1); if (e.huge && e.type !== 'tentacle') stat('bosses', 1); if (e.type === 'dragon') stat('dragons', 1); addXp(XP.kill(e));
