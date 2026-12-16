@@ -118,6 +118,16 @@ export function heroClassById(id) {
   return HERO_CLASS_BY_ID[id] || HERO_CLASSES[0];
 }
 
+export function heroAvatarAssetForClass(classId = 'mage') {
+  const map = {
+    mage: 'hero',
+    warrior: 'royal_guard',
+    archer: 'mob_archer',
+    dark_mage: 'mob_necromancer'
+  };
+  return map[classId] || 'hero';
+}
+
 export function warriorStanceById(id) {
   return WARRIOR_STANCES.find(s => s.id === id) || WARRIOR_STANCES[0];
 }

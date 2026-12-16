@@ -171,12 +171,14 @@ export function createAnimController(root, clips = []) {
     root,
     actions,
     current: null,
-    play(actionName, fadeS = 0.18) {
+    play(actionName, fadeS = 0.18, forceRestart = false) {
       const next = actions[actionName] || actions.idle;
-      if (!next || next === ctrl.current) return;
-      if (actionName === 'die') { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true; }
+      if (!next) return;
+      if (next === ctrl.current && !forceRestart) return;
+      if (actionName === 'die' || actionName === 'attack') { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = actionName === 'die'; }
+      else { next.setLoop(THREE.LoopRepeat, Infinity); }
       next.reset().fadeIn(fadeS).play();
-      if (ctrl.current) ctrl.current.fadeOut(fadeS);
+      if (ctrl.current && ctrl.current !== next) ctrl.current.fadeOut(fadeS);
       ctrl.current = next;
     },
     dispose() {
@@ -347,6 +349,19 @@ export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
     // staff.glb vai de y=0 (base) a y=1.95 (cristal): segura no meio da haste (0.92) inclinado para frente/fora do ombro!
     attachWeaponToBone(rHand, 'weapon_staff', { scale: 1.0, pos: [0.05, 0.92, -0.02], rot: [Math.PI + 0.28, 0, -0.28] });
   }
+}
+
+export function syncHeroClassAvatar(assetId, eq = {}) {
+  if (!heroRef || !assetId) return Promise.resolve(false);
+  if (heroRef.__glbAssetId === assetId && heroRef.__glbSockets) {
+    syncHeroGlbWeapons(heroRef, eq);
+    return Promise.resolve(true);
+  }
+  heroRef.__glbAssetId = assetId;
+  return attachGlbToGroup(heroRef, assetId, {
+    targetHeight: 1.98,
+    onReady: () => syncHeroGlbWeapons(heroRef, eq)
+  });
 }
 
 // Aplica um .glb de árvore/rocha nas InstancedMesh de PERTO (hiT/hiL); longe (loT/loL/far) segue LOD ultraleve!

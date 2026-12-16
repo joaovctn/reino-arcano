@@ -57,8 +57,9 @@ import { activeMmoSetBonuses } from './meta/gear_mmo.js';
 import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
-import { attachGlbToGroup, registerHeroAvatarRef, syncHeroGlbWeapons } from './core/assets3d.js';
-import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal } from './magic/class_skills.js';
+import { attachGlbToGroup, registerHeroAvatarRef, syncHeroClassAvatar, syncHeroGlbWeapons } from './core/assets3d.js';
+import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classState, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal } from './magic/class_skills.js';
+import { heroAvatarAssetForClass } from './meta/classes_calc.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -270,7 +271,7 @@ world.onpointerup = world.onpointercancel = e => {
 // com a cor da capa equipada. Padrão LIGADO sem câmera; tecla E (ou o botão na pausa)
 // volta para a primeira pessoa. A câmera fica 6 m atrás, sobre o ombro, e nunca entra
 // debaixo do chão.
-let myAvatar = null;
+let myAvatar = null, lastAtkNonce = 0;
 export const thirdPersonOn = () => S.noCamera && !S.landmarker && settings.thirdPerson !== false;
 function updateAvatar(dt) {
   if (!myAvatar) {
@@ -279,22 +280,40 @@ function updateAvatar(dt) {
     applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {});
     applyGuildCapeCrest(myAvatar, meta.guild);
     registerHeroAvatarRef(myAvatar);
-    attachGlbToGroup(myAvatar, 'hero', { onReady: () => syncHeroGlbWeapons(myAvatar, meta.eq || {}) });
-    onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); syncHeroGlbWeapons(myAvatar, meta.eq || {}); } });
-    onGearLook((eq, lk) => { if (myAvatar) { applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); syncHeroGlbWeapons(myAvatar, eq || meta.eq || {}); } });
+    const initAsset = heroAvatarAssetForClass(meta.heroClass || 'mage');
+    myAvatar.__glbAssetId = initAsset;
+    attachGlbToGroup(myAvatar, initAsset, { targetHeight: 1.98, onReady: () => syncHeroGlbWeapons(myAvatar, meta.eq || {}) });
+    onLook(() => { if (myAvatar) { applyLook(myAvatar); applyPaperdoll3D(myAvatar, meta.eq || {}, meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); syncHeroClassAvatar(heroAvatarAssetForClass(meta.heroClass || 'mage'), meta.eq || {}); } });
+    onGearLook((eq, lk) => { if (myAvatar) { applyPaperdoll3D(myAvatar, eq || meta.eq || {}, lk || meta.look || {}); applyGuildCapeCrest(myAvatar, meta.guild); syncHeroClassAvatar(heroAvatarAssetForClass(meta.heroClass || 'mage'), eq || meta.eq || {}); } });
     scene.add(myAvatar);
   }
   myAvatar.visible = true;
   const gy = groundY(player.x, player.z);
   myAvatar.position.set(player.x, gy + player.jump + (player.fly || 0) + (player.ride || 0), player.z);
-  myAvatar.rotation.y = player.yaw + Math.PI; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
+  player.attackAnimT = Math.max(0, (player.attackAnimT || 0) - dt);
+  player.castT = Math.max(0, (player.castT || 0) - dt);
+  let swingTwist = 0;
+  if (player.attackAnimT > 0) {
+    const u = Math.min(1, player.attackAnimT / 0.34);
+    const dir = ((player.attackStep || 0) % 2 === 0) ? 1 : -1;
+    swingTwist = Math.sin(u * Math.PI) * 0.58 * dir;
+  }
+  myAvatar.rotation.y = player.yaw + Math.PI + swingTwist; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
   const mounted = mount.on || wolf.on || mmoMount.on; // Parte B, item 3: montado não há corrida — o mago senta
   const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
-  player.castT = Math.max(0, (player.castT || 0) - dt);
   if (myAvatar.__glbAnim) {
-    myAvatar.__glbAnim.play(player.castT > 0 ? 'cast' : sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle');
+    if (player.attackAnimT > 0) {
+      const fresh = (player.attackNonce || 0) !== lastAtkNonce;
+      if (fresh) lastAtkNonce = player.attackNonce || 0;
+      myAvatar.__glbAnim.play('attack', 0.06, fresh);
+    } else if (player.castT > 0) {
+      myAvatar.__glbAnim.play('cast', 0.10);
+    } else {
+      myAvatar.__glbAnim.play(sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle');
+    }
   }
-  animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: player.castT });
+  animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: Math.max(player.castT || 0, player.attackAnimT || 0) });
+  if (u?.staff) u.staff.rotation.x = player.attackAnimT > 0 ? -1.45 * Math.sin((player.attackAnimT / 0.34) * Math.PI) : 0;
   if (mounted) applySeatedPose(u.rig);
   // luz quente do orbe: o mago brilha no entardecer e à noite, como a mão dourada do vídeo
   if (!u.orbLight) { u.orbLight = new THREE.PointLight('#ffb347', 0, 9, 1.8); u.orbLight.position.set(.45, 2.1, .15); myAvatar.add(u.orbLight); }
@@ -322,6 +341,7 @@ export function updatePlayer(dt) {
     // ☝️ só o indicador: anda para frente; a posição da mão na tela vira a câmera
     if (S.hand && S.hand.gesture === 'point') { f = 1; speed = 9; player.yaw -= (S.hand.pts[8].x / innerWidth - .5) * 2.4 * dt; }
   }
+  player.manualMoving = Math.abs(f) > 0.08 || Math.abs(s) > 0.08;
   if (player.rooted > 0) { player.rooted -= dt; f = s = 0; } // preso pelas raízes do duelo
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
   speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1) * (mods.moveSpeed || 1) * classTempSpeedMul(); // andar na neve cansa; sopa ágil, botas e Olho de Águia aceleram
@@ -331,8 +351,13 @@ export function updatePlayer(dt) {
   const inDeepWater = !mount.on && !(player.fly > 1) && gyNow < wyNow - .45 && player.jump <= .1;
   const onIce = !mount.on && player.jump <= .1 && (weather.k.snow > .65 || gyNow < wyNow - .1 && weather.k.snow > .3);
   const traction = player.jump > .1 ? 4.5 : onIce ? 2.8 : inDeepWater ? 5.5 : 13;
-  const wantVx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed * (inDeepWater ? .65 : 1);
-  const wantVz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed * (inDeepWater ? .65 : 1);
+  let wantVx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed * (inDeepWater ? .65 : 1);
+  let wantVz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed * (inDeepWater ? .65 : 1);
+  if (!player.manualMoving && !(player.rooted > 0) && classState.autoMoveDir) {
+    const approachSpd = Math.max(speed, 13.5) * (inDeepWater ? .65 : 1);
+    wantVx = classState.autoMoveDir.x * approachSpd;
+    wantVz = classState.autoMoveDir.z * approachSpd;
+  }
   // #3: inércia e peso real (arrancada/frenagem suaves; derrapa no gelo e arrasta na água)
   player.mx = playerAccel(player.mx || 0, wantVx, dt, traction);
   player.mz = playerAccel(player.mz || 0, wantVz, dt, traction);

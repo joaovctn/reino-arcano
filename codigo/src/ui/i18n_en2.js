@@ -1258,7 +1258,10 @@ export const EN2 = {
   'Explosão de trevas que aplica lentidão e dano massivo.': 'Dark explosion that applies slow and massive damage.',
   'Prende e atordoa inimigos em área com correntes sombrias.': 'Binds and stuns enemies in an area with dark chains.',
   'Pacto Necrótico': 'Necrotic Pact',
-  'Restaura 40% da Vida e ergue um Esqueleto Aliado imediatamente.': 'Restores 40% HP and raises an Ally Skeleton immediately.'
+  'Restaura 40% da Vida e ergue um Esqueleto Aliado imediatamente.': 'Restores 40% HP and raises an Ally Skeleton immediately.',
+  // v56.0: Combate estilo Lineage 2
+  '🏹 Puxando Arco...': '🏹 Drawing Bow...',
+  '🌑 Conjurando Esfera Sombria...': '🌑 Casting Shadow Orb...'
 };
 
 

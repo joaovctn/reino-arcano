@@ -5,7 +5,8 @@ import { buildWizard } from '../net/coop.js';
 import { applyPaperdoll3D } from '../world/paperdoll3d.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
-import { HERO_CLASSES, WARRIOR_STANCES, heroClassById } from '../meta/classes_calc.js';
+import { HERO_CLASSES, WARRIOR_STANCES, heroAvatarAssetForClass, heroClassById } from '../meta/classes_calc.js';
+import { attachGlbToGroup, syncHeroGlbWeapons } from '../core/assets3d.js';
 import { getActiveHeroClass, selectHeroClass } from '../magic/class_skills.js';
 import { unlockedHeroTitles } from '../meta/titles_calc.js';
 import { lvl } from '../meta/progress.js';
@@ -20,10 +21,11 @@ let rotY = 0.35;
 
 function stopClassPreview() {
   if (prevRaf) { cancelAnimationFrame(prevRaf); prevRaf = 0; }
+  if (prevHero?.__glbAnim) { try { prevHero.__glbAnim.dispose(); } catch {} }
   if (prevScene) {
     prevScene.traverse(o => {
-      if (o.geometry) o.geometry.dispose?.();
-      if (o.material) {
+      if (o.geometry && !o.userData.__glbShared) o.geometry.dispose?.();
+      if (o.material && !o.userData.__glbShared) {
         if (Array.isArray(o.material)) o.material.forEach(m => m.dispose?.());
         else o.material.dispose?.();
       }
@@ -82,11 +84,22 @@ function startClassPreview(canvas, cls) {
       staff: { ...(meta.eq?.staff || {}), weaponStyle: wStyle, tier, plus, color: cls.resourceColor, trim: '#e5b94c' }
     };
     applyPaperdoll3D(prevHero, mockEq, meta.look || {});
+    const heroRef = prevHero;
+    attachGlbToGroup(heroRef, heroAvatarAssetForClass(cls.id), {
+      targetHeight: 1.98,
+      onReady: () => { if (prevHero === heroRef) syncHeroGlbWeapons(heroRef, mockEq); }
+    });
 
-    const tick = () => {
+    let lastTick = performance.now();
+    const tick = now => {
       if (!prevRenderer || !modalEl || modalEl.hidden) { stopClassPreview(); return; }
+      const dt = Math.min(0.05, (now - lastTick) / 1000);
+      lastTick = now;
       rotY += 0.012;
-      if (prevHero) prevHero.rotation.y = rotY;
+      if (prevHero) {
+        prevHero.rotation.y = rotY;
+        prevHero.__glbAnim?.mixer?.update(dt);
+      }
       prevRenderer.render(prevScene, prevCam);
       prevRaf = requestAnimationFrame(tick);
     };

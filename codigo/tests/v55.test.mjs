@@ -59,7 +59,7 @@ test('v55.0 Classes autenticas: fada desativada, arco inicial, 3 posturas do Gue
   assert.doesNotMatch(lobby, /id="lbadm"/);
   assert.doesNotMatch(lobby, /id="lbp1"/);
 
-  // 7. Versao v55.0 / reino-v97
-  assert.match(read('../src/config.js'), /VERSION = 'v55\.0'/);
-  assert.match(read('../public/sw.js'), /CACHE = 'reino-v97'/);
+  // 7. Versao v55.0+ / reino-v97+
+  assert.match(read('../src/config.js'), /VERSION = 'v5\d+\.\d+'/);
+  assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

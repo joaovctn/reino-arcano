@@ -7,7 +7,8 @@ import { account, isAdmin, login } from '../meta/account.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
-import { HERO_CLASSES, heroClassById } from '../meta/classes_calc.js';
+import { HERO_CLASSES, heroAvatarAssetForClass, heroClassById } from '../meta/classes_calc.js';
+import { attachGlbToGroup, syncHeroGlbWeapons } from '../core/assets3d.js';
 import { refreshClassSkillBar, selectHeroClass } from '../magic/class_skills.js';
 import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRosterForAccount, deleteCharacterFromRoster, isValidHeroName, sanitizeHeroName, updateCharacterInRoster } from '../meta/roster_calc.js';
 import { toast } from '../meta/achievements.js';
@@ -77,10 +78,11 @@ export function syncActiveHeroToRoster() {
 
 function stopStage3D() {
   if (prevRaf) { cancelAnimationFrame(prevRaf); prevRaf = 0; }
+  if (prevHero?.__glbAnim) { try { prevHero.__glbAnim.dispose(); } catch {} }
   if (prevScene) {
     prevScene.traverse(o => {
-      if (o.geometry) o.geometry.dispose?.();
-      if (o.material) {
+      if (o.geometry && !o.userData.__glbShared) o.geometry.dispose?.();
+      if (o.material && !o.userData.__glbShared) {
         if (Array.isArray(o.material)) o.material.forEach(m => m.dispose?.());
         else o.material.dispose?.();
       }
@@ -149,15 +151,26 @@ function startStage3D(canvas, heroClassId, level = 1) {
       }
     };
     applyPaperdoll3D(prevHero, mockEq, meta.look || {});
+    const heroRef = prevHero;
+    attachGlbToGroup(heroRef, heroAvatarAssetForClass(cls.id), {
+      targetHeight: 1.98,
+      onReady: () => { if (prevHero === heroRef) syncHeroGlbWeapons(heroRef, mockEq); }
+    });
 
     canvas.onpointerdown = e => { dragging = true; lastX = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch {} };
     canvas.onpointermove = e => { if (!dragging) return; rotY += (e.clientX - lastX) * 0.015; lastX = e.clientX; };
     canvas.onpointerup = canvas.onpointercancel = () => { dragging = false; };
 
-    const tick = () => {
+    let lastTick = performance.now();
+    const tick = now => {
       if (!prevRenderer || !lobbyEl || lobbyEl.hidden) { stopStage3D(); return; }
+      const dt = Math.min(0.05, (now - lastTick) / 1000);
+      lastTick = now;
       if (!dragging) rotY += 0.01;
-      if (prevHero) prevHero.rotation.y = rotY;
+      if (prevHero) {
+        prevHero.rotation.y = rotY;
+        prevHero.__glbAnim?.mixer?.update(dt);
+      }
       runeRing.rotation.z += 0.012;
       prevRenderer.render(prevScene, prevCam);
       prevRaf = requestAnimationFrame(tick);
