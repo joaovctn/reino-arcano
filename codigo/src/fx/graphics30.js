@@ -76,8 +76,8 @@ let cloudsBuilt = false;
 function buildClouds() {
   cloudsBuilt = true;
   const puffGeo = new THREE.IcosahedronGeometry(1, 1);
-  // nuvem estilizada: topo claro e base azul-lavanda suave (sem pesar na GPU)
-  const cloudMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#6a84b0', emissiveIntensity: 0.22, fog: true });
+  // nuvem estilizada: iluminada e macia (evita base escura sob exposição PBR)
+  const cloudMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#dbeafe', emissiveIntensity: 0.62, fog: true });
   for (let i = 0; i < 16; i++) {
     const g = new THREE.Group();
     const puffs = 4 + (i % 4);

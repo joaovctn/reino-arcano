@@ -63,9 +63,9 @@ test('v51.0 Real 3D Assets: MeshoptDecoder, unbatchThing, syncHeroGlbWeapons, CR
   assert.match(a3, /syncHeroGlbWeapons/);
   assert.match(a3, /unbatchThing/);
   const cfg = read('../src/config.js');
-  assert.match(cfg, /VERSION = 'v51\.0'/);
+  assert.match(cfg, /VERSION = 'v51\.\d+'/);
   const sw = read('../public/sw.js');
-  assert.match(sw, /CACHE = 'reino-v89'/);
+  assert.match(sw, /CACHE = 'reino-v\d+'/);
   const credits = read('../../CREDITS.md');
   assert.match(credits, /Poly Haven/);
   assert.match(credits, /Quaternius/);

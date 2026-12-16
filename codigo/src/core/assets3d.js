@@ -290,14 +290,16 @@ export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
   clearBoneWeapon(rHand);
   clearBoneWeapon(lHand);
   if (wStyle === 'sword_shield') {
-    // Mixamo RightHand +Y aponta para baixo ao longo dos dedos: -PI/2 aponta a lâmina para cima/frente!
-    attachWeaponToBone(rHand, 'weapon_sword', { scale: 1.0, pos: [0.02, 0.06, 0.36], rot: [0.35, 0, -Math.PI * 0.5] });
-    attachWeaponToBone(lHand, 'weapon_shield', { scale: 0.95, pos: [0.08, 0.04, 0.08], rot: [0, Math.PI * 0.5, 0] });
+    // Mixamo RightHand: +Y aponta para baixo, +X direita/frente, +Z esquerda/frente.
+    // sword.glb tem lâmina ao longo de +X (empunhadura em -0.35): rot Y=-0.75 aponta lâmina para frente!
+    attachWeaponToBone(rHand, 'weapon_sword', { scale: 1.05, pos: [0.22, 0.04, 0.22], rot: [0, -0.75, 0.35] });
+    // shield.glb tem face no plano XY (+Z normal): rot Y=PI aponta emblema para fora do antebraço esquerdo!
+    attachWeaponToBone(lHand, 'weapon_shield', { scale: 0.92, pos: [0.04, -0.24, -0.08], rot: [0.35, Math.PI, 0.45] });
   } else if (wStyle === 'grimoire_orb') {
-    attachWeaponToBone(rHand, 'weapon_orb', { scale: 1.0, pos: [0, 0.14, 0.08], rot: [Math.PI, 0, 0] });
+    attachWeaponToBone(rHand, 'weapon_orb', { scale: 1.05, pos: [0.03, 0.14, 0.04], rot: [Math.PI, 0, 0] });
   } else {
-    // Gira PI em X/Z para o cristal brilhante do cajado subir acima do ombro direito do mago!
-    attachWeaponToBone(rHand, 'weapon_staff', { scale: 1.0, pos: [0.02, 0.85, 0.08], rot: [Math.PI - 0.18, 0, 0] });
+    // staff.glb vai de y=0 (base) a y=1.95 (cristal): segura no meio da haste (0.92) inclinado para frente/fora do ombro!
+    attachWeaponToBone(rHand, 'weapon_staff', { scale: 1.0, pos: [0.05, 0.92, -0.02], rot: [Math.PI + 0.28, 0, -0.28] });
   }
 }
 

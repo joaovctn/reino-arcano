@@ -1,6 +1,6 @@
-# 📦 Guia de Assets 3D — Reino Arcano (`v50.0` · Estilo Semi-Realista WoW / Diablo)
+# 📦 Guia de Assets 3D — Reino Arcano (`v51.1` · Estilo Semi-Realista WoW / Diablo)
 
-O motor de assets 3D ([`assets3d.js`](codigo/src/core/assets3d.js)) já suporta **troca automática de 100% do jogo** (herói, armas, NPCs, guardas, montarias, 16 monstros, chefes, castelo, casas, árvores, rochas e texturas PBR dos 4 biomas) com:
+O motor de assets 3D ([`assets3d.js`](codigo/src/core/assets3d.js)) já roda com **49 modelos `.glb` semi-realistas + 5 sets PBR Poly Haven** instalados em `codigo/public/assets/` (veja atribuições em [`CREDITS.md`](CREDITS.md)) e suporta troca automática de 100% do jogo (herói, armas, NPCs, guardas, montarias, 20+ monstros, chefes, casas, torres, fonte, árvores, rochas e texturas PBR dos 4 biomas) com:
 - **GLTFLoader + Compressão Draco** (arquivos leves para celular)
 - **AnimationMixer + SkeletonUtils** (detecta automaticamente `Idle`, `Walk`, `Run`, `Attack`, `Cast`, `Hit`, `Die`)
 - **Normalização automática** (escala para a altura real em metros e apoia os pés em `y = 0`)
