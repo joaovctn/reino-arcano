@@ -61,6 +61,7 @@ import { attachGlbToGroup, registerHeroAvatarRef, syncHeroClassAvatar, syncHeroG
 import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classState, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal } from './magic/class_skills.js';
 import { heroAvatarAssetForClass } from './meta/classes_calc.js';
 import { createContactShadow, updateContactShadowHeight } from './world/contact_shadows.js';
+import { day } from './core/daynight.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -320,9 +321,10 @@ function updateAvatar(dt) {
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: Math.max(player.castT || 0, player.attackAnimT || 0) });
   if (u?.staff) u.staff.rotation.x = player.attackAnimT > 0 ? -1.45 * Math.sin((player.attackAnimT / 0.34) * Math.PI) : 0;
   if (mounted) applySeatedPose(u.rig);
-  // luz quente do orbe: o mago brilha no entardecer e à noite, como a mão dourada do vídeo
-  if (!u.orbLight) { u.orbLight = new THREE.PointLight('#ffb347', 0, 9, 1.8); u.orbLight.position.set(.45, 2.1, .15); myAvatar.add(u.orbLight); }
-  u.orbLight.intensity = 2 + .8 * Math.sin(performance.now() / 280) + (player.castT > 0 ? 2.5 : 0);
+  // luz quente de lanterna do herói: ilumina o chão e os monstros ao redor à noite!
+  if (!u.orbLight) { u.orbLight = new THREE.PointLight('#ffd296', 0, 22, 1.5); u.orbLight.position.set(.35, 2.2, .15); myAvatar.add(u.orbLight); }
+  u.orbLight.distance = day.night > .2 ? 24 : 10;
+  u.orbLight.intensity = 2.2 + day.night * 6.5 + .6 * Math.sin(performance.now() / 280) + (player.castT > 0 ? 2.5 : 0);
   // #6: partículas discretas de Conjunto Completo 6/6 nos pés/ombros (SEM ASAS!)
   const fullSet = activeMmoSetBonuses(meta.eq || {}).find(s => s.rank === 6);
   if (fullSet && Math.random() < 0.22) {

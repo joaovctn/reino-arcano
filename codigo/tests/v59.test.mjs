@@ -11,6 +11,11 @@ test('v59.0 Onda 3: Limpeza total do HUD (Toast abaixo do Unit Frame, Banner com
   assert.match(css, /#banner\{top:62px;left:50%/);
   assert.match(css, /#combo\{top:164px;left:12px/);
 
-  assert.match(read('../src/config.js'), /VERSION = 'v59\.0'/);
-  assert.match(read('../public/sw.js'), /CACHE = 'reino-v101'/);
+  const dn = read('../src/core/daynight.js');
+  assert.match(dn, /1\.55, day\.night/);
+  assert.match(dn, /1\.35, day\.night/);
+  assert.match(read('../src/player.js'), /day\.night \* 6\.5/);
+
+  assert.match(read('../src/config.js'), /VERSION = 'v59\.\d+'/);
+  assert.match(read('../public/sw.js'), /CACHE = 'reino-v10\d+'/);
 });

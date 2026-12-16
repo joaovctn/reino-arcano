@@ -14,9 +14,9 @@ import { M } from './materials.js';
 const DAY_SECONDS = 480; // um dia inteiro em 8 minutos
 export const day = { t: .3, night: 0, k: 1 };
 let envTimer = 0, lastK = -1;
-const fogDay = new THREE.Color('#b3cde6'), fogDusk = new THREE.Color('#d6a07c'), fogNight = new THREE.Color('#0d1524');
+const fogDay = new THREE.Color('#b3cde6'), fogDusk = new THREE.Color('#d6a07c'), fogNight = new THREE.Color('#1c2a44');
 const fogAdv = new THREE.Color(), fogAdvDay = new THREE.Color('#a8cdf0');
-const sunWarm = new THREE.Color('#ffb070'), sunWhite = new THREE.Color('#fff1dc'), moon = new THREE.Color('#8fa8ff');
+const sunWarm = new THREE.Color('#ffb070'), sunWhite = new THREE.Color('#fff1dc'), moon = new THREE.Color('#b8d0ff');
 
 // estrelas: pontos fixos numa esfera enorme, que aparecem quando escurece
 const starGeo = new THREE.BufferGeometry(), sp = [];
@@ -42,38 +42,39 @@ export function updateDayNight(dt) {
   const k = dayFactor(elev);                                   // 0 noite, 1 dia
   const dusk = duskFactor(elev, k);                            // amanhecer e entardecer
   day.k = k; day.night = 1 - k;
-  // de noite a luz principal vira a lua, do lado oposto
+  // de noite a luz principal vira a lua, do lado oposto (luar azul-prateado jogável estilo Lineage 2)
   const light = elev > -.05 ? sunDir : sunDir.clone().negate();
   sun.userData.dir = light;
   sun.color.copy(sunWhite).lerp(sunWarm, dusk);
   if (elev <= -.05) sun.color.copy(moon);
-  sun.intensity = sunIntensity(elev);
-  ambient.intensity = lerp(0, .45, day.night);
+  sun.intensity = Math.max(sunIntensity(elev), lerp(0, 1.55, day.night));
+  ambient.intensity = lerp(.22, 1.05, day.night);
   const fog = scene.fog;
   fog.color.copy(fogNight).lerp(fogDay, k).lerp(fogDusk, dusk * .7);
-  fog.density = fogDensityFor(k);
+  fog.density = fogDensityFor(k) * lerp(.72, 1, k);
   const adv = settings.visual === 'aventura';
   zeldaStyle.value = adv ? 1 : 0;
   if (adv) { // visual estilizado opcional
     fog.color.lerp(fogAdv.copy(fogNight).lerp(fogAdvDay, k), .75 * k); fog.density *= .82;
     sun.intensity *= 1.18; sun.color.lerp(sunWarm, .12 * k);
     ambient.color.set('#a8d4ff'); ambient.groundColor.set('#4c6838');
-    ambient.intensity = Math.max(ambient.intensity, .30 * k);
-  } else { // v42.0: iluminação realista adulta (Lineage II / Fantasia Sombria — contraste firme, atmosfera medieval)
+    ambient.intensity = Math.max(ambient.intensity, lerp(1.05, .30, k));
+  } else { // iluminação realista adulta (Lineage II / Fantasia Sombria — noite com luar azul legível)
     fog.color.lerp(fogAdv.copy(fogNight).lerp(new THREE.Color('#7f95ab'), k), .55 * k);
-    fog.density *= 1.06;
+    fog.density *= lerp(.88, 1.04, k);
     sun.intensity *= 1.08;
-    ambient.color.set('#8ca6c4'); ambient.groundColor.set('#26221b');
-    ambient.intensity = lerp(.16, .34, day.night);
+    ambient.color.set(day.night > .35 ? '#abc6f2' : '#8ca6c4');
+    ambient.groundColor.set(day.night > .35 ? '#5b6d8a' : '#2f2a22');
+    ambient.intensity = lerp(.22, 1.35, day.night);
   }
   grade.uniforms.style.value = adv ? 1 : 0;
   // brilho da neblina contra o sol: dourado forte no entardecer, suave ao meio-dia, nada de noite
   { const a = fogSunAmount(elev, k, dusk); fogSun.dir.x = sunDir.x; fogSun.dir.y = sunDir.y; fogSun.dir.z = sunDir.z; fogSun.col.x = 1.0 * a; fogSun.col.y = .72 * a; fogSun.col.z = .42 * a; }
-  renderer.toneMappingExposure = exposureFor(k) * (adv ? 1 + .08 * k : .94);
+  renderer.toneMappingExposure = exposureFor(k) * lerp(1.32, adv ? 1.08 : .96, k);
   starMat.opacity = clamp(1 - k * 1.6, 0, 1);
   stars.position.set(player.x, 0, player.z);
-  M.lantern.emissiveIntensity = lerp(.6, 3.5, day.night);
-  M.lit.emissiveIntensity = lerp(.4, 2.2, day.night);
+  M.lantern.emissiveIntensity = lerp(.6, 3.8, day.night);
+  M.lit.emissiveIntensity = lerp(.4, 2.6, day.night);
   grade.uniforms.tint.value.set(...tintFor(k, dusk));
   // o ambiente (reflexos e luz indireta) é caro de refazer: só de tempos em tempos
   envTimer -= dt;
