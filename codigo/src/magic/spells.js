@@ -9,7 +9,7 @@ import { clamp, lerp, rand, rv } from '../core/math.js';
 import { bolts, crescents, cutGroup, emitters, hitThings, meteors, shatter, throwDebris, topple, waves } from '../fx/destruction.js';
 import { nz, sound } from '../core/audio.js';
 import { CUT, ELEC, ICE, SPARK, dust, fire, flashLight, glow, meteorLight, smk, smoke, sparks } from '../fx/particles.js';
-import { S, mods, player, stats } from '../state.js';
+import { S, holdPerfAdapt, mods, player, stats } from '../state.js';
 import { carve, flagAt, heightAt } from '../world/terrain.js';
 import { claim, effR, near, pushOut } from '../world/things.js';
 import { damageEnemy, enemies, hitKind, hurtArea, killEnemy } from '../enemies/enemies.js';
@@ -89,11 +89,13 @@ export function launchMeteor(target) {
   const tail = new THREE.Mesh(tailGeo, tailMat.clone()); scene.add(tail);
   meteors.push({ rock, tail, target: target.clone(), v: target.clone().sub(start).divideScalar(1.4 * (window.__fxSlow || 1)) });
   shockRing(target, [4, .6, .2], 22, 4, 1.4, .4); // aviso no chão: o anel fecha até o ponto do impacto
+  holdPerfAdapt(4500);
   sound.meteor(); impact.darkT = Math.max(impact.darkT, 1.5); // o céu escurece enquanto ele cai
 }
 // marca o elemento da magia enquanto ela causa dano (elementais leem isso) e sempre desmarca
 export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { return fn(); } finally { hitKind.k = prev; } }
 export const explode = p => withKind('fire', () => { // meteoro = fogo
+  holdPerfAdapt(3500);
   checkTreasureDig(p);
   pulseSpellLight(p, '#ff9933', 28, 55, 0.9);
   spawnWaterImpact(p, 1.8);

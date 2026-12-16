@@ -7,7 +7,7 @@ import { camera, grade, scene } from '../core/engine.js';
 import { groundY } from './buildings.js';
 import { banner, updateCrystals } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
-import { S, mods, player, stats } from '../state.js';
+import { S, holdPerfAdapt, mods, player, stats } from '../state.js';
 import { registerSmokingCrater, triggerFovPunch } from '../fx/cinema34.js';
 import { beam, shockRing } from '../fx/spellfx.js';
 import { center, launchMeteorAt, quakes, slash, tornados, withKind } from '../magic/spells.js';
@@ -207,6 +207,7 @@ export function castStarAsteroid() {
   scene.add(rock);
   const warn = new THREE.Mesh(new THREE.RingGeometry(28, 32, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(5.5, 1.8, 0.3), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }));
   warn.position.set(pt.x, pt.y + 0.3, pt.z); scene.add(warn);
+  holdPerfAdapt(6500);
   starAsteroids.push({ rock, warn, start, target: pt, t: 0, dur: 1.75 });
   sound.meteor?.();
   S.shake = Math.max(S.shake, 1.2);
@@ -521,14 +522,15 @@ export function updateGrand35(dt) {
     if (u >= 1 && !rewindState.active) {
       a.done = true;
       disposeAst(a);
+      holdPerfAdapt(5000);
       const p = a.target, dm = domainBlastMul();
       carve([{ x: p.x, z: p.z, r: 30 * dm, depth: Math.min(7.5, 5.5 * dm), burn: 1 }]);
       mark(p, 28 * dm, 40); igniteArea(p, 38 * dm, 24);
-      for (const t of near(p.x, p.z, 95 * dm)) {
-        if (t.dead) continue;
-        const d = distXZ(t.pos, p) - effR(t);
-        if (d < 42 * dm) shatter(t, p, 1.9, Math.random() < .5);
-        else if (d < 92 * dm && t.kind === 'tree') topple(t, p, 24);
+      const hits = near(p.x, p.z, 95 * dm).filter(t => !t.dead).map(t => ({ t, d: distXZ(t.pos, p) - effR(t) })).sort((x, y) => x.d - y.d);
+      let shN = 0, tpN = 0;
+      for (const { t, d } of hits) {
+        if (d < 42 * dm && shN < 18) { shN++; shatter(t, p, 1.9, Math.random() < .5); }
+        else if (d < 92 * dm && t.kind === 'tree' && tpN < 22) { tpN++; topple(t, p, 24); }
       }
       withKind('fire', () => hurtArea(p, 56 * dm, 65 * mods.dmg, 48, true));
       applyBlast(p, 115 * dm, 70, 1.0);

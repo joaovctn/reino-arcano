@@ -66,7 +66,7 @@ import { gpuGrass, refreshGrassGPU, updateGrassGPU, updateGrassWave } from './wo
 import { timeStop, updateTimeStop } from './magic/timestop.js';
 import { golem, updateGolem } from './magic/golem.js';
 import { ANCIENT, buildAncient, updateAncient } from './world/ancient.js';
-import { pieces, shatter } from './fx/destruction.js';
+import { meteors, pieces, shatter } from './fx/destruction.js';
 import { closeTrainer, openTrainer, updateTrainer } from './ui/trainer.js';
 import { ngReward } from './meta/ngplus.js';
 import { blood, updateBloodMoon } from './world/bloodmoon.js';
@@ -122,7 +122,7 @@ import { updateContent31 } from './meta/content31.js';
 import { updateLore32 } from './meta/lore32.js';
 import { updateRewind } from './magic/rewind33.js';
 import { updateCinema34 } from './fx/cinema34.js';
-import { applyGrand35Bonuses, resetGrand35, updateGrand35 } from './world/grand35.js';
+import { applyGrand35Bonuses, hasStarAsteroids, resetGrand35, updateGrand35 } from './world/grand35.js';
 import { duelDbg, duelHooks, openDuelPicker, startDuel, stopDuel, updateDuel } from './world/duel.js';
 import { resetEpic36, updateEpic36 } from './world/epic36.js';
 import { resetEpic37, updateEpic37 } from './world/epic37.js';
@@ -364,17 +364,22 @@ export const perf = { fps: 60, tier: 0 };
 // Mede com o relógio de verdade (performance.now), não com o dt do jogo: o dt é limitado a 0,05 s
 // para a física não "pular", e somar esse valor fazia um aparelho a 10 FPS parecer ter 20 — e a
 // medição demorava dezenas de segundos para sair. Agora: 1 medição por segundo, com o tempo real.
-let fpsT0 = performance.now();
+let fpsT0 = performance.now(), lastRatioSwap = 0;
 function adapt() {
   if (window.__noAdapt) return; // só nos testes automáticos (máquina de teste roda a ~1 FPS)
-  frames++; const t = performance.now(); fpsClock = (t - fpsT0) / 1000;
+  const t = performance.now();
+  // Nunca baixa resolução (setRatio -> resize trava a tela!) enquanto Asteroide/Meteoro estiver caindo ou explodindo
+  if (t < (S.noAdaptUntil || 0) || meteors.length > 0 || hasStarAsteroids()) {
+    bad = 0; frames = 0; fpsT0 = t; return;
+  }
+  frames++; fpsClock = (t - fpsT0) / 1000;
   if (fpsClock < 1) return;
   perf.fps = S.fps = frames / fpsClock; frames = 0; fpsT0 = t;
   const r = getRatio(), max = Math.min(devicePixelRatio, Q.ratio);
   // v41.0: DRS mais responsivo (enginecalc.js) — baixa a resolução suavemente antes de sacrificar sombras/bloom
   const res = stepPerfAdapt({ fps: perf.fps, ratio: r, maxRatio: max, tier: perf.tier, bad, good, mobile: MOBILE });
   bad = res.bad; good = res.good;
-  if (res.changedRatio) setRatio(res.ratio);
+  if (res.changedRatio && (t - lastRatioSwap) >= 4000) { lastRatioSwap = t; setRatio(res.ratio); }
   if (res.changedTier) setTier(res.tier);
   adaptProfile(res.ratio, max);
 }

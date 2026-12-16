@@ -11,8 +11,13 @@ export const S = {
   // reset previsível entre partidas — campo esquecido fora daqui já vazou estado entre modos)
   ar: false, fps: 0, dungeon: null, survival: null, ink: 0, tutorial: false,
   daily: false, duel: false, eventScore: 1, slowmo: 0, intro: false, cine: false,
-  noMana: 0, hurtFrom: null, firstRun: false, twoFistT: 0, twoFistDone: false
+  noMana: 0, hurtFrom: null, firstRun: false, twoFistT: 0, twoFistDone: false,
+  noAdaptUntil: 0
 };
+export function holdPerfAdapt(ms = 5500) {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  S.noAdaptUntil = Math.max(S.noAdaptUntil || 0, now + ms);
+}
 export const player = { x: 0, z: 45, yaw: 0, pitch: -.04, jump: 0, vy: 0, jumps: 0, vx: 0, vz: 0, invuln: 0, lastX: 0, lastZ: 45 };
 export const stats = { hp: 100, maxHp: 100, mp: 100, hurtT: 0, lastHurt: 0 };
 // modificadores ganhos com as melhorias entre ondas.
