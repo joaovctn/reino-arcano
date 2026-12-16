@@ -96,6 +96,7 @@ function crumble(q, speed) {
   removeBody(q.b); q.b = null; q.life = Math.min(q.life, .01); // o pedaço inteiro some; ficam os blocos
 }
 export function cutGroup(g, center, floor, plane, r, h, kind = '') {
+  g.__glbAnim?.dispose?.();
   bakeSkinned(g);
   const mats = []; g.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (!mats.includes(m) && !m.transparent && !(m.alphaTest > 0)) mats.push(m); }); // para os blocos ao despedaçar
   for (const sign of [1, -1]) {

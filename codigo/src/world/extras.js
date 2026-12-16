@@ -188,8 +188,8 @@ function updatePeople(dt) {
       if (Math.hypot(p.pos.x - p.home.x, p.pos.z - p.home.z) > p.home.r * 1.6) p.target = { x: p.home.x, z: p.home.z }, p.flee = 0;
     }
     pushOut(p.pos, .4); p.pos.y = groundY(p.pos.x, p.pos.z);
-    if (p.g.userData.__glbAnim) {
-      p.g.userData.__glbAnim.play(speed > 4 ? 'run' : speed > 0.2 ? 'walk' : 'idle');
+    if (p.g.__glbAnim) {
+      p.g.__glbAnim.play(speed > 4 ? 'run' : speed > 0.2 ? 'walk' : 'idle');
     }
     p.ph += dt * speed * 1.6; const sw = Math.sin(p.ph) * (speed ? .7 : 0);
     p.legs[0].rotation.x = sw; p.legs[1].rotation.x = -sw;

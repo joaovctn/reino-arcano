@@ -268,8 +268,8 @@ function updateAvatar(dt) {
   const mounted = mount.on || wolf.on || mmoMount.on; // Parte B, item 3: montado não há corrida — o mago senta
   const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
   player.castT = Math.max(0, (player.castT || 0) - dt);
-  if (u.__glbAnim) {
-    u.__glbAnim.play(player.castT > 0 ? 'cast' : sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle');
+  if (myAvatar.__glbAnim) {
+    myAvatar.__glbAnim.play(player.castT > 0 ? 'cast' : sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle');
   }
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: player.castT });
   if (mounted) applySeatedPose(u.rig);

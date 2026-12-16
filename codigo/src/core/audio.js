@@ -47,26 +47,26 @@ function dest(c) {
   p.connect(SFX.out); return p;
 }
 export function nz(dur, { type = 'lowpass', f0 = 1000, f1 = f0, q = 1, gain = .5, attack = .005, delay = 0, rev = 0 } = {}) {
-  const c = SFX.ctx; if (!c || !SFX.on || gain <= .001) return;
+  const c = SFX.ctx; if (!c || !SFX.on || !Number.isFinite(gain) || gain <= .001 || !Number.isFinite(dur) || dur <= 0 || !Number.isFinite(f0) || !Number.isFinite(f1) || !Number.isFinite(delay) || !Number.isFinite(attack)) return;
   const t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
-  s.buffer = SFX.noise; f.type = type; f.Q.value = q;
-  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.buffer = SFX.noise; f.type = type; f.Q.value = Number.isFinite(q) ? q : 1;
+  f.frequency.setValueAtTime(Math.max(20, f0), t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.max(.001, attack)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(dest(c)); send(c, g, rev); s.start(t, rand(0, 1)); s.stop(t + dur + .05);
 }
 // manda uma parte do som para a reverberação
 function send(c, node, amt) { if (amt > 0 && SFX.rev) { const s = c.createGain(); s.gain.value = amt; node.connect(s); s.connect(SFX.rev); } }
 export function tn(dur, { type = 'sine', f0 = 440, f1 = f0, gain = .3, attack = .005, delay = 0, rev = 0 } = {}) {
-  const c = SFX.ctx; if (!c || !SFX.on || gain <= .001) return;
+  const c = SFX.ctx; if (!c || !SFX.on || !Number.isFinite(gain) || gain <= .001 || !Number.isFinite(dur) || dur <= 0 || !Number.isFinite(f0) || !Number.isFinite(f1) || !Number.isFinite(delay) || !Number.isFinite(attack)) return;
   const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.type = type; o.frequency.setValueAtTime(Math.max(20, f0), t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.max(.001, attack)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   o.connect(g); g.connect(dest(c)); send(c, g, rev); o.start(t); o.stop(t + dur + .05);
 }
 export const vol = p => {
   if (!p) return 1;
   const d = typeof p.distanceTo === 'function' ? p.distanceTo(camera.position) : Math.hypot((p.x || 0) - camera.position.x, (p.y || 0) - camera.position.y, (p.z || 0) - camera.position.z);
-  return clamp(1 - d / 450, .08, 1);
+  return Number.isFinite(d) ? clamp(1 - d / 450, .08, 1) : .5;
 };
 export const sound = {
   slash: () => { nz(.35, { type: 'bandpass', f0: 600, f1: 5000, q: 2, gain: .6, attack: .02 }); tn(.4, { f0: 1200, f1: 2400, gain: .08 }); },

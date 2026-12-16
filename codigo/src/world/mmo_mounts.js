@@ -257,8 +257,8 @@ export function updateMmoMount(dt) {
     player.z - f.z * 0.15
   );
   mmoMount.g.rotation.y = Math.atan2(f.x, f.z);
-  if (mmoMount.g.userData.__glbAnim) {
-    mmoMount.g.userData.__glbAnim.play(mmoMount.chargeT > 0 ? 'attack' : spd > 10 ? 'run' : spd > 0.8 ? 'walk' : 'idle');
+  if (mmoMount.g.__glbAnim) {
+    mmoMount.g.__glbAnim.play(mmoMount.chargeT > 0 ? 'attack' : spd > 10 ? 'run' : spd > 0.8 ? 'walk' : 'idle');
   }
   mmoMount.legs.forEach((l, i) => {
     l.rotation.x = spd > 1 ? Math.sin(mmoMount.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.85 : 0)) * 0.72 : 0;

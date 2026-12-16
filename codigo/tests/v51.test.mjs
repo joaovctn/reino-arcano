@@ -62,6 +62,8 @@ test('v51.0 Real 3D Assets: MeshoptDecoder, unbatchThing, syncHeroGlbWeapons, CR
   assert.match(a3, /pendingAttachments/);
   assert.match(a3, /syncHeroGlbWeapons/);
   assert.match(a3, /unbatchThing/);
+  // Regressao v52.1: nunca guardar AnimationMixer/Object3D em userData (Object3D.clone faz JSON.stringify no Corte!)
+  assert.doesNotMatch(a3, /userData\.__glb(Anim|Instance|Sockets)/);
   const cfg = read('../src/config.js');
   assert.match(cfg, /VERSION = 'v5\d+\.\d+'/);
   const sw = read('../public/sw.js');

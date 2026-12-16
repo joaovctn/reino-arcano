@@ -799,8 +799,8 @@ export function updateEnemies(dt, now) {
     let diff = face - e.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); e.g.rotation.y += diff * Math.min(1, dt * 8);
     // animação de caminhada
     const moving = e.mv.length() / Math.max(.1, e.speed);
-    if (e.g?.userData?.__glbAnim) {
-      e.g.userData.__glbAnim.play(e.swing > 0 ? 'attack' : moving > 0.7 ? 'run' : moving > 0.15 ? 'walk' : 'idle');
+    if (e.g?.__glbAnim) {
+      e.g.__glbAnim.play(e.swing > 0 ? 'attack' : moving > 0.7 ? 'run' : moving > 0.15 ? 'walk' : 'idle');
     }
     e.phase += dt * 7 * Math.min(1.5, moving);
     const sw = Math.sin(e.phase) * .7 * Math.min(1, moving);

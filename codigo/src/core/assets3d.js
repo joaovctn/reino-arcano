@@ -225,9 +225,9 @@ export function attachGlbToGroup(containerGroup, assetId, opts = {}) {
 
 export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
   if (!containerGroup || !loaded?.template) return false;
-  if (containerGroup.userData.__glbInstance) {
-    containerGroup.remove(containerGroup.userData.__glbInstance);
-    containerGroup.userData.__glbAnim?.dispose?.();
+  if (containerGroup.__glbInstance) {
+    containerGroup.remove(containerGroup.__glbInstance);
+    containerGroup.__glbAnim?.dispose?.();
   }
   if (opts.hideExisting !== false) {
     for (const child of containerGroup.children) {
@@ -245,11 +245,12 @@ export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
   if (opts.scaleMul) inst.scale.multiplyScalar(opts.scaleMul);
   if (opts.offsetY) inst.position.y += opts.offsetY;
   containerGroup.add(inst);
-  containerGroup.userData.__glbInstance = inst;
-  containerGroup.userData.__glbSockets = findModelBoneSockets(inst);
+  // Guardados fora de userData: THREE.Object3D.clone() faz JSON.stringify(userData) ao usar o Corte!
+  containerGroup.__glbInstance = inst;
+  containerGroup.__glbSockets = findModelBoneSockets(inst);
   const anim = createAnimController(inst, loaded.clips || []);
-  containerGroup.userData.__glbAnim = anim;
-  opts.onReady?.({ inst, anim, sockets: containerGroup.userData.__glbSockets });
+  containerGroup.__glbAnim = anim;
+  opts.onReady?.({ inst, anim, sockets: containerGroup.__glbSockets });
   return true;
 }
 
@@ -282,7 +283,7 @@ async function attachWeaponToBone(bone, assetId, pose = {}) {
 }
 
 export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
-  const sockets = avatarGroup?.userData?.__glbSockets;
+  const sockets = avatarGroup?.__glbSockets;
   if (!sockets) return;
   const wStyle = eq?.staff?.weaponStyle || 'staff';
   const rHand = sockets.rightHand;
@@ -413,7 +414,7 @@ export function registerHeroAvatarRef(avatar) { heroRef = avatar; }
 export function clearCustomAssetPreviews() {
   for (const g of assetsState.customPreviews) {
     scene.remove(g);
-    g.userData.__glbAnim?.dispose?.();
+    g.__glbAnim?.dispose?.();
   }
   assetsState.customPreviews.length = 0;
 }
