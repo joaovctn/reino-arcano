@@ -297,6 +297,7 @@ export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
     attachWeaponToBone(lHand, 'weapon_shield', { scale: 0.92, pos: [0.04, -0.24, -0.08], rot: [0.35, Math.PI, 0.45] });
   } else if (wStyle === 'grimoire_orb') {
     attachWeaponToBone(rHand, 'weapon_orb', { scale: 1.05, pos: [0.03, 0.14, 0.04], rot: [Math.PI, 0, 0] });
+    attachWeaponToBone(lHand, 'weapon_grimoire', { scale: 1.0, pos: [0.04, 0.14, -0.06], rot: [0.6, Math.PI * 0.5, 0.4] });
   } else {
     // staff.glb vai de y=0 (base) a y=1.95 (cristal): segura no meio da haste (0.92) inclinado para frente/fora do ombro!
     attachWeaponToBone(rHand, 'weapon_staff', { scale: 1.0, pos: [0.05, 0.92, -0.02], rot: [Math.PI + 0.28, 0, -0.28] });
@@ -339,7 +340,7 @@ async function applyManifestNatureSwaps() {
     }
   }
 
-  const propMap = { rock: 'rock_boulder', barrel: 'prop_barrel', crate: 'prop_crate' };
+  const propMap = { rock: 'rock_boulder', barrel: 'prop_barrel', crate: 'prop_crate', bush: 'prop_bush' };
   for (const [k, assetId] of Object.entries(propMap)) {
     if (!hasManifestAsset(assetId) || !KINDS[k]?.meshes?.length) continue;
     const loaded = await loadGlbAsset(assetId);

@@ -1,6 +1,6 @@
 {
   "style": "semi-realistic-wow-diablo",
-  "version": "51.0",
+  "version": "52.0",
   "models": {
     "hero": { "path": "assets/characters/hero.glb", "targetHeight": 1.95 },
     "npc_blacksmith": { "path": "assets/characters/npc_blacksmith.glb", "targetHeight": 1.96 },
@@ -13,6 +13,7 @@
     "weapon_staff": { "path": "assets/weapons/staff.glb", "targetHeight": 1.95 },
     "weapon_sword": { "path": "assets/weapons/sword.glb", "targetHeight": 1.28 },
     "weapon_shield": { "path": "assets/weapons/shield.glb", "targetHeight": 0.78 },
+    "weapon_grimoire": { "path": "assets/weapons/grimoire.glb", "targetHeight": 0.42 },
     "weapon_orb": { "path": "assets/weapons/orb.glb", "targetHeight": 0.32 },
 
     "mount_warhorse": { "path": "assets/mounts/warhorse.glb", "targetHeight": 2.15 },
@@ -48,6 +49,7 @@
     "bld_house_stone": { "path": "assets/buildings/house_timber.glb", "targetHeight": 6.8, "tint": "#c8d0dc" },
     "bld_house_big": { "path": "assets/buildings/house_big.glb", "targetHeight": 9.8 },
     "bld_tower": { "path": "assets/buildings/tower.glb", "targetHeight": 16.0 },
+    "bld_keep": { "path": "assets/buildings/keep.glb", "targetHeight": 24.0, "tint": "#cfd6e0" },
     "bld_well": { "path": "assets/buildings/well.glb", "targetHeight": 1.45 },
 
     "tree_oak": { "path": "assets/nature/tree_oak.glb", "targetHeight": 8.5 },
@@ -55,7 +57,8 @@
     "tree_birch": { "path": "assets/nature/tree_birch.glb", "targetHeight": 10.0 },
     "rock_boulder": { "path": "assets/nature/rock.glb", "targetHeight": 2.2 },
     "prop_barrel": { "path": "assets/nature/barrel.glb", "targetHeight": 1.1 },
-    "prop_crate": { "path": "assets/nature/crate.glb", "targetHeight": 0.95 }
+    "prop_crate": { "path": "assets/nature/crate.glb", "targetHeight": 0.95 },
+    "prop_bush": { "path": "assets/nature/bush.glb", "targetHeight": 1.35 }
   },
   "textures": {
     "stone": {

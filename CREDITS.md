@@ -4,7 +4,9 @@ Todos os modelos 3D (`.glb`) e texturas PBR (`.jpg`) incluídos em `assets/` sã
 
 ## 1. Arquitetura Medieval & Natureza (CC0 1.0 & MIT)
 - **Quaternius — Stylized Nature MegaKit & Fantasy Props MegaKit** (`CC0 1.0 Public Domain`, https://quaternius.com):
-  - Árvores e rochas (`tree_oak.glb`, `tree_pine.glb`, `tree_birch.glb`, `rock.glb`) e props medievais (`barrel.glb`, `crate.glb`).
+  - Árvores, arbustos e rochas (`tree_oak.glb`, `tree_pine.glb`, `tree_birch.glb`, `bush.glb`, `rock.glb`) e props/grimório medievais (`barrel.glb`, `crate.glb`, `grimoire.glb`).
+- **Grab3D** (`CC0 1.0 Public Domain`, https://grab3d.com):
+  - Castelo Real (`keep.glb`).
 - **Avelune Courtyard Architecture** por **Benjamin Canac** (`MIT License`, https://github.com/benjamincanac/avelune):
   - Casas medievais, taverna, torre de vigia e fonte da praça (`house_timber.glb`, `house_big.glb`, `tower.glb`, `well.glb`).
 

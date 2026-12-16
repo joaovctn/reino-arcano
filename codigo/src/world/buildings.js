@@ -103,7 +103,7 @@ export function keepTower(x, z, W, H) {
   }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const t = new Kit(); towerKit(t, 2.6, 6, H); k.merge(t, sx * W / 2, 0, sz * W / 2); }
   const kt = addThing(k.build(), x, z, 0, { box: { hw: W / 2 + .5, hd: W / 2 + .5 }, height: H + 14, hp: 6, mats: [M.stone, M.slate], big: true });
-  attachGlbToGroup(kt.group, 'bld_keep', { thing: kt, targetHeight: H + 12 });
+  attachGlbToGroup(kt.group, 'bld_keep', { thing: kt, targetHeight: H + 12, maxDist: 420 });
 }
 export function castle(cx, cz, half, tr, wh, kw, gate, ruined = false) {
   const c = [[-half, -half], [half, -half], [half, half], [-half, half]];
