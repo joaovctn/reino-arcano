@@ -1,0 +1,452 @@
+// Portal de Entrada (Login & Senha) + Salão dos Heróis 3D (Lineage II × MU Online, v54.0).
+// @imports-begin
+import * as THREE from 'three';
+import { buildWizard } from '../net/coop.js';
+import { applyPaperdoll3D } from '../world/paperdoll3d.js';
+import { account, isAdmin, login, switchProfileAccount } from '../meta/account.js';
+import { meta, saveMeta } from '../meta/talents.js';
+import { lvl } from '../meta/progress.js';
+import { gearLook, refreshLiveStats } from '../meta/gear.js';
+import { HERO_CLASSES, heroClassById } from '../meta/classes_calc.js';
+import { refreshClassSkillBar, selectHeroClass } from '../magic/class_skills.js';
+import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRosterForAccount, deleteCharacterFromRoster, isValidHeroName, sanitizeHeroName, updateCharacterInRoster } from '../meta/roster_calc.js';
+import { toast } from '../meta/achievements.js';
+// @imports-end
+// Fluxo: 1) Login & Senha da Conta -> 2) Salão dos Heróis 3D (até 4 slots) -> 3) Forja de Herói (Criar + Classe).
+
+let lobbyEl = null;
+let enterWorldCb = null;
+let prevRenderer = null, prevScene = null, prevCam = null, prevHero = null, prevRaf = 0;
+let rotY = 0.4, dragging = false, lastX = 0;
+
+const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const ROSTER_PREFIX = 'reino-roster-';
+const LOCAL_ACC_KEY = 'reino-local-accounts';
+
+function hashPass(u, p) {
+  const s = String(u).toLowerCase() + '::' + String(p) + '::r54';
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(16);
+}
+
+function readLocalAccounts() {
+  try { return JSON.parse(localStorage.getItem(LOCAL_ACC_KEY) || '{}') || {}; } catch { return {}; }
+}
+function writeLocalAccounts(map) {
+  try { localStorage.setItem(LOCAL_ACC_KEY, JSON.stringify(map)); } catch { /* ignora */ }
+}
+
+function activeAccountId() {
+  return account.profile || (account.user ? 'cloud:' + account.user.toLowerCase() : 'jogador_nv1');
+}
+
+export function loadAccountRoster(accId = activeAccountId()) {
+  let list = null;
+  try { list = JSON.parse(localStorage.getItem(ROSTER_PREFIX + accId) || 'null'); } catch { list = null; }
+  if (!Array.isArray(list) || !list.length) {
+    list = defaultRosterForAccount(accId, {
+      isAdmin: isAdmin(),
+      heroClass: meta.heroClass || 'mage',
+      level: lvl.level || 1,
+      gold: meta.gold || 0
+    });
+    saveAccountRoster(list, accId);
+  }
+  return list;
+}
+
+export function saveAccountRoster(list, accId = activeAccountId()) {
+  try { localStorage.setItem(ROSTER_PREFIX + accId, JSON.stringify(list)); } catch { /* ignora */ }
+}
+
+function stopStage3D() {
+  if (prevRaf) { cancelAnimationFrame(prevRaf); prevRaf = 0; }
+  if (prevScene) {
+    prevScene.traverse(o => {
+      if (o.geometry) o.geometry.dispose?.();
+      if (o.material) {
+        if (Array.isArray(o.material)) o.material.forEach(m => m.dispose?.());
+        else o.material.dispose?.();
+      }
+    });
+  }
+  if (prevRenderer) { try { prevRenderer.dispose(); } catch {} }
+  prevRenderer = prevScene = prevCam = prevHero = null;
+  dragging = false;
+}
+
+function startStage3D(canvas, heroClassId, level = 1) {
+  stopStage3D();
+  if (!canvas) return;
+  const cls = heroClassById(heroClassId);
+  try {
+    const W = canvas.width || 240, H = canvas.height || 280;
+    prevRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' });
+    prevRenderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    prevRenderer.setSize(W, H, false);
+    prevRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    prevRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+    prevRenderer.toneMappingExposure = 1.22;
+
+    prevScene = new THREE.Scene();
+    prevCam = new THREE.PerspectiveCamera(34, W / H, 0.1, 30);
+    prevCam.position.set(0, 1.38, 3.85);
+    prevCam.lookAt(0, 1.05, 0);
+
+    // Iluminação cinematográfica Lineage II + MU Online (chave dourada + recorte da classe)
+    const key = new THREE.DirectionalLight('#ffefc8', 2.5);
+    key.position.set(2.5, 4.5, 3.5);
+    prevScene.add(key);
+    const rim = new THREE.DirectionalLight(cls.resourceColor || '#60a5fa', 2.2);
+    rim.position.set(-3.2, 2.6, -2.4);
+    prevScene.add(rim);
+    prevScene.add(new THREE.HemisphereLight('#c7d2fe', '#1f1620', 1.15));
+
+    // Pedestal gótico de pedra e runa dourada pulsante
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.86, 1.04, 0.2, 24),
+      new THREE.MeshStandardMaterial({ color: '#141724', metalness: 0.65, roughness: 0.35 })
+    );
+    ped.position.y = -0.1;
+    prevScene.add(ped);
+    const runeRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.92, 0.028, 8, 40),
+      new THREE.MeshStandardMaterial({ color: cls.resourceColor, emissive: cls.resourceColor, emissiveIntensity: 0.9 })
+    );
+    runeRing.rotation.x = Math.PI / 2;
+    runeRing.position.y = 0.01;
+    prevScene.add(runeRing);
+
+    prevHero = buildWizard();
+    prevScene.add(prevHero);
+    const mockEq = {
+      ...(meta.eq || {}),
+      staff: {
+        ...(meta.eq?.staff || {}),
+        weaponStyle: cls.weaponStyle,
+        color: cls.resourceColor,
+        trim: '#e5b94c',
+        plus: Math.min(15, Math.max(7, Math.floor(level / 3) + 5))
+      }
+    };
+    applyPaperdoll3D(prevHero, mockEq, meta.look || {});
+
+    canvas.onpointerdown = e => { dragging = true; lastX = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch {} };
+    canvas.onpointermove = e => { if (!dragging) return; rotY += (e.clientX - lastX) * 0.015; lastX = e.clientX; };
+    canvas.onpointerup = canvas.onpointercancel = () => { dragging = false; };
+
+    const tick = () => {
+      if (!prevRenderer || !lobbyEl || lobbyEl.hidden) { stopStage3D(); return; }
+      if (!dragging) rotY += 0.01;
+      if (prevHero) prevHero.rotation.y = rotY;
+      runeRing.rotation.z += 0.012;
+      prevRenderer.render(prevScene, prevCam);
+      prevRaf = requestAnimationFrame(tick);
+    };
+    prevRaf = requestAnimationFrame(tick);
+  } catch {
+    stopStage3D();
+  }
+}
+
+export function setLobbyEnterWorldHandler(fn) {
+  enterWorldCb = fn;
+}
+
+export function closeMmoLobby() {
+  if (lobbyEl) lobbyEl.hidden = true;
+  stopStage3D();
+}
+
+export function openMmoLobby(startStep = 'login') {
+  if (!lobbyEl) {
+    lobbyEl = document.createElement('div');
+    lobbyEl.id = 'mmolobby';
+    lobbyEl.className = 'overlay';
+    lobbyEl.style.cssText = 'background:radial-gradient(ellipse at 50% 20%,#1c1330f2 0%,#080a14fa 70%,#04050afc 100%);z-index:65;overflow:auto;padding:12px';
+    document.body.appendChild(lobbyEl);
+  }
+
+  let step = startStep; // 'login' | 'roster' | 'create'
+  let roster = loadAccountRoster();
+  let selectedId = roster[0]?.id || null;
+  let createName = '';
+  let createClass = 'warrior';
+  let loginErr = '';
+  let loginBusy = false;
+
+  const ensureSelected = () => {
+    roster = loadAccountRoster();
+    if (!roster.some(c => c.id === selectedId)) selectedId = roster[0]?.id || null;
+  };
+
+  const render = () => {
+    stopStage3D();
+    ensureSelected();
+
+    // ---------- PASSO 1: PORTAL DE LOGIN & SENHA (Lineage II × MU Online) ----------
+    if (step === 'login') {
+      const savedUser = account.user || (account.profile === 'adm' ? 'ADM' : '');
+      lobbyEl.innerHTML = `<div style="width:min(440px,94vw);margin:auto;background:linear-gradient(175deg,#121526f5,#090b14fa);border:2px solid #c89b3caa;border-radius:16px;padding:20px;box-shadow:0 0 42px #c89b3c28,inset 0 0 24px #000c;text-align:center;color:#f3e8d2">
+        <div style="font-size:11px;letter-spacing:3px;color:#c89b3c;text-transform:uppercase;margin-bottom:4px">Portal dos Cinco Reinos</div>
+        <h1 style="margin:0 0 4px;font-size:28px;background:linear-gradient(180deg,#fff3c4,#c89b3c);-webkit-background-clip:text;-webkit-text-fill-color:transparent">⚔️ Reino Arcano</h1>
+        <p class="small" style="margin:0 0 14px;opacity:.85">Entre com sua conta para acessar o <b>Salão dos Heróis</b></p>
+        <form id="lbform" style="display:grid;gap:10px;text-align:left">
+          <label style="font-size:12px;color:#e2d5b5">Usuário da Conta
+            <input id="lbuser" type="text" autocomplete="username" maxlength="24" value="${escHtml(savedUser)}" placeholder="Ex.: joaovctn" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid #c89b3c66;background:#070912;color:#fff;font-size:14px">
+          </label>
+          <label style="font-size:12px;color:#e2d5b5">Senha
+            <input id="lbpass" type="password" autocomplete="current-password" maxlength="40" placeholder="••••••••" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid #c89b3c66;background:#070912;color:#fff;font-size:14px">
+          </label>
+          ${loginErr ? `<div style="color:#f87171;font-size:12px;padding:6px 10px;border-radius:8px;background:#450a0aaa;border:1px solid #ef444466">${escHtml(loginErr)}</div>` : ''}
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
+            <button type="submit" id="lblogin" ${loginBusy ? 'disabled' : ''} style="padding:11px;font-weight:700;background:linear-gradient(135deg,#b45309,#7c2d12);border:1.5px solid #f59e0b;border-radius:10px;color:#fff;cursor:pointer">🔑 Entrar</button>
+            <button type="button" id="lbreg" ${loginBusy ? 'disabled' : ''} style="padding:11px;font-weight:700;background:linear-gradient(135deg,#312e81,#1e1b4b);border:1.5px solid #818cf8;border-radius:10px;color:#fff;cursor:pointer">✨ Criar Conta</button>
+          </div>
+        </form>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #c89b3c33">
+          <div style="font-size:11px;opacity:.7;margin-bottom:8px">Acesso rápido de teste</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button type="button" id="lbadm" class="alt" style="font-size:12px;padding:7px 12px">🛡️ Conta ADM</button>
+            <button type="button" id="lbp1" class="alt" style="font-size:12px;padding:7px 12px">⚔️ Jogador Nv 1</button>
+            <button type="button" id="lbmenu" class="alt" style="font-size:12px;padding:7px 12px">☰ Menu</button>
+          </div>
+        </div>
+      </div>`;
+
+      const doAuth = async isRegister => {
+        const u = sanitizeHeroName(lobbyEl.querySelector('#lbuser')?.value || '');
+        const p = String(lobbyEl.querySelector('#lbpass')?.value || '');
+        if (u.length < 2) { loginErr = 'Digite um usuário com pelo menos 2 letras.'; render(); return; }
+        if (p.length < 3) { loginErr = 'Digite uma senha com pelo menos 3 caracteres.'; render(); return; }
+        loginBusy = true; loginErr = ''; render();
+        try {
+          await Promise.race([
+            login(u, p, isRegister),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2500))
+          ]);
+          loginBusy = false; step = 'roster'; render(); return;
+        } catch {
+          // Fallback local seguro quando offline / API indisponível
+          const accs = readLocalAccounts();
+          const key = u.toLowerCase();
+          const h = hashPass(key, p);
+          if (isRegister) {
+            if (accs[key]) { loginBusy = false; loginErr = 'Este usuário já existe neste aparelho. Clique em Entrar.'; render(); return; }
+            accs[key] = { user: u, hash: h, createdAt: Date.now() };
+            writeLocalAccounts(accs);
+          } else {
+            if (accs[key] && accs[key].hash !== h) {
+              loginBusy = false; loginErr = 'Senha incorreta para esta conta.'; render(); return;
+            }
+            if (!accs[key]) {
+              accs[key] = { user: u, hash: h, createdAt: Date.now() };
+              writeLocalAccounts(accs);
+            }
+          }
+          account.user = u;
+          account.token = null;
+          account.admin = key === 'adm' || key === 'admin';
+          account.profile = 'cloud:' + key;
+          try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch {}
+          loginBusy = false;
+          step = 'roster';
+          render();
+        }
+      };
+
+      lobbyEl.querySelector('#lbform').onsubmit = e => { e.preventDefault(); doAuth(false); };
+      lobbyEl.querySelector('#lbreg').onclick = () => doAuth(true);
+      lobbyEl.querySelector('#lbadm').onclick = () => {
+        if (account.profile !== 'adm') { switchProfileAccount('adm'); return; }
+        step = 'roster'; render();
+      };
+      lobbyEl.querySelector('#lbp1').onclick = () => {
+        if (account.profile !== 'jogador_nv1') { switchProfileAccount('jogador_nv1'); return; }
+        step = 'roster'; render();
+      };
+      lobbyEl.querySelector('#lbmenu').onclick = () => closeMmoLobby();
+      return;
+    }
+
+    // ---------- PASSO 2: SALÃO DOS HERÓIS 3D (SELEÇÃO DE PERSONAGEM) ----------
+    if (step === 'roster') {
+      const sel = roster.find(c => c.id === selectedId) || roster[0];
+      const cls = heroClassById(sel?.heroClass || 'mage');
+      const accLabel = account.user ? `☁️ ${account.user}` : isAdmin() ? '🛡️ ADM' : '⚔️ Jogador';
+
+      lobbyEl.innerHTML = `<div style="width:min(900px,96vw);margin:auto;background:linear-gradient(170deg,#121426f5,#080a14fa);border:2px solid #c89b3caa;border-radius:16px;padding:16px;box-shadow:0 0 48px #000d;color:#f3e8d2">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #c89b3c44;padding-bottom:10px;margin-bottom:12px">
+          <div>
+            <div style="font-size:10px;letter-spacing:2.5px;color:#c89b3c;text-transform:uppercase">Salão dos Heróis · Lineage × MU</div>
+            <h2 style="margin:0;font-size:21px;color:#fef3c7">🏰 Escolha seu Personagem</h2>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#1e293b;border:1px solid #c89b3c66">${escHtml(accLabel)}</span>
+            <button id="lbchgacc" class="alt" style="font-size:12px;padding:5px 10px">🚪 Trocar Conta</button>
+            <button id="lbopenmenu" class="alt" style="font-size:12px;padding:5px 10px">☰ Menu</button>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start">
+          <!-- Palco 3D Giratório -->
+          <div style="text-align:center;background:radial-gradient(circle at 50% 42%,${cls.resourceColor}22,#070912ee 72%);border:1.5px solid ${cls.accent}66;border-radius:14px;padding:12px">
+            <canvas id="lobbystage3d" width="240" height="270" style="width:240px;height:270px;max-width:100%;border-radius:10px;cursor:grab"></canvas>
+            ${sel ? `<div style="margin-top:6px">
+              <div style="font-size:11px;color:#fde68a">${escHtml(sel.title || '<Aventureiro de Valdória>')}</div>
+              <div style="font-size:20px;font-weight:800;color:#fff">${escHtml(sel.name)}</div>
+              <div style="font-size:13px;color:${cls.accent};font-weight:700">${cls.icon} ${cls.name} · Nv ${sel.level}</div>
+              <div style="font-size:11px;opacity:.8;margin-top:2px">📍 ${escHtml(sel.realm)} · Recurso: <b style="color:${cls.resourceColor}">${cls.resourceName}</b></div>
+            </div>` : '<p class="small">Crie seu primeiro herói para entrar no Reino!</p>'}
+          </div>
+
+          <!-- 4 Slots de Personagens -->
+          <div style="display:grid;gap:8px">
+            <div style="font-size:12px;color:#fde68a;font-weight:700">Personagens da Conta (${roster.length} / ${MAX_CHARACTERS})</div>
+            ${Array.from({ length: MAX_CHARACTERS }).map((_, idx) => {
+              const ch = roster[idx];
+              if (!ch) {
+                return `<button data-slot-new="1" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:12px;border:1.5px dashed #c89b3c66;background:#0c1020aa;color:#fde68a;font-weight:700;cursor:pointer">➕ Criar Novo Personagem (Slot ${idx + 1})</button>`;
+              }
+              const cCls = heroClassById(ch.heroClass);
+              const active = ch.id === sel?.id;
+              return `<div data-pick="${escHtml(ch.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;border:2px solid ${active ? cCls.resourceColor : '#334155'};background:${active ? 'linear-gradient(135deg,#1e1b38,#0f172a)' : '#0f172acc'};cursor:pointer">
+                <div style="display:flex;align-items:center;gap:10px;text-align:left">
+                  <span style="font-size:24px">${cCls.icon}</span>
+                  <div>
+                    <div style="font-weight:700;font-size:14px;color:#fff">${escHtml(ch.name)} <span style="font-size:11px;color:#fde68a">Nv ${ch.level}</span></div>
+                    <div style="font-size:11px;color:${cCls.accent}">${cCls.name} · ${escHtml(ch.realm)}</div>
+                  </div>
+                </div>
+                <button data-del="${escHtml(ch.id)}" title="Excluir personagem" style="background:#450a0acc;border:1px solid #ef444466;color:#fca5a5;border-radius:8px;padding:5px 8px;font-size:12px;cursor:pointer">🗑️</button>
+              </div>`;
+            }).join('')}
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+              <button id="lbenter" ${sel ? '' : 'disabled'} style="grid-column:1/-1;padding:13px;font-size:16px;font-weight:800;letter-spacing:.5px;background:linear-gradient(135deg,#b45309,#991b1b);border:2px solid #facc15;border-radius:12px;color:#fff;cursor:pointer;box-shadow:0 4px 20px #b4530955">⚔️ ENTRAR NO REINO</button>
+              <button id="lbcreate" ${roster.length >= MAX_CHARACTERS ? 'disabled' : ''} class="alt" style="padding:9px;font-weight:700">➕ Novo Personagem</button>
+              <button id="lbswapcls" ${sel ? '' : 'disabled'} class="alt" style="padding:9px;font-weight:700">🎭 Trocar Classe</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+      lobbyEl.querySelector('#lbchgacc').onclick = () => { step = 'login'; render(); };
+      lobbyEl.querySelector('#lbopenmenu').onclick = () => closeMmoLobby();
+      lobbyEl.querySelectorAll('[data-pick]').forEach(el => {
+        el.onclick = () => { selectedId = el.dataset.pick; render(); };
+      });
+      lobbyEl.querySelectorAll('[data-del]').forEach(btn => {
+        btn.onclick = e => {
+          e.stopPropagation();
+          const id = btn.dataset.del;
+          roster = deleteCharacterFromRoster(roster, id);
+          saveAccountRoster(roster);
+          if (selectedId === id) selectedId = roster[0]?.id || null;
+          render();
+        };
+      });
+      lobbyEl.querySelectorAll('[data-slot-new]').forEach(btn => {
+        btn.onclick = () => { step = 'create'; createName = ''; render(); };
+      });
+      lobbyEl.querySelector('#lbcreate').onclick = () => { step = 'create'; createName = ''; render(); };
+      lobbyEl.querySelector('#lbswapcls').onclick = () => {
+        if (!sel) return;
+        const order = HERO_CLASSES.map(c => c.id);
+        const nextCls = order[(order.indexOf(sel.heroClass) + 1) % order.length];
+        roster = updateCharacterInRoster(roster, sel.id, { heroClass: nextCls });
+        saveAccountRoster(roster);
+        render();
+      };
+      lobbyEl.querySelector('#lbenter').onclick = () => {
+        if (!sel) return;
+        meta.heroName = sel.name;
+        meta.activeTitle = sel.title || '';
+        selectHeroClass(sel.heroClass, () => {
+          gearLook?.(meta.eq || {}, meta.look || {});
+          refreshLiveStats?.();
+        });
+        saveMeta();
+        closeMmoLobby();
+        Promise.resolve(enterWorldCb?.(sel)).finally(() => refreshClassSkillBar());
+      };
+
+      if (sel) startStage3D(lobbyEl.querySelector('#lobbystage3d'), sel.heroClass, sel.level);
+      return;
+    }
+
+    // ---------- PASSO 3: FORJA DE HERÓI (CRIAR PERSONAGEM + ESCOLHER CLASSE) ----------
+    const cls = heroClassById(createClass);
+    lobbyEl.innerHTML = `<div style="width:min(880px,96vw);margin:auto;background:linear-gradient(170deg,#121426f5,#080a14fa);border:2px solid #c89b3caa;border-radius:16px;padding:16px;box-shadow:0 0 48px #000d;color:#f3e8d2">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #c89b3c44;padding-bottom:10px;margin-bottom:12px">
+        <h2 style="margin:0;font-size:20px;color:#fef3c7">✨ Forja de Herói · Criar Personagem</h2>
+        <button id="lbback" class="alt" style="font-size:12px;padding:6px 12px">← Voltar ao Salão</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;align-items:start">
+        <div style="text-align:center;background:radial-gradient(circle at 50% 42%,${cls.resourceColor}22,#070912ee 72%);border:1.5px solid ${cls.accent}66;border-radius:14px;padding:12px">
+          <canvas id="lobbystage3d" width="220" height="250" style="width:220px;height:250px;max-width:100%;border-radius:10px"></canvas>
+          <div style="font-size:16px;font-weight:800;color:${cls.accent};margin-top:4px">${cls.icon} ${cls.name}</div>
+          <div style="font-size:11px;opacity:.85;margin-top:2px">${cls.passive}</div>
+        </div>
+
+        <div style="display:grid;gap:10px;text-align:left">
+          <label style="font-size:12px;color:#fde68a;font-weight:700">Nome do Personagem
+            <input id="lbnewname" type="text" maxlength="18" value="${escHtml(createName)}" placeholder="Ex.: Kael, Arthas, Morgoth..." style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1.5px solid #c89b3c88;background:#070912;color:#fff;font-size:15px">
+          </label>
+          <div style="font-size:12px;color:#fde68a;font-weight:700">Escolha sua Classe:</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            ${HERO_CLASSES.map(c => {
+              const active = c.id === createClass;
+              return `<button type="button" data-newcls="${c.id}" style="text-align:left;padding:9px;border-radius:10px;border:2px solid ${active ? c.resourceColor : '#334155'};background:${active ? 'linear-gradient(150deg,#1e1b38,#0f172a)' : '#0f172acc'};color:#fff;cursor:pointer">
+                <div style="font-weight:700;font-size:14px">${c.icon} ${c.name}</div>
+                <div style="font-size:10px;color:${c.accent}">${c.resourceName} · ${c.role}</div>
+              </button>`;
+            }).join('')}
+          </div>
+          <div style="font-size:11px;background:#0b1020cc;border:1px solid #334155;border-radius:10px;padding:8px">
+            <b style="color:#fde68a">Habilidades (${cls.name}):</b>
+            <div style="margin-top:4px;display:grid;gap:3px">${cls.skills.map(s => `<div>${s.icon} <b>${s.name}</b> — <span style="opacity:.8">${s.desc}</span></div>`).join('')}</div>
+          </div>
+          <button id="lbdocreate" style="padding:12px;font-size:15px;font-weight:800;background:linear-gradient(135deg,${cls.resourceColor},#1e1b4b);border:2px solid ${cls.accent};border-radius:12px;color:#fff;cursor:pointer">✨ Criar ${cls.name}</button>
+        </div>
+      </div>
+    </div>`;
+
+    const nameInp = lobbyEl.querySelector('#lbnewname');
+    nameInp.oninput = () => { createName = nameInp.value; };
+    lobbyEl.querySelector('#lbback').onclick = () => { step = 'roster'; render(); };
+    lobbyEl.querySelectorAll('[data-newcls]').forEach(b => {
+      b.onclick = () => { createName = nameInp.value; createClass = b.dataset.newcls; render(); };
+    });
+    lobbyEl.querySelector('#lbdocreate').onclick = () => {
+      const nm = sanitizeHeroName(nameInp.value);
+      if (!isValidHeroName(nm)) {
+        toast('⚠️ Nome inválido', 'Digite um nome entre 2 e 18 letras.');
+        return;
+      }
+      const rec = createCharacterRecord({
+        name: nm,
+        heroClass: createClass,
+        level: isAdmin() ? 44 : 1,
+        title: isAdmin() ? '<Lenda do Reino Arcano>' : '<Aventureiro de Valdória>'
+      });
+      const res = addCharacterToRoster(roster, rec);
+      if (!res.ok) {
+        toast('⚠️ Salão cheio', 'Exclua um personagem para liberar um slot.');
+        return;
+      }
+      roster = res.roster;
+      saveAccountRoster(roster);
+      selectedId = rec.id;
+      step = 'roster';
+      render();
+    };
+    startStage3D(lobbyEl.querySelector('#lobbystage3d'), createClass, 1);
+  };
+
+  lobbyEl.hidden = false;
+  render();
+}

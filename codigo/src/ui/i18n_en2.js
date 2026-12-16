@@ -1210,7 +1210,24 @@ export const EN2 = {
   '🎭 Seleção de Classe · Reino Arcano MMORPG': '🎭 Class Selection · Arcane Realm MMORPG',
   '🏅 Título:': '🏅 Title:',
   'Sem título': 'No title',
-  '⛏️ Minério coletado!': '⛏️ Ore gathered!'
+  '⛏️ Minério coletado!': '⛏️ Ore gathered!',
+  // v54.0 Portal de Login & Salão dos Heróis 3D (Lineage II × MU Online)
+  'Salão dos Heróis': 'Hall of Heroes',
+  'Usuário da Conta': 'Account Username',
+  'Acesso rápido de teste': 'Quick test access',
+  'Digite um usuário com pelo menos 2 letras.': 'Enter a username with at least 2 letters.',
+  'Este usuário já existe neste aparelho. Clique em Entrar.': 'This username already exists on this device. Click Sign In.',
+  'Senha incorreta para esta conta.': 'Incorrect password for this account.',
+  'Salão dos Heróis · Lineage × MU': 'Hall of Heroes · Lineage × MU',
+  '🚪 Trocar Conta': '🚪 Switch Account',
+  '⚔️ ENTRAR NO REINO': '⚔️ ENTER THE REALM',
+  '🎭 Trocar Classe': '🎭 Switch Class',
+  '✨ Forja de Herói · Criar Personagem': '✨ Hero Forge · Create Character',
+  '← Voltar ao Salão': '← Back to Hall',
+  '⚠️ Nome inválido': '⚠️ Invalid name',
+  '⚠️ Salão cheio': '⚠️ Hall full',
+  '🏰 Salão de Heróis (Login)': '🏰 Hall of Heroes (Login)',
+  '🎭 Trocar Classe 3D': '🎭 Switch 3D Class'
 };
 
 
