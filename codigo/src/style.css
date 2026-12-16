@@ -331,3 +331,11 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 .ph-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px}
 .ph-bar{height:6px;border-radius:3px;background:#000a;border:1px solid #ffffff1a;overflow:hidden}
 .ph-bar i{display:block;height:100%;background:linear-gradient(90deg,#15803d,#22c55e)}
+/* v54.1: Barra de Habilidades de Classe e botão de Coleta com posicionamento responsivo sem sobreposição no mobile */
+#classskillbar{position:fixed;left:50%;bottom:142px;transform:translateX(-50%);z-index:22;display:none;gap:6px;padding:5px 8px;border-radius:14px;background:rgba(10,12,22,.84);border:1px solid #c89b3c66;backdrop-filter:blur(6px);box-shadow:0 4px 18px #000a;max-width:calc(100vw - 16px)}
+#classskillbar button{position:relative;width:44px;height:44px;border-radius:10px;color:#f8fafc;font-size:19px;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
+#gatherbtn{position:fixed;left:50%;bottom:204px;transform:translateX(-50%);z-index:24;padding:8px 16px;border-radius:12px;border:2px solid #38bdf8;background:rgba(12,18,34,.92);color:#f8fafc;font-weight:700;font-size:13px;box-shadow:0 4px 16px #000b;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){#classskillbar{bottom:178px;gap:4px;padding:4px 6px}#classskillbar button{width:38px;height:38px;font-size:16px}#gatherbtn{bottom:232px;padding:7px 13px;font-size:12px}}
+@media (min-width:561px) and (max-width:900px){#classskillbar{bottom:168px;gap:5px}#classskillbar button{width:40px;height:40px;font-size:17px}#gatherbtn{bottom:224px}}
+@media (orientation:landscape) and (max-height:500px){#classskillbar{bottom:112px;gap:4px;padding:3px 6px}#classskillbar button{width:36px;height:36px;font-size:15px}#gatherbtn{bottom:162px;padding:6px 12px;font-size:12px}}
+

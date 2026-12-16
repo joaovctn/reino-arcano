@@ -58,7 +58,7 @@ import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
 import { attachGlbToGroup, registerHeroAvatarRef, syncHeroGlbWeapons } from './core/assets3d.js';
-import { castClassSkill, classDamageTakenMul, getActiveHeroClass, isShieldWallActive } from './magic/class_skills.js';
+import { castClassSkill, classDamageTakenMul, classTempSpeedMul, getActiveHeroClass, isShieldWallActive } from './magic/class_skills.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -308,7 +308,7 @@ export function updatePlayer(dt) {
   }
   if (player.rooted > 0) { player.rooted -= dt; f = s = 0; } // preso pelas raízes do duelo
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1) * (mods.moveSpeed || 1); // andar na neve cansa; sopa ágil e botas aceleram
+  speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1) * (mods.moveSpeed || 1) * classTempSpeedMul(); // andar na neve cansa; sopa ágil, botas e Olho de Águia aceleram
   if (player.slowT > 0) { player.slowT -= dt; speed *= .6; } // golpe do elemental de gelo
   const { yaw } = player, ox = player.x, oz = player.z;
   const gyNow = groundY(player.x, player.z), wyNow = waterLevelAt(player.x, player.z);

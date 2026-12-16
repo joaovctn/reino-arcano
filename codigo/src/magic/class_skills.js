@@ -46,6 +46,10 @@ export function classMoveSpeedMul() {
   return (cls.bonuses.speedMul || 1) * (classState.eagleEyeT > 0 ? 1.25 : 1);
 }
 
+export function classTempSpeedMul() {
+  return classState.eagleEyeT > 0 ? 1.25 : 1;
+}
+
 export function classCritBonus() {
   const cls = getActiveHeroClass();
   return (cls.bonuses.critBonus || 0) + (classState.eagleEyeT > 0 ? 0.45 : 0);
@@ -54,12 +58,27 @@ export function classCritBonus() {
 export function clearClassEntities() {
   for (const sk of classState.skeletons) {
     sk.g.__glbAnim?.dispose?.();
+    sk.g.traverse(o => {
+      if (o.isMesh && !o.userData.__glbShared) {
+        o.geometry?.dispose?.();
+        if (Array.isArray(o.material)) o.material.forEach(m => m.dispose?.());
+        else o.material?.dispose?.();
+      }
+    });
     scene.remove(sk.g);
   }
   classState.skeletons.length = 0;
-  for (const p of classState.pits) scene.remove(p.mesh);
+  for (const p of classState.pits) {
+    scene.remove(p.mesh);
+    p.mesh.geometry?.dispose?.();
+    p.mesh.material?.dispose?.();
+  }
   classState.pits.length = 0;
-  for (const pr of classState.projectiles) scene.remove(pr.mesh);
+  for (const pr of classState.projectiles) {
+    scene.remove(pr.mesh);
+    pr.mesh.geometry?.dispose?.();
+    pr.mesh.material?.dispose?.();
+  }
   classState.projectiles.length = 0;
   classState.shieldWallT = 0;
   classState.eagleEyeT = 0;
@@ -180,7 +199,7 @@ export function castClassSkill(skillIdOrIndex) {
       const toE = e.pos.clone().sub(pos); toE.y = 0;
       if (toE.lengthSq() > 0.01 && toE.normalize().dot(f) > 0.45) {
         dealClassDmg(e, 'heroic_charge', baseDmg, 14, 'earth');
-        e.stunT = Math.max(e.stunT || 0, 1.4);
+        e.stun = Math.max(e.stun || 0, 1.4);
       }
     }
   } else if (skill.id === 'whirlwind') {
@@ -318,7 +337,6 @@ export function ensureClassSkillBar() {
   if (barEl) return barEl;
   barEl = document.createElement('div');
   barEl.id = 'classskillbar';
-  barEl.style.cssText = 'position:fixed;left:50%;bottom:66px;transform:translateX(-50%);z-index:21;display:none;gap:6px;padding:5px 8px;border-radius:14px;background:rgba(10,12,22,.82);border:1px solid #c89b3c66;backdrop-filter:blur(6px);box-shadow:0 4px 18px #000a';
   document.body.appendChild(barEl);
   return barEl;
 }
@@ -336,7 +354,7 @@ export function refreshClassSkillBar() {
   el.innerHTML = cls.skills.map((sk, idx) => {
     const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
     const cdTxt = rem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:13px;color:#fde047">${rem.toFixed(1)}</span>` : '';
-    return `<button data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="position:relative;width:46px;height:46px;border-radius:10px;border:1.5px solid ${cls.accent}99;background:linear-gradient(160deg,#1e1b2ee8,#0b0d18f5);color:#f8fafc;font-size:20px;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation">
+    return `<button data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid ${cls.accent}99;background:linear-gradient(160deg,#1e1b2ee8,#0b0d18f5)">
       <span>${sk.icon}</span>
       <span style="font-size:9px;opacity:.78;margin-top:-2px">${sk.key}</span>
       ${cdTxt}
@@ -358,13 +376,6 @@ export function updateClassSkills(dt) {
   }
   if (classState.shieldWallT > 0) classState.shieldWallT = Math.max(0, classState.shieldWallT - dt);
   if (classState.eagleEyeT > 0) classState.eagleEyeT = Math.max(0, classState.eagleEyeT - dt);
-
-  // Atualiza cor do recurso (Mana / Fúria / Foco / Mana Negra) na barra do HUD
-  const mpBar = document.getElementById('mpfill');
-  if (mpBar) {
-    const cls = getActiveHeroClass();
-    mpBar.style.background = cls.resourceColor;
-  }
 
   // Projéteis de Arqueiro / Mago das Trevas
   for (let i = classState.projectiles.length - 1; i >= 0; i--) {

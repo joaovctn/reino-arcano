@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { scene } from '../core/engine.js';
 import { S, player } from '../state.js';
 import { groundY } from './buildings.js';
-import { earn, meta, saveMeta } from '../meta/talents.js';
+import { meta, saveMeta } from '../meta/talents.js';
+import { addXp } from '../meta/progress.js';
+import { bloodCastle } from './blood_castle.js';
 import { toast } from '../meta/achievements.js';
 import { shockRing } from '../fx/spellfx.js';
 import { sound } from '../core/audio.js';
@@ -61,7 +63,6 @@ function ensureGatherBtn() {
   btnEl = document.createElement('button');
   btnEl.id = 'gatherbtn';
   btnEl.hidden = true;
-  btnEl.style.cssText = 'position:fixed;left:50%;bottom:122px;transform:translateX(-50%);z-index:24;padding:8px 16px;border-radius:12px;border:2px solid #38bdf8;background:rgba(12,18,34,.92);color:#f8fafc;font-weight:700;font-size:13px;box-shadow:0 4px 16px #000b;cursor:pointer;touch-action:manipulation';
   btnEl.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     collectNearestGatherNode();
@@ -71,7 +72,7 @@ function ensureGatherBtn() {
 }
 
 export function collectNearestGatherNode() {
-  if (!nearNode || nearNode.respawnT > 0 || !S.playing) return false;
+  if (!nearNode || nearNode.respawnT > 0 || !S.playing || S.mode !== 'mmorpg' || S.dungeon || bloodCastle.on) return false;
   const n = nearNode;
   n.respawnT = 45;
   n.g.visible = false;
@@ -81,7 +82,7 @@ export function collectNearestGatherNode() {
   const matKey = n.kind === 'ore' ? 'mitril' : 'erva_arcana';
   meta.herbs[matKey] = (meta.herbs[matKey] || 0) + 1;
   saveMeta();
-  earn(25, 0);
+  addXp(25);
   shockRing(V(n.x, groundY(n.x, n.z) + 0.2, n.z), n.kind === 'ore' ? [1, 3.5, 5.5] : [1, 5, 2], 0.5, 4, 0.55, 0.3);
   sound.pickup?.();
   popNumber(V(n.x, groundY(n.x, n.z) + 1.8, n.z), n.kind === 'ore' ? `⛏️ +1 Mitril · +${goldGain} ouro` : `🌿 +1 Erva Arcana · +${goldGain} ouro`, n.kind === 'ore' ? '#38bdf8' : '#4ade80');
@@ -94,7 +95,9 @@ export function collectNearestGatherNode() {
 export function updateGatherNodes(dt, now) {
   if (!built) buildGatherNodes();
   const btn = ensureGatherBtn();
-  if (!S.playing || S.paused) {
+  const openWorldMmo = S.playing && !S.paused && S.mode === 'mmorpg' && !S.dungeon && !bloodCastle.on;
+  if (!openWorldMmo) {
+    for (const n of gatherNodes) n.g.visible = false;
     btn.hidden = true;
     nearNode = null;
     return;
@@ -103,8 +106,10 @@ export function updateGatherNodes(dt, now) {
   for (const n of gatherNodes) {
     if (n.respawnT > 0) {
       n.respawnT = Math.max(0, n.respawnT - dt);
-      if (n.respawnT <= 0) n.g.visible = true;
-      continue;
+      n.g.visible = n.respawnT <= 0;
+      if (n.respawnT > 0) continue;
+    } else {
+      n.g.visible = true;
     }
     n.mesh.rotation.y = now * 0.0018 + n.x;
     const d = distXZ(player, n);

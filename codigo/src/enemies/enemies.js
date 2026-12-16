@@ -734,9 +734,9 @@ export function updateEnemies(dt, now) {
     }
     if (e.frozen > 0) { e.frozen -= dt; if (e.frozen <= 0 && e.shell) { e.g.remove(e.shell); e.shell = null; } e.pos.y = gy; continue; }
     if ((e.think -= dt) <= 0) { e.think = .12 + rand(0, .04); think(e); }
-    e.stun -= dt; e.mudT = Math.max(0, (e.mudT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
+    e.stun -= dt; e.mudT = Math.max(0, (e.mudT || 0) - dt); e.slowT = Math.max(0, (e.slowT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
     const tg = e.tg || player, dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
-    let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1) * (e.mudT > 0 ? .45 : 1); // neve atrasa todo mundo; névoa cegante também; lama (reação de terra) atrasa mais ainda
+    let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1) * (e.mudT > 0 ? .45 : 1) * (e.slowT > 0 ? .55 : 1); // neve atrasa todo mundo; névoa cegante também; lama e maldição sombria atrasam mais ainda
     if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7; else if (e.state === 'wander') speed *= e.leashing ? 1.35 : .42;
     let want;
     if (e.state === 'charge') { // golem: investida em linha reta

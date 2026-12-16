@@ -61,6 +61,20 @@ export function saveAccountRoster(list, accId = activeAccountId()) {
   try { localStorage.setItem(ROSTER_PREFIX + accId, JSON.stringify(list)); } catch { /* ignora */ }
 }
 
+export function syncActiveHeroToRoster() {
+  if (!meta.activeCharId) return;
+  const list = loadAccountRoster();
+  if (!list.some(c => c.id === meta.activeCharId)) return;
+  const updated = updateCharacterInRoster(list, meta.activeCharId, {
+    name: meta.heroName || undefined,
+    heroClass: meta.heroClass || 'mage',
+    level: lvl.level || 1,
+    gold: meta.gold || 0,
+    title: meta.activeTitle || ''
+  });
+  saveAccountRoster(updated);
+}
+
 function stopStage3D() {
   if (prevRaf) { cancelAnimationFrame(prevRaf); prevRaf = 0; }
   if (prevScene) {
@@ -169,9 +183,10 @@ export function openMmoLobby(startStep = 'login') {
     document.body.appendChild(lobbyEl);
   }
 
+  syncActiveHeroToRoster();
   let step = startStep; // 'login' | 'roster' | 'create'
   let roster = loadAccountRoster();
-  let selectedId = roster[0]?.id || null;
+  let selectedId = (meta.activeCharId && roster.some(c => c.id === meta.activeCharId)) ? meta.activeCharId : (roster[0]?.id || null);
   let createName = '';
   let createClass = 'warrior';
   let loginErr = '';
@@ -248,7 +263,7 @@ export function openMmoLobby(startStep = 'login') {
           }
           account.user = u;
           account.token = null;
-          account.admin = key === 'adm' || key === 'admin';
+          account.admin = false;
           account.profile = 'cloud:' + key;
           try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch {}
           loginBusy = false;
@@ -362,6 +377,7 @@ export function openMmoLobby(startStep = 'login') {
       };
       lobbyEl.querySelector('#lbenter').onclick = () => {
         if (!sel) return;
+        meta.activeCharId = sel.id;
         meta.heroName = sel.name;
         meta.activeTitle = sel.title || '';
         selectHeroClass(sel.heroClass, () => {

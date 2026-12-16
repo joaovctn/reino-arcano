@@ -41,7 +41,7 @@ import { initI18n } from './ui/i18n.js';
 import { coop, coopNames, duelPlace, onData, setCoopStarter, updateCoop, updateCoopNet } from './net/coop.js';
 import { setupPostFx, updatePostFx } from './core/postfx.js';
 import { bloom, grade, shadowCalm, sky, sun, sunDir } from './core/engine.js';
-import { applyEvolutions } from './meta/progress.js';
+import { applyEvolutions, lvl } from './meta/progress.js';
 import { applyAccess, showCaption, updateAccess, updateGamepad, wrapCaptions } from './ui/access.js';
 import { prefetchTracking, stopTracking } from './hand/tracking.js';
 import { startReplay, stopReplay } from './meta/replay.js';
@@ -147,8 +147,8 @@ import { buildRoyalGuards, openKarmaModal, recordKarmaEvent, royalGuards, update
 import { onIncomingCoopChat, onIncomingCoopTrade, openPartyChatModal, openTradeModal, sendPartyChat } from './net/coop_social.js';
 import { assetsState, attachGlbToGroup, initAssets3D, openAssetStudioModal, updateAssets3D } from './core/assets3d.js';
 import { applyBiomePbrMood, getActiveBiomePbr } from './core/pbr_biomes.js';
-import { castClassSkill, classState, getActiveHeroClass, selectHeroClass, updateClassSkills } from './magic/class_skills.js';
-import { spawnBossTelegraph, updateBossTelegraphs } from './enemies/boss_telegraph.js';
+import { castClassSkill, classState, clearClassEntities, getActiveHeroClass, selectHeroClass, updateClassSkills } from './magic/class_skills.js';
+import { clearBossTelegraphs, spawnBossTelegraph, updateBossTelegraphs } from './enemies/boss_telegraph.js';
 import { collectNearestGatherNode, gatherNodes, updateGatherNodes } from './world/gather_nodes.js';
 import { openClassSelectModal } from './ui/class_select.js';
 import { closeMmoLobby, loadAccountRoster, openMmoLobby, setLobbyEnterWorldHandler } from './ui/mmo_lobby.js';
@@ -238,7 +238,7 @@ function prepare(mode) {
   S.noCamera = true;
   if (mode !== 'mmorpg') toggleAR(false);
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); dismountMmoMount(); S.ink = 0; leaveDungeon(); leaveBloodCastle(true); stopCastleSiege(true); resetRaidMechanics(); resetTreasureGoblin(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena(); stopDuel();
-  clearEnemies(); resetSpells(); resetLoot3D(); resetRealmState(); resetMobsMmo('valdoria'); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
+  clearEnemies(); clearClassEntities(); clearBossTelegraphs(); resetSpells(); resetLoot3D(); resetRealmState(); resetMobsMmo('valdoria'); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
   applyTalents(); applyEvolutions(); applyGear(); applyRpgProgression(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, equipamento 3D, atributos RPG e classe
   stats.hp = stats.maxHp;
@@ -266,7 +266,7 @@ async function start(mode, mutators = []) {
     if (realMode === 'battle') { startReplay(); startBattle(0, null, mutators); startSession(); }
     else {
       player.x = 0; player.z = 14; player.yaw = 0;
-      banner(`🏰 Cidade de Valdória (Zona Segura) · ${activeAccountLabel()} · Nv ${meta.lvl?.level || 1}`, 3.2);
+      banner(`🏰 Cidade de Valdória (Zona Segura) · ${meta.heroName || activeAccountLabel()} · Nv ${lvl.level || 1}`, 3.2);
     }
   });
 }
@@ -335,7 +335,7 @@ function updateArena(dt) {
   else arena.dummyHp = Math.max(0, arenaDummy.hp);
   if ((arenaBarT -= dt) <= 0) { arenaBarT = .25; const b = $('arenabar'); if (b) { b.hidden = false; b.textContent = `🎯 DPS (5s): ${arenaDps(arena, performance.now()).toFixed(0)} · Total: ${Math.round(arena.total)} · ${Math.floor(arenaElapsed(arena, performance.now()))}s · Alvo: ${Math.round(arena.dummyHp)}/${ARENA_HP} HP`; } }
 }
-function quit() { autoSave(); clearMutators(); stopArena(); stopDuel(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
+function quit() { autoSave(); clearMutators(); stopArena(); stopDuel(); clearClassEntities(); clearBossTelegraphs(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {
   nemesisOnDeath(); // quem te derrotou vira (ou fica mais forte como) nêmesis (meta/nemesis.js)

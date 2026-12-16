@@ -10,6 +10,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { sound } from '../core/audio.js';
 import { V, distXZ } from '../core/util.js';
 import { popNumber } from '../ui/hud.js';
+import { inSafeZone } from '../meta/mmo_core.js';
 // @imports-end
 // Antes do golpe pesado de um Chefe/Elite, projeta um círculo vermelho que preenche em 1,25 s
 // para o jogador esquivar, saltar ou bloquear com a Muralha do Escudo!
@@ -49,12 +50,17 @@ export function clearBossTelegraphs() {
 }
 
 export function updateBossTelegraphs(dt) {
-  if (!S.playing || S.paused) return;
+  if (!S.playing) {
+    if (activeTelegraphs.length) clearBossTelegraphs();
+    return;
+  }
+  if (S.paused) return;
 
-  // Dispara telegraphs táticos quando um Chefe de Mundo ou Elite está em combate próximo
+  // Dispara telegraphs táticos quando um Chefe de Mundo ou Elite está em combate próximo (fora da Zona Segura)
   spawnCd -= dt;
   if (spawnCd <= 0) {
-    const boss = enemies.find(e => e.alive && (e.huge || e.worldBoss || e.regionBoss || e.elite) && distXZ(e.pos, player) < 38);
+    const safe = S.mode === 'mmorpg' && inSafeZone(player.x, player.z, S.dungeon);
+    const boss = safe ? null : enemies.find(e => e.alive && (e.huge || e.worldBoss || e.regionBoss || e.elite) && distXZ(e.pos, player) < 38);
     if (boss) {
       spawnBossTelegraph(player.x, player.z, boss.huge ? 7.5 : 5.5, 1.3, boss.huge ? 32 : 20, boss);
       spawnCd = boss.huge ? 6.5 : 8.5;

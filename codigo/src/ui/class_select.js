@@ -10,6 +10,7 @@ import { getActiveHeroClass, selectHeroClass } from '../magic/class_skills.js';
 import { unlockedHeroTitles } from '../meta/titles_calc.js';
 import { lvl } from '../meta/progress.js';
 import { isAdmin } from '../meta/account.js';
+import { syncActiveHeroToRoster } from './mmo_lobby.js';
 // @imports-end
 // Prévia 3D giratória do herói com 4 classes: Mago Arcano, Guerreiro, Arqueiro e Mago das Trevas.
 
@@ -162,6 +163,7 @@ export function openClassSelectModal(onConfirm = null) {
         gearLook?.(meta.eq || {}, meta.look || {});
         refreshLiveStats?.();
       });
+      syncActiveHeroToRoster();
       modalEl.hidden = true;
       stopClassPreview();
       onConfirm?.(picked);
