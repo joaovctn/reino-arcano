@@ -89,6 +89,25 @@ const SPECS = [
   }
 ];
 
+function makeQuestSprite(symbol, color) {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  ctx.font = 'bold 104px Georgia, serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 10; ctx.strokeStyle = '#18100a';
+  ctx.strokeText(symbol, 64, 68);
+  ctx.fillStyle = color;
+  ctx.fillText(symbol, 64, 68);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  sp.scale.set(0.85, 0.85, 1);
+  sp.position.y = 3.15;
+  sp.userData.__keepVisible = true;
+  return sp;
+}
+
 export function registerTownNpc(spec) {
   if (townNpcs.some(n => n.id === spec.id)) return;
   const g = buildWizard();
@@ -111,10 +130,18 @@ export function registerTownNpc(spec) {
   marker.userData.__keepVisible = true;
   g.add(marker);
 
+  let qBang = null, qAsk = null;
+  if (spec.id === 'quest_captain') {
+    qBang = makeQuestSprite('!', '#facc15');
+    qAsk = makeQuestSprite('?', '#4ade80');
+    qAsk.visible = false;
+    g.add(qBang, qAsk);
+  }
+
   scene.add(g);
   const npcAssetId = spec.id === 'mage_master' ? 'npc_mage' : spec.id === 'quest_captain' ? 'npc_captain' : `npc_${spec.id}`;
   attachGlbToGroup(g, npcAssetId);
-  townNpcs.push({ ...spec, g, marker, markerMat, baseY: y });
+  townNpcs.push({ ...spec, g, marker, markerMat, qBang, qAsk, baseY: y });
 }
 
 export function buildTownNpcs() {
@@ -164,6 +191,12 @@ export function updateTownNpcs(dt, now) {
       if (qReady) n.markerMat.color.setRGB(0.6, 4.2, 1.4); // verde-esmeralda: missão pronta (?)
       else if (qAvail) n.markerMat.color.setRGB(4.5, 3.4, 0.4); // ouro vivo: missão disponível (!)
       else n.markerMat.color.setRGB(1.4, 1.4, 1.8);
+      if (n.qBang && n.qAsk) {
+        n.qAsk.visible = qReady;
+        n.qBang.visible = !qReady && qAvail;
+        const bobY = 3.22 + Math.sin(now * 0.005) * 0.14;
+        n.qAsk.position.y = n.qBang.position.y = bobY;
+      }
     }
     if (d < 16) {
       // NPC vira suavemente para olhar para o herói

@@ -15,6 +15,7 @@ import { groundY } from '../world/buildings.js';
 import { V } from '../core/util.js';
 import { ATTR_INFO, ATTR_POINTS_PER_LEVEL, CLASS_EVOLUTIONS, DEFAULT_ATTRS, MMO_POTIONS, MMO_QUESTS, SPELLBOOKS, advanceQuestKill, availableEvolutions, calcPotionEffect, canBuySpellbook, canLearnSpellbook, classEvolutionBonuses, classEvolutionById, computeAttrBonuses, questStatus, randomSpellbookForLevel } from './rpg_progression.js';
 import { shockRing } from '../fx/spellfx.js';
+import { heroClassBonuses } from './classes_calc.js';
 // @imports-end
 // - Atributos manuais (INT/SAB/VIT/AGI) + +3 pontos por nível
 // - Livraria de Magias & Evolução de Classe (Mestre Arcano Eldrin)
@@ -58,16 +59,17 @@ export function applyRpgProgression() {
   ensureRpgMeta();
   const ab = computeAttrBonuses(meta.attrs);
   const cb = classEvolutionBonuses(meta.mmoClass);
-  mods.dmg *= ab.dmgMul * cb.dmgMul;
-  mods.manaRegen *= ab.manaRegenMul * cb.manaRegenMul;
+  const hb = heroClassBonuses(meta.heroClass || 'mage');
+  mods.dmg *= ab.dmgMul * cb.dmgMul * (hb.dmgMul || 1);
+  mods.manaRegen *= ab.manaRegenMul * cb.manaRegenMul * (hb.manaRegenMul || 1);
   mods.cost *= ab.costMul * cb.costMul;
-  mods.armor = (mods.armor || 1) * ab.armorMul * cb.armorMul;
-  mods.moveSpeed = (mods.moveSpeed || 1) * ab.speedMul;
-  mods.crit = Math.min(0.65, (mods.crit || 0) + ab.critBonus + cb.critBonus);
-  mods.vamp = (mods.vamp || 0) + cb.vamp;
-  const hpGain = ab.hpFlat + cb.hpFlat;
-  stats.maxHp += hpGain;
-  stats.hp = Math.min(stats.maxHp, stats.hp + hpGain);
+  mods.armor = (mods.armor || 1) * ab.armorMul * cb.armorMul / Math.max(0.5, hb.armorMul || 1);
+  mods.moveSpeed = (mods.moveSpeed || 1) * ab.speedMul * (hb.speedMul || 1);
+  mods.crit = Math.min(0.75, (mods.crit || 0) + ab.critBonus + cb.critBonus + (hb.critBonus || 0));
+  mods.vamp = (mods.vamp || 0) + cb.vamp + (hb.lifeSteal || 0);
+  const hpGain = ab.hpFlat + cb.hpFlat + Math.round(stats.maxHp * ((hb.hpMul || 1) - 1));
+  stats.maxHp = Math.max(80, stats.maxHp + hpGain);
+  stats.hp = Math.min(stats.maxHp, stats.hp + Math.max(0, hpGain));
 }
 
 export function learnSpellFromBook(bookId) {

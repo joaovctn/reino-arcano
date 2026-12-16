@@ -311,9 +311,11 @@ export function renderGear() {
   const mmoSets = activeMmoSetBonuses(e);
   const mmoSetHtml = mmoSets.length ? `<div class="small" style="grid-column:1/-1;text-align:center;color:#facc15;margin-top:4px">${mmoSets.map(s => `🔥 <b>Set ${s.tag} (${s.count}/6 · Nível ${s.rank})</b>: +${Math.round(s.bonus.dmgPct * 100)}% dano · +${s.bonus.hpFlat} vida${s.rank === 6 ? ' · ✨ Halo 3D Ativo!' : ''}`).join(' · ')}</div>` : '';
   const setHtml = sets.length ? `<div class="small" style="grid-column:1/-1;text-align:center;color:#fde047;margin-top:4px">${sets.map(s => `${s.set.icon} <b>Conjunto ${s.set.name} (${s.count}/3)</b>: ${s.count >= 3 ? s.set.bonus3 : s.set.bonus2}`).join(' · ')}</div>` : '';
+  const commonCount = meta.inv.filter(it => it.rar === 0).length;
   const fuseHtml = `<div style="grid-column:1/-1;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px">
     <button class="alt" data-fuse="0" ${canFuse(meta.inv, 0) ? '' : 'disabled'}>⚒️ Fundir 3 Comuns → Raro</button>
     <button class="alt" data-fuse="1" ${canFuse(meta.inv, 1) ? '' : 'disabled'}>⚒️ Fundir 3 Raros → Épico</button>
+    <button class="alt" data-sell-common="1" ${commonCount ? '' : 'disabled'}>💰 Vender Comuns (${commonCount})</button>
   </div>`;
   $('gearslots').innerHTML = MMO_SLOT_KEYS.map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${MMO_SLOTS[s].icon}</big><b>${MMO_SLOTS[s].label}</b><small>vazio</small></div>`).join('') + mmoSetHtml + setHtml + fuseHtml;
   $('gearinv').innerHTML = meta.inv.length ? meta.inv.map(it => {
@@ -349,6 +351,23 @@ export function renderGear() {
     meta.inv = res.inv; saveMeta(); sound.perk?.();
     toast('⚒️ Fusão concluída!', `${slotIcon(res.item.slot)} ${res.item.name} (${RARITY[res.item.rar].name})`);
     renderGear();
+  };
+  const sellCommonBtn = document.querySelector('#gearov [data-sell-common]');
+  if (sellCommonBtn) sellCommonBtn.onclick = () => {
+    let sold = 0, goldEarned = 0, crystEarned = 0;
+    const keep = [];
+    for (const it of meta.inv) {
+      if (it.rar === 0) {
+        const sv = itemSellValue(it);
+        meta[sv.key] = (meta[sv.key] || 0) + sv.amount;
+        if (sv.key === 'gold') goldEarned += sv.amount; else crystEarned += sv.amount;
+        sold++;
+      } else keep.push(it);
+    }
+    if (!sold) return;
+    meta.inv = keep;
+    saveMeta(); sound.pickup?.(); renderGear(); updateCrystals();
+    toast('💰 Comuns vendidos!', `${sold} itens vendidos (+${goldEarned} ouro${crystEarned ? ` · +${crystEarned} 💎` : ''})`);
   };
   for (const b of document.querySelectorAll('#gearov .sell')) b.onclick = () => {
     const i = meta.inv.findIndex(x => x.id === b.dataset.id); if (i < 0) return;

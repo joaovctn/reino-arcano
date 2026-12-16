@@ -29,6 +29,7 @@ import { openGuildModal } from '../world/guild_siege.js';
 import { openKarmaModal } from '../world/royal_guards.js';
 import { openPartyChatModal, openTradeModal } from '../net/coop_social.js';
 import { openAssetStudioModal } from '../core/assets3d.js';
+import { openClassSelectModal } from './class_select.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -48,6 +49,7 @@ const CORE_BTNS = [
 
 // Gaveta expansível ✨: poderes especiais, mapa grande, grimório, estábulo, castelo de sangue e forja
 const EXTRA_BTNS = [
+  { id: 'classselect', icon: '🎭', key: 'J', show: () => true, go: () => openClassSelectModal() },
   { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => openStablesModal() },
   { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },
   { id: 'guild', icon: '🏰', key: 'Y', show: () => true, go: () => openGuildModal() },

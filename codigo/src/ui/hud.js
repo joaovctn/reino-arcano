@@ -67,6 +67,7 @@ import { inSafeZone, targetDifficulty } from '../meta/mmo_core.js';
 import { renderAttributesBlock } from '../meta/rpg_state.js';
 import { getActiveRealm } from '../world/realms_mmo.js';
 import { getKarmaStatus } from '../world/royal_guards.js';
+import { getActiveHeroClass } from '../magic/class_skills.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -473,35 +474,42 @@ let lowHpCap = false; // legenda de vida baixa: uma vez por queda (não a cada q
 export function updateHud(dt, now) {
   if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').style.opacity = 0;
   const lines = [];
+  const mmoMode = S.mode === 'mmorpg';
+  const curHeroCls = getActiveHeroClass();
   if (S.mode === 'battle') lines.push(`Onda ${battle.wave} · Inimigos ${enemies.filter(e => e.alive).length + Math.max(0, battle.toSpawn)}`);
-  lines.push(`Pontos ${S.score} · ⭐${lvl.level}`);
-  if (buff.id) lines.push(`${BUFFS[buff.id].icon} ${BUFFS[buff.id].name} ${Math.ceil(buff.t)}s`);
-  const h = Math.floor(day.t * 24), m = Math.floor((day.t * 24 - h) * 60);
-  lines.push(`${day.night > .5 ? '🌙' : '☀️'} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+  if (mmoMode) {
+    lines.push(`${curHeroCls.icon} ${curHeroCls.name}${meta.activeTitle ? ` · ${meta.activeTitle}` : ''}`);
+    if (buff.id) lines.push(`${BUFFS[buff.id].icon} ${BUFFS[buff.id].name} ${Math.ceil(buff.t)}s`);
+    if (S.playing && awaken.t > 0) lines.push(`✨ DESPERTAR ${Math.ceil(awaken.t)}s`);
+    else if (S.playing && awaken.meter >= 100) lines.push('⚡ Despertar pronto!');
+    if (S.playing && match.hitStreak >= 5) lines.push(streakLabel(match.hitStreak));
+    if (settings.fps) lines.push(`${Math.round(S.fps || 0)} FPS`);
+  } else {
+    lines.push(`Pontos ${S.score} · ⭐${lvl.level}`);
+    if (buff.id) lines.push(`${BUFFS[buff.id].icon} ${BUFFS[buff.id].name} ${Math.ceil(buff.t)}s`);
+    const h = Math.floor(day.t * 24), m = Math.floor((day.t * 24 - h) * 60);
+    lines.push(`${day.night > .5 ? '🌙' : '☀️'} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`);
+    if (S.playing && mount.on) lines.push(breathLabel(mount.breathAt ?? -Infinity, now));
+    if (weather.k.rain > .45) lines.push('🌧️ Chuva: raio +50%, fogo −40%, inimigos molhados'); else if (weather.k.fog > .5) lines.push('🌫️ Neblina: arqueiros erram mais');
+    if (settings.fps) lines.push(`${Math.round(S.fps || 0)} FPS`);
+    { const ft = freeplayText(); if (ft) lines.push(ft); }
+    for (const l of content31HudLines()) lines.push(l);
+    if (S.playing && (awaken.meter > 0 || awaken.t > 0)) lines.push(awaken.t > 0 ? `✨ DESPERTAR ${Math.ceil(awaken.t)}s` : awaken.meter >= 100 ? (matchMedia('(pointer: coarse)').matches ? '⚡ Despertar: toque 🌟' : '⚡ DESPERTAR PRONTO (X)') : `⚡ Despertar ${Math.floor(awaken.meter)}%`);
+    if (S.playing) lines.push(supernovaLabelNow());
+    if (S.playing && furyOn()) lines.push(`🔥 FÚRIA ARCANA ${furyLeftS()}s · +50% de dano`);
+    if (S.playing && match.hitStreak >= 3) lines.push(streakLabel(match.hitStreak));
+    if (S.playing && selected.id === 'slash' && !S.landmarker) lines.push('✂️ Corte: aponte para sacar a lâmina · arraste e solte para cortar');
+    if (wfx.cur && S.playing) lines.push(wfx.cur.txt.split(':')[0]);
+    if (voice.on) lines.push(voice.heardT > 0 ? `🎤 ${voice.heard}` : '🎤 ouvindo');
+  }
   $('mountbtn').hidden = !(S.playing && mountUnlocked());
   if (breathBtn) { breathBtn.style.display = S.playing && mount.on ? '' : 'none'; breathBtn.style.opacity = breathReady(mount.breathAt ?? -Infinity, now) ? 1 : .45; }
   if (plungeBtn) plungeBtn.style.display = S.playing && !mount.on && player.jump > 1.8 ? '' : 'none';
   if (jumpBtn) jumpBtn.style.display = S.playing && MOBILE ? '' : 'none';
-  if (S.playing && mount.on) lines.push(breathLabel(mount.breathAt ?? -Infinity, now)); // recarga do sopro
   const canBuild = S.playing && S.mode === 'battle'; $('buildbtn').hidden = !canBuild; if (!canBuild && !$('buildbar').hidden) { $('buildbar').hidden = true; buildUi.open = false; }
   $('map').style.visibility = S.dungeon ? 'hidden' : '';
-  if (weather.k.rain > .45) lines.push('🌧️ Chuva: raio +50%, fogo −40%, inimigos molhados'); else if (weather.k.fog > .5) lines.push('🌫️ Neblina: arqueiros erram mais');
-  if (settings.fps) lines.push(`${Math.round(S.fps || 0)} FPS`);
-  { const ft = freeplayText(); if (ft) lines.push(ft); } // contrato do modo Livre
-  for (const l of content31HudLines()) lines.push(l); // v31.0: Desafios da Arena e Ato 2 no Deserto
-  if (S.playing && (awaken.meter > 0 || awaken.t > 0)) lines.push(awaken.t > 0 ? `✨ DESPERTAR ${Math.ceil(awaken.t)}s` : awaken.meter >= 100 ? (matchMedia('(pointer: coarse)').matches ? '⚡ Despertar: toque 🌟' : '⚡ DESPERTAR PRONTO (X)') : `⚡ Despertar ${Math.floor(awaken.meter)}%`);
-  if (S.playing) lines.push(supernovaLabelNow()); // recarga da supernova (2 min) sempre visível em jogo
-  if (S.playing && furyOn()) lines.push(`🔥 FÚRIA ARCANA ${furyLeftS()}s · +50% de dano`); // fúria ativa
-  if (S.playing && match.hitStreak >= 3) lines.push(streakLabel(match.hitStreak)); // sequência de acertos
-  if (S.playing && selected.id === 'slash' && !S.landmarker) lines.push('✂️ Corte: aponte para sacar a lâmina · arraste e solte para cortar');
-  if (wfx.cur && S.playing) lines.push(wfx.cur.txt.split(':')[0]); // ícone e nome do clima que está mudando as magias
-  if (voice.on) lines.push(voice.heardT > 0 ? `🎤 ${voice.heard}` : '🎤 ouvindo');
-  // instrução de gesto (polimento final): sai do bolo de linhas do #hud e vai para a
-  // #gesture — itálico serifado, grande, no meio-esquerdo da tela, como no vídeo de
-  // referência ("Point to bring out the cut"). Só no modo com câmera e fora do tutorial
-  // (que já tem o próprio painel de instruções).
   const gLines = [tracking.status || (S.hand ? NAMES[S.hand.gesture] || '' : S.landmarker ? 'Mostre sua mão' : '')];
-  if (S.hand && S.hand2) { // indicador de duas mãos: tira a dúvida se o rastreador pegou a segunda mão
+  if (S.hand && S.hand2) {
     const a = S.hand.gesture, b = S.hand2.gesture;
     gLines.push(a === 'pinch' && b === 'pinch' ? '✋✋ Duas pinças → 🌅 Horizonte' : a === 'fist' && b === 'fist' ? '✋✋ Dois punhos → ⌛ Tempo' : `✋✋ Segunda mão: ${NAMES[b] || '…'}`);
   }
@@ -509,10 +517,11 @@ export function updateHud(dt, now) {
   $('gesture').textContent = gLines.filter(Boolean).join('\n');
   $('gesture').hidden = !gestureVisible(S.playing, S.landmarker, S.tutorial, gLines);
   $('hud').textContent = lines.join('\n');
-  { // barra de vida, mana, XP + Unit Frame MMORPG (v42.0)
+  { // barra de vida, mana/fúria/foco/mana negra, XP + Unit Frame MMORPG
     const hp = Math.max(0, stats.hp / stats.maxHp * 100), mp = Math.max(0, Math.min(100, stats.mp));
     $('hp').style.width = $('hpg').style.width = hp + '%'; $('mp').style.width = $('mpg').style.width = mp + '%';
-    $('hpt').textContent = `${Math.ceil(Math.max(0, stats.hp))} / ${stats.maxHp}`; $('mpt').textContent = `${Math.floor(mp)} / 100`;
+    $('mp').style.background = curHeroCls.resourceColor;
+    $('hpt').textContent = `${Math.ceil(Math.max(0, stats.hp))} / ${stats.maxHp}`; $('mpt').textContent = `${Math.floor(mp)} / 100 ${curHeroCls.resourceName}`;
     $('hpbar').classList.toggle('low', hp < 30);
     const xneed = xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, (lvl.xp || 0) / xneed));
     $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`;

@@ -9,7 +9,7 @@ import { clampInsideDungeon } from './world/dungeonrules.js';
 import { armTouchSlash, slashTouch, touchDown, touchMove, touchOn, touchUp } from './ui/touch.js';
 import { pad } from './ui/access.js';
 import { animateWizard, buildWizard, duelRound, sendPing } from './net/coop.js';
-import { banner } from './ui/hud.js';
+import { banner, popNumber } from './ui/hud.js';
 import { DEFAULT_KEYS, clampTouchScale, keyLabel, saveSettings, settings, spellKey } from './core/settings.js';
 import { canReleaseCursor, shouldPauseOnUnlock, worldClickRelocks } from './core/controls.js';
 import { mHurt, match } from './meta/matchstats.js';
@@ -58,6 +58,7 @@ import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
 import { attachGlbToGroup, registerHeroAvatarRef, syncHeroGlbWeapons } from './core/assets3d.js';
+import { castClassSkill, classDamageTakenMul, getActiveHeroClass, isShieldWallActive } from './magic/class_skills.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -117,6 +118,12 @@ addEventListener('keydown', e => {
   // a tecla LANÇA a magia na hora (e a deixa selecionada). Exceções: o Corte só é
   // armado (corta arrastando o botão esquerdo) e as de segurar (Nevasca, Escudo,
   // Tempestade) canalizam enquanto a tecla fica apertada — o loop lê keys[spellKey(...)].
+  // Classes MMORPG (Guerreiro, Arqueiro, Mago das Trevas): teclas 1-5 lançam habilidades exclusivas da classe
+  const clsIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
+  if (clsIdx >= 0 && getActiveHeroClass().id !== 'mage') {
+    castClassSkill(clsIdx);
+    return;
+  }
   const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code);
   if (dn) {
     selectSpell(dn);
@@ -410,7 +417,12 @@ export function damagePlayer(n, src) {
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); return;
   }
-  n *= D().dmg * (mods.armor || 1); // armadura/capa equipada reduz o dano
+  n *= D().dmg * (mods.armor || 1) * classDamageTakenMul(); // armadura/capa equipada + Muralha do Escudo reduzem o dano
+  if (isShieldWallActive()) {
+    popNumber(V(player.x, groundY(player.x, player.z) + 2.2, player.z), '🛡️ BLOQUEADO!', '#fde047');
+    sound.block?.();
+  }
+  if (getActiveHeroClass().id === 'warrior') stats.mp = Math.min(100, stats.mp + 10); // Guerreiro gera Fúria ao levar golpe
   stats.hp -= n; match.hurt += n; mHurt(); // item 21: levar dano zera a sequência de acertos
   styleBreak('hit'); stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .6); sound.hurt();
   if (src?.pos) S.hurtFrom = Math.atan2(src.pos.x - player.x, src.pos.z - player.z);
