@@ -19,6 +19,7 @@ import { aimPoint } from '../aim.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
 import { toast } from '../meta/achievements.js';
 import { cycleTarget, tgt } from '../ui/target.js';
+import { triggerFovPunch } from '../fx/cinema34.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -243,7 +244,7 @@ function applyLifeSteal(dmg) {
   stats.hp = Math.min(stats.maxHp || 100, stats.hp + heal);
 }
 
-function dealClassDmg(e, skillId, baseDmg, knock = 5, kind = 'blade', shotColor = null) {
+function dealClassDmg(e, skillId, baseDmg, knock = 5, kind = 'blade', shotColor = null, heavy = false) {
   if (!e || !e.alive) return 0;
   const cls = getActiveHeroClass();
   const stanceDmg = cls.id === 'warrior' ? getWarriorStance().dmgMul : 1.0;
@@ -252,7 +253,9 @@ function dealClassDmg(e, skillId, baseDmg, knock = 5, kind = 'blade', shotColor 
   const origin = V(player.x, groundY(player.x, player.z), player.z);
   withKind(kind, () => damageEnemy(e, dmg, origin, knock));
   applyLifeSteal(dmg);
-  // Flash icônico de Soulshot / Blessed Spiritshot no impacto (Lineage 2)
+  // Hitstop + FOV punch + Soulshot / Blessed Spiritshot (Onda 1 Game Feel)
+  S.hitStop = Math.max(S.hitStop || 0, isCrit || heavy ? 0.052 : 0.032);
+  if (isCrit || heavy) triggerFovPunch?.(isCrit ? 2.6 : 1.8);
   const hitPos = e.pos.clone().add(V(0, (e.height || 2) * 0.55, 0));
   if (shotColor) {
     const c = new THREE.Color(shotColor);
@@ -343,7 +346,6 @@ function executeWarriorSwing(target) {
 
   // Arco cortante 3D na altura da espada (SEM shockRing no chão!)
   spawnSwordSlashArc(pos, player.yaw, step, dual, dual ? '#fb923c' : '#fde68a', step === 2 ? 2.3 : 1.9);
-  sound.slash?.();
 
   const f = flatForward();
   const baseDmg = (11 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 24)) * 2 : 0)) * (step === 2 ? 1.18 : 1.0);
@@ -352,12 +354,15 @@ function executeWarriorSwing(target) {
     if (!e.alive || distXZ(e.pos, pos) > prof.range + (e.radius || 0.9)) continue;
     const toE = e.pos.clone().sub(pos); toE.y = 0;
     if (e !== target && toE.lengthSq() > 0.01 && toE.normalize().dot(f) < 0.18) continue;
-    dealClassDmg(e, 'basic_sword', baseDmg, step === 2 ? 7 : 3, 'blade', prof.shotColor);
+    dealClassDmg(e, 'basic_sword', baseDmg, step === 2 ? 7 : 3, 'blade', prof.shotColor, step === 2);
     hits++;
   }
   if (hits > 0) {
+    sound.swordHit?.(step === 2);
     stats.mp = Math.min(stats.maxMp || 100, stats.mp + hits * 8);
-    if (step === 2) S.shake = Math.max(S.shake, 0.16);
+    if (step === 2) S.shake = Math.max(S.shake, 0.18);
+  } else {
+    sound.slash?.();
   }
   refreshClassSkillBar();
   return true;
@@ -401,14 +406,15 @@ function finishL2BasicCast(c) {
     facePoint(target.pos.x, target.pos.z);
     dir = target.pos.clone().add(V(0, (target.height || 1.8) * 0.55, 0)).sub(origin).normalize();
   }
-  sound.slash?.();
   if (c.isBow) {
+    sound.bowRelease?.();
     spawnClassProjectile({
       pos: origin, dir, speed: 66, color: prof.shotColor, radius: 0.22, len: 1.35,
       skillId: 'basic_arrow', baseDmg: c.baseDmg, kind: 'blade', target, arrowVisual: true
     });
     stats.mp = Math.min(stats.maxMp || 100, stats.mp + 6);
   } else {
+    sound.darkCast?.();
     sparks(origin, 10, [3.2, 0.8, 5.2], 5);
     spawnClassProjectile({
       pos: origin, dir, speed: 48, color: prof.shotColor, radius: 0.28, len: 0.85,
@@ -447,7 +453,7 @@ export function castBasicClassAttack(toggleAuto = false) {
   const ready = now >= (classState.cooldowns[cls.basicAttack.id] || 0);
   if (!ready || classState.cast) { refreshClassSkillBar(); return true; }
 
-  const dist = tgt.e?.alive ? distXZ(player, tgt.e) : 0;
+  const dist = tgt.e?.alive ? distXZ(player, tgt.e.pos) : 0;
   if (cls.id === 'warrior') {
     if (!tgt.e?.alive || dist <= prof.range + (tgt.e.radius || 0.9)) {
       return executeWarriorSwing(tgt.e);
@@ -783,11 +789,19 @@ export function openClassShopModal(slotIndex = 0) {
   renderShop();
 }
 
+let clusterEl = null;
+
 export function ensureClassSkillBar() {
-  if (barEl) return barEl;
-  barEl = document.createElement('div');
-  barEl.id = 'classskillbar';
-  document.body.appendChild(barEl);
+  if (!barEl) {
+    barEl = document.createElement('div');
+    barEl.id = 'classskillbar';
+    document.body.appendChild(barEl);
+  }
+  if (!clusterEl) {
+    clusterEl = document.createElement('div');
+    clusterEl.id = 'l2cluster';
+    document.body.appendChild(clusterEl);
+  }
   return barEl;
 }
 
@@ -806,41 +820,27 @@ export function refreshClassSkillBar() {
   syncMageSpellBarVisibility(useClassBar);
   if (!useClassBar) {
     el.style.display = 'none';
+    if (clusterEl) clusterEl.style.display = 'none';
     return;
   }
   el.style.display = 'flex';
+  if (clusterEl) clusterEl.style.display = 'block';
   const now = performance.now();
   const atk = cls.basicAttack;
   const atkRem = atk ? Math.max(0, ((classState.cooldowns[atk.id] || 0) - now) / 1000) : 0;
   const slots = ensureClassSlots(cls.id);
   const stance = cls.id === 'warrior' ? getWarriorStance() : null;
 
+  // 1) Micro-barra tática (Alvo + Postura de Arma + 2 Slots Compráveis da Classe)
   const tgtBtn = `<button data-ctgt="1" title="Travar próximo alvo (Tab · Lineage 2)" style="border:1.5px solid ${tgt.e?.alive ? '#ef4444' : '#64748b'};background:linear-gradient(160deg,#2a1215,#0f0a0c)">
     <span>🎯</span>
     <span style="font-size:8px;color:#fca5a5;margin-top:-2px">ALVO</span>
   </button>`;
 
-  const autoGlow = classState.autoAttack ? 'box-shadow:0 0 12px #facc15aa;border:2px solid #fde047;background:linear-gradient(160deg,#713f12,#271306)' : 'border:2px solid #facc15;background:linear-gradient(160deg,#3b1d12,#140c0a)';
-  const basicBtn = atk ? `<button data-cbasic="1" title="${atk.name} (Auto-Ataque L2): ${atk.desc}" style="${autoGlow}">
-    <span>${atk.icon}</span>
-    <span style="font-size:8px;color:#fde68a;margin-top:-2px">${classState.autoAttack ? 'ON' : 'ATK'}</span>
-    ${atkRem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:12px;color:#fde047">${atkRem.toFixed(1)}</span>` : ''}
-  </button>` : '';
-
   const stanceBtn = stance ? `<button data-cstance="1" title="Trocar postura de arma: 1 Espada / 2 Espadas / Espada+Escudo" style="border:1.5px solid #e5b94c;background:linear-gradient(160deg,#272014,#0f0d0a)">
     <span>${stance.icon}</span>
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">ARMA</span>
   </button>` : '';
-
-  const skillBtns = cls.skills.map((sk, idx) => {
-    const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
-    const cdTxt = rem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:12px;color:#fde047">${rem.toFixed(1)}</span>` : '';
-    return `<button data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid ${cls.accent}99;background:linear-gradient(160deg,#1e1b2ee8,#0b0d18f5)">
-      <span>${sk.icon}</span>
-      <span style="font-size:9px;opacity:.78;margin-top:-2px">${sk.key}</span>
-      ${cdTxt}
-    </button>`;
-  }).join('');
 
   const extraSlots = slots.map((skId, sIdx) => {
     const sk = skId ? classSkillById(cls.id, skId) : null;
@@ -851,7 +851,7 @@ export function refreshClassSkillBar() {
       </button>`;
     }
     const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
-    const cdTxt = rem > 0.05 ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;border-radius:10px;font-weight:700;font-size:12px;color:#fde047">${rem.toFixed(1)}</span>` : '';
+    const cdTxt = rem > 0.05 ? `<span class="l2-cd">${rem.toFixed(1)}</span>` : '';
     return `<button data-csk-id="${sk.id}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid #facc15aa;background:linear-gradient(160deg,#251b38,#0d0f1d)">
       <span>${sk.icon}</span>
       <span style="font-size:8px;color:#fde68a;margin-top:-2px">${sIdx + 6}</span>
@@ -859,22 +859,43 @@ export function refreshClassSkillBar() {
     </button>`;
   }).join('');
 
-  el.innerHTML = tgtBtn + basicBtn + stanceBtn + skillBtns + extraSlots;
+  el.innerHTML = tgtBtn + stanceBtn + extraSlots;
+
+  // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco (estilo Lineage 2 Revolution)
+  const autoCls = classState.autoAttack ? 'l2-atk active' : 'l2-atk';
+  const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1" title="${atk.name} (Auto-Ataque L2): ${atk.desc}">
+    <span class="l2-ico">${atk.icon}</span>
+    <span class="l2-lab">${classState.autoAttack ? 'AUTO' : 'ATK'}</span>
+    ${atkRem > 0.05 ? `<span class="l2-cd">${atkRem.toFixed(1)}</span>` : ''}
+  </button>` : '';
+
+  const arcBtns = cls.skills.map((sk, idx) => {
+    const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
+    const cdTxt = rem > 0.05 ? `<span class="l2-cd">${rem.toFixed(1)}</span>` : '';
+    return `<button class="l2-sk l2-sk-${idx}" data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
+      <span>${sk.icon}</span>
+      <span class="l2-k">${sk.key}</span>
+      ${cdTxt}
+    </button>`;
+  }).join('');
+
+  clusterEl.innerHTML = bigAtk + arcBtns;
 
   const tBtn = el.querySelector('[data-ctgt]');
   if (tBtn) tBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleTarget(); refreshClassSkillBar(); });
-  const bBtn = el.querySelector('[data-cbasic]');
-  if (bBtn) bBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castBasicClassAttack(true); });
   const stBtn = el.querySelector('[data-cstance]');
   if (stBtn) stBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleWarriorStance(); });
-  el.querySelectorAll('button[data-csk]').forEach(b => {
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(Number(b.dataset.csk)); });
-  });
   el.querySelectorAll('button[data-csk-id]').forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(b.dataset.cskId); });
   });
   el.querySelectorAll('button[data-cslot-empty]').forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openClassShopModal(Number(b.dataset.cslotEmpty)); });
+  });
+
+  const bBtn = clusterEl.querySelector('[data-cbasic]');
+  if (bBtn) bBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castBasicClassAttack(true); });
+  clusterEl.querySelectorAll('button[data-csk]').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(Number(b.dataset.csk)); });
   });
 }
 
@@ -882,6 +903,7 @@ let barSyncAccum = 0;
 export function updateClassSkills(dt) {
   if (!S.playing) {
     if (barEl) barEl.style.display = 'none';
+    if (clusterEl) clusterEl.style.display = 'none';
     if (castBarEl) castBarEl.hidden = true;
     if (targetRingMesh) targetRingMesh.visible = false;
     if (castCircleMesh) castCircleMesh.visible = false;
@@ -939,7 +961,7 @@ export function updateClassSkills(dt) {
   classState.autoMoveDir = null;
   if (classState.autoAttack && cls.id !== 'mage' && !S.paused) {
     const t = tgt.e?.alive ? tgt.e : null;
-    const dist = t ? distXZ(player, t) : Infinity;
+    const dist = t ? distXZ(player, t.pos) : Infinity;
     const now = performance.now();
     const atkReady = now >= (classState.cooldowns[cls.basicAttack?.id] || 0);
     const step = stepL2AutoAttack({

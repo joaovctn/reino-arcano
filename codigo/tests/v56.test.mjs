@@ -42,7 +42,7 @@ test('v56.0 Combate Estilo Lineage 2: avatar 3D proprio por classe + maquina de 
   assert.match(pl, /player\.attackAnimT/);
   assert.match(pl, /classState\.autoMoveDir/);
 
-  // 6. Versao v56.0 / reino-v98
-  assert.match(read('../src/config.js'), /VERSION = 'v56\.0'/);
-  assert.match(read('../public/sw.js'), /CACHE = 'reino-v98'/);
+  // 6. Versao v56.0+ / reino-v98+
+  assert.match(read('../src/config.js'), /VERSION = 'v5\d+\.\d+'/);
+  assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

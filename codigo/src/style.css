@@ -331,14 +331,44 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 .ph-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px}
 .ph-bar{height:6px;border-radius:3px;background:#000a;border:1px solid #ffffff1a;overflow:hidden}
 .ph-bar i{display:block;height:100%;background:linear-gradient(90deg,#15803d,#22c55e)}
-/* v56.0: Barra exclusiva da Classe + Barra de Cast/Arco estilo Lineage 2 + botão de Coleta sem overlap */
-#classskillbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:22;display:none;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96vw;gap:5px;padding:5px 8px;border-radius:14px;background:rgba(10,12,22,.88);border:1px solid #c89b3c88;backdrop-filter:blur(6px);box-shadow:0 4px 18px #000a}
-#classskillbar button{position:relative;width:42px;height:42px;border-radius:10px;color:#f8fafc;font-size:17px;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
-#l2castbar{position:fixed;left:50%;bottom:136px;transform:translateX(-50%);z-index:25;width:min(230px,62vw);height:18px;border-radius:9px;background:rgba(8,10,20,.9);border:1px solid #c89b3caa;overflow:hidden;box-shadow:0 2px 12px #000c;pointer-events:none}
+/* v57.0 Onda 1: Cluster Ergonômico no Polegar Direito (Lineage 2 Revolution / Diablo Immortal) + micro-barra tática sem overlap */
+#l2cluster{position:fixed;right:12px;bottom:12px;width:176px;height:146px;z-index:23;display:none;pointer-events:none}
+#l2cluster button{pointer-events:auto;position:absolute;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation;color:#f8fafc;box-shadow:0 4px 16px #000c}
+#l2cluster .l2-atk{right:4px;bottom:4px;width:68px;height:68px;border-radius:50%;border:2.5px solid #facc15;background:radial-gradient(circle at 35% 30%,#7c2d12,#1c0a07 78%);box-shadow:0 0 18px #f59e0b55,0 6px 20px #000d}
+#l2cluster .l2-atk.active{border-color:#fef08a;background:radial-gradient(circle at 35% 30%,#b45309,#451a03 78%);box-shadow:0 0 24px #facc15cc,0 6px 22px #000d}
+#l2cluster .l2-atk .l2-ico{font-size:28px;line-height:1}
+#l2cluster .l2-atk .l2-lab{font-size:9px;font-weight:800;letter-spacing:.6px;color:#fde68a;margin-top:1px}
+#l2cluster .l2-sk{width:40px;height:40px;border-radius:50%;border:1.8px solid #c89b3ccc;background:radial-gradient(circle at 35% 30%,#241f38,#0b0d18 82%);font-size:17px}
+#l2cluster .l2-sk .l2-k{font-size:8px;opacity:.8;margin-top:-2px}
+#l2cluster .l2-sk-0{right:84px;bottom:6px}
+#l2cluster .l2-sk-1{right:80px;bottom:54px}
+#l2cluster .l2-sk-2{right:48px;bottom:96px}
+#l2cluster .l2-sk-3{right:4px;bottom:96px}
+#l2cluster .l2-sk-4{right:128px;bottom:6px}
+.l2-cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000b;border-radius:inherit;font-weight:800;font-size:12px;color:#fde047}
+#classskillbar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:22;display:none;flex-wrap:nowrap;justify-content:center;width:max-content;max-width:96vw;gap:5px;padding:4px 7px;border-radius:12px;background:rgba(10,12,22,.86);border:1px solid #c89b3c88;backdrop-filter:blur(6px);box-shadow:0 4px 16px #000a}
+#classskillbar button{position:relative;width:40px;height:40px;border-radius:10px;color:#f8fafc;font-size:16px;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
+body.class-bar-active #dashbtn{right:14px!important;bottom:164px!important;width:46px!important;height:46px!important;font-size:20px!important}
+body.class-bar-active #jumpbtn{right:68px!important;bottom:164px!important;width:46px!important;height:46px!important;font-size:20px!important}
+body.class-bar-active #mountbtn{right:122px!important;bottom:164px!important;top:auto!important}
+#l2castbar{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:25;width:min(220px,56vw);height:18px;border-radius:9px;background:rgba(8,10,20,.9);border:1px solid #c89b3caa;overflow:hidden;box-shadow:0 2px 12px #000c;pointer-events:none}
 #l2castbar .l2c-fill{position:absolute;left:0;top:0;bottom:0;width:0;transition:width 40ms linear;opacity:.88}
 #l2castbar .l2c-txt{position:relative;z-index:1;display:block;text-align:center;font:700 10.5px/18px system-ui;color:#fff;text-shadow:0 1px 3px #000}
-#gatherbtn{position:fixed;left:50%;bottom:164px;transform:translateX(-50%);z-index:24;padding:8px 16px;border-radius:12px;border:2px solid #38bdf8;background:rgba(12,18,34,.92);color:#f8fafc;font-weight:700;font-size:13px;box-shadow:0 4px 16px #000b;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:560px){#classskillbar{bottom:10px;gap:3px;padding:4px 5px}#classskillbar button{width:33px;height:36px;font-size:14px}#l2castbar{bottom:166px}#gatherbtn{bottom:190px;padding:7px 13px;font-size:12px}}
-@media (min-width:561px) and (max-width:900px){#classskillbar{bottom:12px;gap:4px}#classskillbar button{width:38px;height:38px;font-size:16px}#l2castbar{bottom:154px}#gatherbtn{bottom:178px}}
-@media (orientation:landscape) and (max-height:500px){#classskillbar{bottom:8px;gap:4px;padding:3px 6px}#classskillbar button{width:34px;height:34px;font-size:14px}body.class-bar-active #bars{bottom:54px}#l2castbar{bottom:100px}#gatherbtn{bottom:124px;padding:6px 12px;font-size:12px}}
+#gatherbtn{position:fixed;left:50%;bottom:152px;transform:translateX(-50%);z-index:24;padding:8px 16px;border-radius:12px;border:2px solid #38bdf8;background:rgba(12,18,34,.92);color:#f8fafc;font-weight:700;font-size:13px;box-shadow:0 4px 16px #000b;cursor:pointer;touch-action:manipulation;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:560px){
+  #classskillbar{left:10px;transform:none;bottom:12px;gap:4px;padding:4px 5px}
+  #classskillbar button{width:36px;height:36px;font-size:15px}
+  body.class-bar-active #bars{left:10px;transform:none;width:176px;bottom:64px}
+  body.class-bar-active #l2castbar{left:10px;transform:none;width:176px;bottom:114px}
+  body.class-bar-active #gatherbtn{left:10px;transform:none;bottom:142px;padding:6px 11px;font-size:11.5px;max-width:190px}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #classskillbar{bottom:8px;gap:4px;padding:3px 6px}
+  #classskillbar button{width:34px;height:34px;font-size:14px}
+  body.class-bar-active #bars{bottom:54px;width:min(240px,36vw)}
+  body.class-bar-active #l2castbar{bottom:100px}
+  body.class-bar-active #gatherbtn{bottom:124px;padding:6px 12px;font-size:12px}
+  body.class-bar-active #dashbtn{bottom:158px!important;width:42px!important;height:42px!important;font-size:18px!important}
+  body.class-bar-active #jumpbtn{bottom:158px!important;right:62px!important;width:42px!important;height:42px!important;font-size:18px!important}
+}
 

@@ -177,6 +177,7 @@ export function createAnimController(root, clips = []) {
       if (next === ctrl.current && !forceRestart) return;
       if (actionName === 'die' || actionName === 'attack') { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = actionName === 'die'; }
       else { next.setLoop(THREE.LoopRepeat, Infinity); }
+      next.timeScale = actionName === 'attack' ? 1.75 : 1.0;
       next.reset().fadeIn(fadeS).play();
       if (ctrl.current && ctrl.current !== next) ctrl.current.fadeOut(fadeS);
       ctrl.current = next;

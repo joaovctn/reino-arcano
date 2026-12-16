@@ -70,6 +70,19 @@ export const vol = p => {
 };
 export const sound = {
   slash: () => { nz(.35, { type: 'bandpass', f0: 600, f1: 5000, q: 2, gain: .6, attack: .02 }); tn(.4, { f0: 1200, f1: 2400, gain: .08 }); },
+  swordHit: (heavy = false) => {
+    nz(heavy ? .16 : .11, { type: 'bandpass', f0: 2400, f1: 720, q: 2.8, gain: heavy ? .65 : .48, attack: .004 });
+    tn(heavy ? .18 : .11, { type: 'triangle', f0: heavy ? 220 : 320, f1: 68, gain: heavy ? .42 : .28, attack: .003 });
+    tn(.09, { type: 'sine', f0: 1850, f1: 920, gain: heavy ? .16 : .11, attack: .002 });
+  },
+  bowRelease: () => {
+    tn(.09, { type: 'triangle', f0: 520, f1: 180, gain: .28, attack: .003 });
+    nz(.14, { type: 'highpass', f0: 2600, f1: 1200, gain: .32, attack: .005 });
+  },
+  darkCast: () => {
+    tn(.24, { type: 'sawtooth', f0: 170, f1: 72, gain: .22, attack: .015 });
+    nz(.2, { type: 'bandpass', f0: 950, f1: 280, q: 3, gain: .24, attack: .01 });
+  },
   meteor: () => nz(1.4, { f0: 150, f1: 1200, gain: .35, attack: 1.2 }),
   boom: p => { const v = vol(p); nz(2.2, { f0: 1500, f1: 60, gain: v, attack: .01 }); tn(1.4, { f0: 110, f1: 28, gain: .9 * v }); nz(.25, { type: 'highpass', f0: 3000, f1: 1000, gain: .4 * v }); },
   thunder: p => { const v = vol(p); nz(.18, { type: 'highpass', f0: 4000, f1: 1500, gain: .7 * v }); nz(2.5, { f0: 700, f1: 50, gain: .55 * v, delay: .08, attack: .05 }); },

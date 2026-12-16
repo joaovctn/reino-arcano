@@ -706,6 +706,23 @@ export function updateEnemies(dt, now) {
     if (e.ghost) { e.vulnT = Math.max(0, (e.vulnT || 0) - dt); const o = e.vulnT > 0 ? .95 : .28 + Math.sin(now / 200) * .05; for (const m of e.mats) m.opacity = o; }
     if (e.element && Math.random() < .35) { const c = { fire: [4, 1.3, .2], ice: [1.5, 2.6, 4], bolt: [2.4, 2, 6] }[e.element]; glow.add(e.pos.x + rv(.4), e.pos.y + rand(.6, 2), e.pos.z + rv(.4), rv(.6), rand(.5, 2), rv(.6), rand(.3, .6), .3, .05, c, c.map(v => v * .2), 1, 0, 0); }
     if (e.elite && Math.random() < .5) { const a = Math.random() * 6.28; glow.add(e.pos.x + Math.cos(a) * e.radius * 1.6, e.pos.y + .2, e.pos.z + Math.sin(a) * e.radius * 1.6, 0, rand(1, 3), 0, .7, .35, .05, [4, 3, .8], [1, .6, .1], 1, 0, 0); } // aura dourada
+    if (e.g?.__glbInstance) {
+      if (!e.__glbFlashReady && e.flash > 0.05) {
+        e.__glbFlashReady = true;
+        e.g.__glbInstance.traverse(o => {
+          if (!o.isMesh || !o.material) return;
+          if (Array.isArray(o.material)) {
+            o.material = o.material.map(m => { const c = m.clone(); e.mats.push(c); return c; });
+          } else {
+            const c = o.material.clone();
+            o.material = c;
+            e.mats.push(c);
+          }
+        });
+      }
+      if (!e.rig) e.hitT = Math.max(0, (e.hitT || 0) - dt);
+      e.g.__glbInstance.rotation.x = (e.hitT || 0) > 0 ? -Math.min(0.32, e.hitT * 1.1) : 0;
+    }
     for (const m of e.mats) m.emissive?.setRGB(e.flash * 2.6 + (e.frozen > 0 ? .2 : 0), e.flash * 2.2 + (e.frozen > 0 ? .5 : 0), e.flash * 1.9 + (e.frozen > 0 ? .8 : 0)); // v25: clarão branco-quente (antes vermelho, se confundia com fogo)
     if (e.held) continue; // na telecinese: quem manda é o jogador
     if (e.dummy) continue; // alvo de treino: fica parado e não ataca — só recebe dano

@@ -28,7 +28,7 @@ import { scene } from './core/engine.js';
 import { animateRig } from './enemies/rig.js';
 import { applySeatedPose } from './enemies/pose.js';
 import { GLIDE_FALL, glideVy, jumpPress } from './core/jump.js';
-import { cycleTarget, lockNearest } from './ui/target.js';
+import { cycleTarget, lockNearest, tgt } from './ui/target.js';
 import { toggleQuestLog } from './ui/questlog.js';
 import { openHotbarEditor } from './ui/hotbar.js';
 import { applyLook, onLook } from './meta/wizard.js';
@@ -357,6 +357,13 @@ export function updatePlayer(dt) {
     const approachSpd = Math.max(speed, 13.5) * (inDeepWater ? .65 : 1);
     wantVx = classState.autoMoveDir.x * approachSpd;
     wantVz = classState.autoMoveDir.z * approachSpd;
+  }
+  // Soft-Lock de câmera suave no alvo travado (Lineage 2) quando não está arrastando a câmera manualmente
+  if (classState.autoAttack && tgt.e?.alive && !look && !locked() && !photoMode.on) {
+    const wantYaw = Math.atan2(-(tgt.e.pos.x - player.x), -(tgt.e.pos.z - player.z));
+    let diff = wantYaw - player.yaw;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    player.yaw += diff * Math.min(1, dt * 5.5);
   }
   // #3: inércia e peso real (arrancada/frenagem suaves; derrapa no gelo e arrasta na água)
   player.mx = playerAccel(player.mx || 0, wantVx, dt, traction);
