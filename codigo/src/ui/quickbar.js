@@ -32,6 +32,7 @@ import { openAssetStudioModal } from '../core/assets3d.js';
 import { openClassSelectModal } from './class_select.js';
 import { castHealingTotem, openRaidBoardModal, triggerDodgeRoll } from '../world/raid_systems.js';
 import { getBossRespawnMap } from '../world/mobs_mmo.js';
+import { openAccountVaultModal, openBestiaryMasteryModal, openGemsModal, openRelicMarketModal, openSubclassModal } from '../world/endgame_systems.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -52,6 +53,11 @@ const CORE_BTNS = [
 // Gaveta expansível ✨: poderes especiais, mapa grande, grimório, estábulo, castelo de sangue e forja
 const EXTRA_BTNS = [
   { id: 'classselect', icon: '🎭', key: 'J', show: () => true, go: () => openClassSelectModal() },
+  { id: 'subclass', icon: '⚡', key: 'N', show: () => true, go: () => openSubclassModal() },
+  { id: 'gems', icon: '💎', key: 'E', show: () => true, go: () => openGemsModal() },
+  { id: 'vault', icon: '📦', key: 'V', show: () => true, go: () => openAccountVaultModal() },
+  { id: 'bestiary', icon: '📖', key: 'B', show: () => true, go: () => openBestiaryMasteryModal() },
+  { id: 'market', icon: '🛒', key: 'M', show: () => true, go: () => openRelicMarketModal() },
   { id: 'raidboard', icon: '☠️', key: 'R', show: () => true, go: () => openRaidBoardModal(getBossRespawnMap()) },
   { id: 'totem', icon: '🌿', key: 'G', show: () => true, go: () => castHealingTotem() },
   { id: 'dodge', icon: '💨', key: 'Shift', show: () => true, go: () => triggerDodgeRoll() },

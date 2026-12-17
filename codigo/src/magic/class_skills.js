@@ -1049,6 +1049,7 @@ export function updateClassSkills(dt) {
           if (pr.curse) {
             popNumber(e.pos.clone().add(V(0, (e.height || 2) + 0.5, 0)), 'AMALDIÇOADO!', '#c084fc');
             e.slowT = Math.max(e.slowT || 0, 3.0);
+            if (pr.skillId === 'arc_poison_arrow') e.poisonT = Math.max(e.poisonT || 0, 5.0);
           }
           if (!pr.pierce) { remove = true; break; }
         }

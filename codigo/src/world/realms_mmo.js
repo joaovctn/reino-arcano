@@ -21,6 +21,7 @@ import { V } from '../core/util.js';
 import { setRealmVisualProps } from './realms_props.js';
 import { enterBloodCastle, leaveBloodCastle } from './blood_castle.js';
 import { buildRaidBoardNpc, preloadRegionGlbs } from './raid_systems.js';
+import { buildEndgameTownNpcs } from './endgame_systems.js';
 // @imports-end
 
 let activeRealmId = 'valdoria';
@@ -78,6 +79,7 @@ export function buildRealmGatekeeper() {
   arch.add(core);
   scene.add(arch);
   buildRaidBoardNpc();
+  buildEndgameTownNpcs();
   preloadRegionGlbs('valdoria');
 }
 

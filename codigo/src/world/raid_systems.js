@@ -24,6 +24,7 @@ import { sendPartyChat } from '../net/coop_social.js';
 import { WORLD_BOSSES_MMO } from './mobs_mmo_calc.js';
 import { VAELGOR_RAID } from './raid_boss_calc.js';
 import { COUNTER_WINDOW, DODGE_CFG, GROUP_SUPPORT_CFG, REGION_GLB_PRELOAD, TAUNT_CFG, buildRaidRecruitMessage, canDodgeRoll, computeGuideTarget, eclipseSetBonus, formatRespawnTimer, musicMoodForPosition, nextUnownedEclipsePiece, raidBonusReward, rankedRaidBoard, recordRaidContribution, stepStamina } from './raid_systems_calc.js';
+import { enterEclipseCrypt, startValdoriaInvasion } from './endgame_systems.js';
 // @imports-end
 
 export const raidSys = {
@@ -290,6 +291,8 @@ export function openRaidBoardModal(respawnMap = {}) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button id="rbtrack" style="padding:6px 10px;font-size:12px">${tracking ? '🧭 Parar Rastreamento' : '🧭 Rastrear Vaelgor (Seta 3D)'}</button>
         <button id="rbrecruit" class="alt" style="padding:6px 10px;font-size:12px">📣 Recrutar para Raide</button>
+        <button id="rbcrypt" class="alt" style="padding:6px 10px;font-size:12px">🩸 Cripta do Eclipse (3 Salas)</button>
+        <button id="rbinv" class="alt" style="padding:6px 10px;font-size:12px">🔥 Invasão de Valdória</button>
       </div>
     </div>
     <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:6px">👑 Chefes de Mundo:</div>
@@ -309,6 +312,8 @@ export function openRaidBoardModal(respawnMap = {}) {
 
   boardModalEl.hidden = false;
   boardModalEl.querySelector('#rbclose').onclick = () => { boardModalEl.hidden = true; };
+  boardModalEl.querySelector('#rbcrypt').onclick = () => { boardModalEl.hidden = true; enterEclipseCrypt(); };
+  boardModalEl.querySelector('#rbinv').onclick = () => { boardModalEl.hidden = true; startValdoriaInvasion(); };
   boardModalEl.querySelector('#rbtrack').onclick = () => {
     toggleTrackVaelgor();
     boardModalEl.hidden = true;

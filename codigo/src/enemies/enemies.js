@@ -64,6 +64,8 @@ import { connectedPeers } from '../net/peers.js';
 import { raidDamageMultiplier } from '../world/raid_boss_calc.js';
 import { finalizeRaidBoard, getCounterDamageMul, recordRaidDmg } from '../world/raid_systems.js';
 import { eclipseSetBonus } from '../world/raid_systems_calc.js';
+import { checkCrossClassCombo, dropRandomGem, endgameState, getActiveSubclassBonuses, getEquippedGemBonuses, recordSpeciesKill, speciesMasteryMul } from '../world/endgame_systems.js';
+import { weatherCombatModifiers } from '../meta/endgame_calc.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -401,7 +403,13 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (!e.alive) return;
   if (varietyGuard(e)) return; // harpia (só raio), escavador enterrado (só terremoto)
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
-  if (dmg > 0) dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * eclipseDmgMul() * raidBuffDmgMul() * getCounterDamageMul() * ((e.worldBoss || e.raidGroupBoss || e.huge) ? eclipseSetBonus(meta.eq).bossDmgMul : 1) * (isBossRaidShielded(e) ? 0.35 : 1) * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1); // Flurry Rush, fogueira, Domínio, Avatar, Eclipse, Raide, Contra-Ataque, Conjunto Eclipse e Carta A Morte
+  if (dmg > 0) {
+    const subB = getActiveSubclassBonuses();
+    const gemB = getEquippedGemBonuses();
+    const wMod = weatherCombatModifiers({ weatherKind: weather.name, hitKind: hitKind.k, bloodMoon: blood.on });
+    const ccMul = checkCrossClassCombo(e, hitKind.k);
+    dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * eclipseDmgMul() * raidBuffDmgMul() * getCounterDamageMul() * ((e.worldBoss || e.raidGroupBoss || e.huge) ? eclipseSetBonus(meta.eq).bossDmgMul : 1) * subB.dmgMul * (1 + gemB.dmg) * speciesMasteryMul(e.mmoSpecies) * ccMul * wMod.dmgMul * (endgameState.elixirT > 0 ? 1.2 : 1) * (isBossRaidShielded(e) ? 0.35 : 1) * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1);
+  }
   if (e.raidArmor && dmg > 0) {
     const partySize = coop.on ? connectedPeers(peers).length + 1 : 1;
     dmg *= raidDamageMultiplier(partySize);
@@ -434,7 +442,8 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   }
   if (e.frozen > 0) dmg *= 2; // congelado quebra fácil
   if (e.exposed > 0) dmg *= 2; // chefe com núcleo exposto
-  const isCrit = dmg > 0 && (mods.crit || 0) > 0 && Math.random() < mods.crit;
+  const totalCrit = (mods.crit || 0) + getActiveSubclassBonuses().critBonus + getEquippedGemBonuses().crit;
+  const isCrit = dmg > 0 && totalCrit > 0 && Math.random() < totalCrit;
   if (isCrit) dmg *= 1.75;
   if (e.mmoHome) { e.aggroed = true; e.leashing = false; }
   const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; e.flash = 1; hitFeel(e, dmg); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
@@ -454,6 +463,8 @@ export function killEnemy(e, from, force, silentBody = false) {
   if (!e.alive) return;
   e.alive = false; e.held = false;
   if (e.contactShadow) e.contactShadow.visible = false;
+  if (e.mmoSpecies) recordSpeciesKill(e.mmoSpecies);
+  if (e.elite || e.worldBoss || e.raidGroupBoss) dropRandomGem(blood.on ? 0.55 : 0.28);
   if (e.worldBoss || e.raidGroupBoss) finalizeRaidBoard(e.mmoName || e.bossLabel);
   if (e.dummy) { tokens.delete(e); const f = from || e.pos, dir = V(e.pos.x - f.x, 0, e.pos.z - f.z).normalize(); corpses.push({ e, v: dir.multiplyScalar(force * .3).add(V(0, force * .5, 0)), spin: V(rv(4), rv(2), rv(4)), life: 4 }); return; } // alvo de treino: cai, mas não dá ponto, XP nem prêmio
   const combo = S.comboT > 0 ? S.combo + 1 : 1; S.combo = combo; S.comboT = 3; match.kills++; match.maxCombo = Math.max(match.maxCombo, combo);
@@ -771,7 +782,7 @@ export function updateEnemies(dt, now) {
     }
     if (e.frozen > 0) { e.frozen -= dt; if (e.frozen <= 0 && e.shell) { e.g.remove(e.shell); e.shell = null; } e.pos.y = gy; continue; }
     if ((e.think -= dt) <= 0) { e.think = .12 + rand(0, .04); think(e); }
-    e.stun -= dt; e.tauntT = Math.max(0, (e.tauntT || 0) - dt); e.mudT = Math.max(0, (e.mudT || 0) - dt); e.slowT = Math.max(0, (e.slowT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
+    e.stun -= dt; e.tauntT = Math.max(0, (e.tauntT || 0) - dt); e.poisonT = Math.max(0, (e.poisonT || 0) - dt); e.mudT = Math.max(0, (e.mudT || 0) - dt); e.slowT = Math.max(0, (e.slowT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
     const tg = e.tg || player, dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
     let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1) * (e.mudT > 0 ? .45 : 1) * (e.slowT > 0 ? .55 : 1); // neve atrasa todo mundo; névoa cegante também; lama e maldição sombria atrasam mais ainda
     if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7; else if (e.state === 'wander') speed *= e.leashing ? 1.35 : .42;

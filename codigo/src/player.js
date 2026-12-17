@@ -63,6 +63,7 @@ import { heroAvatarAssetForClass } from './meta/classes_calc.js';
 import { createContactShadow, updateContactShadowHeight } from './world/contact_shadows.js';
 import { day } from './core/daynight.js';
 import { recordRaidTank, triggerCounterWindow, triggerDodgeRoll, tryCombatRevive } from './world/raid_systems.js';
+import { getActiveSubclassBonuses } from './world/endgame_systems.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -474,7 +475,7 @@ export function damagePlayer(n, src) {
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); recordRaidTank(n); return;
   }
-  n *= D().dmg * (mods.armor || 1) * classDamageTakenMul(); // armadura/capa equipada + Muralha do Escudo reduzem o dano
+  n *= D().dmg * (mods.armor || 1) * classDamageTakenMul() * getActiveSubclassBonuses().armorMul; // armadura/capa + Muralha do Escudo + Subclasse reduzem o dano
   if (isShieldWallActive()) {
     popNumber(V(player.x, groundY(player.x, player.z) + 2.2, player.z), '🛡️ BLOQUEADO!', '#fde047');
     sound.block?.();
