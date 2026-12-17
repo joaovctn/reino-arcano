@@ -20,6 +20,8 @@ import { gearLook, refreshLiveStats } from '../meta/gear.js';
 import { toast } from '../meta/achievements.js';
 import { cycleTarget, tgt } from '../ui/target.js';
 import { triggerFovPunch } from '../fx/cinema34.js';
+import { forgeWeaponBonuses } from '../world/raid_systems_calc.js';
+import { triggerDodgeRoll, triggerWarriorTaunt } from '../world/raid_systems.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -331,8 +333,9 @@ function spawnAllySkeleton(x, z) {
 // Executa o golpe físico real de espada do Guerreiro (Lineage 2 melee swing)
 function executeWarriorSwing(target) {
   const prof = l2ProfileForClass('warrior');
+  const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
   const now = performance.now();
-  const cdMul = getWarriorStance().cdMul;
+  const cdMul = getWarriorStance().cdMul * fb.speedMul;
   classState.cooldowns.basic_sword = now + Math.round(460 * cdMul);
 
   const gy = groundY(player.x, player.z);
@@ -342,19 +345,21 @@ function executeWarriorSwing(target) {
   const step = classState.comboStep;
   classState.comboStep = (step + 1) % 3;
   const dual = getWarriorStance().id === 'dual_sword';
-  triggerAttackAnim(step, prof.swingDur);
+  triggerAttackAnim(step, prof.swingDur * fb.speedMul);
 
-  // Arco cortante 3D na altura da espada (SEM shockRing no chão!)
-  spawnSwordSlashArc(pos, player.yaw, step, dual, dual ? '#fb923c' : '#fde68a', step === 2 ? 2.3 : 1.9);
+  // Arco cortante 3D na altura da espada (cresce e muda aura com Forja +9/+13/+15!)
+  const slashCol = fb.auraTier > 0 ? fb.auraColor : (dual ? '#fb923c' : '#fde68a');
+  spawnSwordSlashArc(pos, player.yaw, step, dual, slashCol, (step === 2 ? 2.3 : 1.9) * fb.rangeMul);
 
   const f = flatForward();
+  const reach = prof.range * fb.rangeMul;
   const baseDmg = (11 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 24)) * 2 : 0)) * (step === 2 ? 1.18 : 1.0);
   let hits = 0;
   for (const e of enemies) {
-    if (!e.alive || distXZ(e.pos, pos) > prof.range + (e.radius || 0.9)) continue;
+    if (!e.alive || distXZ(e.pos, pos) > reach + (e.radius || 0.9)) continue;
     const toE = e.pos.clone().sub(pos); toE.y = 0;
     if (e !== target && toE.lengthSq() > 0.01 && toE.normalize().dot(f) < 0.18) continue;
-    dealClassDmg(e, 'basic_sword', baseDmg, step === 2 ? 7 : 3, 'blade', prof.shotColor, step === 2);
+    dealClassDmg(e, 'basic_sword', baseDmg, step === 2 ? 7 : 3, 'blade', fb.auraTier > 0 ? fb.auraColor : prof.shotColor, step === 2);
     hits++;
   }
   if (hits > 0) {
@@ -371,18 +376,20 @@ function executeWarriorSwing(target) {
 // Inicia barra de disparo (Arqueiro) ou conjuração (Mago das Trevas) estilo Lineage 2
 function startL2BasicCast(cls, target) {
   const prof = l2ProfileForClass(cls.id);
+  const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
   const baseDmg = 10 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 24)) * 2 : 0);
   if (target?.alive) facePoint(target.pos.x, target.pos.z);
+  const castDur = Math.max(0.18, prof.castTime * fb.speedMul);
   if (cls.id === 'archer') {
-    triggerAttackAnim(0, prof.castTime + 0.1);
+    triggerAttackAnim(0, castDur + 0.1);
   } else {
-    player.castT = prof.castTime + 0.12;
+    player.castT = castDur + 0.12;
   }
   classState.cast = {
     label: cls.id === 'archer' ? '🏹 Puxando Arco...' : '🌑 Conjurando Esfera Sombria...',
-    color: prof.shotColor,
+    color: fb.auraTier > 0 ? fb.auraColor : prof.shotColor,
     t: 0,
-    dur: prof.castTime,
+    dur: castDur,
     target: target?.alive ? target : null,
     skillId: cls.basicAttack.id,
     baseDmg,
@@ -395,8 +402,9 @@ function startL2BasicCast(cls, target) {
 function finishL2BasicCast(c) {
   const cls = getActiveHeroClass();
   const prof = l2ProfileForClass(cls.id);
+  const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
   const now = performance.now();
-  classState.cooldowns[c.skillId] = now + (cls.basicAttack?.cd || 400);
+  classState.cooldowns[c.skillId] = now + Math.round((cls.basicAttack?.cd || 400) * fb.speedMul);
 
   const gy = groundY(player.x, player.z);
   const origin = V(player.x, gy + 1.48, player.z);
@@ -541,6 +549,7 @@ export function castClassSkill(skillIdOrIndex) {
     shockRing(pos.clone().setY(gy + 0.8), [4.5, 3.8, 1.2], 0.8, 4.2, 0.6, 0.35);
     sound.perk?.();
     popNumber(pos.clone().add(V(0, 2.6, 0)), '🛡️ MURALHA DO ESCUDO!', '#fde047');
+    triggerWarriorTaunt();
   } else if (skill.id === 'seismic_slam') {
     triggerAttackAnim(2, 0.45);
     const hitP = pos.clone().addScaledVector(f, 3.8); hitP.y = groundY(hitP.x, hitP.z);
@@ -865,7 +874,12 @@ export function refreshClassSkillBar() {
     </button>`;
   }).join('');
 
-  el.innerHTML = tgtBtn + stanceBtn + extraSlots;
+  const dodgeBtn = `<button data-cdodge="1" title="Rolamento tático com invulnerabilidade (Shift)" style="border:1.5px solid #38bdf8aa;background:linear-gradient(160deg,#0f2536,#0a101d)">
+    <span>💨</span>
+    <span style="font-size:8px;color:#7dd3fc;margin-top:-2px">ROLAR</span>
+  </button>`;
+
+  el.innerHTML = tgtBtn + stanceBtn + dodgeBtn + extraSlots;
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
   const autoCls = usesLock && classState.autoAttack ? 'l2-atk active' : 'l2-atk';
@@ -891,6 +905,8 @@ export function refreshClassSkillBar() {
   if (tBtn) tBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleTarget(); refreshClassSkillBar(); });
   const stBtn = el.querySelector('[data-cstance]');
   if (stBtn) stBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleWarriorStance(); });
+  const dgBtn = el.querySelector('[data-cdodge]');
+  if (dgBtn) dgBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); triggerDodgeRoll(); });
   el.querySelectorAll('button[data-csk-id]').forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(b.dataset.cskId); });
   });

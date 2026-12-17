@@ -1268,7 +1268,20 @@ export const EN2 = {
   '🏆 VITÓRIA DE RAIDE! ${b.name} caiu! (+${b.crystals} 💎)': '🏆 RAID VICTORY! ${b.name} has fallen! (+${b.crystals} 💎)',
   'Lenda de Vaelgor registrada nas Crônicas do Reino!': 'Vaelgor legend recorded in the Kingdom Chronicles!',
   'Extremo Nordeste de Valdória · Território de Raide em Grupo': 'Far Northeast of Valdoria · Group Raid Territory',
-  'Fúria da Fenda': 'Rift Fury'
+  'Fúria da Fenda': 'Rift Fury',
+  // v59.3: 10 melhorias de Raide, Combate e Qualidade de Vida
+  '🛡️ PROVOCAÇÃO! ${pulled} inimigo(s) focado(s) em você por 6s!': '🛡️ TAUNT! ${pulled} enemy(ies) locked onto you for 6s!',
+  '🏆 Contribuição de Raide (#${me.rank})': '🏆 Raid Contribution (#${me.rank})',
+  '🩸 Loot Mítico de Raide!': '🩸 Mythic Raid Loot!',
+  '⚡ CONTRA-ATAQUE! +50% Dano': '⚡ COUNTER-ATTACK! +50% Damage',
+  '🌿 Totem de Cura em recarga (${Math.ceil(raidSys.totemCd)}s)': '🌿 Healing Totem on cooldown (${Math.ceil(raidSys.totemCd)}s)',
+  '✨ RESSURREIÇÃO DE COMBATE! Erguido com 55% de Vida!': '✨ COMBAT RESURRECTION! Risen with 55% HP!',
+  '☠️ Mural de Raides · Valdória': '☠️ Raid Board · Valdoria',
+  '1 peça garantida do Conjunto Mítico do Eclipse': '1 guaranteed piece of the Mythic Eclipse Set',
+  '⚔️ Raide · Contribuição': '⚔️ Raid · Contribution',
+  'Lâmina do Eclipse de Vaelgor': 'Vaelgor Eclipse Blade',
+  'Couraça da Cicatriz': 'Scar Cuirass',
+  'DISPONÍVEL': 'AVAILABLE'
 };
 
 

@@ -30,6 +30,8 @@ import { openKarmaModal } from '../world/royal_guards.js';
 import { openPartyChatModal, openTradeModal } from '../net/coop_social.js';
 import { openAssetStudioModal } from '../core/assets3d.js';
 import { openClassSelectModal } from './class_select.js';
+import { castHealingTotem, openRaidBoardModal, triggerDodgeRoll } from '../world/raid_systems.js';
+import { getBossRespawnMap } from '../world/mobs_mmo.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -50,6 +52,9 @@ const CORE_BTNS = [
 // Gaveta expansível ✨: poderes especiais, mapa grande, grimório, estábulo, castelo de sangue e forja
 const EXTRA_BTNS = [
   { id: 'classselect', icon: '🎭', key: 'J', show: () => true, go: () => openClassSelectModal() },
+  { id: 'raidboard', icon: '☠️', key: 'R', show: () => true, go: () => openRaidBoardModal(getBossRespawnMap()) },
+  { id: 'totem', icon: '🌿', key: 'G', show: () => true, go: () => castHealingTotem() },
+  { id: 'dodge', icon: '💨', key: 'Shift', show: () => true, go: () => triggerDodgeRoll() },
   { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => openStablesModal() },
   { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },
   { id: 'guild', icon: '🏰', key: 'Y', show: () => true, go: () => openGuildModal() },

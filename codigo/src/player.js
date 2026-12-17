@@ -62,6 +62,7 @@ import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classState, 
 import { heroAvatarAssetForClass } from './meta/classes_calc.js';
 import { createContactShadow, updateContactShadowHeight } from './world/contact_shadows.js';
 import { day } from './core/daynight.js';
+import { recordRaidTank, triggerCounterWindow, triggerDodgeRoll, tryCombatRevive } from './world/raid_systems.js';
 // @imports-end
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
@@ -160,6 +161,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyZ') castForged(0); if (e.code === 'KeyH') castForged(1); if (e.code === 'KeyJ') castForged(2); // magias da Forja
   if (e.code === 'KeyC') castRune('circle'); if (e.code === 'KeyV') castRune('triangle'); if (e.code === 'KeyB') castRune('zigzag'); if (e.code === 'KeyN') castRune('square'); if (e.code === 'KeyG') castRune('golem');
   if (e.code === 'KeyQ') { const y = player.yaw, f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); dash(-Math.sin(y) * f + Math.cos(y) * s, -Math.cos(y) * f - Math.sin(y) * s); }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDodgeRoll(); // Rolamento com i-frames e Stamina
   if (e.code === 'KeyY') sendPing(); // coop: marca "aqui!" no mundo
 });
 addEventListener('keyup', e => { keys[e.code] = false; const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code); if (dn && spellCharge.state.id === dn) releaseCharge(dn, center()); }); // soltar a tecla lança a magia (carregada, se segurou)
@@ -468,18 +470,24 @@ export function damagePlayer(n, src) {
   if (gmState.god) return;
   if (S.mode === 'mmorpg' && inSafeZone(player.x, player.z, dungeon.on)) return; // Zona Segura de Valdória protege contra dano
   if (isSymphonyInvincible()) return;
-  if (player.invuln > 0) { perfectDodge(src); return; } // golpe no começo do dash = esquiva perfeita (magic/combat2.js)
+  if (player.invuln > 0) { perfectDodge(src); triggerCounterWindow(); return; } // golpe no começo do dash/rolamento = esquiva perfeita + Contra-Ataque!
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
-    stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); return;
+    stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); recordRaidTank(n); return;
   }
   n *= D().dmg * (mods.armor || 1) * classDamageTakenMul(); // armadura/capa equipada + Muralha do Escudo reduzem o dano
   if (isShieldWallActive()) {
     popNumber(V(player.x, groundY(player.x, player.z) + 2.2, player.z), '🛡️ BLOQUEADO!', '#fde047');
     sound.block?.();
   }
+  recordRaidTank(n);
   if (getActiveHeroClass().id === 'warrior') stats.mp = Math.min(100, stats.mp + 10); // Guerreiro gera Fúria ao levar golpe
   stats.hp -= n; match.hurt += n; mHurt(); // item 21: levar dano zera a sequência de acertos
   styleBreak('hit'); stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .6); sound.hurt();
   if (src?.pos) S.hurtFrom = Math.atan2(src.pos.x - player.x, src.pos.z - player.z);
-  if (stats.hp <= 0) { if (S.duel) { stats.hp = 1; player.invuln = 3; duelRound(false); } else if (S.mode === 'duel') { stats.hp = 1; player.invuln = 3; duelPlayerDown(); } else gameOver(); }
+  if (stats.hp <= 0) {
+    if (S.duel) { stats.hp = 1; player.invuln = 3; duelRound(false); }
+    else if (S.mode === 'duel') { stats.hp = 1; player.invuln = 3; duelPlayerDown(); }
+    else if (tryCombatRevive()) { /* ressuscitado em combate na raide! */ }
+    else gameOver();
+  }
 }

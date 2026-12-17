@@ -64,6 +64,6 @@ test('v59.2 Raide em Grupo remota: Vaelgor (ponto afastado, 3 fases, couraca de 
   assert.match(RAID_LORE.text, /Vaelgor/);
   assert.match(read('../src/meta/lore32.js'), /RAID_LORE/);
   assert.match(read('../src/ui/bigmap.js'), /VAELGOR_RAID/);
-  assert.match(read('../src/config.js'), /VERSION = 'v59\.2'/);
-  assert.match(read('../public/sw.js'), /CACHE = 'reino-v103'/);
+  assert.match(read('../src/config.js'), /VERSION = 'v59\.\d+'/);
+  assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

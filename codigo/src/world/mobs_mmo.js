@@ -17,6 +17,7 @@ import { sound } from '../core/audio.js';
 import { bloodCastle } from './blood_castle.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { toast } from '../meta/achievements.js';
+import { grantEclipseRaidLoot } from './raid_systems.js';
 // @imports-end
 // - Territórios fixos por reino com streaming por distância (135 m spawn / 185 m despawn)
 // - Respawn automático (18–30 s) após cada abate
@@ -225,10 +226,17 @@ function spawnVaelgorBoss() {
     meta.gold = (meta.gold || 0) + b.gold;
     saveMeta();
     updateCrystals?.();
+    grantEclipseRaidLoot();
     toast(`☠️ ${b.name} derrotado!`, `+${b.crystals} 💎 · +${b.gold} ouro · A Cicatriz de Obsidiana silencia!`);
     banner(`🏆 VITÓRIA DE RAIDE! ${b.name} caiu! (+${b.crystals} 💎)`, 5.0);
   };
   return e;
+}
+
+export function getBossRespawnMap() {
+  const out = { vaelgor: vaelgorState.respawnT || 0 };
+  for (const [id, bs] of bossState.entries()) out[id] = bs.respawnT || 0;
+  return out;
 }
 
 export function updateMobsMmo(dt, now) {

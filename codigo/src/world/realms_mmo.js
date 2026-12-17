@@ -20,6 +20,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { V } from '../core/util.js';
 import { setRealmVisualProps } from './realms_props.js';
 import { enterBloodCastle, leaveBloodCastle } from './blood_castle.js';
+import { buildRaidBoardNpc, preloadRegionGlbs } from './raid_systems.js';
 // @imports-end
 
 let activeRealmId = 'valdoria';
@@ -76,6 +77,8 @@ export function buildRealmGatekeeper() {
   core.position.set(0, 2.45, 0);
   arch.add(core);
   scene.add(arch);
+  buildRaidBoardNpc();
+  preloadRegionGlbs('valdoria');
 }
 
 export function updateRealmPortal(dt, now) {
@@ -113,6 +116,7 @@ export function travelToRealm(realmId) {
   activeRealmId = r.id;
   resetLoot3D();
   resetMobsMmo(r.id);
+  preloadRegionGlbs(r.id);
   setRealmVisualProps(r.id);
   player.x = 0; player.z = 14; player.yaw = 0; player.jump = 0; player.vy = 0; player.mx = 0; player.mz = 0;
   applyRealmAtmosphere(r);
