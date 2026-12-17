@@ -23,9 +23,9 @@ test('v59.2 mira exclusiva do Arqueiro: Guerreiro golpeia sem alvo travado e Mag
   const tgt = read('../src/ui/target.js');
   assert.match(tgt, /classUsesTargetLock/);
   const aim = read('../src/aim.js');
-  assert.match(aim, /clsId === 'warrior' \|\| clsId === 'archer'/);
+  assert.match(aim, /clsId !== 'mage'/);
   const c34 = read('../src/fx/cinema34.js');
-  assert.match(c34, /clsId !== 'warrior' && clsId !== 'archer'/);
+  assert.match(c34, /clsId === 'mage'/);
   const hud = read('../src/ui/hud.js');
   assert.match(hud, /heroCls === 'warrior'/);
   assert.match(hud, /heroCls === 'archer'/);

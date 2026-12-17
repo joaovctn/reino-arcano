@@ -66,7 +66,7 @@ const thirdPerson = () => S.noCamera && !S.landmarker && settings.thirdPerson !=
 export function updateAim() {
   const hide = () => { reticle.visible = false; targetRing.visible = false; aimLine.visible = false; aimState.active = false; };
   const clsId = meta.heroClass || 'mage';
-  if (!S.playing || S.paused || clsId === 'warrior' || clsId === 'archer') { hide(); return; }
+  if (!S.playing || S.paused || clsId !== 'mage') { hide(); return; }
   const s = S.hand?.pts?.[9] ? handAim(S.hand.pts[9]) : { x: innerWidth / 2, y: innerHeight / 2 };
   const r = rayAt(s.x, s.y);
   let gp = groundHit(r);

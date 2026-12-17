@@ -104,9 +104,9 @@ export function updateCinema34(dt) {
     }
   }
 
-  // #6 Círculo Rúnico na Mira (apenas Magos — Guerreiro usa ponto central e Arqueiro trava no inimigo)
+  // #6 Círculo Rúnico na Mira (estritamente apenas no Mago Arcano)
   const clsId = meta.heroClass || 'mage';
-  const showRune = S.playing && !S.paused && !S.dungeon && !S.ar && !mount.on && !S.intro && clsId !== 'warrior' && clsId !== 'archer';
+  const showRune = S.playing && !S.paused && !S.dungeon && !S.ar && !mount.on && !S.intro && clsId === 'mage';
   if (showRune) {
     const pt = aimPoint(center());
     if (pt && Math.hypot(pt.x - player.x, pt.z - player.z) < 95) {
