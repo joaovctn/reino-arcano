@@ -14,7 +14,7 @@ import { meta, saveMeta } from '../meta/talents.js';
 import { V, distXZ } from '../core/util.js';
 import { attachGlbToGroup, syncHeroClassAvatar } from '../core/assets3d.js';
 import { calcClassSkillDamage, classSkillById, heroAvatarAssetForClass, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
-import { l2ProfileForClass, stepL2AutoAttack } from '../meta/l2_combat_calc.js';
+import { classUsesTargetLock, l2ProfileForClass, stepL2AutoAttack } from '../meta/l2_combat_calc.js';
 import { aimPoint } from '../aim.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
 import { toast } from '../meta/achievements.js';
@@ -430,7 +430,22 @@ export function castBasicClassAttack(toggleAuto = false) {
   const cls = getActiveHeroClass();
   if (cls.id === 'mage') return false;
 
-  // Trava alvo automaticamente se não houver alvo vivo (estilo Lineage 2!)
+  const usesLock = classUsesTargetLock(cls.id);
+  const prof = l2ProfileForClass(cls.id);
+  const now = performance.now();
+  const ready = now >= (classState.cooldowns[cls.basicAttack.id] || 0);
+
+  // Guerreiro golpeia livremente à frente sem travar alvo nem correr sozinho; Mago das Trevas conjura à frente
+  if (!usesLock) {
+    tgt.e = null;
+    classState.autoAttack = false;
+    classState.autoMoveDir = null;
+    if (!ready || classState.cast) { refreshClassSkillBar(); return true; }
+    if (cls.id === 'warrior') return executeWarriorSwing(null);
+    return startL2BasicCast(cls, null);
+  }
+
+  // Arqueiro: trava alvo automaticamente se não houver alvo vivo (estilo Lineage 2!)
   if (!tgt.e || !tgt.e.alive) {
     const nearest = findNearestAliveEnemy(38);
     if (nearest) tgt.e = nearest;
@@ -447,20 +462,9 @@ export function castBasicClassAttack(toggleAuto = false) {
     classState.autoAttack = true;
   }
 
-  // Disparo imediato se estiver no alcance (ou inicia approach automático no updateClassSkills!)
-  const prof = l2ProfileForClass(cls.id);
-  const now = performance.now();
-  const ready = now >= (classState.cooldowns[cls.basicAttack.id] || 0);
   if (!ready || classState.cast) { refreshClassSkillBar(); return true; }
 
   const dist = tgt.e?.alive ? distXZ(player, tgt.e.pos) : 0;
-  if (cls.id === 'warrior') {
-    if (!tgt.e?.alive || dist <= prof.range + (tgt.e.radius || 0.9)) {
-      return executeWarriorSwing(tgt.e);
-    }
-    refreshClassSkillBar();
-    return true;
-  }
   if (!tgt.e?.alive || dist <= prof.range) {
     return startL2BasicCast(cls, tgt.e);
   }
@@ -488,7 +492,7 @@ export function castClassSkill(skillIdOrIndex) {
   if (skill.cost > 0) stats.mp = Math.max(0, stats.mp - skill.cost);
   if (skill.gain > 0) stats.mp = Math.min(stats.maxMp || 100, stats.mp + skill.gain);
   classState.cooldowns[skill.id] = now + skill.cd;
-  if (tgt.e?.alive) facePoint(tgt.e.pos.x, tgt.e.pos.z);
+  if (classUsesTargetLock(cls.id) && tgt.e?.alive) facePoint(tgt.e.pos.x, tgt.e.pos.z);
 
   const gy = groundY(player.x, player.z);
   const pos = V(player.x, gy, player.z);
@@ -831,11 +835,13 @@ export function refreshClassSkillBar() {
   const slots = ensureClassSlots(cls.id);
   const stance = cls.id === 'warrior' ? getWarriorStance() : null;
 
-  // 1) Micro-barra tática (Alvo + Postura de Arma + 2 Slots Compráveis da Classe)
-  const tgtBtn = `<button data-ctgt="1" title="Travar próximo alvo (Tab · Lineage 2)" style="border:1.5px solid ${tgt.e?.alive ? '#ef4444' : '#64748b'};background:linear-gradient(160deg,#2a1215,#0f0a0c)">
+  const usesLock = classUsesTargetLock(cls.id);
+
+  // 1) Micro-barra tática (Alvo apenas no Arqueiro + Postura de Arma + 2 Slots Compráveis da Classe)
+  const tgtBtn = usesLock ? `<button data-ctgt="1" title="Travar próximo alvo (Tab · Arqueiro)" style="border:1.5px solid ${tgt.e?.alive ? '#ef4444' : '#64748b'};background:linear-gradient(160deg,#2a1215,#0f0a0c)">
     <span>🎯</span>
     <span style="font-size:8px;color:#fca5a5;margin-top:-2px">ALVO</span>
-  </button>`;
+  </button>` : '';
 
   const stanceBtn = stance ? `<button data-cstance="1" title="Trocar postura de arma: 1 Espada / 2 Espadas / Espada+Escudo" style="border:1.5px solid #e5b94c;background:linear-gradient(160deg,#272014,#0f0d0a)">
     <span>${stance.icon}</span>
@@ -861,11 +867,11 @@ export function refreshClassSkillBar() {
 
   el.innerHTML = tgtBtn + stanceBtn + extraSlots;
 
-  // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco (estilo Lineage 2 Revolution)
-  const autoCls = classState.autoAttack ? 'l2-atk active' : 'l2-atk';
-  const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1" title="${atk.name} (Auto-Ataque L2): ${atk.desc}">
+  // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
+  const autoCls = usesLock && classState.autoAttack ? 'l2-atk active' : 'l2-atk';
+  const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1" title="${atk.name}: ${atk.desc}">
     <span class="l2-ico">${atk.icon}</span>
-    <span class="l2-lab">${classState.autoAttack ? 'AUTO' : 'ATK'}</span>
+    <span class="l2-lab">${usesLock && classState.autoAttack ? 'AUTO' : 'ATK'}</span>
     ${atkRem > 0.05 ? `<span class="l2-cd">${atkRem.toFixed(1)}</span>` : ''}
   </button>` : '';
 
@@ -893,7 +899,7 @@ export function refreshClassSkillBar() {
   });
 
   const bBtn = clusterEl.querySelector('[data-cbasic]');
-  if (bBtn) bBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castBasicClassAttack(true); });
+  if (bBtn) bBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castBasicClassAttack(usesLock); });
   clusterEl.querySelectorAll('button[data-csk]').forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(Number(b.dataset.csk)); });
   });
@@ -914,9 +920,12 @@ export function updateClassSkills(dt) {
   if (classState.shieldWallT > 0) classState.shieldWallT = Math.max(0, classState.shieldWallT - dt);
   if (classState.eagleEyeT > 0) classState.eagleEyeT = Math.max(0, classState.eagleEyeT - dt);
 
-  // 1) Anel de Seleção de Alvo 3D (estilo Lineage 2)
+  const cls = getActiveHeroClass();
+  const usesLock = classUsesTargetLock(cls.id);
+
+  // 1) Anel de Seleção de Alvo 3D (exclusivo do Arqueiro)
   const tr = ensureTargetRing();
-  if (tgt.e?.alive) {
+  if (usesLock && tgt.e?.alive) {
     tr.visible = true;
     const sc = Math.max(0.85, (tgt.e.radius || 1) * 1.15);
     tr.scale.setScalar(sc);
@@ -956,10 +965,9 @@ export function updateClassSkills(dt) {
     cc.visible = false;
   }
 
-  // 3) Loop de Auto-Ataque + Auto-Approach estilo Lineage 2
-  const cls = getActiveHeroClass();
+  // 3) Loop de Auto-Ataque + Auto-Approach (exclusivo do Arqueiro)
   classState.autoMoveDir = null;
-  if (classState.autoAttack && cls.id !== 'mage' && !S.paused) {
+  if (classState.autoAttack && usesLock && !S.paused) {
     const t = tgt.e?.alive ? tgt.e : null;
     const dist = t ? distXZ(player, t.pos) : Infinity;
     const now = performance.now();

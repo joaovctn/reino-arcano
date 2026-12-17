@@ -11,6 +11,7 @@ import { sound } from '../core/audio.js';
 import { V, distXZ } from '../core/util.js';
 import { popNumber } from '../ui/hud.js';
 import { inSafeZone } from '../meta/mmo_core.js';
+import { raidBossPhase } from '../world/raid_boss_calc.js';
 // @imports-end
 // Antes do golpe pesado de um Chefe/Elite, projeta um círculo vermelho que preenche em 1,25 s
 // para o jogador esquivar, saltar ou bloquear com a Muralha do Escudo!
@@ -56,13 +57,24 @@ export function updateBossTelegraphs(dt) {
   }
   if (S.paused) return;
 
-  // Dispara telegraphs táticos quando um Chefe de Mundo ou Elite está em combate próximo (fora da Zona Segura)
+  // Dispara telegraphs táticos quando um Chefe de Mundo, Raide ou Elite está em combate próximo (fora da Zona Segura)
   spawnCd -= dt;
   if (spawnCd <= 0) {
     const safe = S.mode === 'mmorpg' && inSafeZone(player.x, player.z, S.dungeon);
-    const boss = safe ? null : enemies.find(e => e.alive && (e.huge || e.worldBoss || e.regionBoss || e.elite) && distXZ(e.pos, player) < 38);
-    if (boss) {
-      spawnBossTelegraph(player.x, player.z, boss.huge ? 7.5 : 5.5, 1.3, boss.huge ? 32 : 20, boss);
+    const boss = safe ? null : enemies.find(e => e.alive && (e.raidGroupBoss || e.huge || e.worldBoss || e.regionBoss || e.raidGroupMob || e.elite) && distXZ(e.pos, player) < (e.raidGroupBoss ? 52 : 38));
+    if (boss?.raidGroupBoss) {
+      const ph = raidBossPhase(boss.hp, boss.maxHp);
+      spawnBossTelegraph(player.x, player.z, ph.telegraphR, ph.telegraphDur, ph.telegraphDmg, boss);
+      if (ph.doubleStrike) {
+        const ang = Math.random() * Math.PI * 2;
+        spawnBossTelegraph(player.x + Math.cos(ang) * 7.5, player.z + Math.sin(ang) * 7.5, ph.telegraphR * 0.85, ph.telegraphDur + 0.25, Math.round(ph.telegraphDmg * 0.85), boss);
+      }
+      spawnCd = ph.telegraphCd;
+    } else if (boss?.raidGroupMob) {
+      spawnBossTelegraph(player.x, player.z, 6.5, 1.25, 65, boss);
+      spawnCd = 6.5;
+    } else if (boss) {
+      spawnBossTelegraph(player.x, player.z, boss.huge ? 7.5 : 5.5, 1.3, boss.huge ? 36 : 22, boss);
       spawnCd = boss.huge ? 6.5 : 8.5;
     } else {
       spawnCd = 2.0;

@@ -5,22 +5,22 @@
 // - IA pura de Aggro, Leash (retorno ao território) e Streaming por distância
 
 export const MMO_MOBS = {
-  wolf:          { id: 'wolf',          name: 'Lobo Cinzento',        lv: 1,  hp: 4,   dmg: 5,  speed: 5.4, xp: 14,  gold: 16,  passive: true,  aggroR: 12, leashR: 48 },
-  boar:          { id: 'boar',          name: 'Javali Selvagem',      lv: 2,  hp: 6,   dmg: 6,  speed: 4.9, xp: 20,  gold: 22,  passive: true,  aggroR: 12, leashR: 48 },
-  acid_slime:    { id: 'acid_slime',    name: 'Gosma Ácida',          lv: 3,  hp: 7,   dmg: 7,  speed: 3.6, xp: 26,  gold: 28,  passive: true,  aggroR: 13, leashR: 45 },
-  goblin:        { id: 'goblin',        name: 'Goblin Saqueador',     lv: 4,  hp: 9,   dmg: 9,  speed: 5.2, xp: 34,  gold: 38,  passive: false, aggroR: 22, leashR: 55 },
-  bandit:        { id: 'bandit',        name: 'Bandido da Estrada',   lv: 6,  hp: 13,  dmg: 11, speed: 5.0, xp: 48,  gold: 54,  passive: false, aggroR: 24, leashR: 58 },
-  skeleton:      { id: 'skeleton',      name: 'Esqueleto Guerreiro',  lv: 8,  hp: 16,  dmg: 13, speed: 4.8, xp: 64,  gold: 70,  passive: false, aggroR: 25, leashR: 60 },
-  spider:        { id: 'spider',        name: 'Aranha Sombria',       lv: 10, hp: 20,  dmg: 15, speed: 5.6, xp: 82,  gold: 90,  passive: false, aggroR: 26, leashR: 62 },
-  orc:           { id: 'orc',           name: 'Orc Brutamontes',      lv: 12, hp: 28,  dmg: 18, speed: 4.3, xp: 110, gold: 125, passive: false, aggroR: 28, leashR: 65 },
-  cursed_knight: { id: 'cursed_knight', name: 'Cavaleiro Amaldiçoado',lv: 15, hp: 38,  dmg: 22, speed: 4.4, xp: 150, gold: 170, passive: false, aggroR: 30, leashR: 68 },
-  necro:         { id: 'necro',         name: 'Necromante Sombrio',   lv: 17, hp: 34,  dmg: 24, speed: 3.4, xp: 185, gold: 210, passive: false, aggroR: 34, leashR: 70 },
-  troll:         { id: 'troll',         name: 'Troll de Gelo',        lv: 20, hp: 56,  dmg: 28, speed: 3.6, xp: 240, gold: 280, passive: false, aggroR: 30, leashR: 72 },
-  gargoyle:      { id: 'gargoyle',      name: 'Gárgula de Basalto',   lv: 23, hp: 64,  dmg: 32, speed: 5.5, xp: 300, gold: 350, passive: false, aggroR: 34, leashR: 75 },
-  minotaur:      { id: 'minotaur',      name: 'Minotauro de Tarkan',  lv: 27, hp: 88,  dmg: 38, speed: 4.6, xp: 400, gold: 470, passive: false, aggroR: 34, leashR: 78 },
-  magma_elem:    { id: 'magma_elem',    name: 'Elemental de Magma',   lv: 32, hp: 115, dmg: 44, speed: 4.0, xp: 540, gold: 640, passive: false, aggroR: 36, leashR: 80 },
-  abyss_demon:   { id: 'abyss_demon',   name: 'Demônio Abissal',      lv: 38, hp: 165, dmg: 54, speed: 5.0, xp: 760, gold: 920, passive: false, aggroR: 38, leashR: 85 },
-  elder_wyvern:  { id: 'elder_wyvern',  name: 'Wyvern Ancião',        lv: 44, hp: 230, dmg: 65, speed: 7.5, xp: 1100,gold: 1350,passive: false, aggroR: 44, leashR: 95 }
+  wolf:          { id: 'wolf',          name: 'Lobo Cinzento',        lv: 1,  hp: 26,   dmg: 7,  speed: 5.4, xp: 14,  gold: 16,  passive: true,  aggroR: 12, leashR: 48 },
+  boar:          { id: 'boar',          name: 'Javali Selvagem',      lv: 2,  hp: 38,   dmg: 9,  speed: 4.9, xp: 20,  gold: 22,  passive: true,  aggroR: 12, leashR: 48 },
+  acid_slime:    { id: 'acid_slime',    name: 'Gosma Ácida',          lv: 3,  hp: 46,   dmg: 10, speed: 3.6, xp: 26,  gold: 28,  passive: true,  aggroR: 13, leashR: 45 },
+  goblin:        { id: 'goblin',        name: 'Goblin Saqueador',     lv: 4,  hp: 62,   dmg: 13, speed: 5.2, xp: 34,  gold: 38,  passive: false, aggroR: 22, leashR: 55 },
+  bandit:        { id: 'bandit',        name: 'Bandido da Estrada',   lv: 6,  hp: 90,   dmg: 16, speed: 5.0, xp: 48,  gold: 54,  passive: false, aggroR: 24, leashR: 58 },
+  skeleton:      { id: 'skeleton',      name: 'Esqueleto Guerreiro',  lv: 8,  hp: 118,  dmg: 19, speed: 4.8, xp: 64,  gold: 70,  passive: false, aggroR: 25, leashR: 60 },
+  spider:        { id: 'spider',        name: 'Aranha Sombria',       lv: 10, hp: 148,  dmg: 22, speed: 5.6, xp: 82,  gold: 90,  passive: false, aggroR: 26, leashR: 62 },
+  orc:           { id: 'orc',           name: 'Orc Brutamontes',      lv: 12, hp: 210,  dmg: 27, speed: 4.3, xp: 110, gold: 125, passive: false, aggroR: 28, leashR: 65 },
+  cursed_knight: { id: 'cursed_knight', name: 'Cavaleiro Amaldiçoado',lv: 15, hp: 295,  dmg: 33, speed: 4.4, xp: 150, gold: 170, passive: false, aggroR: 30, leashR: 68 },
+  necro:         { id: 'necro',         name: 'Necromante Sombrio',   lv: 17, hp: 265,  dmg: 36, speed: 3.4, xp: 185, gold: 210, passive: false, aggroR: 34, leashR: 70 },
+  troll:         { id: 'troll',         name: 'Troll de Gelo',        lv: 20, hp: 420,  dmg: 42, speed: 3.6, xp: 240, gold: 280, passive: false, aggroR: 30, leashR: 72 },
+  gargoyle:      { id: 'gargoyle',      name: 'Gárgula de Basalto',   lv: 23, hp: 490,  dmg: 48, speed: 5.5, xp: 300, gold: 350, passive: false, aggroR: 34, leashR: 75 },
+  minotaur:      { id: 'minotaur',      name: 'Minotauro de Tarkan',  lv: 27, hp: 680,  dmg: 56, speed: 4.6, xp: 400, gold: 470, passive: false, aggroR: 34, leashR: 78 },
+  magma_elem:    { id: 'magma_elem',    name: 'Elemental de Magma',   lv: 32, hp: 900,  dmg: 65, speed: 4.0, xp: 540, gold: 640, passive: false, aggroR: 36, leashR: 80 },
+  abyss_demon:   { id: 'abyss_demon',   name: 'Demônio Abissal',      lv: 38, hp: 1320, dmg: 78, speed: 5.0, xp: 760, gold: 920, passive: false, aggroR: 38, leashR: 85 },
+  elder_wyvern:  { id: 'elder_wyvern',  name: 'Wyvern Ancião',        lv: 44, hp: 1850, dmg: 94, speed: 7.5, xp: 1100,gold: 1350,passive: false, aggroR: 44, leashR: 95 }
 };
 
 export const MMO_MOB_IDS = Object.keys(MMO_MOBS);
@@ -60,11 +60,11 @@ export const REALM_ZONES = [
 
 // 5 Chefes de Mundo fixos em suas arenas (respawn 90 s após derrotados)
 export const WORLD_BOSSES_MMO = [
-  { id: 'krag',    realm: 'valdoria', name: 'Krag, Rei Goblin',         lv: 8,  species: 'orc',          x: 26,   z: -245, hpMul: 4.5, scale: 1.85, respawnS: 90 },
-  { id: 'malakor', realm: 'valdoria', name: 'Malakor, Senhor da Cripta',lv: 16, species: 'cursed_knight',x: -360, z: 360,  hpMul: 5.0, scale: 1.9,  respawnS: 105 },
-  { id: 'glacius', realm: 'borealis', name: 'Glacius, Titã de Borealis',lv: 24, species: 'troll',        x: 0,    z: 310,  hpMul: 5.5, scale: 2.0,  respawnS: 120 },
-  { id: 'khepri',  realm: 'tarkan',   name: 'Khepri, Faraó de Tarkan',  lv: 34, species: 'minotaur',     x: 0,    z: -290, hpMul: 6.0, scale: 2.0,  respawnS: 120 },
-  { id: 'ignis',   realm: 'abyss',    name: 'Ignis, Soberano do Abismo',lv: 45, species: 'abyss_demon',  x: 0,    z: 320,  hpMul: 7.0, scale: 2.2,  respawnS: 150 }
+  { id: 'krag',    realm: 'valdoria', name: 'Krag, Rei Goblin',         lv: 8,  species: 'orc',          x: 26,   z: -245, hpMul: 5.5, scale: 1.85, respawnS: 90 },
+  { id: 'malakor', realm: 'valdoria', name: 'Malakor, Senhor da Cripta',lv: 16, species: 'cursed_knight',x: -360, z: 360,  hpMul: 6.0, scale: 1.9,  respawnS: 105 },
+  { id: 'glacius', realm: 'borealis', name: 'Glacius, Titã de Borealis',lv: 24, species: 'troll',        x: 0,    z: 310,  hpMul: 6.8, scale: 2.0,  respawnS: 120 },
+  { id: 'khepri',  realm: 'tarkan',   name: 'Khepri, Faraó de Tarkan',  lv: 34, species: 'minotaur',     x: 0,    z: -290, hpMul: 7.5, scale: 2.0,  respawnS: 120 },
+  { id: 'ignis',   realm: 'abyss',    name: 'Ignis, Soberano do Abismo',lv: 45, species: 'abyss_demon',  x: 0,    z: 320,  hpMul: 8.5, scale: 2.2,  respawnS: 150 }
 ];
 
 export function zonesForRealm(realmId = 'valdoria') {

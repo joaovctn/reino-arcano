@@ -1,27 +1,93 @@
-// Spawner Vivo de Mundo Aberto MMORPG v45.0:
+// Spawner Vivo de Mundo Aberto MMORPG v59.2:
 // @imports-begin
+import * as THREE from 'three';
 import { S, player } from '../state.js';
-import { distXZ } from '../core/util.js';
+import { V, distXZ } from '../core/util.js';
 import { dungeon } from './dungeon.js';
 import { enemies, spawnEnemy } from '../enemies/enemies.js';
 import { battle } from '../enemies/battle.js';
 import { scene } from '../core/engine.js';
 import { inSafeZone } from '../meta/mmo_core.js';
 import { mobStatsForSpecies, worldBossesForRealm, zoneNeedsSpawn, zonesForRealm } from './mobs_mmo_calc.js';
-import { banner } from '../ui/hud.js';
+import { RAID_GROUP_GUARDS, VAELGOR_RAID, raidBossPhase } from './raid_boss_calc.js';
+import { groundY } from './buildings.js';
+import { shockRing } from '../fx/spellfx.js';
+import { banner, updateCrystals } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 import { bloodCastle } from './blood_castle.js';
+import { meta, saveMeta } from '../meta/talents.js';
+import { toast } from '../meta/achievements.js';
 // @imports-end
 // - Territórios fixos por reino com streaming por distância (135 m spawn / 185 m despawn)
 // - Respawn automático (18–30 s) após cada abate
 // - Chefes de Mundo fixos com anúncio global e barra de chefe
+// - Raide em Grupo remota na Cicatriz de Obsidiana (Vaelgor + 5 Guardiões de Grupo + Estela de Lore)
 
 let currentRealm = 'valdoria';
 const zoneState = new Map(); // zoneId -> { mobs: Set<enemy>, timers: number[] }
 const bossState = new Map(); // bossId -> { entity: enemy|null, respawnT: number, announced: boolean }
+const raidGuardState = new Map(); // guardId -> { entity: enemy|null, respawnT: number }
+const vaelgorState = { entity: null, respawnT: 0, announced: false, phase: 1, altarGroup: null, loreRead: false };
 let tickAcc = 0;
 
 export function getMmoMobRealm() { return currentRealm; }
+
+function ensureObsidianAltar() {
+  if (vaelgorState.altarGroup || currentRealm !== 'valdoria') return;
+  const g = new THREE.Group();
+  const cx = VAELGOR_RAID.x, cz = VAELGOR_RAID.z;
+  const cy = groundY(cx, cz);
+
+  // Círculo rúnico carmesim no chão da Cicatriz de Obsidiana
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(11.5, 13.5, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false })
+  );
+  ring.position.set(cx, cy + 0.16, cz);
+  g.add(ring);
+
+  // 7 obeliscos de obsidiana quebrados que acorrentavam Vaelgor
+  const obGeo = new THREE.CylinderGeometry(0.55, 1.15, 8.5, 6);
+  const obMat = new THREE.MeshStandardMaterial({ color: '#181420', roughness: 0.55, metalness: 0.35, emissive: '#3b0712', emissiveIntensity: 0.35 });
+  for (let i = 0; i < 7; i++) {
+    const ang = (i / 7) * Math.PI * 2;
+    const ox = cx + Math.cos(ang) * 16.5;
+    const oz = cz + Math.sin(ang) * 16.5;
+    const ob = new THREE.Mesh(obGeo, obMat);
+    ob.position.set(ox, groundY(ox, oz) + 3.8, oz);
+    ob.rotation.z = (i % 2 ? 0.14 : -0.12);
+    ob.rotation.y = ang;
+    g.add(ob);
+  }
+
+  // Estela de Lore na entrada da Cicatriz de Obsidiana (552, -522)
+  const mx = VAELGOR_RAID.monolithX, mz = VAELGOR_RAID.monolithZ;
+  const my = groundY(mx, mz);
+  const stela = new THREE.Mesh(
+    new THREE.BoxGeometry(1.1, 3.2, 0.45),
+    new THREE.MeshStandardMaterial({ color: '#1e1b2e', roughness: 0.6, metalness: 0.3, emissive: '#7f1d1d', emissiveIntensity: 0.45 })
+  );
+  stela.position.set(mx, my + 1.6, mz);
+  g.add(stela);
+  const beacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.42, 18, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: '#ef4444', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+  );
+  beacon.position.set(mx, my + 9.0, mz);
+  g.add(beacon);
+
+  scene.add(g);
+  vaelgorState.altarGroup = g;
+}
+
+function clearObsidianAltar() {
+  if (!vaelgorState.altarGroup) return;
+  vaelgorState.altarGroup.traverse(o => {
+    if (o.isMesh) { o.geometry?.dispose?.(); o.material?.dispose?.(); }
+  });
+  scene.remove(vaelgorState.altarGroup);
+  vaelgorState.altarGroup = null;
+}
 
 export function resetMobsMmo(realmId = currentRealm) {
   currentRealm = realmId;
@@ -37,6 +103,19 @@ export function resetMobsMmo(realmId = currentRealm) {
     if (bs.entity?.alive) { bs.entity.alive = false; bs.entity.gone = true; scene.remove(bs.entity.g); }
   }
   bossState.clear();
+  for (const gs of raidGuardState.values()) {
+    if (gs.entity?.alive) { gs.entity.alive = false; gs.entity.gone = true; scene.remove(gs.entity.g); }
+  }
+  raidGuardState.clear();
+  if (vaelgorState.entity?.alive) {
+    vaelgorState.entity.alive = false;
+    vaelgorState.entity.gone = true;
+    scene.remove(vaelgorState.entity.g);
+  }
+  vaelgorState.entity = null;
+  vaelgorState.announced = false;
+  vaelgorState.phase = 1;
+  clearObsidianAltar();
   if (battle.boss?.worldBoss) battle.boss = null;
 }
 
@@ -89,6 +168,66 @@ function spawnRealmBoss(spec) {
   e.g.scale.multiplyScalar(spec.scale || 1.8);
   e.height *= (spec.scale || 1.8);
   e.radius *= (spec.scale || 1.6);
+  return e;
+}
+
+function spawnRaidGuard(spec) {
+  const e = spawnEnemy(spec.species, { x: spec.x, z: spec.z });
+  if (!e) return null;
+  e.hp = e.maxHp = spec.hp;
+  e.dmg = spec.dmg;
+  e.speed = spec.speed;
+  e.points = Math.round(spec.xp * 1.6);
+  e.mobLevel = spec.lv;
+  e.mmoName = spec.name;
+  e.mmoSpecies = spec.species;
+  e.elite = true;
+  e.raidGroupMob = true;
+  e.raidArmor = true;
+  e.passive = false;
+  e.aggroR = spec.aggroR;
+  e.leashR = spec.leashR;
+  e.aggroed = false;
+  e.leashing = false;
+  e.mmoHome = { x: spec.x, z: spec.z };
+  e.g.scale.multiplyScalar(spec.scale);
+  e.height *= spec.scale;
+  e.radius *= Math.max(1.2, spec.scale * 0.9);
+  return e;
+}
+
+function spawnVaelgorBoss() {
+  const b = VAELGOR_RAID;
+  const e = spawnEnemy(b.species, { x: b.x, z: b.z });
+  if (!e) return null;
+  e.hp = e.maxHp = b.hp;
+  e.dmg = b.dmg;
+  e.speed = b.speed;
+  e.points = b.xp;
+  e.mobLevel = b.lv;
+  e.mmoName = b.name;
+  e.mmoSpecies = b.species;
+  e.worldBoss = true;
+  e.raidGroupBoss = true;
+  e.raidArmor = true;
+  e.huge = true;
+  e.passive = false;
+  e.aggroR = b.aggroR;
+  e.leashR = b.leashR;
+  e.aggroed = false;
+  e.leashing = false;
+  e.mmoHome = { x: b.x, z: b.z };
+  e.g.scale.multiplyScalar(b.scale);
+  e.height *= b.scale;
+  e.radius *= (b.scale * 0.85);
+  e.onCustomKill = () => {
+    meta.crystals = (meta.crystals || 0) + b.crystals;
+    meta.gold = (meta.gold || 0) + b.gold;
+    saveMeta();
+    updateCrystals?.();
+    toast(`☠️ ${b.name} derrotado!`, `+${b.crystals} 💎 · +${b.gold} ouro · A Cicatriz de Obsidiana silencia!`);
+    banner(`🏆 VITÓRIA DE RAIDE! ${b.name} caiu! (+${b.crystals} 💎)`, 5.0);
+  };
   return e;
 }
 
@@ -164,6 +303,76 @@ export function updateMobsMmo(dt, now) {
       }
     } else if (bs.entity && battle.boss === bs.entity && d > 90) {
       battle.boss = null;
+    }
+  }
+
+  // 3. Raide em Grupo Remota — Cicatriz de Obsidiana (Vaelgor + Guardiões de Grupo + Lore)
+  if (currentRealm === VAELGOR_RAID.realm) {
+    const distAltar = distXZ(player, VAELGOR_RAID);
+    if (distAltar < 220) ensureObsidianAltar();
+
+    // Estela de Lore na entrada da Cicatriz de Obsidiana
+    const distMonolith = distXZ(player, { x: VAELGOR_RAID.monolithX, z: VAELGOR_RAID.monolithZ });
+    if (!vaelgorState.loreRead && distMonolith < 7.5) {
+      vaelgorState.loreRead = true;
+      sound.perk?.();
+      toast(`📜 ${VAELGOR_RAID.loreTitle}`, 'Lenda de Vaelgor registrada nas Crônicas do Reino!');
+      banner(`☠️ ${VAELGOR_RAID.locationName} — Apenas grupos sobrevivem a Vaelgor!`, 4.5);
+    }
+
+    // 5 Guardiões de Grupo (Colossos da Cicatriz e Arautos da Fenda)
+    for (const gSpec of RAID_GROUP_GUARDS) {
+      let gs = raidGuardState.get(gSpec.id);
+      if (!gs) { gs = { entity: null, respawnT: 0 }; raidGuardState.set(gSpec.id, gs); }
+      if (gs.entity && !gs.entity.alive) {
+        gs.entity = null;
+        gs.respawnT = gSpec.respawnS;
+      }
+      if (gs.respawnT > 0) { gs.respawnT = Math.max(0, gs.respawnT - step); continue; }
+      const dg = distXZ(player, gSpec);
+      if (!gs.entity && dg < 135) {
+        gs.entity = spawnRaidGuard(gSpec);
+      } else if (gs.entity && dg > 205) {
+        gs.entity.alive = false; gs.entity.gone = true; scene.remove(gs.entity.g); gs.entity = null;
+      }
+    }
+
+    // Chefe de Raide: Vaelgor, o Devorador de Estrelas
+    if (vaelgorState.entity && !vaelgorState.entity.alive) {
+      vaelgorState.entity = null;
+      vaelgorState.respawnT = VAELGOR_RAID.respawnS;
+      vaelgorState.announced = false;
+      vaelgorState.phase = 1;
+      if (battle.boss?.raidGroupBoss) battle.boss = null;
+    }
+    if (vaelgorState.respawnT > 0) {
+      vaelgorState.respawnT = Math.max(0, vaelgorState.respawnT - step);
+    } else {
+      if (!vaelgorState.entity && distAltar < 145) {
+        vaelgorState.entity = spawnVaelgorBoss();
+        vaelgorState.phase = 1;
+      } else if (vaelgorState.entity && distAltar > 220) {
+        vaelgorState.entity.alive = false; vaelgorState.entity.gone = true; scene.remove(vaelgorState.entity.g);
+        vaelgorState.entity = null; vaelgorState.announced = false; vaelgorState.phase = 1;
+        if (battle.boss?.raidGroupBoss) battle.boss = null;
+      }
+      if (vaelgorState.entity?.alive && distAltar < 95) {
+        battle.boss = vaelgorState.entity;
+        if (!vaelgorState.announced) {
+          vaelgorState.announced = true;
+          sound.roar?.(vaelgorState.entity.pos);
+          banner(`☠️ RAIDE EM GRUPO: [Nv ${VAELGOR_RAID.lv}] ${VAELGOR_RAID.name}!`, 4.5);
+        }
+        const ph = raidBossPhase(vaelgorState.entity.hp, vaelgorState.entity.maxHp);
+        if (ph.phase > vaelgorState.phase) {
+          vaelgorState.phase = ph.phase;
+          sound.roar?.(vaelgorState.entity.pos);
+          shockRing(vaelgorState.entity.pos.clone().add(V(0, 0.4, 0)), [5.5, 0.6, 1.2], 1.2, 22, 0.9, 0.55);
+          banner(`🔥 ${VAELGOR_RAID.name} — Fase ${ph.phase}: ${ph.name}!`, 3.6);
+        }
+      } else if (vaelgorState.entity && battle.boss === vaelgorState.entity && distAltar > 110) {
+        battle.boss = null;
+      }
     }
   }
 }

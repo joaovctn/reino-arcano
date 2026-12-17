@@ -2,7 +2,7 @@
 // @imports-begin
 import * as THREE from 'three';
 import { meta, saveMeta } from './talents.js';
-import { CHRONICLES, PROLOGUE_SLIDES, loreProgress } from './lore32calc.js';
+import { CHRONICLES, PROLOGUE_SLIDES, RAID_LORE, loreProgress } from './lore32calc.js';
 import { groundY } from '../world/buildings.js';
 import { scene } from '../core/engine.js';
 import { S, player } from '../state.js';
@@ -78,6 +78,11 @@ export function openLoreCodex() {
   ov.innerHTML = `<h2>📜 Crônicas do Reino (${p.found}/${p.total})</h2>
     <p class="small">Explore torres, ruínas e biomas para achar as 12 memórias perdidas da Pedra das Marés (+10 💎 cada).</p>
     <div style="display:flex;flex-direction:column;gap:8px;max-width:460px;max-height:55vh;overflow:auto;margin:10px auto;text-align:left">
+      <div style="background:linear-gradient(160deg,#2a0b12ee,#0f172aee);border:1.5px solid #ef4444aa;border-radius:10px;padding:10px">
+        <b style="color:#fca5a5">☠️ Lenda Proibida · ${RAID_LORE.title}</b> <small style="opacity:.8;color:#fda4af">(${RAID_LORE.region})</small>
+        <div style="font-size:11px;color:#fde68a;margin-top:2px">${RAID_LORE.subtitle}</div>
+        <p class="small" style="margin:6px 0 0;color:#f1f5f9">${RAID_LORE.text}</p>
+      </div>
       ${CHRONICLES.map(c => {
         const ok = found.has(c.id);
         return `<div style="background:#0f172acc;border:1px solid ${ok ? '#facc15aa' : '#334155'};border-radius:10px;padding:10px">

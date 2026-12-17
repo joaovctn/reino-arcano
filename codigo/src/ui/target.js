@@ -12,11 +12,12 @@ import { S } from '../state.js';
 import { groundY } from '../world/buildings.js';
 import { BEASTS } from '../meta/bestiary.js';
 import { targetDifficulty } from '../meta/mmo_core.js';
+import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
 // @imports-end
 //
-// COMO TRAVAR
+// COMO TRAVAR (exclusivo do Arqueiro)
 //   botão direito do mouse → trava no inimigo mais perto da mira (clique no vazio solta)
-//   U (ou o botão 🎯 da barra do topo) → passa para o próximo inimigo à frente
+//   U (ou o botão 🎯 da barra) → passa para o próximo inimigo à frente
 // O QUE MUDA
 //   - um anel vermelho gira no chão embaixo do alvo;
 //   - um quadro no topo mostra nome, nível, vida e a fraqueza (vinda do Diário de criaturas);
@@ -29,8 +30,10 @@ export const tgt = { e: null };
 const RANGE = 70;
 let ring = null, frame = null;
 
+const canUseTargetLock = () => classUsesTargetLock(meta.heroClass || 'mage');
 const alive = e => e && e.alive && !e.puppet && e.pos;
 export function lockedTarget() {
+  if (!canUseTargetLock()) { tgt.e = null; return null; }
   if (!alive(tgt.e) || tgt.e.pos.distanceTo(camera.position) > RANGE + 20) tgt.e = null;
   return tgt.e;
 }
@@ -46,17 +49,19 @@ function candidates() {
   return out.sort((a, b) => a.d - b.d).map(o => o.e);
 }
 export function lockNearest() {
+  if (!canUseTargetLock()) { tgt.e = null; return null; }
   const c = candidates()[0];
   if (!c) { if (tgt.e) { tgt.e = null; sound.pickup(); } return null; }
   setTarget(c); return c;
 }
 export function cycleTarget() {
+  if (!canUseTargetLock()) { tgt.e = null; return; }
   const c = candidates(); if (!c.length) { tgt.e = null; return; }
   const i = c.indexOf(tgt.e); setTarget(c[(i + 1) % c.length]);
 }
 function setTarget(e) {
   tgt.e = e; sound.pickup();
-  if (!meta.seenTarget) { meta.seenTarget = true; saveMeta(); banner('🎯 Alvo travado! Suas magias miradas vão nele · botão direito ou U troca', 3.5); learn('target'); }
+  if (!meta.seenTarget) { meta.seenTarget = true; saveMeta(); banner('🎯 Alvo travado! Suas flechas vão nele · botão direito ou U troca', 3.5); learn('target'); }
 }
 // nível aproximado do inimigo: a vida máxima cresce com a dificuldade, então serve de régua
 const levelOf = e => e.mobLevel || Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));
@@ -79,7 +84,7 @@ export function updateTarget(dt, now) {
   ring.position.set(e.pos.x, groundY(e.pos.x, e.pos.z) + .08, e.pos.z); ring.scale.setScalar(r); ring.rotation.y = now / 700;
   const b = BEASTS[e.type] || ['👾', e.type, '', ''], ic = e.icon ?? b[0], tip = e.tip ?? b[3], hp = Math.max(0, e.hp / (e.maxHp || 1));
   const mLv = levelOf(e), diff = targetDifficulty(mLv, meta.lvl?.level || 1);
-  const name = (e.worldBoss ? '👑 ' : e.elite ? '⭐ ' : '') + (e.mmoName || e.nemesisName || e.label || b[1]);
+  const name = (e.raidGroupBoss ? '☠️ [RAIDE] ' : e.raidGroupMob ? '⚔️ [GRUPO] ' : e.worldBoss ? '👑 ' : e.elite ? '⭐ ' : '') + (e.mmoName || e.nemesisName || e.label || b[1]);
   const hpCur = Math.ceil(Math.max(0, e.hp)), hpMax = Math.ceil(e.maxHp || 1);
   const html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${name}</b><span style="padding:1px 6px;border-radius:4px;background:#0008;border:1px solid ${diff.color};color:${diff.color};font-weight:700">${diff.skull ? '💀 ' : ''}Nv ${mLv}</span></div>
     <div style="position:relative;height:12px;margin:5px 0 3px;border-radius:3px;background:#000a;border:1px solid #ffffff1a;overflow:hidden"><i style="display:block;height:100%;width:${(hp * 100).toFixed(1)}%;background:linear-gradient(90deg,#7f1d1d,#dc2626)"></i><span style="position:absolute;inset:0;text-align:center;font:700 10px/12px system-ui;text-shadow:0 1px 2px #000">${hpCur} / ${hpMax}</span></div>

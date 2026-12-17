@@ -14,6 +14,7 @@ import { requestMarks, wizHouse } from '../world/village2.js';
 import { fogGrid, fogPercent, portalOn, portals, seen, tryTravelAt } from '../world/travel.js';
 import { tracked } from './questlog.js';
 import { tr } from './i18n.js';
+import { VAELGOR_RAID } from '../world/raid_boss_calc.js';
 // @imports-end
 // Reaproveita a mesma imagem do minimapa (getMapBase: o terreno inteiro desenhado uma vez, 256 px)
 // esticada; os marcadores são desenhados por cima a cada abertura. Abre com M, voz "mapa" ou tocando
@@ -57,6 +58,13 @@ function draw() {
   if (wizHouse.g) icon(wizHouse.x, wizHouse.z, '🏠', 20, '#fff');
   if (mission.marker) icon(mission.marker.x, mission.marker.z, '★', 24, '#fde047');
   for (const p of portals()) icon(p.x, p.z, '🌀', portalOn(p.id) ? 24 : 16, '#fff');
+  {
+    const [vx, vy] = P(VAELGOR_RAID.x, VAELGOR_RAID.z, N);
+    g.fillStyle = '#7f1d1dcc'; g.beginPath(); g.arc(vx, vy, 16, 0, 7); g.fill();
+    icon(VAELGOR_RAID.x, VAELGOR_RAID.z, '☠️', 22, '#fca5a5');
+    g.font = 'bold 11px system-ui'; g.fillStyle = '#fca5a5';
+    g.strokeText(VAELGOR_RAID.shortName, vx, vy + 22); g.fillText(VAELGOR_RAID.shortName, vx, vy + 22);
+  }
   const tk = tracked(); if (tk) { const [tx, ty] = P(tk.x, tk.z, N); g.strokeStyle = '#fde047'; g.lineWidth = 3; g.beginPath(); g.arc(tx, ty, 20 + 4 * Math.sin(performance.now() / 200), 0, 7); g.stroke(); }
   g.font = 'bold 14px system-ui'; g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#000a'; const tip = tr(`Explorado: ${fogPercent()}% · toque num 🌀 liberado para viajar`); g.strokeText(tip, N / 2, N - 16); g.fillText(tip, N / 2, N - 16);
   // você: ponto azul com a direção do olhar

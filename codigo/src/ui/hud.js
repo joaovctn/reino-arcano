@@ -697,20 +697,20 @@ function drawOverlay(dt) {
         const mLv = e.mobLevel || Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));
         const diff = targetDifficulty(mLv, myLv);
         const label = e.mmoName || e.eliteName || e.nemesisName || e.label || e.type;
-        const prefix = e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '');
+        const prefix = e.raidGroupBoss ? '☠️ [RAIDE] ' : (e.raidGroupMob ? '⚔️ [GRUPO] ' : (e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '')));
         const tag = `${prefix}[Nv ${mLv}] ${label}`;
-        g2d.font = e.worldBoss ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
-        const tw = Math.min(180, g2d.measureText(tag).width + 10);
-        g2d.fillStyle = 'rgba(10,12,18,0.68)';
+        g2d.font = (e.worldBoss || e.raidGroupBoss) ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
+        const tw = Math.min(220, g2d.measureText(tag).width + 10);
+        g2d.fillStyle = e.raidGroupBoss ? 'rgba(40,6,14,0.82)' : 'rgba(10,12,18,0.68)';
         g2d.fillRect(topS.x - tw / 2, topS.y - 20, tw, 15);
-        g2d.fillStyle = e.worldBoss ? '#facc15' : (e.passive && !e.aggroed ? '#e2e8f0' : diff.color);
+        g2d.fillStyle = e.raidGroupBoss ? '#f87171' : (e.raidGroupMob ? '#fb923c' : (e.worldBoss ? '#facc15' : (e.passive && !e.aggroed ? '#e2e8f0' : diff.color)));
         g2d.fillText(tag, topS.x, topS.y - 9);
         // Barra de vida compacta
-        const bw = e.worldBoss ? 78 : 52, bh = e.worldBoss ? 6 : 4;
+        const bw = e.raidGroupBoss ? 96 : (e.worldBoss ? 78 : (e.raidGroupMob ? 64 : 52)), bh = (e.worldBoss || e.raidGroupBoss) ? 6 : 4;
         const pct = Math.max(0, Math.min(1, e.hp / (e.maxHp || 1)));
         g2d.fillStyle = 'rgba(0,0,0,0.75)';
         g2d.fillRect(topS.x - bw / 2 - 1, topS.y - 3, bw + 2, bh + 2);
-        g2d.fillStyle = e.worldBoss ? '#f59e0b' : (e.passive && !e.aggroed ? '#eab308' : '#dc2626');
+        g2d.fillStyle = e.raidGroupBoss ? '#dc2626' : (e.raidGroupMob ? '#ea580c' : (e.worldBoss ? '#f59e0b' : (e.passive && !e.aggroed ? '#eab308' : '#dc2626')));
         g2d.fillRect(topS.x - bw / 2, topS.y - 2, bw * pct, bh);
         g2d.font = '16px system-ui';
       }

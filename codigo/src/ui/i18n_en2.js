@@ -1261,7 +1261,14 @@ export const EN2 = {
   'Restaura 40% da Vida e ergue um Esqueleto Aliado imediatamente.': 'Restores 40% HP and raises an Ally Skeleton immediately.',
   // v56.0: Combate estilo Lineage 2
   '🏹 Puxando Arco...': '🏹 Drawing Bow...',
-  '🌑 Conjurando Esfera Sombria...': '🌑 Casting Shadow Orb...'
+  '🌑 Conjurando Esfera Sombria...': '🌑 Casting Shadow Orb...',
+  // v59.2: Mira exclusiva do Arqueiro + Raide em Grupo Vaelgor
+  '🛡️ Couraça de Raide (Grupo!)': '🛡️ Raid Armor (Group!)',
+  '🎯 Alvo travado! Suas flechas vão nele · botão direito ou U troca': '🎯 Target locked! Your arrows will track it · right-click or U switches',
+  '🏆 VITÓRIA DE RAIDE! ${b.name} caiu! (+${b.crystals} 💎)': '🏆 RAID VICTORY! ${b.name} has fallen! (+${b.crystals} 💎)',
+  'Lenda de Vaelgor registrada nas Crônicas do Reino!': 'Vaelgor legend recorded in the Kingdom Chronicles!',
+  'Extremo Nordeste de Valdória · Território de Raide em Grupo': 'Far Northeast of Valdoria · Group Raid Territory',
+  'Fúria da Fenda': 'Rift Fury'
 };
 
 

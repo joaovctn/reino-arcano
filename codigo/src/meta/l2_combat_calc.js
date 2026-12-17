@@ -53,6 +53,12 @@ export function l2ProfileForClass(classId = 'mage') {
   return L2_COMBAT_PROFILES[classId] || L2_COMBAT_PROFILES.mage;
 }
 
+// Apenas o Arqueiro usa trava de alvo (ALVO / anel 3D) para atacar;
+// Guerreiro golpeia livremente à frente, e Mago mantém a mira no chão.
+export function classUsesTargetLock(classId = 'mage') {
+  return classId === 'archer';
+}
+
 export function stepL2AutoAttack({ classId = 'warrior', distToTarget = Infinity, targetAlive = false, hasManualMove = false, casting = false, atkReady = true } = {}) {
   if (!targetAlive) return { action: 'stop', reason: 'no_target' };
   const prof = l2ProfileForClass(classId);

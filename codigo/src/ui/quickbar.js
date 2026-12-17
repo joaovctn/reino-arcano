@@ -59,7 +59,7 @@ const EXTRA_BTNS = [
   { id: 'assets3d', icon: '📦', key: 'A', show: () => true, go: () => openAssetStudioModal() },
   { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => { renderEvolutions(); const o = document.getElementById('evoov'); if (o) o.hidden = false; } },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
-  { id: 'target', icon: '🎯', key: 'U', show: () => true, go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
+  { id: 'target', icon: '🎯', key: 'U', show: () => (meta.heroClass || 'mage') === 'archer', go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
   { id: 'awaken', icon: '🌟', key: 'X', show: () => highOrAdm(), go: () => tryAwaken() },
   { id: 'singularity', icon: '🕳️', key: 'V', show: () => highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
   { id: 'rewind', icon: '⏳', key: 'R', show: () => highOrAdm(), go: () => triggerRewind() },

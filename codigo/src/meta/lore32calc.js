@@ -82,6 +82,16 @@ export const CHRONICLES = [
   }
 ];
 
+export const RAID_LORE = {
+  id: 'raid_vaelgor',
+  title: 'Vaelgor, o Devorador de Estrelas',
+  subtitle: 'A Queda da Cicatriz de Obsidiana · Extremo Nordeste (590, -560)',
+  region: 'Cicatriz de Obsidiana (Raide em Grupo)',
+  x: 590,
+  z: -560,
+  text: 'Antes mesmo da Pedra das Marés existir, algo antigo caiu do firmamento e abriu uma ferida de vidro negro nos confins do nordeste. Os cinco Arquimagos não conseguiram destruir Vaelgor — apenas o acorrentaram sob sete obeliscos de obsidiana, drenando sua fome por eras. Quando a Ruptura partiu o céu, as correntes estalaram. Hoje, seus Arautos vigiam a Cicatriz de Obsidiana, e o próprio Devorador desperta faminto de almas. Nenhum herói solitário sobreviveu ao seu golpe; apenas um grupo unido pode quebrar sua couraça abissal.'
+};
+
 export function loreProgress(foundIds = []) {
   const set = new Set(foundIds);
   const found = CHRONICLES.filter(c => set.has(c.id)).length;

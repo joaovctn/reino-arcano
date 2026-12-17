@@ -11,7 +11,7 @@ import { WATER, waterLevelAt } from '../world/mapdata.js';
 import { snowU, weather } from '../core/weather.js';
 import { XP, addXp, lvl } from '../meta/progress.js';
 import { enemyLevelScale } from '../meta/levels.js';
-import { puppetHit, puppetTick, remoteTarget } from '../net/coop.js';
+import { coop, peers, puppetHit, puppetTick, remoteTarget } from '../net/coop.js';
 import { recKill } from '../meta/replay.js';
 import { implode, shockRing } from '../fx/spellfx.js';
 import { style, withKind } from '../magic/spells.js';
@@ -60,6 +60,8 @@ import { isBossRaidShielded, raidBuffDmgMul } from '../world/raid_mechanics.js';
 import { recordKarmaEvent } from '../world/royal_guards.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
 import { createContactShadow } from '../world/contact_shadows.js';
+import { connectedPeers } from '../net/peers.js';
+import { raidDamageMultiplier } from '../world/raid_boss_calc.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -397,6 +399,11 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (varietyGuard(e)) return; // harpia (só raio), escavador enterrado (só terremoto)
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
   if (dmg > 0) dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * eclipseDmgMul() * raidBuffDmgMul() * (isBossRaidShielded(e) ? 0.35 : 1) * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1); // Flurry Rush, fogueira, Domínio, Avatar, Eclipse, Raide e Carta A Morte
+  if (e.raidArmor && dmg > 0) {
+    const partySize = coop.on ? connectedPeers(peers).length + 1 : 1;
+    dmg *= raidDamageMultiplier(partySize);
+    if (partySize === 1 && Math.random() < 0.14) popAt(e, e.height + 0.7, '🛡️ Couraça de Raide (Grupo!)', '#fca5a5');
+  }
   // clima: chuva fortalece o raio, sol fortalece o fogo... (core/weatherfx.js)
   if (timeStop.t > 0 && !e.puppet) { storeHit(e, dmg, from, knock, area); return; } // aplicado quando o tempo voltar
   dmg *= combatMul(e) * classMul(hitKind.k); noteElement(e, hitKind.k); // classMul: escola do mago (meta/wizard.js) // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)

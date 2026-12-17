@@ -13,6 +13,7 @@ import { settings } from './core/settings.js';
 import { S, player } from './state.js';
 import { gestureAimPoint } from './core/aimsettings.js';
 import { lockedTarget } from './ui/target.js';
+import { meta } from './meta/talents.js';
 // @imports-end
 // mira por gesto (item 27): a posição da mão na tela vira o ponto mirado, com sensibilidade
 // própria (gestureSens) e inversão do eixo Y (invertY)
@@ -64,7 +65,8 @@ const thirdPerson = () => S.noCamera && !S.landmarker && settings.thirdPerson !=
 // pode fazer isso — aqui o raio é refeito direto com rayAt/groundHit.
 export function updateAim() {
   const hide = () => { reticle.visible = false; targetRing.visible = false; aimLine.visible = false; aimState.active = false; };
-  if (!S.playing || S.paused) { hide(); return; }
+  const clsId = meta.heroClass || 'mage';
+  if (!S.playing || S.paused || clsId === 'warrior' || clsId === 'archer') { hide(); return; }
   const s = S.hand?.pts?.[9] ? handAim(S.hand.pts[9]) : { x: innerWidth / 2, y: innerHeight / 2 };
   const r = rayAt(s.x, s.y);
   let gp = groundHit(r);
