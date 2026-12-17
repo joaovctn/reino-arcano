@@ -70,6 +70,7 @@ import { getKarmaStatus } from '../world/royal_guards.js';
 import { getActiveHeroClass } from '../magic/class_skills.js';
 import { openMmoLobby } from './mmo_lobby.js';
 import { openClassSelectModal } from './class_select.js';
+import { lockedTarget } from './target.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -723,7 +724,35 @@ function drawOverlay(dt) {
   // mira (terceira pessoa): cruz no ponto mirado + colchetes no alvo que a magia vai pegar.
   // O alvo é o MESMO da mira assistida (aim.js): antes os colchetes marcavam o inimigo mais
   // perto do centro da tela, mas a magia ia para outro — em terceira pessoa isso confundia.
-  if (aimState.active) {
+  const heroCls = meta.heroClass || 'mage';
+  if (heroCls === 'warrior' && S.playing && !S.paused) {
+    // Guerreiro: apenas um ponto de mira central limpo, sem círculo no chão
+    const cx = innerWidth / 2, cy = innerHeight / 2;
+    g2d.save();
+    g2d.fillStyle = '#f8fafc'; g2d.strokeStyle = 'rgba(0,0,0,0.85)'; g2d.lineWidth = 2;
+    g2d.beginPath(); g2d.arc(cx, cy, 3.2, 0, 7); g2d.stroke(); g2d.fill();
+    g2d.restore();
+  } else if (heroCls === 'archer' && S.playing && !S.paused) {
+    // Arqueiro: mira presa no inimigo atacado ou mais próximo (colchetes no alvo)
+    const ae = lockedTarget();
+    if (ae?.alive) {
+      const s = toScreen(ae.pos.clone().setY(ae.pos.y + (ae.height || 1.8) * 0.55));
+      if (s.front) {
+        const k = 16 + 4 * Math.sin(performance.now() / 150);
+        g2d.save(); g2d.strokeStyle = '#4ade80'; g2d.fillStyle = '#4ade80'; g2d.lineWidth = 2.4; g2d.shadowColor = '#16a34a'; g2d.shadowBlur = 6;
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          g2d.beginPath(); g2d.moveTo(s.x + sx * k, s.y + sy * (k - 7)); g2d.lineTo(s.x + sx * k, s.y + sy * k); g2d.lineTo(s.x + sx * (k - 7), s.y + sy * k); g2d.stroke();
+        }
+        g2d.beginPath(); g2d.arc(s.x, s.y, 2.5, 0, 7); g2d.fill();
+        g2d.restore();
+      }
+    } else {
+      const cx = innerWidth / 2, cy = innerHeight / 2;
+      g2d.save(); g2d.strokeStyle = '#4ade80'; g2d.lineWidth = 1.6;
+      g2d.beginPath(); g2d.arc(cx, cy, 7, 0, 7); g2d.stroke();
+      g2d.restore();
+    }
+  } else if (aimState.active) {
     const col = aimState.locked ? '#fde047' : '#f8fafc';
     if (S.noCamera && !S.landmarker && settings.thirdPerson !== false) { // só em terceira pessoa: na primeira, o centro da tela já é a mira
       g2d.save(); g2d.strokeStyle = col; g2d.fillStyle = col; g2d.lineWidth = 2; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 6;

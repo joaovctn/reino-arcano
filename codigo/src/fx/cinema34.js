@@ -11,6 +11,7 @@ import { center, selected } from '../magic/spells.js';
 import { glow, smk } from './particles.js';
 import { rand, rv } from '../core/math.js';
 import { prune } from '../core/util.js';
+import { meta } from '../meta/talents.js';
 // @imports-end
 // #2 Lente gravitacional da Singularidade (curva a imagem ao redor do buraco negro)
 // #6 Círculo rúnico brilhante girando na mira no chão
@@ -103,8 +104,9 @@ export function updateCinema34(dt) {
     }
   }
 
-  // #6 Círculo Rúnico na Mira
-  const showRune = S.playing && !S.paused && !S.dungeon && !S.ar && !mount.on && !S.intro;
+  // #6 Círculo Rúnico na Mira (apenas Magos — Guerreiro usa ponto central e Arqueiro trava no inimigo)
+  const clsId = meta.heroClass || 'mage';
+  const showRune = S.playing && !S.paused && !S.dungeon && !S.ar && !mount.on && !S.intro && clsId !== 'warrior' && clsId !== 'archer';
   if (showRune) {
     const pt = aimPoint(center());
     if (pt && Math.hypot(pt.x - player.x, pt.z - player.z) < 95) {

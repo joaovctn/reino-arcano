@@ -24,6 +24,11 @@ test('v59.2 mira exclusiva do Arqueiro: Guerreiro golpeia sem alvo travado e Mag
   assert.match(tgt, /classUsesTargetLock/);
   const aim = read('../src/aim.js');
   assert.match(aim, /clsId === 'warrior' \|\| clsId === 'archer'/);
+  const c34 = read('../src/fx/cinema34.js');
+  assert.match(c34, /clsId !== 'warrior' && clsId !== 'archer'/);
+  const hud = read('../src/ui/hud.js');
+  assert.match(hud, /heroCls === 'warrior'/);
+  assert.match(hud, /heroCls === 'archer'/);
 });
 
 test('v59.2 dificuldade dos mobs: vida e dano reforcados em todos os tiers', () => {

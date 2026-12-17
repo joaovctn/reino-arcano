@@ -939,7 +939,11 @@ export function updateClassSkills(dt) {
   const cls = getActiveHeroClass();
   const usesLock = classUsesTargetLock(cls.id);
 
-  // 1) Anel de Seleção de Alvo 3D (exclusivo do Arqueiro)
+  // 1) Anel de Seleção de Alvo 3D (exclusivo do Arqueiro: prende no inimigo atacado ou mais próximo)
+  if (usesLock && !S.paused && (!tgt.e || !tgt.e.alive || distXZ(player, tgt.e.pos) > 42)) {
+    const nearest = findNearestAliveEnemy(38);
+    if (nearest) tgt.e = nearest;
+  }
   const tr = ensureTargetRing();
   if (usesLock && tgt.e?.alive) {
     tr.visible = true;
