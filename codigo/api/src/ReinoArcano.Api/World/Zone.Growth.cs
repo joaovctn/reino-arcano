@@ -5,7 +5,7 @@ public partial class Zone
 {
     public int Day { get; set; } // dia corrido (UTC), informado pelo serviço: a simulação não olha o relógio
 
-    public static PathDef? PathOf(Player p, string skill) => p.C.Path.TryGetValue(skill, out var k) && Data.Paths.TryGetValue(skill, out var ps) ? ps.First(x => x.Key == k) : null;
+    public static PathDef? PathOf(Player p, string skill) => p.C.Path.TryGetValue(skill, out var k) && Data.Paths.TryGetValue(skill, out var ps) ? ps.FirstOrDefault(x => x.Key == k) : null;
     // a técnica com o caminho aplicado. É uma cópia: a tabela original nunca muda
     public static Skill Evolved(Skill s, PathDef? d) => d is null ? s : s with
     {

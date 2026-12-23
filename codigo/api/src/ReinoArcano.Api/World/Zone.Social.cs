@@ -48,8 +48,8 @@ public partial class Zone
     private void TradeAct(Player p, string what, string[] a)
     {
         int id = a.Length > 0 && int.TryParse(a[0], out var n) ? n : 0; var t = p.Trade;
-        if (what == "ask") { if (t is null && Players.TryGetValue(id, out var o) && o != p && o.Trade is null && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 15) { o.TradeFrom = p.Id; o.Say("invite", "trade", p.Id, p.Name); p.Say("msg", $"Proposta enviada para {o.Name}."); } else p.Say("msg", "Chegue mais perto para trocar."); return; }
-        if (what == "accept") { if (t is null && p.TradeFrom == id && Players.TryGetValue(id, out var o) && o.Trade is null && o != p) { p.TradeFrom = 0; o.Trade = p.Trade = new Trade { A = o, B = p }; TradeShow(p.Trade); } return; }
+        if (what == "ask") { if (!p.Dead && t is null && Players.TryGetValue(id, out var o) && !o.Dead && o != p && o.Trade is null && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 15) { o.TradeFrom = p.Id; o.Say("invite", "trade", p.Id, p.Name); p.Say("msg", $"Proposta enviada para {o.Name}."); } else p.Say("msg", "Chegue mais perto para trocar."); return; }
+        if (what == "accept") { if (!p.Dead && t is null && p.TradeFrom == id && Players.TryGetValue(id, out var o) && !o.Dead && o.Trade is null && o != p && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 15) { p.TradeFrom = 0; o.Trade = p.Trade = new Trade { A = o, B = p }; TradeShow(p.Trade); } else { p.TradeFrom = 0; p.Say("msg", "Chegue mais perto para trocar."); } return; }
         if (t is null) return; var isA = t.A == p;
         if (what == "cancel") { CancelTrade(p); return; }
         if (what == "offer") // oferta inteira de novo: [ouro, item, item…]

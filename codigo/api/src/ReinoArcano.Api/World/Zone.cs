@@ -239,7 +239,7 @@ public partial class Zone
     }
     private void Equip(Player p, string uid)
     {
-        if (p.Dead || uid is null) return;
+        if (p.Dead || p.Trade is not null || uid is null) return;
         if (p.C.Eq.FirstOrDefault(e => e.Value.Uid == uid) is { Key: not null } worn) // já vestido: tira
         { if (p.C.Bag.Count >= Data.BagSize) { p.Say("full"); return; } p.C.Eq.Remove(worn.Key); p.C.Bag.Add(worn.Value); }
         else
@@ -253,7 +253,7 @@ public partial class Zone
     private static bool NearShop(Player p) => p.Inst == 0 && Dist(p.X, p.Z, 0, 0) < 26;
     private void Buy(Player p, string id)
     {
-        if (p.Dead) return; if (!NearShop(p)) { p.Say("msg", "Volte à praça de Valdória para negociar."); return; }
+        if (p.Dead || p.Trade is not null) return; if (!NearShop(p)) { p.Say("msg", "Volte à praça de Valdória para negociar."); return; }
         if (id is "hp" or "mp")
         {
             var price = id == "hp" ? Data.HpPotionPrice : Data.MpPotionPrice; var n = id == "hp" ? p.C.HpPots : p.C.MpPots;
@@ -270,7 +270,7 @@ public partial class Zone
     }
     private void Sell(Player p, string uid)
     {
-        if (p.Dead) return; if (!NearShop(p)) { p.Say("msg", "Volte à praça de Valdória para negociar."); return; }
+        if (p.Dead || p.Trade is not null) return; if (!NearShop(p)) { p.Say("msg", "Volte à praça de Valdória para negociar."); return; }
         var b = p.C.Bag.FirstOrDefault(i => i.Uid == uid); if (b is null) return; // o item sai ANTES do ouro entrar; vender duas vezes não acha nada
         p.C.Bag.Remove(b); p.C.Gold += (int)(Data.Items[b.Id].Price / 2 * (1 + b.Plus * .15)); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }

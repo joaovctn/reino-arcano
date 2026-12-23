@@ -171,7 +171,7 @@ public class WorldZoneTests
         Act(z, a, "trade", "offer", "0", uid); Act(z, b, "trade", "offer", "300"); Act(z, a, "trade", "ok"); Act(z, b, "trade", "offer", "1"); Act(z, b, "trade", "ok"); Assert.Equal(500L, b.C.Gold); // golpe clássico: baixar o preço no fim
         Act(z, b, "trade", "offer", "300"); Act(z, a, "trade", "ok"); Act(z, b, "trade", "ok"); Assert.Equal(300L, a.C.Gold); Assert.Equal(200L, b.C.Gold); Assert.Equal(0, a.C.Bag.Count); Assert.Equal(uid, b.C.Bag[0].Uid);
         Act(z, a, "trade", "ok"); Assert.Equal(1, b.C.Bag.Count);
-        Act(z, a, "trade", "ask", "2"); Act(z, b, "trade", "accept", "1"); Act(z, b, "trade", "offer", "0", uid); z.Handle(b, new SellCmd(uid)); Act(z, a, "trade", "ok"); Act(z, b, "trade", "ok"); Assert.Equal(0, a.C.Bag.Count); // vendeu no meio da troca: cancela
+        Act(z, a, "trade", "ask", "2"); Act(z, b, "trade", "accept", "1"); Act(z, b, "trade", "offer", "0", uid); var goldBefore = b.C.Gold; z.Handle(b, new SellCmd(uid)); Assert.Equal(goldBefore, b.C.Gold); Assert.Single(b.C.Bag); // venda bloqueada durante troca aberta
     }
 
     [Fact]
@@ -247,5 +247,33 @@ public class WorldZoneTests
     {
         foreach (var (id, ps) in Data.Paths) { Assert.True(Data.Skills.ContainsKey(id)); Assert.Equal(2, ps.Length); Assert.True(ps[0].Key == "a" && ps[1].Key == "b"); }
         foreach (var i in Data.CryptLoot) Assert.True(Data.Items.ContainsKey(i)); foreach (var s in Data.Leaves.Keys) Assert.True(Data.Skills.ContainsKey(s));
+    }
+
+    [Fact]
+    public void Troca_recusa_aceite_longe_e_bloqueia_vender_ou_equipar_durante_negociacao()
+    {
+        var (z, a) = New(); var b = Add(z, 2);
+        z.GiveItem(a, "espada_ferro"); var uid = a.C.Bag[0].Uid;
+        // pede troca perto, mas B se afasta antes de aceitar -> recusado
+        Act(z, a, "trade", "ask", "2");
+        b.X = 80; b.Z = 80;
+        Act(z, b, "trade", "accept", "1");
+        Assert.Null(a.Trade); Assert.Null(b.Trade);
+        // perto: aceita e bloqueia Sell/Equip enquanto troca aberta
+        b.X = a.X + 2; b.Z = a.Z;
+        Act(z, a, "trade", "ask", "2"); Act(z, b, "trade", "accept", "1");
+        Assert.NotNull(a.Trade);
+        z.Handle(a, new SellCmd(uid));
+        z.Handle(a, new EquipCmd(uid));
+        Assert.Single(a.C.Bag);
+    }
+
+    [Fact]
+    public void Caminho_salvo_desconhecido_nao_derruba_simulacao()
+    {
+        var (z, p) = New();
+        p.C.Path["heavy_cleave"] = "caminho_antigo_inexistente";
+        Assert.Null(Zone.PathOf(p, "heavy_cleave"));
+        z.Handle(p, new CastCmd("heavy_cleave", 0));
     }
 }

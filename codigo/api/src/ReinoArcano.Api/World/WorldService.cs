@@ -150,6 +150,11 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
         if (!zone.Players.ContainsKey(s.P.Id)) return;
         if (!s.Sending.IsCompleted) { if (++s.Lag > 100) s.Ctx.Abort(); return; }
         s.Lag = 0; if (n % 2 != 0 && s.P.Ev.Count == 0 && !s.P.MeChanged) return; // foto a cada 200 ms; golpe e recompensa saem na hora
-        s.Sending = hub.Clients.Client(conn).SendAsync("s", zone.View(s.P));
+        s.Sending = SendSafeAsync(conn, zone.View(s.P));
+    }
+    private async Task SendSafeAsync(string conn, object view)
+    {
+        try { await hub.Clients.Client(conn).SendAsync("s", view); }
+        catch (Exception e) { log.LogDebug(e, "Falha ao enviar snapshot para {Conn}", conn); }
     }
 }
