@@ -19,7 +19,7 @@ import { dust, glow } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { MMO_MOUNTS, canBuyMmoMount, chargeDamageFor, mmoMountById } from './mmo_mounts_calc.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
-import { onlineBlocks } from '../online/state.js';
+import { online, onlineBlocks } from '../online/state.js';
 // @imports-end
 // Cavalo de Guerra Blindado (Nv 10) → Corcel Sombrio de Aço (Nv 22) → Fenrir de Obsidiana (Nv 35).
 // Sincronizadas em 3D no Cooperativo (códigos 3, 4 e 5 em net/mountsync.js)!
@@ -155,8 +155,14 @@ export function dismountMmoMount() {
   if (chargeBtn) chargeBtn.hidden = true;
 }
 
+// o servidor confirmou a montaria: mostra o cavalo
+export function rideOnline() {
+  if (mmoMount.on) return; if (mmoMount.g) scene.remove(mmoMount.g);
+  const id = meta.activeMount || 'warhorse', b = buildMmoMountModel(id); Object.assign(mmoMount, { g: b.g, legs: b.legs, id, on: true, chargeT: 0 }); scene.add(b.g); player.ride = 1.05;
+  dust(V(player.x, groundY(player.x, player.z), player.z), 10, 2, 3); sound.gust();
+}
 export function toggleMmoMount(id) {
-  if (onlineBlocks('Montaria')) return false;
+  if (online.on) { online.act('Act', 'mount', [online.me?.mount ? '0' : '1']); return true; } // quem monta e desmonta é o servidor (rideOnline)
   if (!S.playing) return false;
   if (dungeon.on) { toast('🐎 Estábulo', 'Não é possível montar dentro da masmorra!'); return false; }
   if (mount.on) { banner('Desça do dragão primeiro', 1.6); return false; }
@@ -193,6 +199,7 @@ export function toggleMmoMount(id) {
 }
 
 export function triggerMountCharge() {
+  if (online.on) return false;
   if (!mmoMount.on || !S.playing || S.paused) return false;
   if (mmoMount.chargeCd > 0) {
     toast('💥 Investida', `Recarregando (${mmoMount.chargeCd.toFixed(1)} s)...`);
@@ -210,6 +217,7 @@ export function triggerMountCharge() {
 }
 
 export function mmoMountSpeed() {
+  if (online.on) return mmoMount.on ? 2 : 1;
   if (!mmoMount.on) return 1;
   const spec = mmoMountById(mmoMount.id);
   return spec ? spec.speedMul : 2.0;

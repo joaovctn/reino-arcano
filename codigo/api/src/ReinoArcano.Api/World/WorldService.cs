@@ -5,10 +5,12 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace ReinoArcano.Api.World;
 
+public record SaveRow(int Account, string Cls, string Json, int Level, long Gold);
+
 public interface ICharacterStore
 {
     Task<string?> LoadAsync(int account, string cls);
-    Task SaveAsync(int account, string cls, string json, int level, long gold);
+    Task SaveAsync(IReadOnlyList<SaveRow> rows); // tudo ou nada: uma troca nunca grava só um dos lados
 }
 
 // ---------- gravação separada do laço ----------
@@ -16,19 +18,30 @@ public interface ICharacterStore
 // a gravação, não a luta. Só a foto mais nova de cada personagem importa, então a fila nunca cresce sem limite.
 public class CharacterSaver(ICharacterStore store, ILogger<CharacterSaver> log) : BackgroundService
 {
-    private record Row(string Json, int Level, long Gold);
-    private readonly ConcurrentDictionary<(int, string), Row> pending = new();
-    public void Queue(Player p) { Zone.StorePos(p); p.Dirty = false; pending[(p.Account, p.C.Cls)] = new Row(p.C.ToJson(), p.C.Level, p.C.Gold); }
+    public const string DocKey = "_reino"; // conta 0: mercado, clãs e ranking
+    private readonly object gate = new(); private readonly SemaphoreSlim writing = new(1, 1);
+    private readonly Dictionary<(int, string), SaveRow> pending = [];
+    // tudo que mudou no mesmo instante entra na fila de uma vez; a gravação nunca enxerga metade de uma troca
+    public void Queue(IEnumerable<Player> ps, WorldDocs? docs)
+    {
+        var rows = new List<SaveRow>(); foreach (var p in ps) { Zone.StorePos(p); p.Dirty = false; rows.Add(new SaveRow(p.Account, p.C.Cls, p.C.ToJson(), p.C.Level, p.C.Gold)); }
+        if (docs is not null) rows.Add(new SaveRow(0, DocKey, docs.ToJson(), 0, 0));
+        lock (gate) foreach (var r in rows) pending[(r.Account, r.Cls)] = r;
+    }
     // saiu e voltou antes de gravar? A foto na memória é mais nova que o banco.
-    public async Task<string?> LoadAsync(int account, string cls) => pending.TryGetValue((account, cls), out var r) ? r.Json : await store.LoadAsync(account, cls);
+    public async Task<string?> LoadAsync(int account, string cls) { lock (gate) if (pending.TryGetValue((account, cls), out var r)) return r.Json; return await store.LoadAsync(account, cls); }
 
     public async Task FlushAsync()
     {
-        foreach (var kv in pending.ToArray())
+        await writing.WaitAsync();
+        try
         {
-            try { await store.SaveAsync(kv.Key.Item1, kv.Key.Item2, kv.Value.Json, kv.Value.Level, kv.Value.Gold); pending.TryRemove(kv); } // só tira da fila se não chegou uma foto mais nova enquanto gravava
-            catch (Exception e) { log.LogError(e, "Não gravou o personagem da conta {Account}; tenta de novo no próximo ciclo", kv.Key.Item1); }
+            SaveRow[] rows; lock (gate) rows = [.. pending.Values]; if (rows.Length == 0) return;
+            await store.SaveAsync(rows);
+            lock (gate) foreach (var r in rows) if (pending.TryGetValue((r.Account, r.Cls), out var now) && ReferenceEquals(now, r)) pending.Remove((r.Account, r.Cls)); // chegou uma mais nova enquanto gravava? fica para o próximo ciclo
         }
+        catch (Exception e) { log.LogError(e, "Não gravou o mundo; tenta de novo no próximo ciclo"); }
+        finally { writing.Release(); }
     }
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
@@ -52,7 +65,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     private readonly ConcurrentDictionary<int, SemaphoreSlim> gates = new();
     // fila com teto: se encher, o pedido novo é recusado em vez de o servidor engolir memória
     private readonly Channel<Action> inbox = Channel.CreateBounded<Action>(new BoundedChannelOptions(4096) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
-    private int nextId; private readonly SemaphoreSlim awake = new(0, 1);
+    private volatile bool ready; private int nextId; private readonly SemaphoreSlim awake = new(0, 1);
     public int Online => byConn.Count;
 
     private Task<bool> RunAsync(Action a) // executa dentro do laço e avisa quando terminou
@@ -65,6 +78,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
 
     public async Task<object?> EnterAsync(HubCallerContext ctx, int account, string name, string cls)
     {
+        if (!ready) return new { error = "O reino está acordando. Tente de novo em alguns segundos." };
         if (!Data.Classes.ContainsKey(cls) || byConn.ContainsKey(ctx.ConnectionId)) return null;
         var gate = gates.GetOrAdd(account, _ => new SemaphoreSlim(1, 1)); await gate.WaitAsync();
         try
@@ -85,7 +99,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     public async Task LeaveAsync(string conn)
     {
         if (!byConn.TryRemove(conn, out var s)) return;
-        await RunAsync(() => { zone.Leave(s.P.Id); saver.Queue(s.P); });
+        await RunAsync(() => { zone.Leave(s.P.Id); saver.Queue([s.P], zone.Docs); });
         byAccount.TryRemove(new KeyValuePair<int, string>(s.P.Account, conn));
     }
     public void Send(string conn, Cmd cmd)
@@ -98,8 +112,12 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        zone.Checkpoint += saver.Queue;
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100)); var clock = Stopwatch.StartNew(); double last = 0, saveT = 0; var n = 0;
+        // mercado e clãs: sem conseguir ler, NÃO começa — começar vazio apagaria tudo na primeira gravação
+        while (!stop.IsCancellationRequested)
+            try { var j = await saver.LoadAsync(0, CharacterSaver.DocKey); if (j is not null) zone.Docs = System.Text.Json.JsonSerializer.Deserialize<WorldDocs>(j) ?? new(); break; }
+            catch (Exception e) { log.LogError(e, "Não leu o estado do reino; tenta de novo"); try { await Task.Delay(3000, stop); } catch (OperationCanceledException) { return; } }
+        zone.Checkpoint += p => saver.Queue([p], zone.Docs); zone.Deal += ps => saver.Queue(ps, zone.Docs); ready = true;
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100)); var clock = Stopwatch.StartNew(); double last = 0, saveT = 0; var n = 0; var lastInv = -1;
         try
         {
             while (!stop.IsCancellationRequested)
@@ -111,8 +129,10 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                 {
                     for (int i = 0; i < 3000 && inbox.Reader.TryRead(out var a); i++) try { a(); } catch (Exception e) { log.LogError(e, "Pedido de jogador falhou"); }
                     foreach (var s in byConn.Values) ApplyMove(s);
+                    var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays;
+                    if (utc.Minute is 0 or 30 && utc.Hour * 60 + utc.Minute != lastInv) { lastInv = utc.Hour * 60 + utc.Minute; zone.StartInvasion(); } // a cada meia hora, os tambores
                     zone.Tick(dt);
-                    if ((saveT += dt) > 20) { saveT = 0; foreach (var p in zone.Players.Values) saver.Queue(p); }
+                    if ((saveT += dt) > 20) { saveT = 0; saver.Queue(zone.Players.Values, zone.Docs); }
                     n++; foreach (var (conn, s) in byConn) Push(conn, s, n);
                 }
                 catch (Exception e) { log.LogError(e, "Passo do mundo falhou; o laço continua"); }
@@ -120,7 +140,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
         }
         catch (OperationCanceledException) { }
         // deploy ou desligamento: guarda todo mundo antes de sair
-        foreach (var p in zone.Players.Values) saver.Queue(p);
+        saver.Queue(zone.Players.Values, zone.Docs);
         await saver.FlushAsync();
     }
     // Cliente lento não segura os outros: enquanto o envio anterior não terminou, a foto seguinte é pulada

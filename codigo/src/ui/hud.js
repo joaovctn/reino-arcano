@@ -567,6 +567,7 @@ export function updateHud(dt, now) {
       const targets = [];
       if (mission.marker) targets.push({ x: mission.marker.x, z: mission.marker.z, icon: '★', cls: 'obj' });
       if (battle.boss?.alive) targets.push({ x: battle.boss.pos.x, z: battle.boss.pos.z, icon: '👑', cls: 'boss' });
+      if (online.on) for (const m of online.party || []) if (m[7]) targets.push({ x: m[5], z: m[6], icon: '💠', cls: 'pal' });
       if (online.on) for (const o of onlineOthers().values()) if (o.g.visible) targets.push({ x: o.g.position.x, z: o.g.position.z, icon: '👥', cls: 'pal' });
       for (const p of peers.values()) if (p.avatar) targets.push({ x: p.avatar.position.x, z: p.avatar.position.z, icon: '👥', cls: 'pal' });
       renderCompass($('compass'), player.yaw, player.x, player.z, targets, lang.cur);

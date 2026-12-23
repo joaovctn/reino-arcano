@@ -7,6 +7,9 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 | `World/WorldData.cs` | números do jogo: técnicas, monstros, acampamentos, itens, missões |
 | `World/Character.cs` | personagem que vale (nível, ouro, mochila) e a leitura segura do que foi gravado |
 | `World/Zone.cs` | a simulação: C# puro, sem rede, banco ou relógio. É o que os testes exercitam |
+| `World/Zone.Growth.cs` | técnicas que evoluem, efeitos e combos, forja, montaria, contratos |
+| `World/Zone.Events.cs` | fases dos chefes, Cripta (cópia só do grupo) e invasão |
+| `World/Zone.Social.cs` | grupo, troca, mercado, correio, clã e ranking |
 | `World/WorldService.cs` | laço de 10 passos/s, sessões, envio das fotos e a gravação separada do laço |
 | `World/WorldHub.cs` | porta SignalR `/hubs/world` (exige o JWT do login) |
 | `World/WorldStoreEf.cs` | tabela `Characters` (chave: conta + classe) |
@@ -16,10 +19,19 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 2. O cliente nunca informa dano, ouro, item ou vida. Ele informa a técnica e os alvos; o servidor confere recarga, mana, distância e quantidade de acertos.
 3. Uma sessão por conta: a nova só carrega depois que a antiga saiu e foi guardada (sem isso, duas abas duplicam itens).
 4. Toda fila tem teto (pedidos: 4096; eventos por jogador: 400; fotos atrasadas são puladas).
+5. Troca, compra e venda mudam os dois lados no mesmo passo da simulação e são gravadas **na mesma transação**. Nunca grave só um dos dois.
+6. Mercado, clãs, ranking e correio ficam num documento da conta 0 (`_reino`). O mundo só abre depois de lê-lo; se ele não carregar, ninguém entra (melhor que abrir vazio e gravar por cima).
+7. Quem está em outra cópia (`Inst`) não vê, não acerta e não troca com quem está fora.
+
+## Comandos do cliente (`Act`)
+`dodge`, `mount 1|0`, `path técnica a|b`, `forge item`, `bounty`, `party invite|accept|leave|kick`, `trade ask|accept|offer|ok|cancel`, `market list|sell|buy|cancel`, `clan create|invite|accept|leave|info`, `crypt enter|leave`, `who`, `rank`. O teste `online.test.mjs` confere que todo comando usado nos painéis existe no servidor.
+
+## Agenda
+A invasão de Valdória começa aos minutos 0 e 30 de cada hora, se houver alguém no reino. São 3 ondas; o portão tem 100 pontos.
 
 ## Limites conhecidos
 - Um processo só: duas instâncias da API seriam dois mundos diferentes. Não aumente o número de instâncias.
 - O servidor não conhece paredes nem relevo: monstros andam em linha reta.
 - O alvo de cada golpe é proposto pelo cliente. Dá para mentir a mira, mas não o dano, o ritmo nem o alcance.
 - No plano grátis do Render o serviço dorme sem jogadores; o primeiro a entrar espera cerca de 1 minuto.
-- Medido na bancada: 40 robôs lutando = 7% de um núcleo, 6 KB/s por jogador.
+- Medido na bancada: 40 robôs lutando = 7% de um núcleo, 7 KB/s por jogador.

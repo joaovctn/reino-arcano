@@ -3,6 +3,7 @@
 import { meta, saveMeta } from './talents.js';
 import { S } from '../state.js';
 import { settings } from '../core/settings.js';
+import { online } from '../online/state.js';
 // @imports-end
 // Começa com as básicas; as outras pedem um NÍVEL mínimo e custam PONTOS de magia
 // (os mesmos pontos das evoluções — você escolhe entre magia nova ou fortalecer as que tem).
@@ -31,7 +32,8 @@ if (!meta.lvl.spells) { meta.lvl.spells = Object.keys(UNLOCKS).filter(id => meta
 const ranked = () => S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story' || !!S.dungeon; // !! garante true/false
 export const owned = id => BASIC.includes(id) || meta.lvl.spells.includes(id) || !UNLOCKS[id];
 // trancada = está numa partida que conta e você ainda não conquistou
-export const isLocked = id => ranked() && !settings.allSpells && !owned(id);
+// no mundo online vale o nível do herói de lá, não o do jogo solo
+export const isLocked = id => online.on ? (UNLOCKS[id]?.level || 0) > (online.me?.lv || 1) : ranked() && !settings.allSpells && !owned(id);
 export function canUnlock(id) { const u = UNLOCKS[id]; return u && !owned(id) && meta.lvl.level >= u.level && meta.lvl.points >= u.cost; }
 export function unlock(id) {
   if (!canUnlock(id)) return false;

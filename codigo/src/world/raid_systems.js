@@ -25,6 +25,7 @@ import { WORLD_BOSSES_MMO } from './mobs_mmo_calc.js';
 import { VAELGOR_RAID } from './raid_boss_calc.js';
 import { COUNTER_WINDOW, DODGE_CFG, GROUP_SUPPORT_CFG, REGION_GLB_PRELOAD, TAUNT_CFG, buildRaidRecruitMessage, canDodgeRoll, computeGuideTarget, eclipseSetBonus, formatRespawnTimer, musicMoodForPosition, nextUnownedEclipsePiece, raidBonusReward, rankedRaidBoard, recordRaidContribution, stepStamina } from './raid_systems_calc.js';
 import { enterEclipseCrypt, startValdoriaInvasion } from './endgame_systems.js';
+import { online } from '../online/state.js';
 // @imports-end
 
 export const raidSys = {
@@ -172,7 +173,7 @@ function ensureGuideArrow() {
 
 // #7 Esquiva / Rolamento com Invulnerabilidade (i-frames) e Stamina
 export function triggerDodgeRoll() {
-  if (!S.playing || S.paused) return false;
+  if (!S.playing || S.paused || online.dead) return false;
   if (!canDodgeRoll({ stamina: raidSys.stamina, cd: raidSys.dodgeCd })) {
     return false;
   }
@@ -184,7 +185,7 @@ export function triggerDodgeRoll() {
   player.mz = f.z * DODGE_CFG.impulse;
   const pos = V(player.x, groundY(player.x, player.z), player.z);
   dust(pos, 12, 2.2, 3.5);
-  sound.dodge?.();
+  sound.dodge?.(); if (online.on) online.act('Act', 'dodge', []);
   popNumber(pos.clone().add(V(0, 2.1, 0)), '💨 ROLAMENTO!', '#7dd3fc');
   return true;
 }

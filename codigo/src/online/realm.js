@@ -1,0 +1,108 @@
+// Painéis do reino: grupo, técnicas, forja, mercado, clã, ranking, troca, cripta e contratos.
+// @imports-begin
+import { online, techRank } from './state.js';
+import { closePanel, itemRow, mkBtn, mkEl, openOnlineBag, openOnlineQuest, openPanel, redrawPanel } from './ui.js';
+import { HERO_CLASSES } from '../meta/classes_calc.js';
+import { skillName } from './world.js';
+import { sound } from '../core/audio.js';
+import { banner } from '../ui/hud.js';
+import { mission } from '../meta/missions.js';
+import { player } from '../state.js';
+// @imports-end
+// Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
+const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
+let whoRows = [], market = [], clan = null, ranks = null, trade = null, seen = '', cardT = 0;
+const input = (type, ph, max) => { const i = mkEl('input', 'on-input'); i.type = type; i.placeholder = ph; i.maxLength = max || 24; if (type === 'number') { i.min = 0; i.inputMode = 'numeric'; } i.onkeydown = e => e.stopPropagation(); return i; };
+const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); t.append(mkEl('b', '', title)); if (sub) t.append(mkEl('small', '', sub)); r.append(t, ...bs); return r; };
+
+export function openRealmMenu() {
+  if (!online.me) return; openPanel('⚜️ Reino', b => {
+    const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
+    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('⚒️ Forja', openOnlineForge); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest);
+    add(me.mount ? '🐎 Desmontar' : `🐎 Montar${me.lv < online.cat.mountLv ? ` (Nv ${online.cat.mountLv})` : ''}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }); add(me.inst ? '🚪 Sair da Cripta' : `🕯️ Cripta${me.lv < online.cat.cryptLv ? ` (Nv ${online.cat.cryptLv})` : ''}`, () => { if (me.inst) { act('crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
+  });
+}
+
+// ---------- técnicas e caminhos ----------
+export function openSkills() {
+  if (!online.me) return; openPanel('✨ Técnicas', b => {
+    const me = online.me, at = online.cat.rankAt; b.append(el0('Cada acerto treina a técnica. No nível 2 ela abre dois caminhos.'));
+    const mine = me.cls === 'mage' ? ['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots'] : HERO_CLASSES.find(c => c.id === me.cls).skills.map(s => s.id);
+    for (const id of mine) {
+      const uses = me.uses[id] || 0, r = techRank(uses, at), next = at[r - 1], paths = online.cat.paths[id], box = mkEl('div', 'on-skill'); box.append(line(skillName(id), `Nível ${r}${next ? ` · ${uses} / ${next}` : ' · máximo'} · +${(r - 1) * 5}% de dano`));
+      if (paths) { const row = mkEl('div', 'on-paths'); for (const p of paths) { const on = me.path[id] === p.key, x = mkBtn('', () => act('path', id, p.key), 'on-path' + (on ? ' on' : '')); x.append(mkEl('b', '', (on ? '✔ ' : '') + p.name), mkEl('small', '', p.text)); x.disabled = r < 2 || on; if (me.path[id] && !on) x.append(mkEl('small', '', `Trocar: ${online.cat.swap} 🪙`)); row.append(x); } box.append(row); } b.append(box);
+    }
+  });
+}
+const el0 = t => mkEl('p', 'on-sum', t);
+
+// ---------- forja ----------
+export function openOnlineForge() {
+  if (!online.me) return; openPanel('⚒️ Forja', b => {
+    const me = online.me, all = [...Object.values(me.eq), ...me.bag]; b.append(el0(`🪙 ${me.gold} · Cada nível soma 8% aos atributos. Se falhar, você perde só o ouro.`)); if (!all.length) b.append(mkEl('p', 'on-empty', 'Você ainda não tem equipamento.'));
+    for (const [uid, id, plus] of all) { const i = item(id), odds = online.cat.forge[plus], cost = (30 + Math.floor(i.price / 6)) * (plus + 1), x = mkBtn(odds === undefined ? 'Máximo' : `+${plus + 1} · ${Math.round(odds * 100)}% · ${cost} 🪙`, () => act('forge', uid)); x.disabled = odds === undefined || me.gold < cost; b.append(itemRow(i, plus, x)); }
+  });
+}
+
+// ---------- grupo ----------
+export function openParty() {
+  if (!online.me) return; act('who'); openPanel('👥 Grupo', b => {
+    const pt = online.party || []; b.append(el0('Até 4 heróis. Perto uns dos outros, todos ganham a recompensa inteira, com 10% a mais por amigo.')); if (pt.length) { b.append(mkEl('h4', '', 'Seu grupo')); for (const m of pt) b.append(line(`${m[8] ? '👑 ' : ''}${clsIcon(m[2])} ${m[1]}`, `Nível ${m[3]}`, ...(pt.some(x => x[8]) ? [] : [mkBtn('Remover', () => act('party', 'kick', m[0]))]))); b.append(mkBtn('Sair do grupo', () => act('party', 'leave'))); }
+    b.append(mkEl('h4', '', 'No reino agora')); const rest = whoRows.filter(w => !pt.some(m => m[0] === w[0])); if (!rest.length) b.append(mkEl('p', 'on-empty', 'Ninguém mais por aqui. Chame um amigo!'));
+    for (const w of rest) { const bs = mkEl('div', 'on-two'); const i = mkBtn(w[4] ? 'Em grupo' : 'Convidar', () => act('party', 'invite', w[0])); i.disabled = !!w[4]; bs.append(i, mkBtn('Trocar', () => { act('trade', 'ask', w[0]); closePanel(); })); if (clan?.owner && !w[5]) bs.append(mkBtn('Clã', () => act('clan', 'invite', w[0]))); b.append(line(`${w[5] ? `[${w[5]}] ` : ''}${clsIcon(w[2])} ${w[1]}`, `Nível ${w[3]}`, bs)); }
+  });
+}
+export function onWho(rows) { whoRows = rows || []; redrawPanel(); }
+
+// ---------- convites ----------
+export function showInvite(kind, id, from) {
+  document.getElementById('oncard')?.remove(); const c = mkEl('div', 'on-card'); c.id = 'oncard'; const t = { party: 'convidou você para o grupo', trade: 'quer trocar com você', clan: 'chamou você para o clã' }[kind]; if (!t) return;
+  c.append(mkEl('b', '', String(from).slice(0, 60)), mkEl('span', '', t)); const r = mkEl('div', 'on-two'); r.append(mkBtn('Aceitar', () => { act(kind, 'accept', id); c.remove(); }, 'on-main'), mkBtn('Recusar', () => c.remove())); c.append(r); document.body.append(c); cardT = 20; sound.banner();
+}
+
+// ---------- troca: os dois veem as duas ofertas; mexeu, as confirmações caem ----------
+export function onTrade(what, d) { if (what === 'show') { const first = !trade; trade = d; if (first) openTrade(); else redrawPanel(); return; } trade = null; closePanel(); banner(what === 'done' ? '🤝 Troca concluída' : 'Troca cancelada', 2.4); if (what === 'done') sound.perk(); }
+function openTrade() {
+  openPanel('🤝 Troca', b => {
+    if (!trade) return; const me = online.me, mine = new Set(trade.mine.map(m => m[0])), gold = input('number', '0'); gold.value = trade.myGold || ''; const offer = () => act('trade', 'offer', Math.max(0, Math.floor(+gold.value || 0)), ...mine); gold.onchange = offer;
+    b.append(mkEl('h4', '', `${trade.with} oferece ${trade.theirOk ? '✅' : ''}`), el0(`🪙 ${trade.theirGold}`)); for (const [, id, plus] of trade.theirs) b.append(itemRow(item(id), plus)); b.append(mkEl('h4', '', `Você oferece ${trade.myOk ? '✅' : ''}`), gold);
+    for (const [uid, id, plus] of me.bag) { const on = mine.has(uid); b.append(itemRow(item(id), plus, mkBtn(on ? '✔ Na oferta' : 'Colocar', () => { if (on) mine.delete(uid); else mine.add(uid); offer(); }))); }
+    const r = mkEl('div', 'on-two'); const okb = mkBtn(trade.myOk ? 'Esperando…' : 'Confirmar', () => act('trade', 'ok'), 'on-main'); okb.disabled = trade.myOk; r.append(okb, mkBtn('Cancelar', () => act('trade', 'cancel'))); b.append(r);
+  }, () => { if (trade) { trade = null; act('trade', 'cancel'); } });
+}
+
+// ---------- mercado ----------
+export function onMarket(rows) { market = rows || []; redrawPanel(); }
+export function openMarket() {
+  if (!online.me) return; act('market', 'list'); openPanel('🏷️ Mercado dos jogadores', b => {
+    const me = online.me; b.append(el0(`🪙 ${me.gold} · O reino fica com 5% de cada venda.`), mkEl('h4', '', 'À venda')); if (!market.length) b.append(mkEl('p', 'on-empty', 'Nenhum anúncio ainda. Seja o primeiro.'));
+    for (const [id, who, it, plus, price, own] of market) { const x = mkBtn(own ? 'Retirar' : `${price} 🪙`, () => act('market', own ? 'cancel' : 'buy', id)); x.disabled = !own && me.gold < price; const r = itemRow(item(it), plus, x); r.firstChild.append(mkEl('small', '', `Vendedor: ${who}`)); b.append(r); }
+    b.append(mkEl('h4', '', 'Anunciar')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.'));
+    for (const [uid, id, plus] of me.bag) { const p = input('number', 'Preço', 7); p.classList.add('on-price'); p.value = Math.max(1, Math.round(item(id).price * (1 + plus * .3))); const w = mkEl('div', 'on-two'); w.append(p, mkBtn('Anunciar', () => { const v = Math.floor(+p.value); if (v > 0) act('market', 'sell', uid, v); })); b.append(itemRow(item(id), plus, w)); }
+  });
+}
+
+// ---------- clã e ranking ----------
+export function onClan(c) { clan = c; redrawPanel(); }
+export function openClan() {
+  if (!online.me) return; act('clan', 'info'); openPanel('🏰 Clã', b => {
+    if (clan) { const h = mkEl('h4', '', `[${clan.tag}] ${clan.name}`); h.style.color = clan.color; b.append(h, el0(`🏆 ${clan.score} pontos · ${clan.members.length} membros`)); for (const m of clan.members) b.append(line(m)); if (clan.owner) b.append(mkEl('p', 'on-empty', 'Convide pelo painel do Grupo.')); b.append(mkBtn('Sair do clã', () => { act('clan', 'leave'); setTimeout(() => act('clan', 'info'), 300); })); return; }
+    const tag = input('text', 'Sigla (2 a 4)', 4), name = input('text', 'Nome do clã', 24), col = input('color', ''); col.value = '#c89b3c'; b.append(el0(`Fundar custa ${online.cat.clanPrice} 🪙. Chefes, cripta e invasões dão pontos ao clã.`), tag, name, col, mkBtn('Fundar clã', () => { act('clan', 'create', tag.value, name.value, col.value); setTimeout(() => act('clan', 'info'), 400); }, 'on-main'));
+  });
+}
+export function onRanks(p, c) { ranks = { p, c }; redrawPanel(); }
+export function openRanks() { if (!online.me) return; act('rank'); openPanel('🏆 Ranking do reino', b => { if (!ranks) return; b.append(mkEl('h4', '', 'Heróis')); ranks.p.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `Nível ${r.lv} · ${r.bosses} chefes`))); b.append(mkEl('h4', '', 'Clãs')); if (!ranks.c.length) b.append(mkEl('p', 'on-empty', 'Nenhum clã fundado ainda.')); ranks.c.forEach((r, i) => b.append(line(`${i + 1}º [${r.tag}] ${r.name}`, `${r.score} pontos · ${r.n} membros`))); }); }
+
+// ---------- cripta e contratos ----------
+export function openCrypt() { openPanel('🕯️ Cripta dos Esquecidos', b => { b.append(mkEl('p', '', 'Uma masmorra só do seu grupo: três câmaras e o Guardião. Os inimigos acompanham o nível e o tamanho do time.'), el0('Prêmio garantido: ouro, experiência e um equipamento. Chance de peça lendária da Cripta.'), mkEl('p', 'on-empty', `De 1 a 4 heróis, a partir do nível ${online.cat.cryptLv}, todos na praça. O líder abre a porta.`), mkBtn('Entrar na Cripta', () => { act('crypt', 'enter'); closePanel(); }, 'on-main')); }); }
+export function drawBounty(b) {
+  const t = online.me.bounty, m = online.cat.mobs.find(x => x.id === t.mob); b.append(mkEl('h4', '', '🎯 Contrato de caça')); if (m) b.append(mkEl('p', '', `${m.name}: ${t.n} / ${t.count}`)); else b.append(mkEl('p', 'on-empty', t.left > 0 ? `Caça paga em ouro e experiência. Restam ${t.left} hoje.` : 'Sem contratos novos hoje. Volte amanhã.')); const x = mkBtn(m ? 'Receber pagamento' : 'Pegar contrato', () => act('bounty')); x.disabled = m ? t.n < t.count : t.left <= 0; b.append(x);
+}
+
+// ---------- quadro do grupo, da invasão e da cripta na tela ----------
+export function tickRealm(dt) {
+  if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('oncard')?.remove(); const box = document.getElementById('onparty'), evb = document.getElementById('onevent'); if (!box) return;
+  const m = mission.marker, far = document.getElementById('onfar'); if (far) { const t = m ? `➤ ${Math.round(Math.hypot(m.x - player.x, m.z - player.z))} m` : ''; if (far.textContent !== t) far.textContent = t; }
+  const v = online.inv, r = online.run, ev = v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.done ? '🏆 Cripta vencida' : `🕯️ Cripta · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
+  const sig = JSON.stringify(online.party); if (sig === seen) return; if ((online.party || []).length !== box.childElementCount) redrawPanel(); seen = sig; box.replaceChildren(); for (const p of online.party || []) { const d = mkEl('div', 'on-mate' + (p[7] ? '' : ' away')); d.append(mkEl('span', '', `${p[8] ? '👑' : ''}${clsIcon(p[2])} ${p[1]} ${p[3]}`)); const bar = mkEl('i'), fill = mkEl('i'); fill.style.width = p[4] * 100 + '%'; bar.append(fill); d.append(bar); box.append(d); }
+}

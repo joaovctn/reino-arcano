@@ -17,10 +17,12 @@ export function sample(buf, t) {
 // o equipamento do servidor no formato que o modelo 3D entende
 export function eqFor3d(cls, stance, ids, items) {
   const style = cls === 'warrior' ? stance || 'sword_1h' : { mage: 'staff', archer: 'bow', dark_mage: 'grimoire_orb' }[cls] || 'staff', out = { staff: { tier: 0, plus: 0, weaponStyle: style } };
-  for (const id of ids || []) { const it = items?.[id]; if (!it) continue; const g = { tier: it.tier, plus: 0, color: it.color, plate: it.plate, trim: it.trim }; if (it.slot === 'Weapon') Object.assign(out.staff, g); else out[it.slot.toLowerCase()] = g; }
+  for (const e of ids || []) { const [id, plus = 0] = Array.isArray(e) ? e : [e], it = items?.[id]; if (!it) continue; const g = { tier: it.tier, plus, color: it.color, plate: it.plate, trim: it.trim }; if (it.slot === 'Weapon') Object.assign(out.staff, g); else out[it.slot.toLowerCase()] = g; }
   return out;
 }
 // qual magia do servidor corresponde ao que o Mago Arcano acabou de fazer
 const MAGE = new Set(['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots']);
 const SAME = { embers: 'meteor', avalanche: 'meteor', prison: 'roots', totem: 'storm', tempest: 'storm', icewall: 'ice', blackhole: 'quake', pillars: 'quake', pillar: 'quake', tidal: 'wave', clap: 'wave' };
+// nível da técnica pelos usos com acerto (mesma tabela do servidor, que chega no catálogo)
+export const techRank = (uses, at) => 1 + (at || []).filter(n => (uses || 0) >= n).length;
 export const mageSkill = id => MAGE.has(id) ? id : SAME[id] || 'arcane';

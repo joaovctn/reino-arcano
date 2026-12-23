@@ -24,6 +24,7 @@ public class WorldHub(WorldService world) : Hub
     public void Quest() => Go(new QuestCmd());
     public void Stance(string s) => Go(new StanceCmd(s));
     public void Chat(string text) => Go(new ChatCmd(text));
+    public void Act(string what, string[] args) { if (args is null || args.Length <= 12 && args.All(a => a is null || a.Length <= 40)) Go(new ActCmd(what, args ?? [])); }
     public void Respawn() => Go(new RespawnCmd());
     public override async Task OnDisconnectedAsync(Exception? e) { await world.LeaveAsync(Context.ConnectionId); await base.OnDisconnectedAsync(e); }
 }

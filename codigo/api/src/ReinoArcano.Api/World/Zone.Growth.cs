@@ -1,0 +1,114 @@
+namespace ReinoArcano.Api.World;
+
+// Crescimento: técnicas que evoluem, efeitos no monstro, combos entre classes, forja, esquiva, montaria e contratos.
+public partial class Zone
+{
+    public int Day { get; set; } // dia corrido (UTC), informado pelo serviço: a simulação não olha o relógio
+
+    public static PathDef? PathOf(Player p, string skill) => p.C.Path.TryGetValue(skill, out var k) && Data.Paths.TryGetValue(skill, out var ps) ? ps.First(x => x.Key == k) : null;
+    // a técnica com o caminho aplicado. É uma cópia: a tabela original nunca muda
+    public static Skill Evolved(Skill s, PathDef? d) => d is null ? s : s with
+    {
+        Mult = s.Mult * d.Mult, Cd = s.Cd * d.Cd, Cost = s.Cost * d.Cost, Targets = s.Targets + d.Targets, Stun = s.Stun + d.Stun, Leech = s.Leech + d.Leech, Heal = s.Heal + d.Heal, BuffT = s.BuffT + (s.Buff is null ? 0 : d.BuffT)
+    };
+    private static string? Leaves(Player p, Skill s, PathDef? d) => d?.Fx ?? Data.Leaves.GetValueOrDefault(s.Id);
+    private void Practice(Player p, string id)
+    {
+        var was = p.C.Uses.GetValueOrDefault(id); p.C.Uses[id] = was + 1; p.Dirty = true; var r = Data.Rank(was + 1);
+        if (r > Data.Rank(was)) { p.Say("rank", id, r); SendMe(p); }
+    }
+
+    // ---------- efeitos: cada um guarda quem deixou, porque o combo exige OUTRA classe ----------
+    private void Mark(Player p, Mob m, string fx)
+    {
+        var dot = fx switch { "burn" => .30, "poison" => .24, _ => 0 };
+        m.Fx[fx] = (Now + (fx is "burn" or "poison" ? 5 : 4), p.Id, p.C.Cls, p.C.Atk * dot, Now + 1); if (fx == "chill") m.SlowT = Math.Max(m.SlowT, 3);
+    }
+    private void Afflict(Mob m)
+    {
+        if (m.Fx.Count == 0) return;
+        foreach (var (k, f) in m.Fx.ToArray())
+        {
+            if (f.Dps > 0 && Now >= f.Next && Players.TryGetValue(f.By, out var p)) { m.Fx[k] = f with { Next = f.Next + 1 }; Strike(p, m, f.Dps, k == "burn" ? 2 : 3); if (!m.Alive) return; }
+            if (Now >= f.Until) m.Fx.Remove(k);
+        }
+    }
+    private static int FxBits(Mob m) => m.Fx.Count == 0 ? 0 : (m.Fx.ContainsKey("chill") ? 1 : 0) | (m.Fx.ContainsKey("poison") ? 2 : 0) | (m.Fx.ContainsKey("burn") ? 4 : 0) | (m.Fx.ContainsKey("curse") ? 8 : 0) | (m.Fx.ContainsKey("root") ? 16 : 0);
+
+    private static readonly (string Fx, string Cls, string Name)[] Combos = [("chill", "warrior", "ESTILHAÇO"), ("poison", "dark_mage", "PRAGA"), ("curse", "archer", "SENTENÇA"), ("burn", "mage", "INCÊNDIO"), ("root", "archer", "ALVO FÁCIL"), ("curse", "mage", "RUPTURA"), ("burn", "warrior", "FORJA VIVA")];
+    private double Combo(Player p, Mob m, Skill s, double dmg)
+    {
+        if (m.Fx.Count == 0 || Now < m.ComboT || s.Id.StartsWith("basic_")) return dmg; // golpe básico não gasta o combo sem querer
+        foreach (var (fx, cls, name) in Combos)
+        {
+            if (cls != p.C.Cls || !m.Fx.TryGetValue(fx, out var f) || f.By == p.Id || f.Cls == cls) continue;
+            m.Fx.Remove(fx); m.ComboT = Now + 1.5; Near(m.X, m.Z, m.Inst, o => o.Say("combo", m.Id, name, fx));
+            if (fx is "poison" or "burn") // espalha: metade do golpe em quem estiver a 7 m, e o fogo passa adiante
+                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1); }
+            return dmg * (fx is "chill" or "curse" ? 1.75 : 1.45);
+        }
+        return dmg;
+    }
+
+    // ---------- pedidos ----------
+    private void Act(Player p, string what, string[] a)
+    {
+        string A(int i) => i < a.Length ? a[i] ?? "" : ""; int N(int i) => int.TryParse(A(i), out var n) ? n : 0;
+        switch (what)
+        {
+            case "dodge": if (!p.Dead && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); } break;
+            case "mount": Mount(p, A(0) == "1"); break;
+            case "path": Choose(p, A(0), A(1)); break;
+            case "forge": Forge(p, A(0)); break;
+            case "bounty": Bounty(p); break;
+            case "party": PartyAct(p, A(0), N(1)); break;
+            case "trade": TradeAct(p, A(0), a.Skip(1).ToArray()); break;
+            case "market": MarketAct(p, A(0), A(1), N(2)); break;
+            case "clan": ClanAct(p, A(0), A(1), A(2), A(3)); break;
+            case "crypt": CryptAct(p, A(0)); break;
+            case "who": p.Say("who", Players.Values.Where(o => o != p).Take(60).Select(o => new object[] { o.Id, o.Name, o.C.Cls, o.C.Level, o.Party is null ? 0 : 1, ClanOf(o.Account)?.Tag ?? "" }).ToArray()); break;
+            case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray()); break;
+        }
+    }
+    private void Mount(Player p, bool on)
+    {
+        if (on == p.Mounted) return;
+        if (on) { if (p.Dead || p.Inst != 0) return; if (p.C.Level < Data.MountLv) { p.Say("msg", $"A montaria chega no nível {Data.MountLv}."); return; } if (p.HurtT < 4) { p.Say("msg", "Não dá para montar no meio da luta."); return; } }
+        p.Mounted = on; p.Ver++; SendMe(p);
+    }
+    private void Choose(Player p, string skill, string key)
+    {
+        if (!Data.Paths.TryGetValue(skill, out var ps) || Data.Skills[skill].Cls != p.C.Cls || ps.All(x => x.Key != key)) return;
+        if (Data.Rank(p.C.Uses.GetValueOrDefault(skill)) < 2) { p.Say("msg", $"Acerte {Data.RankAt[0]} vezes com esta técnica para abrir os caminhos."); return; }
+        if (p.C.Path.GetValueOrDefault(skill) == key) return;
+        if (p.C.Path.ContainsKey(skill)) { if (p.C.Gold < Data.PathSwapPrice) { p.Say("msg", $"Trocar de caminho custa {Data.PathSwapPrice} de ouro."); return; } p.C.Gold -= Data.PathSwapPrice; }
+        p.C.Path[skill] = key; p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
+    }
+    private void Forge(Player p, string uid)
+    {
+        if (p.Dead) return; if (!NearShop(p)) { p.Say("msg", "A forja fica na praça de Valdória."); return; }
+        var b = p.C.Bag.Concat(p.C.Eq.Values).FirstOrDefault(i => i.Uid == uid); if (b is null || b.Plus >= Data.ForgeOdds.Length || p.Trade is not null) return;
+        var cost = Data.ForgeCost(Data.Items[b.Id], b.Plus); if (p.C.Gold < cost) { p.Say("msg", "Ouro insuficiente."); return; }
+        p.C.Gold -= cost; var ok = rng.NextDouble() < Data.ForgeOdds[b.Plus]; if (ok) { b.Plus++; p.Ver++; } // falhou: perde o ouro, nunca o item nem o nível
+        p.Say("forge", ok ? 1 : 0, b.Id, b.Plus); if (ok && b.Plus >= 7) foreach (var o in Players.Values) o.Say("sys", $"{p.Name} forjou {Data.Items[b.Id].Name} +{b.Plus}!");
+        p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
+    }
+    // contratos: caça sem fim para quem já fez a história (ou quer variar)
+    private void Bounty(Player p)
+    {
+        if (p.Dead || p.Inst != 0) return; if (Dist(p.X, p.Z, 10, -8) > 12) { p.Say("msg", "Fale com o Capitão Varek na praça."); return; }
+        var c = p.C; if (c.BountyDay != Day) { c.BountyDay = Day; c.BountyDone = 0; }
+        if (c.BountyMob != "")
+        {
+            if (c.BountyN < c.BountyCount) return; var lv = Data.MobById[c.BountyMob].Lv; var gold = 60 + lv * 22; var xp = Data.MobById[c.BountyMob].Xp * 8;
+            c.BountyMob = ""; c.BountyDone++; c.Gold += gold; p.Say("gold", gold, 0); p.Say("msg", "Contrato pago. Bom trabalho."); GiveXp(p, xp);
+        }
+        else
+        {
+            if (c.BountyDone >= Data.BountiesPerDay) { p.Say("msg", "Sem contratos novos hoje. Volte amanhã."); return; }
+            var fit = Data.Mobs.Where(m => m.Lv <= c.Level + 2 && m.Lv >= c.Level - 6).ToArray(); if (fit.Length == 0) fit = [Data.Mobs[^1]];
+            c.BountyMob = fit[rng.Next(fit.Length)].Id; c.BountyN = 0; c.BountyCount = 12; p.Say("msg", $"Contrato aceito: 12 × {Data.MobById[c.BountyMob].Name}.");
+        }
+        p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
+    }
+}

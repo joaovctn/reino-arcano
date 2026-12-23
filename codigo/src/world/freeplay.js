@@ -12,6 +12,7 @@ import { distXZ } from '../core/util.js';
 import { ev } from './events.js';
 import { rand, rv } from '../core/math.js';
 import { inSafeZone } from '../meta/mmo_core.js';
+import { online } from '../online/state.js';
 // @imports-end
 // CONTRATOS: um objetivo pequeno sempre na tela. Cada um mede um contador que o jogo já guarda
 //   (stats2: abates, combos, golpes perfeitos, objetos destruídos...) a partir do valor no início do
@@ -51,6 +52,7 @@ export function updateFreeplay(dt) {
   F.text = `📜 ${F.cur.txt(F.goal)} · ${Math.min(F.goal, Math.max(0, (stats2[F.cur.id] || 0) - F.base))}/${F.goal}`;
   // bandos errantes (apenas fora da Zona Segura de Valdória)
   F.pack = F.pack.filter(e => e.alive);
+  if (online.on) { F.packOn = false; return; } // bandos errantes são do jogo solo
   if (F.packOn && !F.pack.length && !spawnQueue.length) { F.packOn = false; const got = earn(0, 8); banner(`⚔️ Bando derrotado! +${got} 💎`, 2.5); }
   if (!F.packOn && !inSafeZone(player.x, player.z, S.dungeon) && (F.packT -= dt) <= 0 && !enemies.some(e => e.alive && distXZ(e.pos, player) < 50) && !ev.cur) {
     F.packT = rand(40, 70);

@@ -1,0 +1,108 @@
+namespace ReinoArcano.Api.World;
+
+public class Run { public required int Inst; public double T, EndT; public int Stage, Total; public bool Done; public string Boss = "O Guardião Esquecido"; }
+
+// Acontecimentos: fases dos chefes, a Cripta (masmorra particular do grupo) e a invasão que ataca a cidade.
+public partial class Zone
+{
+    private readonly Dictionary<int, Run> runs = []; private int instSeq;
+    private Mob Spawn(string sp, double x, double z, int lv, int inst, double hpMul = 1, double dmgMul = 1, double scale = 1, string? boss = null, string camp = "temp")
+    {
+        var s = Data.MobById[sp]; var m = new Mob { Id = ++seq, S = s, Camp = new Camp(camp, x, z, 3, sp, 1, 9999, boss), Lv = lv, MaxHp = Math.Round(s.Hp * hpMul), Dmg = s.Dmg * dmgMul, Scale = scale, Temp = true, Inst = inst };
+        Place(m); m.X = m.HomeX = x; m.Z = m.HomeZ = z; Mobs.Add(m); byId[m.Id] = m; return m;
+    }
+    private void Purge(Predicate<Mob> gone) { foreach (var m in Mobs.Where(m => gone(m)).ToArray()) byId.Remove(m.Id); Mobs.RemoveAll(gone); }
+
+    // ---------- chefes ----------
+    private void Phases(Mob m)
+    {
+        var k = m.Hp / m.MaxHp; var next = k < .25 ? 3 : k < .55 ? 2 : 1; if (next <= m.Phase) return; m.Phase = next;
+        Near(m.X, m.Z, m.Inst, o => o.Say("phase", m.Id, next, m.Camp.Id));
+        if (next != 2) { m.SpecialT = 1; return; } // fúria: mais rápido e golpes no chão sem descanso
+        var sp = m.S.Id == "orc" ? "goblin" : "skeleton"; var who = m.Threat.Keys.FirstOrDefault(Players.ContainsKey);
+        for (int i = 0; i < 4; i++) { var a = i * Math.PI / 2 + .6; var h = Spawn(sp, m.X + Math.Cos(a) * 7, m.Z + Math.Sin(a) * 7, Math.Max(1, m.Lv - 2), m.Inst, Math.Max(1, m.Lv / (double)Data.MobById[sp].Lv) * .7, m.Inst == 0 ? 1 : .9); if (who != 0) h.Threat[who] = 1; }
+    }
+    private void Fallen(Mob m)
+    {
+        if (m.Inst != 0 && runs.TryGetValue(m.Inst, out var r)) CryptStep(r);
+        if (m.Camp.Id == "invasao" && inv is not null) foreach (var (pid, thr) in m.Threat) if (thr >= 1) inv.Heroes.Add(pid); // só estar perto não conta como defesa
+    }
+
+    // ---------- Cripta: o mesmo lugar do mapa, mas uma cópia só do grupo (quem tem "Inst" diferente não se vê) ----------
+    private void CryptAct(Player p, string what)
+    {
+        if (what == "leave") { if (p.Inst != 0) Home(p); return; }
+        if (what != "enter" || p.Inst != 0) return;
+        if (!p.Safe) { p.Say("msg", "A cripta se abre a partir da praça."); return; } if (p.Party is not null && p.Party.Members[0] != p) { p.Say("msg", "Só o líder do grupo abre a cripta."); return; }
+        var team = (p.Party?.Members ?? [p]).Where(m => !m.Dead && m.Safe && m.Inst == 0).ToArray();
+        if (team.FirstOrDefault(m => m.C.Level < Data.CryptLv) is { } low) { p.Say("msg", $"{low.Name} precisa do nível {Data.CryptLv}."); return; }
+        var run = new Run { Inst = ++instSeq }; runs[run.Inst] = run; var lv = (int)Math.Round(team.Average(m => m.C.Level)); var n = team.Length;
+        double hp(string s) => Scale(lv, s) * (1 + .65 * (n - 1)); double dm(string s) => Scale(lv, s) * .9;
+        void Pack(double x, double z, params string[] who) { for (int i = 0; i < who.Length; i++) { var a = i * Math.Tau / who.Length; Spawn(who[i], x + Math.Cos(a) * 3.2, z + Math.Sin(a) * 3.2, lv, run.Inst, hp(who[i]) * .9, dm(who[i]), camp: "cripta" + x); run.Total++; } }
+        var (cx, cz) = (Data.CryptX, Data.CryptZ);
+        Pack(cx - 6, cz + 26, "skeleton", "skeleton", "skeleton"); Pack(cx - 24, cz + 46, "spider", "spider", "skeleton", "skeleton"); Pack(cx - 8, cz + 72, "skeleton", "cursed_knight", "skeleton", "cursed_knight");
+        Spawn("cursed_knight", cx - 14, cz + 98, lv + 1, run.Inst, hp("cursed_knight") * 7.5, dm("cursed_knight") * 1.3, 1.7, run.Boss, "guardiao"); run.Total++;
+        foreach (var m in team) { CancelTrade(m); Mount(m, false); m.Inst = run.Inst; m.X = cx; m.Z = cz; m.Budget = MoveCap; m.InvulnT = 4; m.Hp = m.C.MaxHp; m.Say("fix", m.X, m.Z); m.Say("crypt", "in"); m.Ver++; SendMe(m); }
+    }
+    // monstro fora do nível dele: a força acompanha o nível do grupo
+    private static double Scale(int lv, string sp) => Math.Pow(Math.Max(1, lv) / (double)Data.MobById[sp].Lv, 1.15);
+    private void CryptStep(Run r)
+    {
+        var left = Mobs.Count(m => m.Inst == r.Inst && m.Alive); r.Stage = r.Total - Math.Min(r.Total, left);
+        if (r.Done || Mobs.Any(m => m.Inst == r.Inst && m.Alive && m.Boss)) return; r.Done = true; r.EndT = 40;
+        foreach (var p in Players.Values.Where(p => p.Inst == r.Inst).ToArray())
+        {
+            var gold = 120 + p.C.Level * 30; p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .22)); ClanScore(p, 5);
+            if (rng.NextDouble() < .45) GiveItem(p, Data.CryptLoot[rng.Next(Data.CryptLoot.Length)]); else GiveItem(p, rng.Next(2) == 0 ? "manoplas" : "arma_runica");
+            p.Say("crypt", "win", Math.Round(r.T)); SendMe(p); Checkpoint?.Invoke(p);
+        }
+    }
+    private void Home(Player p) { p.Inst = 0; p.Dead = false; p.X = Data.SpawnX; p.Z = Data.SpawnZ; p.Budget = MoveCap; p.InvulnT = 3; p.Hp = p.C.MaxHp; p.Say("fix", p.X, p.Z); p.Say("crypt", "out"); p.Ver++; SendMe(p); }
+    private object? RunRow(Player p) => p.Inst != 0 && runs.TryGetValue(p.Inst, out var r) ? new { n = r.Stage, total = r.Total, t = Math.Round(r.T), done = r.Done } : null;
+
+    // ---------- invasão: três ondas marcham até o portão norte ----------
+    private class Invasion { public int Wave = 1; public double Gate = 100, PauseT = 12; public bool Waiting = true; public HashSet<int> Heroes = []; }
+    private Invasion? inv; public bool Invaded => inv is not null;
+    public bool StartInvasion()
+    {
+        if (inv is not null || Players.Count == 0) return false; inv = new Invasion();
+        foreach (var o in Players.Values) o.Say("inv", "start"); return true;
+    }
+    private object? InvasionRow() => inv is null ? null : new { wave = inv.Wave, gate = Math.Ceiling(inv.Gate), left = Mobs.Count(m => m.Camp.Id == "invasao" && m.Alive), wait = inv.Waiting ? Math.Ceiling(inv.PauseT) : 0 };
+    private void March(Mob m, double sp, double dt)
+    {
+        if (inv is null) { m.State = 4; m.March = 0; return; }
+        m.HomeX = m.X; m.HomeZ = m.Z; // o invasor não tem casa: se largar a briga, retoma a marcha de onde está
+        var d = Dist(m.X, m.Z, Data.GateX, Data.GateZ); if (d > 7) { m.State = 1; Step(m, Data.GateX + Math.Cos(m.Id) * 5, Data.GateZ - 3, sp * .62, dt); return; }
+        m.State = m.AtkCd > .9 ? 3 : 2; if (m.AtkCd <= 0) { m.AtkCd = 1.5; inv.Gate -= m.S.Id == "orc" ? 1 : .4; }
+    }
+    private void TickEvents(double dt)
+    {
+        foreach (var r in runs.Values.ToArray())
+        {
+            if (!r.Done) r.T += dt; var team = Players.Values.Where(p => p.Inst == r.Inst).ToArray(); var over = team.Length == 0 || r.T > 1200 || r.Done && (r.EndT -= dt) <= 0;
+            if (!over) continue; foreach (var p in team) { if (!r.Done) p.Say("msg", "O tempo da cripta acabou."); Home(p); }
+            Purge(m => m.Inst == r.Inst); runs.Remove(r.Inst);
+        }
+        if (inv is { } v)
+        {
+            if (v.Waiting) { if ((v.PauseT -= dt) <= 0) { v.Waiting = false; Wave(v); } }
+            else if (v.Gate <= 0) End(v, false);
+            else if (!Mobs.Any(m => m.Camp.Id == "invasao" && m.Alive)) { if (v.Wave >= 3) End(v, true); else { v.Wave++; v.Waiting = true; v.PauseT = 10; foreach (var o in Players.Values) o.Say("inv", "next", v.Wave); } }
+        }
+        if (Mobs.Count > 60) Purge(m => m.Temp && !m.Alive);
+        // ajudantes de chefe no mundo aberto somem quando ninguém mais luta com eles
+        Purge(m => m.Temp && m.Inst == 0 && m.Camp.Id == "temp" && m.State is 0 or 1 && m.Threat.Count == 0);
+    }
+    private void Wave(Invasion v)
+    {
+        var near = Players.Values.Count(p => p.Inst == 0 && Dist(p.X, p.Z, 0, 0) < 170); var lv = (int)Math.Clamp(Players.Values.Where(p => p.Inst == 0).Select(p => (double)p.C.Level).DefaultIfEmpty(1).Average(), 1, 16); var n = Math.Min(16, 2 + v.Wave + near * 2);
+        for (int i = 0; i < n; i++) { var orc = v.Wave == 3 && i % 5 == 0; var sp = orc ? "orc" : "goblin"; var m = Spawn(sp, -26 + 52.0 * i / Math.Max(1, n - 1), -138 - i % 3 * 5, lv, 0, Scale(lv, sp) * (orc ? 1.2 : .8), Scale(lv, sp) * .55, orc ? 1.25 : 1, camp: "invasao"); m.March = 1; }
+    }
+    private void End(Invasion v, bool won)
+    {
+        inv = null; Purge(m => m.Camp.Id == "invasao");
+        foreach (var o in Players.Values) o.Say("inv", won ? "win" : "lose");
+        if (won) foreach (var id in v.Heroes) if (Players.TryGetValue(id, out var p)) { var g = 90 + p.C.Level * 16; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .15)); ClanScore(p, 3); p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 2); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p); }
+    }
+}

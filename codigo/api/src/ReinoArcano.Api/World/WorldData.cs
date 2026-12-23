@@ -11,8 +11,10 @@ public enum Slot { Weapon, Armor, Gloves, Cloak }
 public record Skill(string Id, string Cls, double Mult, double Cd, double Cost, double Gain, double Range, int Targets, int Ticks = 1, double Window = 1.2, double Stun = 0, double Slow = 0, double Heal = 0, double Leech = 0, string? Buff = null, double BuffT = 0);
 public record Species(string Id, string Name, int Lv, double Hp, double Dmg, double Speed, int Xp, int Gold, bool Passive, double AggroR, double LeashR, double Radius = .6);
 public record Camp(string Id, double X, double Z, double R, string Mob, int Count, double RespawnS, string? BossName = null, double HpMul = 1, double Scale = 1, int Lv = 0);
-public record Item(string Id, string Name, string Icon, Slot Slot, int Tier, int Rar, int Lv, int Atk, int Def, int Hp, int Price, string Color, string Plate, string Trim);
+public record Item(string Id, string Name, string Icon, Slot Slot, int Tier, int Rar, int Lv, int Atk, int Def, int Hp, int Price, string Color, string Plate, string Trim, string? Perk = null, string? PerkText = null);
 public record Quest(string Id, string Name, string Text, string Mob, int Count, int Xp, int Gold, string? Item = null);
+/// <summary>Caminho de evolução: ao chegar no nível 2 de uma técnica, o jogador escolhe "a" ou "b".</summary>
+public record PathDef(string Skill, string Key, string Name, string Text, double Mult = 1, double Cd = 1, double Cost = 1, int Targets = 0, double Stun = 0, double Leech = 0, double Heal = 0, double BuffT = 0, string? Fx = null, double Range = 0);
 public record ClassDef(string Id, double HpMul, double DmgMul, double Def, double Crit, double Regen, double Leech);
 
 public static class Data
@@ -71,13 +73,17 @@ public static class Data
     public static readonly Dictionary<string, Item> Items = new Item[]
     {
         new("arma_ferro", "Arma de Ferro", "⚔️", Slot.Weapon, 1, 1, 2, 7, 0, 0, 90, "#8b93a3", "#8b93a3", "#a8895a"),
-        new("arma_runica", "Arma Rúnica", "🗡️", Slot.Weapon, 3, 3, 7, 20, 0, 0, 520, "#6d8fd6", "#6d8fd6", "#e5b94c"),
-        new("manto_lobo", "Manto do Lobo", "🐺", Slot.Cloak, 1, 1, 1, 0, 3, 18, 60, "#4a4640", "#4a4640", "#a8895a"),
+        new("arma_runica", "Arma Rúnica", "🗡️", Slot.Weapon, 3, 3, 7, 20, 0, 0, 520, "#6d8fd6", "#6d8fd6", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
+        new("manto_lobo", "Manto do Lobo", "🐺", Slot.Cloak, 1, 1, 1, 0, 3, 18, 60, "#4a4640", "#4a4640", "#a8895a", "swift", "Recupera fôlego 40% mais rápido"),
         new("gibao_couro", "Gibão de Couro", "🦺", Slot.Armor, 1, 1, 3, 0, 9, 25, 120, "#4b3322", "#5a4632", "#a8895a"),
-        new("couraca_aco", "Couraça de Aço", "🛡️", Slot.Armor, 3, 3, 8, 0, 24, 70, 640, "#3a4150", "#59606e", "#e5b94c"),
-        new("manoplas", "Manoplas do Vigia", "🧤", Slot.Gloves, 2, 2, 5, 4, 7, 15, 210, "#3f4654", "#4d5564", "#c89b3c"),
-        new("coroa_krag", "Capa Real de Krag", "👑", Slot.Cloak, 3, 4, 8, 8, 10, 60, 900, "#5c141d", "#5c141d", "#e5b94c"),
-        new("lamina_malakor", "Relíquia de Malakor", "💀", Slot.Weapon, 4, 4, 14, 38, 0, 40, 2200, "#8a35e0", "#4c1d95", "#e5b94c"),
+        new("couraca_aco", "Couraça de Aço", "🛡️", Slot.Armor, 3, 3, 8, 0, 24, 70, 640, "#3a4150", "#59606e", "#e5b94c", "thorns", "Devolve 30% do golpe recebido"),
+        new("manoplas", "Manoplas do Vigia", "🧤", Slot.Gloves, 2, 2, 5, 4, 7, 15, 210, "#3f4654", "#4d5564", "#c89b3c", "haste", "Técnicas recarregam 8% mais rápido"),
+        new("coroa_krag", "Capa Real de Krag", "👑", Slot.Cloak, 3, 4, 8, 8, 10, 60, 900, "#5c141d", "#5c141d", "#e5b94c", "king", "+8% de crítico"),
+        new("lamina_malakor", "Relíquia de Malakor", "💀", Slot.Weapon, 4, 4, 14, 38, 0, 40, 2200, "#8a35e0", "#4c1d95", "#e5b94c", "leech", "Cura 6% do dano causado"),
+        // só na Cripta (masmorra em grupo)
+        new("peitoral_ossos", "Peitoral de Ossos", "🦴", Slot.Armor, 4, 4, 10, 0, 34, 95, 1500, "#57534a", "#a39b86", "#c89b3c", "thorns", "Devolve 30% do golpe recebido"),
+        new("garras_cripta", "Garras da Cripta", "🩻", Slot.Gloves, 3, 4, 10, 9, 13, 30, 1300, "#3b2f4a", "#6b5a86", "#c89b3c", "haste", "Técnicas recarregam 8% mais rápido"),
+        new("veu_cripta", "Véu dos Esquecidos", "🌫️", Slot.Cloak, 4, 4, 11, 12, 14, 70, 1700, "#241a33", "#241a33", "#c084fc", "king", "+8% de crítico"),
     }.ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
@@ -97,6 +103,42 @@ public static class Data
         new("cripta", "Os que não descansam", "A cripta a noroeste se abriu. Mande 12 esqueletos de volta à terra.", "skeleton", 12, 900, 450, "couraca_aco"),
         new("malakor", "O Senhor da Cripta", "Malakor acordou além da cripta. Só um grupo volta vivo.", "boss:malakor", 1, 2500, 1500),
     ];
+    public static readonly string[] CryptLoot = ["peitoral_ossos", "garras_cripta", "veu_cripta"];
+    // usos com acerto para cada nível da técnica; no nível 2 abre a escolha de caminho
+    public static readonly int[] RankAt = [30, 120, 320, 700];
+    public static int Rank(int uses) => RankAt.Count(n => uses >= n) + 1;
+    public static readonly double[] ForgeOdds = [1, 1, 1, .85, .7, .6, .5, .4, .3];
+    public static int ForgeCost(Item i, int plus) => (30 + i.Price / 6) * (plus + 1);
+    // o que cada técnica deixa no monstro; outra CLASSE aproveita e o golpe vira combo
+    public static readonly Dictionary<string, string> Leaves = new() { ["ice"] = "chill", ["evasive_leap"] = "chill", ["arc_poison_arrow"] = "poison", ["shadow_lance"] = "curse", ["dk_abyss_chains"] = "curse", ["meteor"] = "burn", ["war_flame_blade"] = "burn", ["roots"] = "root" };
+    public static readonly Dictionary<string, PathDef[]> Paths = new PathDef[]
+    {
+        new("heavy_cleave", "a", "Corte do Carrasco", "+45% de dano, um pouco mais lento", 1.45, 1.2), new("heavy_cleave", "b", "Corte Sangrento", "Cura 12% do dano causado", Leech: .12),
+        new("heroic_charge", "a", "Aríete", "Atordoa por mais 1,2 s", Stun: 1.2), new("heroic_charge", "b", "Passo de Guerra", "Recarrega 40% mais rápido", Cd: .6),
+        new("whirlwind", "a", "Tempestade de Aço", "+35% de dano e pega mais alvos", 1.35, Targets: 6), new("whirlwind", "b", "Dança Vermelha", "Cura 10% do dano causado", Leech: .10),
+        new("shield_wall", "a", "Fortaleza", "Dura mais 3 s", BuffT: 3), new("shield_wall", "b", "Segundo Fôlego", "Também cura 22% da vida", Heal: .22),
+        new("seismic_slam", "a", "Falha Geológica", "+40% de dano", 1.40), new("seismic_slam", "b", "Tremor", "Atordoa por 1,8 s", .95, Stun: 1.8),
+        new("rapid_shot", "a", "Rajada", "+35% de dano", 1.35), new("rapid_shot", "b", "Pontas de Víbora", "Envenena o alvo", Fx: "poison"),
+        new("piercing_arrow", "a", "Estrela Cadente", "+45% de dano", 1.45, 1.1), new("piercing_arrow", "b", "Flecha em Brasa", "Incendeia quem atravessar", Fx: "burn"),
+        new("arrow_rain", "a", "Dilúvio", "Mais 8 alvos e +20% de dano", 1.2, Targets: 8), new("arrow_rain", "b", "Chuva Tóxica", "Envenena a área", Fx: "poison"),
+        new("evasive_leap", "a", "Gelo Negro", "Prende por 1,6 s", Stun: 1.6), new("evasive_leap", "b", "Pés Leves", "Recarrega 40% mais rápido", Cd: .6),
+        new("eagle_eye", "a", "Visão do Caçador", "Dura mais 4 s", BuffT: 4), new("eagle_eye", "b", "Foco Sereno", "Recarrega 35% mais rápido", Cd: .65),
+        new("shadow_lance", "a", "Lança do Vazio", "+40% de dano", 1.4), new("shadow_lance", "b", "Lança Sedenta", "Cura 25% do dano causado", Leech: .25),
+        new("soul_drain", "a", "Banquete", "Cura mais 30% do dano", Leech: .30), new("soul_drain", "b", "Grito das Almas", "+40% de dano e mais alvos", 1.4, Targets: 6),
+        new("raise_dead", "a", "Guarda de Ossos", "Esqueletos 50% mais fortes", 1.5), new("raise_dead", "b", "Praga Ambulante", "Os golpes deles envenenam", Fx: "poison"),
+        new("abyss_pit", "a", "Fome do Abismo", "+40% de dano", 1.4), new("abyss_pit", "b", "Âncora Sombria", "Amaldiçoa quem estiver dentro", Fx: "curse"),
+        new("shadow_nova", "a", "Eclipse", "+40% de dano", 1.4, 1.1), new("shadow_nova", "b", "Terror", "Atordoa por 1,6 s", Stun: 1.6),
+        new("slash", "a", "Corte Dimensional", "+35% de dano", 1.35), new("slash", "b", "Lâmina Gélida", "Congela o alvo", Fx: "chill"),
+        new("meteor", "a", "Impacto Único", "Atordoa por 1,8 s", 1.15, 1.1, Stun: 1.8), new("meteor", "b", "Chuva de Brasas", "Mais 10 alvos", Targets: 10),
+        new("wave", "a", "Muralha de Força", "Atordoa por 1 s", Stun: 1), new("wave", "b", "Maré Arcana", "+40% de dano", 1.4),
+        new("storm", "a", "Alta Voltagem", "+30% de dano", 1.3), new("storm", "b", "Corrente", "Salta para mais 4 alvos", Targets: 4),
+        new("quake", "a", "Fenda", "+40% de dano", 1.4), new("quake", "b", "Terra Movediça", "Atordoa por mais 1 s", Stun: 1),
+        new("tornado", "a", "Olho do Furacão", "+35% de dano", 1.35), new("tornado", "b", "Vento de Fogo", "Incendeia quem for pego", Fx: "burn"),
+        new("ice", "a", "Zero Absoluto", "+35% de dano", 1.35), new("ice", "b", "Sopro Vital", "Cura 15% do dano causado", Leech: .15),
+        new("roots", "a", "Espinhos", "+60% de dano", 1.6), new("roots", "b", "Raiz Antiga", "Prende por mais 1,5 s", Stun: 1.5),
+    }.GroupBy(p => p.Skill).ToDictionary(g => g.Key, g => g.ToArray());
+    public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, BountiesPerDay = 6;
+    public const double CryptX = -486, CryptZ = 210, GateX = 0, GateZ = -74;
     public const int HpPotionPrice = 18, MpPotionPrice = 14;
     public static int XpNeed(int lv) => (int)(60 * Math.Pow(lv, 1.55));
 }

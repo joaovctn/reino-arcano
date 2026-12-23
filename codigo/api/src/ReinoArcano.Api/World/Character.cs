@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ReinoArcano.Api.World;
 
 // O personagem que vale: nível, ouro e mochila moram aqui, no servidor. O navegador só mostra.
-public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; }
+public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } }
 
 public class Character
 {
@@ -23,6 +23,11 @@ public class Character
     public double Z { get; set; } = Data.SpawnZ;
     public double Hp { get; set; } = -1;    // -1 = cheio
     public long Kills { get; set; }
+    public int Bosses { get; set; }
+    public Dictionary<string, int> Uses { get; set; } = [];      // técnica → acertos (vira nível da técnica)
+    public Dictionary<string, string> Path { get; set; } = [];   // técnica → "a" ou "b"
+    public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
+    public int BountyDay { get; set; } public int BountyDone { get; set; }
 
     public string ToJson() => JsonSerializer.Serialize(this);
 
@@ -37,15 +42,20 @@ public class Character
         c.HpPots = Math.Clamp(c.HpPots, 0, Data.MaxPotions); c.MpPots = Math.Clamp(c.MpPots, 0, Data.MaxPotions);
         c.Bag = (c.Bag ?? []).Where(i => i is not null && Data.Items.ContainsKey(i.Id ?? "")).Take(Data.BagSize).ToList();
         c.Eq = (c.Eq ?? []).Where(e => e.Value is not null && Data.Items.TryGetValue(e.Value.Id ?? "", out var it) && it.Slot.ToString() == e.Key).ToDictionary(e => e.Key, e => e.Value);
+        foreach (var b in c.Bag.Concat(c.Eq.Values)) b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length);
+        c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
+        c.Path = (c.Path ?? []).Where(u => Data.Paths.ContainsKey(u.Key) && u.Value is "a" or "b").ToDictionary(u => u.Key, u => u.Value);
+        if (!Data.MobById.ContainsKey(c.BountyMob ?? "")) c.BountyMob = "";
         c.Quest = Math.Clamp(c.Quest, 0, Data.Quests.Length);
         if (!double.IsFinite(c.X) || !double.IsFinite(c.Z) || Math.Abs(c.X) > Data.Edge || Math.Abs(c.Z) > Data.Edge) { c.X = Data.SpawnX; c.Z = Data.SpawnZ; }
         return c;
     }
 
-    private IEnumerable<Item> Worn => Eq.Values.Select(b => Data.Items[b.Id]);
+    private IEnumerable<(Item I, double K, int P)> Worn => Eq.Values.Select(b => (Data.Items[b.Id], 1 + b.Plus * .08, b.Plus)); // forja: +8% por nível
+    public bool Has(string perk) => Eq.Values.Any(b => Data.Items[b.Id].Perk == perk);
     public ClassDef Def => Data.Classes[Cls];
-    public double MaxHp => Math.Round((100 + (Level - 1) * 16) * Def.HpMul + Worn.Sum(i => i.Hp));
-    public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(i => i.Atk)) * Def.DmgMul;
-    public double Armor => Def.Def + (Level - 1) * 1.2 + Worn.Sum(i => i.Def);
+    public double MaxHp => Math.Round((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K)));
+    public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul;
+    public double Armor => Def.Def + (Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K);
     public double TakenMul => 60 / (60 + Armor); // 60 de defesa = metade do dano; nunca chega a zero
 }

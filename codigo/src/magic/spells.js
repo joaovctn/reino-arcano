@@ -67,6 +67,7 @@ import { pulseSpellLight, spawnWaterImpact } from '../fx/visphys38.js';
 import { triggerVillagerReaction } from '../world/chaos39.js';
 import { igniteOilChain } from '../world/v40.js';
 import { onlineCast } from '../online/state.js';
+import { crescent, decal, dome, later } from '../fx/classfx.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -89,7 +90,7 @@ export function launchMeteor(target) {
   const core = new THREE.Mesh(meteorGeo, meteorCore); core.scale.setScalar(1.18); rock.add(core); // casca de calor em volta da pedra
   const tail = new THREE.Mesh(tailGeo, tailMat.clone()); scene.add(tail);
   meteors.push({ rock, tail, target: target.clone(), v: target.clone().sub(start).divideScalar(1.4 * (window.__fxSlow || 1)) });
-  shockRing(target, [4, .6, .2], 22, 4, 1.4, .4); // aviso no chão: o anel fecha até o ponto do impacto
+  decal('mark', target, 15, 1.45, '#ff7a2a'); decal('rune', target, 7, 1.45, '#ff5a1a'); // o selo mostra onde vai cair
   holdPerfAdapt(4500);
   sound.meteor(); impact.darkT = Math.max(impact.darkT, 1.5); // o céu escurece enquanto ele cai
 }
@@ -117,9 +118,9 @@ function explodeCore(p) {
   // dourados/brancos, clarão, partículas densas, cratera e dano ×6 (o maior do jogo).
   const nova = !!supernovaState.fired && supernovaState.fired.distanceTo(p) < 1; supernovaState.fired = null;
   const R = nova ? SUPERNOVA_RADIUS : 18, TR = nova ? SUPERNOVA_TOPPLE_RADIUS : 28;
-  flashLight(p.clone().add(V(0, 8, 0)), nova ? '#fff7d6' : '#ffb066', nova ? 6000 : 2200, nova ? 2.2 : 1.2);
-  S.screenFlash = nova ? 1 : .55; S.shake = nova ? 6 : 2.8;
-  shockRing(p, [6, 5, 4], 2, 70, .5); shockRing(p, [5, 1.6, .4], 2, 38, 1.3); beam(p, [6, 2.2, .6], 90, 7, .9); embers(p, nova ? 200 : 60, 8); punch(nova ? .03 : .014, nova ? 1.6 : 1.1); // brasas densas na supernova
+  flashLight(p.clone().add(V(0, 8, 0)), nova ? '#fff7d6' : '#ffb066', nova ? 6000 : 520, nova ? 2.2 : .8);
+  S.screenFlash = nova ? 1 : .16; if (!nova) { decal('crack', p, 15, 6, '#ff5a14'); dome(p, 15, .55, '#ff7a2a', { burst: true }); dome(p, 8, .4, '#ffd9a0', { burst: true }); } S.shake = nova ? 6 : 2.8;
+  shockRing(p, [3.4, 1.7, .6], 2, 34, .8); beam(p, [4, 1.5, .4], 60, 3.4, .5); embers(p, nova ? 200 : 60, 8); punch(nova ? .03 : .014, nova ? 1.6 : 1.1); // brasas densas na supernova
   if (nova) { // anéis de choque dourado/branco em camadas + coluna de luz até o céu
     shockRing(p, [6, 5.5, 2.2], 3, 120, 1.1, .5); shockRing(p, [5, 4.5, 1.5], 3, 85, .8, .4); shockRing(p, [3, 2.5, 1], 2, 55, .6, .3);
     shockRing(p, [6, 6, 5], 4, 160, 1.4, .5); // anel branco enorme, o último a sumir
@@ -142,7 +143,7 @@ function explodeCore(p) {
   smoke(p.clone().add(V(0, 4, 0)), nova ? 140 : 55, 9, 6, 7, .09); dust(p, nova ? 60 : 40, 18, 5);
   throwDebris({ kind: 'building', pos: p.clone().setY(groundY(p.x, p.z)), height: 3, mats: [M.stone, M.rock] }, camera.position, 1, 12); // destroços no impacto
   const ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 64).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2, .5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, .34, .08), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   ring.position.copy(p).add(V(0, .5, 0)); scene.add(ring);
   waves.push({ ring, center: p.clone(), r: 1, prev: -100, max: nova ? 140 : 45, speed: nova ? 110 : 70, dome: null, hits: false });
   const dm = domainBlastMul(); // v35.1: dentro da Expansão de Domínio, explosões ficam 1,6× mais destrutivas!
@@ -175,17 +176,17 @@ export const domeMat = new THREE.ShaderMaterial({
 });
 export function shockwave() {
   const center = V(player.x, groundY(player.x, player.z), player.z);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeMat.clone());
-  dome.position.copy(center); scene.add(dome);
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeMat.clone());
+  shell.material.uniforms.color.value.multiplyScalar(.28); shell.position.copy(center); scene.add(shell);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .012, 6, 128).rotateX(Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(2, 4, 6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 1.1, 1.7), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.position.copy(center).add(V(0, .6, 0)); scene.add(ring);
-  waves.push({ ring, dome, center, r: 0, prev: -100, max: 85, speed: 60, hits: true });
+  waves.push({ ring, dome: shell, center, r: 0, prev: -100, max: 85, speed: 60, hits: true });
   applyBlast(center, 45, 24, .6); detonateBarrelsNear(center, 16); cutGrassAt(center, 12); // #1: onda de choque empurra destroços, detona barris e corta grama
-  S.shake = 1.2; S.screenFlash = .3; scare(center, 100); sound.shockwave();
-  shockRing(center, [3, 5.5, 7], 4, 90, 1.1, .35); shockRing(center, [1.5, 2.2, 3], 3, 50, .7, .2); punch(.012, .8);
+  S.shake = 1; S.screenFlash = .1; scare(center, 100); sound.shockwave();
+  shockRing(center, [.25, .5, .8], 2, 34, .8, .25); decal('rune', center, 6.5, .9, '#4aa8e8'); dome(center, 12, .5, '#3f8fd0', { burst: true }); punch(.012, .8);
 }
-export const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 8, 14), fog: false });
+export const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.7, 4.6), fog: false });
 export const boltHalo = new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, .7, 2.2), transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
 export function zigzag(from, to, segs, jitter) {
   const pts = [];
@@ -198,20 +199,20 @@ export function strike(target) {
   mirrorSpellWithClones('strike', target);
   pulseSpellLight(target, '#7dd3fc', 24, 48, 0.45);
   spawnWaterImpact(target, 1.0);
-  const top = target.clone().add(V(rv(18), 80, rv(18))), main = zigzag(top, target, 16, 8), geos = [tube(main, .35)];
-  for (let b = 0; b < 3; b++) { const s = main[rand(3, 11) | 0]; geos.push(tube(zigzag(s, s.clone().add(V(rv(16), -rand(10, 24), rv(16))), 7, 3), .14)); }
+  const top = target.clone().add(V(rv(18), 80, rv(18))), main = zigzag(top, target, 16, 8), geos = [tube(main, .16)];
+  for (let b = 0; b < 3; b++) { const s = main[rand(3, 11) | 0]; geos.push(tube(zigzag(s, s.clone().add(V(rv(16), -rand(10, 24), rv(16))), 7, 3), .06)); }
   const mesh = new THREE.Mesh(mergeGeometries(geos), boltMat); geos.forEach(g => g.dispose());
-  const halo = new THREE.Mesh(tube(main, 1.6), boltHalo); mesh.add(halo); // brilho largo em volta do núcleo
+  const halo = new THREE.Mesh(tube(main, .55), boltHalo); mesh.add(halo); // brilho largo em volta do núcleo
   scene.add(mesh); bolts.push({ mesh, life: .24 * (window.__fxSlow || 1), flicker: true }); // __fxSlow: só para fotografar nos testes
   for (let i = 0; i < 16; i++) { const p = main.at(Math.floor(Math.random() * main.length)); glow.add(p.x, p.y, p.z, rv(3), rv(3), rv(3), rand(.2, .4), .6, .1, ELEC, [.4, .5, 1.4], 1, 0, 0); }
-  flashLight(target.clone().add(V(0, 6, 0)), '#bcc8ff', 1200, .3); S.screenFlash = Math.max(S.screenFlash, .18); S.shake = Math.max(S.shake, .5);
+  flashLight(target.clone().add(V(0, 6, 0)), '#bcc8ff', 300, .22); S.screenFlash = Math.max(S.screenFlash, .07); decal('crack', target, 4.2, 1.4, '#6f9bff'); S.shake = Math.max(S.shake, .5);
   sparks(target.clone().add(V(0, .5, 0)), 30, ELEC, 14); smoke(target, 3, 1, 3, 2.5, .2);
   carve([{ x: target.x, z: target.z, r: 2.8, depth: .7, burn: 1 }]);
   for (const e of enemies) if (e.alive && distXZ(e.pos, target) < 6 + e.radius) react(e, 'bolt', target);
   hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { hurtArea(target, 6, 3 * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); arcChainLightning(target, 6); }); detonateBarrelsNear(target, 9); hitExplore29(target, 'bolt', 12); checkElementalFusions('bolt', target); // withKind + cadeia visível + barris + ruínas + água eletrificada
   sound.thunder(target);
   mark(target, 2.2, 4); if (Math.random() < .3) ignite(target.x, target.z); shareCast('strike', target);
-  shockRing(target, [3, 4, 9], 1, 10, .35, .3); beam(target, [3, 4, 9], 60, 1.8, .22); punch(.004, .12);
+  shockRing(target, [1.1, 1.5, 3.2], 1, 9, .35, .25); dome(target, 5, .3, '#5f86ff', { burst: true }); punch(.004, .12);
   for (let i = 0; i < 14; i++) glow.add(target.x, target.y + .5, target.z, rv(5), rand(6, 16), rv(5), rand(.3, .6), .3, .05, ELEC, [.5, .6, 1.5], 1, .2, 12);
 }
 export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Corte do Horizonte usa 20, os mais perto)
@@ -512,6 +513,7 @@ export function castQuake() {
   cd.quake = now0() + SPELL.quake.cd; notifyCast('quake');
   quakes.push({ o: V(player.x, 0, player.z), dir: flatForward(), d: 3, hit: new Set() }); applyCharge(V(player.x, groundY(player.x, player.z), player.z).addScaledVector(flatForward(), 9), 12, 10, 'earth');
   applyBlast(V(player.x, groundY(player.x, player.z), player.z), 35, 18, .9); hitExplore29(V(player.x, 0, player.z), 'earth', 18); // #1: terremoto lança destroços e quebra veios de cristal
+  { const f = flatForward(), g = V(player.x, groundY(player.x, player.z), player.z); for (let i = 0; i < 4; i++) later(i * .11, () => { const c = g.clone().addScaledVector(f, 5 + i * 8); c.y = groundY(c.x, c.z); decal('crack', c, 7 + i, 4.5, '#ff7a2a'); dust(c, 8, 3, 4); }); }
   S.shake = Math.max(S.shake, 1.5); sound.quake(); punch(.008, .5);
   { const f = flatForward(), c = V(player.x + f.x * 9, 0, player.z + f.z * 9); bigHit(V(c.x, groundY(c.x, c.z) + .2, c.z), .75, { ground: true, size: 20, colors: ['#1c0d05', '#ffb067'], runeColor: [2, 1, .35], sound: false }); }
 }
@@ -588,6 +590,7 @@ export function castTornado(sign) {
   const f = flatForward(), r = camRight(), pos = V(player.x, 0, player.z).addScaledVector(f, 16);
   const mesh = new THREE.Mesh(tornadoGeo, tornadoMat.clone()); scene.add(mesh);
   tornados.push({ pos, vel: r.multiplyScalar(sign * 7).addScaledVector(f, 4), life: mods.tornado, max: mods.tornado, mesh, orbit: [], dmgT: 0 }); applyCharge(V(pos.x, groundY(pos.x, pos.z), pos.z), 12, 8, 'wind');
+  decal('vortex', V(pos.x, 0, pos.z), 9, Math.min(5, mods.tornado), '#7fb8a8'); for (let i = 0; i < 6; i++) later(i * .22, () => crescent(V(pos.x, groundY(pos.x, pos.z), pos.z), i * 1.9, { r: 3 + i * .6, color: '#cfe8dd', tilt: rv(.4), life: .5, y: 1 + i * 1.3, grow: .5 }));
   sound.tornado(); runeBurst(V(pos.x, groundY(pos.x, pos.z) + .2, pos.z), { ground: true, size: 18, color: [1, 1.3, 1.1] });
 }
 export function castStorm(target, dur = .3) { if (altOf('storm') === 'totem') return castTotem(target); if (storm.on <= 0) notifyCast('storm'); storm.on = Math.max(storm.on, dur); storm.center.lerp(target, storm.on > dur ? .15 : 1); }
@@ -980,6 +983,7 @@ export function castRoots(target) {
   if (!ready('roots') || !spend('roots')) return;
   cd.roots = now0() + SPELL.roots.cd; notifyCast('roots');
   rootBurst(target, 10 * mods.rootSize, 4 * mods.freeze); shareCast('roots', target); applyCharge(target, 10, 6, 'nature');
+  decal('rune', target, 10, 2.4, '#5fae3a'); decal('crack', target, 9, 3.5, '#3f7a22');
   sound.roots(target); runeBurst(V(target.x, groundY(target.x, target.z) + .2, target.z), { ground: true, size: 16, color: [.5, 1.8, .4] });
   dangers.push({ x: target.x, z: target.z, r: 12, t: 1 });
 }

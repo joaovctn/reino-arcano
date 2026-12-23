@@ -1,0 +1,136 @@
+using System.Text.Json;
+
+namespace ReinoArcano.Api.World;
+
+public class Party { public List<Player> Members = []; }
+public class Trade { public required Player A, B; public List<string> ItemsA = [], ItemsB = []; public long GoldA, GoldB; public bool OkA, OkB; }
+public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } }
+public class Clan { public int Id { get; set; } public string Tag { get; set; } = ""; public string Name { get; set; } = ""; public string Color { get; set; } = "#c89b3c"; public int Owner { get; set; } public Dictionary<int, string> Members { get; set; } = []; public long Score { get; set; } }
+public class RankRow { public int Acc { get; set; } public string Name { get; set; } = ""; public string Cls { get; set; } = ""; public int Lv { get; set; } public int Bosses { get; set; } }
+public class MailBox { public long Gold { get; set; } public List<BagItem> Items { get; set; } = []; }
+// O que é do reino, e não de um jogador só. Vai para o banco junto com os personagens, na mesma transação.
+public class WorldDocs
+{
+    public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = [];
+    public string ToJson() => JsonSerializer.Serialize(this);
+}
+
+// Entre jogadores: grupo, troca, mercado, clã e ranking.
+public partial class Zone
+{
+    public WorldDocs Docs { get; set; } = new();
+    public event Action<Player[]>? Deal; // itens ou ouro mudaram de dono: grava todos os lados JUNTOS
+    private void Settle(params Player[] ps) { foreach (var p in ps) { p.Dirty = true; SendMe(p); } Deal?.Invoke(ps); }
+
+    // ---------- grupo ----------
+    private void PartyAct(Player p, string what, int id)
+    {
+        switch (what)
+        {
+            case "invite":
+                if (!Players.TryGetValue(id, out var o) || o == p) return; if (o.Party is not null) { p.Say("msg", $"{o.Name} já está em um grupo."); return; } if (p.Party is { } pt && (pt.Members[0] != p || pt.Members.Count >= Data.PartyMax)) { p.Say("msg", pt.Members[0] != p ? "Só o líder convida." : "O grupo está cheio."); return; }
+                o.InvitedBy = p.Id; o.Say("invite", "party", p.Id, p.Name); p.Say("msg", $"Convite enviado para {o.Name}."); break;
+            case "accept":
+                if (p.InvitedBy != id || p.Party is not null || !Players.TryGetValue(id, out var l)) return; p.InvitedBy = 0; l.Party ??= new Party { Members = [l] }; if (l.Party.Members.Count >= Data.PartyMax) { p.Say("msg", "O grupo está cheio."); return; }
+                l.Party.Members.Add(p); p.Party = l.Party; foreach (var m in l.Party.Members) m.Say("sys", $"{p.Name} entrou no grupo."); break;
+            case "leave": LeaveParty(p); break;
+            case "kick": if (p.Party?.Members[0] == p && Players.TryGetValue(id, out var k) && k != p && k.Party == p.Party) LeaveParty(k); break;
+        }
+    }
+    private void LeaveParty(Player p)
+    {
+        if (p.Party is not { } t) return; t.Members.Remove(p); p.Party = null; p.Say("sys", "Você saiu do grupo."); foreach (var m in t.Members) m.Say("sys", $"{p.Name} saiu do grupo.");
+        if (t.Members.Count == 1) { t.Members[0].Party = null; t.Members.Clear(); }
+    }
+    private static object[][]? PartyRows(Player p) => p.Party?.Members.Where(m => m != p).Select(m => new object[] { m.Id, m.Name, m.C.Cls, m.C.Level, Math.Round(m.Hp / m.C.MaxHp, 2), Math.Round(m.X), Math.Round(m.Z), m.Inst == p.Inst ? 1 : 0, p.Party.Members[0] == m ? 1 : 0 }).ToArray();
+
+    // ---------- troca direta ----------
+    private void TradeAct(Player p, string what, string[] a)
+    {
+        int id = a.Length > 0 && int.TryParse(a[0], out var n) ? n : 0; var t = p.Trade;
+        if (what == "ask") { if (t is null && Players.TryGetValue(id, out var o) && o != p && o.Trade is null && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 15) { o.TradeFrom = p.Id; o.Say("invite", "trade", p.Id, p.Name); p.Say("msg", $"Proposta enviada para {o.Name}."); } else p.Say("msg", "Chegue mais perto para trocar."); return; }
+        if (what == "accept") { if (t is null && p.TradeFrom == id && Players.TryGetValue(id, out var o) && o.Trade is null && o != p) { p.TradeFrom = 0; o.Trade = p.Trade = new Trade { A = o, B = p }; TradeShow(p.Trade); } return; }
+        if (t is null) return; var isA = t.A == p;
+        if (what == "cancel") { CancelTrade(p); return; }
+        if (what == "offer") // oferta inteira de novo: [ouro, item, item…]
+        {
+            var gold = a.Length > 0 && long.TryParse(a[0], out var g) ? Math.Clamp(g, 0, p.C.Gold) : 0; var items = a.Skip(1).Distinct().Where(u => p.C.Bag.Any(b => b.Uid == u)).Take(8).ToList();
+            if (isA) { t.GoldA = gold; t.ItemsA = items; } else { t.GoldB = gold; t.ItemsB = items; }
+            t.OkA = t.OkB = false; TradeShow(t); return; // mudou a oferta: as duas confirmações caem (evita o golpe de trocar no último segundo)
+        }
+        if (what != "ok") return; if (isA) t.OkA = true; else t.OkB = true; if (!(t.OkA && t.OkB)) { TradeShow(t); return; }
+        var (A, B) = (t.A, t.B); var ga = Pick(A, t.ItemsA); var gb = Pick(B, t.ItemsB);
+        var fits = ga.Count == t.ItemsA.Count && gb.Count == t.ItemsB.Count && A.C.Gold >= t.GoldA && B.C.Gold >= t.GoldB && A.C.Bag.Count - ga.Count + gb.Count <= Data.BagSize && B.C.Bag.Count - gb.Count + ga.Count <= Data.BagSize;
+        if (!fits) { A.Say("msg", "A troca não pôde ser feita."); B.Say("msg", "A troca não pôde ser feita."); CancelTrade(p); return; }
+        foreach (var i in ga) A.C.Bag.Remove(i); foreach (var i in gb) B.C.Bag.Remove(i); A.C.Bag.AddRange(gb); B.C.Bag.AddRange(ga); A.C.Gold += t.GoldB - t.GoldA; B.C.Gold += t.GoldA - t.GoldB;
+        A.Trade = B.Trade = null; A.Say("trade", "done"); B.Say("trade", "done"); Settle(A, B);
+    }
+    private static List<BagItem> Pick(Player p, List<string> ids) => p.C.Bag.Where(b => ids.Contains(b.Uid)).ToList();
+    private static void TradeShow(Trade t)
+    {
+        object[] rows(Player p, List<string> ids) => Pick(p, ids).Select(b => new object[] { b.Uid, b.Id, b.Plus }).ToArray();
+        t.A.Say("trade", "show", new { with = t.B.Name, mine = rows(t.A, t.ItemsA), theirs = rows(t.B, t.ItemsB), myGold = t.GoldA, theirGold = t.GoldB, myOk = t.OkA, theirOk = t.OkB });
+        t.B.Say("trade", "show", new { with = t.A.Name, mine = rows(t.B, t.ItemsB), theirs = rows(t.A, t.ItemsA), myGold = t.GoldB, theirGold = t.GoldA, myOk = t.OkB, theirOk = t.OkA });
+    }
+    private static void CancelTrade(Player p) { if (p.Trade is not { } t) return; t.A.Trade = t.B.Trade = null; t.A.Say("trade", "cancel"); t.B.Say("trade", "cancel"); }
+
+    // ---------- mercado: o vendedor não precisa estar online ----------
+    private MailBox Box(int acc) => Docs.Mail.TryGetValue(acc, out var b) ? b : Docs.Mail[acc] = new MailBox();
+    private void ClaimMail(Player p)
+    {
+        foreach (var l in Docs.Market.Where(l => l.Acc == p.Account && Day - l.Day > 7).ToArray()) { Docs.Market.Remove(l); Box(p.Account).Items.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus }); } // uma semana sem comprador: volta para o dono
+        if (!Docs.Mail.TryGetValue(p.Account, out var m)) return; var got = m.Gold > 0;
+        if (m.Gold > 0) { p.C.Gold += m.Gold; p.Say("msg", $"Suas vendas no mercado renderam {m.Gold} de ouro."); m.Gold = 0; }
+        while (m.Items.Count > 0 && p.C.Bag.Count < Data.BagSize) { p.C.Bag.Add(m.Items[0]); m.Items.RemoveAt(0); got = true; }
+        if (m.Items.Count == 0) Docs.Mail.Remove(p.Account); if (got) Settle(p);
+    }
+    private static string Uid() => Guid.NewGuid().ToString("N")[..12];
+    private void MarketAct(Player p, string what, string arg, int price)
+    {
+        if (p.Dead || p.Trade is not null) return; if (what != "list" && !NearShop(p)) { p.Say("msg", "O mercado fica na praça de Valdória."); return; } var id = int.TryParse(arg, out var n) ? n : 0;
+        if (what == "sell")
+        {
+            var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
+            p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Price = price, Day = Day }); Settle(p);
+        }
+        else if (what is "buy" or "cancel")
+        {
+            var l = Docs.Market.FirstOrDefault(x => x.Id == id); if (l is null) { p.Say("msg", "Este item já saiu do mercado."); MarketList(p); return; } if (p.C.Bag.Count >= Data.BagSize) { p.Say("full"); return; }
+            if (what == "cancel" ? l.Acc != p.Account : l.Acc == p.Account) return; if (what == "buy" && p.C.Gold < l.Price) { p.Say("msg", "Ouro insuficiente."); return; }
+            Docs.Market.Remove(l); p.C.Bag.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus });
+            if (what == "cancel") Settle(p);
+            else
+            {
+                p.C.Gold -= l.Price; var pay = l.Price - l.Price / 20; p.Say("loot", l.Item); // 5% de taxa: tira ouro do mundo e segura a inflação
+                if (Players.Values.FirstOrDefault(o => o.Account == l.Acc) is { } s) { s.C.Gold += pay; s.Say("msg", $"{p.Name} comprou {Data.Items[l.Item].Name} por {l.Price}."); Settle(p, s); } else { Box(l.Acc).Gold += pay; Settle(p); }
+            }
+        }
+        MarketList(p);
+    }
+    private void MarketList(Player p) => p.Say("market", Docs.Market.OrderByDescending(l => l.Id).Take(80).Select(l => new object[] { l.Id, l.Name, l.Item, l.Plus, l.Price, l.Acc == p.Account ? 1 : 0 }).ToArray());
+
+    // ---------- clã e ranking ----------
+    public Clan? ClanOf(int acc) => Docs.Clans.FirstOrDefault(c => c.Members.ContainsKey(acc));
+    private void ClanScore(Player p, int n) { if (ClanOf(p.Account) is { } c) c.Score += n; }
+    private void RankUp(Player p)
+    {
+        var r = Docs.Ranks.FirstOrDefault(x => x.Acc == p.Account && x.Cls == p.C.Cls); if (r is null) Docs.Ranks.Add(r = new RankRow { Acc = p.Account, Cls = p.C.Cls }); r.Name = p.Name; r.Lv = p.C.Level; r.Bosses = p.C.Bosses;
+        if (Docs.Ranks.Count > 200) Docs.Ranks = Docs.Ranks.OrderByDescending(x => x.Lv).ThenByDescending(x => x.Bosses).Take(120).ToList();
+    }
+    private void ClanAct(Player p, string what, string a, string b, string color)
+    {
+        var mine = ClanOf(p.Account); void See() { foreach (var o in Players.Values) { if (o == p || ClanOf(o.Account) == mine) SendMe(o); o.Ver++; } Settle(p); }
+        switch (what)
+        {
+            case "create":
+                var tag = new string(a.Where(char.IsAsciiLetterOrDigit).Take(4).ToArray()).ToUpperInvariant(); var name = Clean(b); if (name.Length > 24) name = name[..24]; if (mine is not null || tag.Length < 2 || name.Length < 3) { p.Say("msg", mine is null ? "Sigla de 2 a 4 letras e nome de 3 a 24." : "Você já tem um clã."); return; }
+                if (Docs.Clans.Any(c => c.Tag == tag || c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) { p.Say("msg", "Já existe um clã com esse nome ou sigla."); return; } if (p.C.Gold < Data.ClanPrice) { p.Say("msg", $"Fundar um clã custa {Data.ClanPrice} de ouro."); return; }
+                p.C.Gold -= Data.ClanPrice; if (color.Length != 7 || color[0] != '#' || !color.Skip(1).All(char.IsAsciiHexDigit)) color = "#c89b3c"; Docs.Clans.Add(mine = new Clan { Id = ++Docs.Seq, Tag = tag, Name = name, Color = color, Owner = p.Account, Members = new() { [p.Account] = p.Name } }); foreach (var o in Players.Values) o.Say("sys", $"{p.Name} fundou o clã [{tag}] {name}."); See(); break;
+            case "invite": if (mine is not null && mine.Owner == p.Account && int.TryParse(a, out var id) && Players.TryGetValue(id, out var g) && ClanOf(g.Account) is null) { g.ClanInvite = mine.Id; g.Say("invite", "clan", mine.Id, $"{p.Name} · [{mine.Tag}] {mine.Name}"); p.Say("msg", $"Convite enviado para {g.Name}."); } break;
+            case "accept": if (mine is null && int.TryParse(a, out var cid) && cid == p.ClanInvite && Docs.Clans.FirstOrDefault(c => c.Id == cid) is { Members.Count: < 40 } j) { p.ClanInvite = 0; j.Members[p.Account] = p.Name; mine = j; See(); } break;
+            case "leave":
+                if (mine is null) return; mine.Members.Remove(p.Account); if (mine.Members.Count == 0) Docs.Clans.Remove(mine); else if (mine.Owner == p.Account) mine.Owner = mine.Members.Keys.First(); See(); break;
+            case "info": p.Say("clan", mine is null ? null! : new { mine.Tag, mine.Name, mine.Color, mine.Score, owner = mine.Owner == p.Account, members = mine.Members.Values.ToArray() }); break;
+        }
+    }
+}

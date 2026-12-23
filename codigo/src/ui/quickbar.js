@@ -6,7 +6,7 @@ import { castRune, center } from '../magic/spells.js';
 import { toggleWolf, wolf } from '../world/mount.js';
 import { toggleBigMap } from './bigmap.js';
 import { meta } from '../meta/talents.js';
-import { castForged } from '../magic/forge.js';
+import { castForged, openForge } from '../magic/forge.js';
 import { S } from '../state.js';
 import { openPotions } from '../world/village2.js';
 import { togglePet } from '../meta/pet.js';
@@ -23,7 +23,7 @@ import { renderGear } from '../meta/gear.js';
 import { renderEvolutions } from '../meta/progress.js';
 import { openMageMasterModal, openQuestCaptainModal } from '../meta/rpg_state.js';
 import { openWorldMapModal } from '../world/realms_mmo.js';
-import { openStablesModal } from '../world/mmo_mounts.js';
+import { openStablesModal, toggleMmoMount } from '../world/mmo_mounts.js';
 import { enterBloodCastle } from '../world/blood_castle.js';
 import { openGuildModal } from '../world/guild_siege.js';
 import { openKarmaModal } from '../world/royal_guards.js';
@@ -34,7 +34,8 @@ import { castHealingTotem, openRaidBoardModal, triggerDodgeRoll } from '../world
 import { getBossRespawnMap } from '../world/mobs_mmo.js';
 import { openAccountVaultModal, openBestiaryMasteryModal, openGemsModal, openRelicMarketModal, openSubclassModal } from '../world/endgame_systems.js';
 import { online } from '../online/state.js';
-import { openOnlineBag, openOnlineQuest } from '../online/ui.js';
+import { openOnlineBag, openOnlineChat, openOnlineQuest } from '../online/ui.js';
+import { openClan, openMarket, openOnlineForge, openParty, openSkills } from '../online/realm.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -46,7 +47,7 @@ const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
 const CORE_BTNS = [
   { id: 'gm', icon: '🛡️', key: 'F8', show: () => isAdmin(), go: () => toggleGmPanel() },
   { id: 'gear', icon: '🎒', key: 'B', show: () => true, go: () => { if (online.on) { openOnlineBag(); return; } renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; } },
-  { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => openMageMasterModal() },
+  { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => online.on ? openSkills() : openMageMasterModal() },
   { id: 'realms', icon: '🌀', key: 'T', show: () => true, go: () => openWorldMapModal() },
   { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => online.on ? openOnlineQuest() : S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog() },
   { id: 'more', icon: '✨', key: '+', show: () => true, go: () => { moreOpen = !moreOpen; if (moreEl) moreEl.hidden = !moreOpen; } }
@@ -56,19 +57,19 @@ const CORE_BTNS = [
 const EXTRA_BTNS = [
   { id: 'classselect', icon: '🎭', key: 'J', show: () => true, go: () => openClassSelectModal() },
   { id: 'subclass', icon: '⚡', key: 'N', show: () => true, go: () => openSubclassModal() },
-  { id: 'gems', icon: '💎', key: 'E', show: () => true, go: () => openGemsModal() },
-  { id: 'vault', icon: '📦', key: 'V', show: () => true, go: () => openAccountVaultModal() },
+  { id: 'gems', icon: '💎', key: 'E', show: () => true, go: () => online.on ? openOnlineForge() : openGemsModal() },
+  { id: 'vault', icon: '📦', key: 'V', show: () => true, go: () => online.on ? openOnlineBag() : openAccountVaultModal() },
   { id: 'bestiary', icon: '📖', key: 'B', show: () => true, go: () => openBestiaryMasteryModal() },
-  { id: 'market', icon: '🛒', key: 'M', show: () => true, go: () => openRelicMarketModal() },
+  { id: 'market', icon: '🛒', key: 'M', show: () => true, go: () => online.on ? openMarket() : openRelicMarketModal() },
   { id: 'raidboard', icon: '☠️', key: 'R', show: () => true, go: () => openRaidBoardModal(getBossRespawnMap()) },
   { id: 'totem', icon: '🌿', key: 'G', show: () => true, go: () => castHealingTotem() },
   { id: 'dodge', icon: '💨', key: 'Shift', show: () => true, go: () => triggerDodgeRoll() },
-  { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => openStablesModal() },
+  { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => online.on ? toggleMmoMount() : openStablesModal() },
   { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },
-  { id: 'guild', icon: '🏰', key: 'Y', show: () => true, go: () => openGuildModal() },
+  { id: 'guild', icon: '🏰', key: 'Y', show: () => true, go: () => online.on ? openClan() : openGuildModal() },
   { id: 'karma', icon: '⚖️', key: 'P', show: () => true, go: () => openKarmaModal() },
-  { id: 'chat', icon: '💬', key: 'Enter', show: () => true, go: () => openPartyChatModal() },
-  { id: 'trade', icon: '🤝', key: 'X', show: () => true, go: () => openTradeModal() },
+  { id: 'chat', icon: '💬', key: 'Enter', show: () => true, go: () => online.on ? openOnlineChat() : openPartyChatModal() },
+  { id: 'trade', icon: '🤝', key: 'X', show: () => true, go: () => online.on ? openParty() : openTradeModal() },
   { id: 'assets3d', icon: '📦', key: 'A', show: () => true, go: () => openAssetStudioModal() },
   { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => { renderEvolutions(); const o = document.getElementById('evoov'); if (o) o.hidden = false; } },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },

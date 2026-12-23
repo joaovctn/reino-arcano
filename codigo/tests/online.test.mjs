@@ -9,7 +9,7 @@ test('posição suave fica entre duas fotos e gira pelo lado curto', () => {
   assert.equal(sample(b, 900).x, 10); assert.equal(sample(b, -50).x, 0); assert.equal(sample([], 1), null); for (let i = 0; i < 50; i++) pushSample(b, { t: 300 + i, x: 0, z: 0, r: 0 }); assert.equal(b.length, 8);
 });
 test('equipamento do servidor vira o formato do modelo 3D', () => {
-  const items = { a: { slot: 'Weapon', tier: 3, plate: '#fff' }, b: { slot: 'Cloak', tier: 1, color: '#123456' } }, e = eqFor3d('warrior', 'dual_sword', ['a', 'b', 'sumiu'], items);
+  const items = { a: { slot: 'Weapon', tier: 3, plate: '#fff' }, b: { slot: 'Cloak', tier: 1, color: '#123456' } }, e = eqFor3d('warrior', 'dual_sword', [['a', 9], 'b', 'sumiu'], items);
   assert.equal(e.staff.weaponStyle, 'dual_sword'); assert.equal(e.staff.tier, 3); assert.equal(e.cloak.color, '#123456'); assert.equal(eqFor3d('archer', null, [], {}).staff.weaponStyle, 'bow');
 });
 test('toda técnica das classes existe no servidor, para a classe certa', () => {
@@ -21,3 +21,19 @@ test('servidor nunca é mais lento que o botão do jogo: golpe honesto não é r
 });
 test('todo monstro do servidor tem modelo e nome no jogo', () => { for (const [, id, name] of data.matchAll(/new\("(\w+)", "([^"]+)", \d+, \d+, \d+, [\d.]+, \d+, \d+, (?:true|false)/g)) { assert.ok(MMO_MOBS[id], id); assert.equal(MMO_MOBS[id].name, name); } });
 test('texto de outro jogador nunca entra como HTML', () => assert.doesNotMatch(read('../src/online/ui.js') + read('../src/online/world.js'), /innerHTML|insertAdjacentHTML/));
+
+// ---------- v61 ----------
+test('nível da técnica acompanha a tabela do servidor', async () => {
+  const { techRank } = await import('../src/online/state.js'); const at = [30, 120, 320, 700];
+  assert.deepEqual([0, 29, 30, 119, 120, 700, 9999].map(u => techRank(u, at)), [1, 1, 2, 2, 3, 5, 5]); assert.equal(techRank(undefined, at), 1);
+  const cs = readFileSync(new URL('../api/src/ReinoArcano.Api/World/WorldData.cs', import.meta.url), 'utf8'); assert.match(cs, /RankAt = \[30, 120, 320, 700\]/);
+});
+test('os comandos que os painéis mandam existem no servidor', () => {
+  const ui = readFileSync(new URL('../src/online/realm.js', import.meta.url), 'utf8'), dir = new URL('../api/src/ReinoArcano.Api/World/', import.meta.url);
+  const cs = ['Zone.Growth.cs', 'Zone.Social.cs', 'Zone.Events.cs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const used = new Set([...ui.matchAll(/(?<!\.)act\('(\w+)'/g)].map(m => m[1])); assert.ok(used.size >= 9);
+  for (const c of used) assert.match(cs, new RegExp(`case "${c}"`), `falta "${c}" no servidor`);
+});
+test('texto de outro jogador nunca vira HTML nos painéis', () => {
+  for (const f of ['realm.js', 'ui.js', 'world.js']) assert.doesNotMatch(readFileSync(new URL('../src/online/' + f, import.meta.url), 'utf8'), /innerHTML|insertAdjacentHTML/, f);
+});

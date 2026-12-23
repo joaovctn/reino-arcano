@@ -4,6 +4,7 @@ import { dungeonFlag } from './dungeon.js';
 import { S } from '../state.js';
 import { snowU } from '../core/weather.js';
 import { CLOUD_GLSL, cloudTime } from './cloudshadow.js';
+import { online } from '../online/state.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
@@ -228,6 +229,7 @@ export function healTerrain(frac = 1) {
   }
 }
 export function carve(list) {
+  if (online.on) return; // no mundo online o chão é o mesmo para todos: um buraco só na sua tela separaria você dos outros
   const touched = new Set();
   for (const c of list) {
     const reach = c.r * 1.5;

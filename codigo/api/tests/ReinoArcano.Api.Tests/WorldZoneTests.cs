@@ -130,4 +130,122 @@ public class WorldZoneTests
         foreach (var (mob, item, _) in Data.Drops) { Assert.True(Data.MobById.ContainsKey(mob)); Assert.True(Data.Items.ContainsKey(item)); }
         foreach (var c in Data.Camps) Assert.True(Math.Sqrt(c.X * c.X + c.Z * c.Z) - c.R > Data.SafeR); // nenhum acampamento dentro da cidade
     }
+
+    // ---------- v61 ----------
+    private static void Act(Zone z, Player p, string what, params string[] a) => z.Handle(p, new ActCmd(what, a));
+    private static bool Said(Player p, string kind, string val) => p.Ev.Any(e => (string)e[0] == kind && e.Skip(1).Any(v => v?.ToString() == val));
+
+    [Fact]
+    public void Tecnica_evolui_com_uso_e_o_caminho_muda_o_golpe()
+    {
+        var (z, p) = New(); Act(z, p, "path", "heavy_cleave", "a"); Assert.Equal(0, p.C.Path.Count); // cedo demais
+        p.C.Uses["heavy_cleave"] = Data.RankAt[0]; Act(z, p, "path", "heavy_cleave", "a"); Assert.Equal("a", p.C.Path["heavy_cleave"]);
+        var s = Data.Skills["heavy_cleave"]; Assert.True(Zone.Evolved(s, Zone.PathOf(p, s.Id)).Mult > s.Mult * 1.4); Assert.Equal(1.65, s.Mult);
+        Act(z, p, "path", "heavy_cleave", "b"); Assert.Equal("a", p.C.Path["heavy_cleave"]); // trocar custa ouro
+        p.C.Gold = 1000; Act(z, p, "path", "heavy_cleave", "b"); Assert.Equal("b", p.C.Path["heavy_cleave"]); Assert.Equal(750L, p.C.Gold);
+        Act(z, p, "path", "shadow_nova", "a"); Assert.Equal(1, p.C.Path.Count); // técnica de outra classe
+    }
+
+    [Fact]
+    public void Combo_exige_outra_classe()
+    {
+        var (z, w) = New(); var mage = Add(z, 2, "mage"); var m = Wolf(z); m.Fx["chill"] = (99, w.Id, "warrior", 0, 99); Beside(w, m); m.StunT = 5;
+        z.Handle(w, new CastCmd("heavy_cleave", 0)); z.Handle(w, new HitCmd([m.Id])); Assert.False(Got(w, "combo")); // ele mesmo congelou
+        m = z.Mobs.Last(x => x.S.Id == "wolf"); Beside(w, m); Beside(mage, m); z.Handle(mage, new CastCmd("ice", 0)); z.Handle(mage, new HitCmd([m.Id])); Assert.True(m.Fx.ContainsKey("chill"));
+        Run(z, 1.6); Beside(w, m); z.Handle(w, new CastCmd("heavy_cleave", 0)); z.Handle(w, new HitCmd([m.Id])); Assert.True(Said(w, "combo", "ESTILHAÇO")); Assert.True(Said(mage, "combo", "ESTILHAÇO"));
+    }
+
+    [Fact]
+    public void Grupo_divide_a_vitoria_com_quem_esta_perto()
+    {
+        var (z, a) = New(); var b = Add(z, 2); var c = Add(z, 3); Act(z, a, "party", "invite", "2"); Act(z, c, "party", "accept", "1"); Assert.True(c.Party is null); // sem convite
+        Act(z, b, "party", "accept", "1"); Assert.Equal(2, a.Party!.Members.Count);
+        var m = Wolf(z); Beside(b, m); c.X = 0; Kill(z, a, m); Assert.True(b.C.Gold > 0); Assert.Equal(0L, c.C.Gold);
+        z.Leave(1); Assert.True(b.Party is null);
+    }
+
+    [Fact]
+    public void Troca_move_itens_uma_vez_e_mudar_a_oferta_derruba_o_aceite()
+    {
+        var (z, a) = New(); var b = Add(z, 2); z.GiveItem(a, "arma_ferro"); b.C.Gold = 500; var uid = a.C.Bag[0].Uid; Act(z, a, "trade", "ask", "2"); Act(z, b, "trade", "accept", "1");
+        Act(z, a, "trade", "offer", "0", uid); Act(z, b, "trade", "offer", "300"); Act(z, a, "trade", "ok"); Act(z, b, "trade", "offer", "1"); Act(z, b, "trade", "ok"); Assert.Equal(500L, b.C.Gold); // golpe clássico: baixar o preço no fim
+        Act(z, b, "trade", "offer", "300"); Act(z, a, "trade", "ok"); Act(z, b, "trade", "ok"); Assert.Equal(300L, a.C.Gold); Assert.Equal(200L, b.C.Gold); Assert.Equal(0, a.C.Bag.Count); Assert.Equal(uid, b.C.Bag[0].Uid);
+        Act(z, a, "trade", "ok"); Assert.Equal(1, b.C.Bag.Count);
+        Act(z, a, "trade", "ask", "2"); Act(z, b, "trade", "accept", "1"); Act(z, b, "trade", "offer", "0", uid); z.Handle(b, new SellCmd(uid)); Act(z, a, "trade", "ok"); Act(z, b, "trade", "ok"); Assert.Equal(0, a.C.Bag.Count); // vendeu no meio da troca: cancela
+    }
+
+    [Fact]
+    public void Mercado_paga_vendedor_offline_e_ninguem_compra_duas_vezes()
+    {
+        var (z, a) = New(); z.GiveItem(a, "arma_ferro"); a.C.Bag[0].Plus = 3; Act(z, a, "market", "sell", a.C.Bag[0].Uid, "200"); Assert.Equal(0, a.C.Bag.Count); var id = z.Docs.Market[0].Id.ToString(); z.Leave(1);
+        var b = Add(z, 2); var c = Add(z, 3); b.C.Gold = c.C.Gold = 500; Act(z, b, "market", "buy", id); Act(z, c, "market", "buy", id); Assert.Equal(300L, b.C.Gold); Assert.Equal(500L, c.C.Gold); Assert.Equal(3, b.C.Bag[0].Plus);
+        var docs = System.Text.Json.JsonSerializer.Deserialize<WorldDocs>(z.Docs.ToJson())!; Assert.Equal(190L, docs.Mail[1].Gold); // sobrevive a gravar e ler
+        var back = new Player(9, 1, "Heroi1", a.C); z.Join(back); Assert.Equal(190L, back.C.Gold); Assert.Equal(0, z.Docs.Mail.Count);
+    }
+
+    [Fact]
+    public void Cripta_e_particular_e_termina_com_premio()
+    {
+        var (z, a) = New(); var b = Add(z, 2); var fora = Add(z, 3); a.C.Level = b.C.Level = 6; Act(z, a, "party", "invite", "2"); Act(z, b, "party", "accept", "1");
+        Act(z, b, "crypt", "enter"); Assert.Equal(0, b.Inst); Act(z, a, "crypt", "enter"); Assert.True(a.Inst > 0); Assert.Equal(a.Inst, b.Inst); Assert.Equal(0, fora.Inst);
+        fora.X = a.X; fora.Z = a.Z; Assert.False(System.Text.Json.JsonSerializer.Serialize(z.View(fora)).Contains("Heroi1")); fora.X = 0; fora.Z = 14;
+        var mine = z.Mobs.Where(m => m.Inst == a.Inst).ToArray(); Assert.Equal(12, mine.Length); a.C.Gold = 0;
+        for (int i = 0; i < 40 && z.Mobs.Any(m => m.Inst == a.Inst && m.Alive); i++) foreach (var m in z.Mobs.Where(m => m.Inst == a.Inst && m.Alive).ToArray()) { m.Hp = 1; Kill(z, a, m); }
+        Assert.True(Said(a, "crypt", "win")); Assert.True(Said(b, "crypt", "win")); Assert.True(a.C.Bag.Count > 0); a.Hp = 999; b.Hp = 999; Run(z, 45); Assert.Equal(0, a.Inst); Assert.False(z.Mobs.Any(m => m.Inst != 0));
+    }
+
+    [Fact]
+    public void Chefe_chama_ajuda_e_enfurece()
+    {
+        var (z, p) = New(); p.C.Level = 12; var k = z.Mobs.First(m => m.Camp.Id == "krag"); var n = z.Mobs.Count; k.Hp = k.MaxHp * .5; Beside(p, k); k.StunT = 3; z.Handle(p, new CastCmd("basic_sword", 0)); z.Handle(p, new HitCmd([k.Id]));
+        Assert.Equal(2, k.Phase); Assert.Equal(n + 4, z.Mobs.Count); k.Hp = k.MaxHp * .2; Run(z, .5); Beside(p, k); p.Hp = 999; z.Handle(p, new CastCmd("basic_sword", 0)); z.Handle(p, new HitCmd([k.Id])); Assert.Equal(3, k.Phase);
+    }
+
+    [Fact]
+    public void Invasao_sem_defesa_derruba_o_portao_e_com_defesa_paga()
+    {
+        var (z, p) = New(); Assert.True(z.StartInvasion()); Assert.False(z.StartInvasion()); Run(z, 200); Assert.True(Said(p, "inv", "lose")); Assert.False(z.Invaded);
+        z.StartInvasion(); p.C.Gold = 0; for (int i = 0; i < 900 && z.Invaded; i++) { p.InvulnT = 99; p.Ev.Clear(); Run(z, .5); foreach (var m in z.Mobs.Where(m => m.Camp.Id == "invasao" && m.Alive).ToArray()) { m.Hp = 1; Kill(z, p, m); } } Assert.True(Said(p, "inv", "win")); Assert.True(p.C.Gold > 100);
+    }
+
+    [Fact]
+    public void Forja_cobra_sempre_e_nunca_destroi()
+    {
+        var (z, p) = New(); z.GiveItem(p, "arma_ferro"); var b = p.C.Bag[0]; Act(z, p, "forge", b.Uid); Assert.Equal(0, b.Plus); p.C.Gold = 1_000_000; for (int i = 0; i < 200; i++) Act(z, p, "forge", b.Uid); Assert.Equal(Data.ForgeOdds.Length, b.Plus); Assert.Equal(1, p.C.Bag.Count);
+        p.C.Level = 5; var atk = p.C.Atk; z.Handle(p, new EquipCmd(b.Uid)); Assert.True(p.C.Atk > atk + 7 * 1.6);
+    }
+
+    [Fact]
+    public void Esquiva_salva_do_golpe_e_gasta_folego()
+    {
+        var (z, p) = New(); p.InvulnT = 0; for (int i = 0; i < 5; i++) Act(z, p, "dodge"); Assert.Equal(10.0, p.Stam); Assert.True(p.InvulnT > .4 && p.InvulnT <= .45);
+    }
+
+    [Fact]
+    public void Montaria_exige_nivel_e_atacar_desmonta()
+    {
+        var (z, p) = New(); Act(z, p, "mount", "1"); Assert.False(p.Mounted); p.C.Level = 4; Act(z, p, "mount", "1"); Assert.True(p.Mounted); z.Handle(p, new CastCmd("basic_sword", 0)); Assert.False(p.Mounted);
+    }
+
+    [Fact]
+    public void Cla_nasce_uma_vez_e_convite_e_obrigatorio()
+    {
+        var (z, a) = New(); var b = Add(z, 2); a.C.Gold = b.C.Gold = 1000; Act(z, a, "clan", "create", "lobo", "Lobos do <Norte>", "#ff0000"); Assert.Equal("LOBO", z.ClanOf(1)!.Tag); Assert.Equal("Lobos do Norte", z.ClanOf(1)!.Name); Assert.Equal(700L, a.C.Gold);
+        Act(z, b, "clan", "create", "LOBO", "Outro nome", ""); Assert.True(z.ClanOf(2) is null); var id = z.ClanOf(1)!.Id.ToString(); Act(z, b, "clan", "accept", id); Assert.True(z.ClanOf(2) is null);
+        Act(z, a, "clan", "invite", "2"); Act(z, b, "clan", "accept", id); Assert.Equal(2, z.ClanOf(2)!.Members.Count); Act(z, a, "clan", "leave"); Assert.Equal(2, z.ClanOf(2)!.Owner);
+    }
+
+    [Fact]
+    public void Contrato_tem_limite_por_dia()
+    {
+        var (z, p) = New(); z.Day = 5; p.X = 10; p.Z = -6; for (int i = 0; i < Data.BountiesPerDay; i++) { Act(z, p, "bounty"); Assert.True(p.C.BountyMob != ""); p.C.BountyN = p.C.BountyCount; Act(z, p, "bounty"); Assert.Equal("", p.C.BountyMob); }
+        Act(z, p, "bounty"); Assert.Equal("", p.C.BountyMob); z.Day = 6; Act(z, p, "bounty"); Assert.True(p.C.BountyMob != "");
+    }
+
+    [Fact]
+    public void Todo_caminho_aponta_para_tecnica_que_existe_e_tem_os_dois_lados()
+    {
+        foreach (var (id, ps) in Data.Paths) { Assert.True(Data.Skills.ContainsKey(id)); Assert.Equal(2, ps.Length); Assert.True(ps[0].Key == "a" && ps[1].Key == "b"); }
+        foreach (var i in Data.CryptLoot) Assert.True(Data.Items.ContainsKey(i)); foreach (var s in Data.Leaves.Keys) Assert.True(Data.Skills.ContainsKey(s));
+    }
 }
