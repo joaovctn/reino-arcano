@@ -210,7 +210,7 @@ export function openGemsModal() {
       saveMeta();
       refreshLiveStats?.();
       sound.perk?.();
-      toast(`${MMO_GEMS[gid].icon} Gema engastada!`, `${it.name} agora tem ${MMO_GEMS[gid].desc}`);
+      toast(`${MMO_GEMS[gid].icon} Gema engastada!`, `${esc(it.name)} agora tem ${MMO_GEMS[gid].desc}`);
       openGemsModal();
     };
   });
@@ -234,14 +234,14 @@ export function openAccountVaultModal() {
     <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:4px">No Baú (clique para retirar):</div>
     <div style="display:grid;gap:5px;margin-bottom:10px;max-height:26vh;overflow:auto">
       ${vault.length ? vault.map(it => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:8px;background:#0f172acc;border:1px solid #c89b3c66;font-size:12px">
-        <span>${it.icon || '⚔️'} <b>${it.name}</b> ${it.plus ? `+${it.plus}` : ''}</span>
+        <span>${it.icon || '⚔️'} <b>${esc(it.name)}</b> ${it.plus ? `+${it.plus}` : ''}</span>
         <button data-vtake="${it.vaultUid || it.uid}" style="padding:4px 8px;font-size:11px">Retirar</button>
       </div>`).join('') : '<div class="small" style="opacity:.7">Baú vazio.</div>'}
     </div>
     <div style="font-size:12px;font-weight:700;color:#93c5fd;margin-bottom:4px">Sua Mochila (clique para guardar):</div>
     <div style="display:grid;gap:5px;margin-bottom:10px;max-height:24vh;overflow:auto">
       ${inv.length ? inv.slice(0, 12).map((it, idx) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:8px;background:#111827cc;border:1px solid #334155;font-size:12px">
-        <span>${it.icon || '🎒'} <b>${it.name || 'Item'}</b> ${it.plus ? `+${it.plus}` : ''}</span>
+        <span>${it.icon || '🎒'} <b>${esc(it.name || 'Item')}</b> ${it.plus ? `+${it.plus}` : ''}</span>
         <button data-vput="${idx}" style="padding:4px 8px;font-size:11px">Guardar</button>
       </div>`).join('') : '<div class="small" style="opacity:.7">Mochila vazia.</div>'}
     </div>
@@ -426,7 +426,7 @@ export function openRelicMarketModal() {
     <div style="display:grid;gap:8px;margin-bottom:12px">
       ${stock.items.map(it => `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:#0f172acc;border:1px solid #334155">
         <div>
-          <b style="font-size:13px">${it.icon} ${it.name}</b>
+          <b style="font-size:13px">${it.icon} ${esc(it.name)}</b>
           <div style="font-size:11px;opacity:.82">${it.desc}</div>
         </div>
         <button data-buy-mkt="${it.id}" ${gold < it.price ? 'disabled' : ''} style="padding:6px 10px;font-size:12px;white-space:nowrap">🪙 ${it.price}</button>
@@ -453,7 +453,7 @@ export function openRelicMarketModal() {
       }
       saveMeta();
       sound.perk?.();
-      toast(`🛒 Compra realizada!`, `${it.icon} ${it.name}`);
+      toast(`🛒 Compra realizada!`, `${it.icon} ${esc(it.name)}`);
       openRelicMarketModal();
     };
   });

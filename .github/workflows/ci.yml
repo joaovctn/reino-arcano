@@ -1,12 +1,23 @@
-# Desligado do disparo automático (só roda manual) para não gerar avisos de cobrança no GitHub Actions.
+# Roda a cada push e pull request (repositório público: minutos grátis). Um push novo cancela a rodada antiga.
 name: CI
 
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   jogo:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: codigo
@@ -24,8 +35,9 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      - name: O index.html publicado está igual ao build?
-        run: cmp dist/index.html ../index.html || (echo "Rode npm run build e copie dist/index.html para a raiz" && exit 1)
+      - name: O que está publicado na raiz é igual ao build?
+        run: |
+          for f in $(cd dist && find . -type f); do cmp "dist/$f" "../$f" || { echo "Rode npm run build e copie a pasta dist/ inteira para a raiz"; exit 1; }; done
       - name: Instala o Chromium
         run: npx playwright install --with-deps chromium
       - name: Teste de fumaça no navegador
@@ -33,6 +45,7 @@ jobs:
 
   api:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: codigo/api

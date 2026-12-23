@@ -50,9 +50,30 @@ public class CoopRooms
         if (joinFailByIp.TryGetValue(ip, out var cur) && cur.Min == nowMin && cur.N >= MaxJoinFailsPerMin) return false;
         return true;
     }
+    private long lastSweep;
     public void RecordJoinFail(string ip, long nowMin)
     {
+        // uma vez por minuto joga fora os contadores velhos: sem isso a tabela só cresce até o servidor reiniciar
+        if (Interlocked.Exchange(ref lastSweep, nowMin) != nowMin)
+            foreach (var kv in joinFailByIp) if (kv.Value.Min < nowMin) joinFailByIp.TryRemove(kv);
         joinFailByIp.AddOrUpdate(ip, _ => (nowMin, 1), (_, o) => o.Min == nowMin ? (o.Min, o.N + 1) : (nowMin, 1));
+    }
+    public int TrackedIps => joinFailByIp.Count + plazaByIp.Count + roomsByIp.Count;
+    // tira 1 do contador do endereço e apaga a linha quando chega a zero
+    private static void Release(ConcurrentDictionary<string, int> map, string ip)
+    {
+        while (map.TryGetValue(ip, out var c))
+            if (c <= 1 ? map.TryRemove(new KeyValuePair<string, int>(ip, c)) : map.TryUpdate(ip, c - 1, c)) return;
+    }
+    // IPv6: a operadora entrega um bloco /64 inteiro (18 quintilhões de endereços) para UMA casa. Contar por
+    // endereço completo deixaria a mesma pessoa abrir quantas salas quisesse; por isso contamos pelo bloco.
+    public static string ClientKey(System.Net.IPAddress? ip)
+    {
+        if (ip is null) return "anon";
+        if (ip.IsIPv4MappedToIPv6) return ip.MapToIPv4().ToString();
+        if (ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetworkV6) return ip.ToString();
+        var b = ip.GetAddressBytes(); Array.Clear(b, 8, 8);
+        return new System.Net.IPAddress(b) + "/64";
     }
     public void Forget(string conn) { rate.TryRemove(conn, out _); plazaRate.TryRemove(conn, out _); connIp.TryRemove(conn, out _); }
 
@@ -65,8 +86,8 @@ public class CoopRooms
     {
         if (Plaza.Count >= PlazaMax) return false;
         var count = plazaByIp.AddOrUpdate(ip, 1, (_, c) => c + 1);
-        if (count > MaxPlazaPerIp) { plazaByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; }
-        if (!Plaza.TryAdd(conn, 0)) { plazaByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; }
+        if (count > MaxPlazaPerIp) { Release(plazaByIp, ip); return false; }
+        if (!Plaza.TryAdd(conn, 0)) { Release(plazaByIp, ip); return false; }
         connIp[conn] = ip;
         if (Plaza.Count > PlazaMax) { PlazaRemove(conn); return false; } // evita estourar o limite em entrada simultânea
         return true;
@@ -74,7 +95,7 @@ public class CoopRooms
     public bool PlazaRemove(string conn)
     {
         if (!Plaza.TryRemove(conn, out _)) return false;
-        if (connIp.TryGetValue(conn, out var ip)) plazaByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1));
+        if (connIp.TryGetValue(conn, out var ip)) Release(plazaByIp, ip);
         return true;
     }
     public bool InPlaza(string conn) => Plaza.ContainsKey(conn);
@@ -85,8 +106,8 @@ public class CoopRooms
     {
         if (!ValidCode(code) || ByConn.ContainsKey(conn) || ByCode.Count >= MaxRooms) return false;
         var rc = roomsByIp.AddOrUpdate(ip, 1, (_, c) => c + 1);
-        if (rc > MaxRoomsPerIp) { roomsByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; }
-        if (!ByCode.TryAdd(code, new Room(conn, null))) { roomsByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; } // código já em uso
+        if (rc > MaxRoomsPerIp) { Release(roomsByIp, ip); return false; }
+        if (!ByCode.TryAdd(code, new Room(conn, null))) { Release(roomsByIp, ip); return false; } // código já em uso
         ByConn[conn] = code;
         connIp[conn] = ip;
         return true;
@@ -108,7 +129,7 @@ public class CoopRooms
         if (r.Host == conn)
         {
             ByCode.TryRemove(code, out _);
-            if (connIp.TryGetValue(conn, out var ip)) roomsByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1));
+            if (connIp.TryGetValue(conn, out var ip)) Release(roomsByIp, ip);
             if (r.Guest is not null) ByConn.TryRemove(r.Guest, out _);
             return r.Guest;
         }
@@ -119,7 +140,7 @@ public class CoopRooms
 public class CoopHub(CoopRooms rooms) : Hub
 {
     public const int MaxSignal = 16_000; // uma oferta WebRTC tem ~2–5 KB; 16 KB sobra
-    private string ClientIp => Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? "anon";
+    private string ClientIp => CoopRooms.ClientKey(Context.GetHttpContext()?.Connection.RemoteIpAddress);
 
     public bool Host(string code)
     {

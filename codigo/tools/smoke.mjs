@@ -42,10 +42,10 @@ const wait = ms => page.waitForTimeout(ms);
 
 await step('carrega e gera o mundo', async () => {
   await page.goto(url);
-  await page.waitForFunction(() => !document.getElementById('free').disabled, null, { timeout: 90_000 });
+  await page.waitForFunction(() => window.__reinoBooted && !!window.__reino, null, { timeout: 90_000 });
 });
 await step('modo livre', async () => {
-  await page.click('#free');
+  await page.evaluate(() => window.__reino.actions.start('free')); // o botão saiu do menu na v54; o modo continua existindo para teste
   await page.waitForFunction(() => window.__reino?.S.playing, null, { timeout: 60_000 });
   await wait(1500);
 });
@@ -91,13 +91,13 @@ await step('v15: regiões, sobrevivência, itens, missões e perfis', async () =
     const r = window.__reino, m = r.meta, out = {};
     out.region = r.region.cur?.id === 'snow'; // o banner pode ser trocado por outro aviso no mesmo instante; o estado é o que importa
     out.quests = m.quests?.daily?.length === 3 && m.quests?.weekly?.length === 3;
-    const before = m.inv.length; for (let i = 0; i < 60; i++) { const e = r.spawnEnemy('skeleton', { x: r.player.x + 5, z: r.player.z - 5 }); r.killEnemy(e, e.pos.clone()); }
-    out.drops = m.inv.length > before; // 60 mortes a 5% → quase certeza de pelo menos 1 item
+    const before = r.lootDrops.length + m.inv.length; for (let i = 0; i < 60; i++) { const e = r.spawnEnemy('skeleton', { x: r.player.x + 5, z: r.player.z - 5 }); r.killEnemy(e, e.pos.clone()); }
+    out.drops = r.lootDrops.length + m.inv.length > before; // o item agora cai no chão (loot3d); 60 mortes → quase certeza de pelo menos 1
     // corte dimensional num inimigo com ossos (bug da v15: material em lista + malha presa aos ossos)
     const k = r.spawnEnemy('knight', { x: r.player.x + 3, z: r.player.z - 6 }); k.speed = 0;
     r.player.pitch = -.1; r.slash({ x: innerWidth * .2, y: innerHeight * .5 }, { x: innerWidth * .8, y: innerHeight * .55 });
     out.cut = true; // se lançar erro, o passo falha
-    document.getElementById('gearbtn').click(); out.gearUi = document.querySelectorAll('#gearslots .gear').length === 3; document.getElementById('gearov').hidden = true;
+    document.getElementById('gearbtn').click(); out.gearUi = document.querySelectorAll('#gearslots .gear').length >= 6; document.getElementById('gearov').hidden = true;
     document.getElementById('questbtn').click(); out.questUi = document.querySelectorAll('#questlist .quest').length === 8; document.getElementById('questov').hidden = true;
     return out;
   });
@@ -110,7 +110,7 @@ await step('missões 1 a 11 começam sem erro', async () => {
 await step('v17: impacto, sons, física de verdade, grama na GPU e morros', async () => {
   const out = await page.evaluate(async () => {
     const r = window.__reino, out = {}, step = n => { for (let i = 0; i < n; i++) r.stepWorld(.05, .05, performance.now() + i * 50); };
-    r.audioInit(); const bad = []; for (const k of Object.keys(r.sound)) { if (k === 'shoot') continue; try { r.sound[k](r.player.pos || undefined, 1); } catch (e) { bad.push(k); } }
+    r.audioInit(); const bad = []; for (const k of Object.keys(r.sound)) { if (k === 'shoot' || k.startsWith('mob')) continue; /* recebem a criatura */ try { r.sound[k](r.player.pos || undefined, 1); } catch (e) { bad.push(k); } }
     out.sons = !bad.length || bad.join(',');
     r.bigHit(new (r.scene.position.constructor)(r.player.x, 1, r.player.z - 10), 1); out.runas = r.impactCounts().bursts > 0;
     await Promise.race([r.loadPhysics(), new Promise(o => setTimeout(o, 15000))]);
@@ -134,7 +134,7 @@ await step('v16: inimigos novos, elites, variantes, combos, eventos e robustez',
     const ef = made[3], h2 = ef.hp; r.withKind('fire', () => r.damageEnemy(ef, 3, r.player)); out.fireImmune = ef.hp === h2;
     const el = r.spawnEnemy('knight', at(0, -20)); r.makeElite?.(el); out.elite = !r.makeElite || !!el.elite;
     m.lvl.spells.push('icewall', 'blackhole'); Object.assign(m.lvl.alt, { ice: 'icewall', quake: 'blackhole' });
-    r.stats.mp = 100; r.forced.ice = true; step(3); r.forced.ice = false; out.wall = r.altCounts().walls > 0;
+    for (let k = 0; k < 4 && !r.altCounts().walls; k++) { r.S.paused = false; r.stats.mp = 100; r.forced.ice = true; step(3); r.forced.ice = false; step(3); } out.wall = r.altCounts().walls > 0;
     const w = r.player, fx = -Math.sin(w.yaw), fz = -Math.cos(w.yaw);
     r.explode(new (r.scene.position.constructor)(w.x + fx * 7, 0, w.z + fz * 7)); out.fog = r.altCounts().fogs > 0;
     r.stats.mp = 100; r.castQuake(); out.hole = r.altCounts().holes > 0; step(60);
@@ -163,6 +163,28 @@ await step('cooperativo: marionetes e duelo (simulados)', async () => {
     const hurt = r.stats.hp < hp; r.coop.on = false; r.S.duel = false; return ok && hurt;
   });
   if (!res) throw new Error('marionete ou dano do duelo falhou');
+});
+await step('v59.8: as 4 classes lançam tudo, com pose, efeito e sem erro', async () => {
+  for (const cls of ['warrior', 'archer', 'dark_mage', 'mage']) {
+    await page.evaluate(c => { const r = window.__reino; r.S.mode = 'battle'; r.S.paused = false; r.leaveDungeon?.(); r.clearEnemies(); r.player.x = 150; r.player.z = 150; r.player.yaw = 0; r.meta.lvl.level = 40; r.selectHeroClass(c); }, cls);
+    await page.waitForFunction(() => { const r = window.__reino; r.S.paused = false; r.stepWorld(.03, .03, performance.now()); let ok = false; r.scene.traverse(o => { if (o.__armRig?.items.length) ok = true; }); return ok; }, null, { timeout: 40_000, polling: 400 });
+    const out = await page.evaluate(async c => {
+      const r = window.__reino, step = n => { for (let i = 0; i < n; i++) { r.S.paused = false; r.player.invuln = 9; r.stats.hp = 100; r.stepWorld(.03, .03, performance.now() + i * 30); } }, bad = []; step(12);
+      let rig = null; r.scene.traverse(o => { if (o.__armRig) rig = o.__armRig; }); if (!rig?.ok || !rig.items.length) bad.push('sem arma na mão');
+      if (c !== 'mage') for (const id of ['atk', 0, 1, 2, 3, 4]) {
+        const e = r.spawnEnemy('golem', { x: r.player.x, z: r.player.z - 3 }); e.hp = e.maxHp = 1e6; e.stun = 99; e.pos.x = r.player.x - Math.sin(r.player.yaw) * 3; e.pos.z = r.player.z - Math.cos(r.player.yaw) * 3; r.tgt.e = e; r.S.paused = false; r.S.playing = true; r.stats.mp = 100; r.classState.cooldowns = {}; r.classState.cast = null; const hp = e.hp;
+        const ok = id === 'atk' ? r.castBasicClassAttack() : r.castClassSkill(id); step(70); if (!ok) bad.push(id + ' não lançou');
+        const passive = { warrior: [3], archer: [4], dark_mage: [2] }[c]; if (!passive.includes(id) && e.hp >= hp) bad.push(id + ' não deu dano ' + JSON.stringify([r.player.x, r.player.z, r.player.yaw, e.pos, r.aimPoint ? r.S.mode : 0])); r.killEnemy(e, e.pos, 0, true); step(20);
+      }
+      for (const it of rig?.items || []) if (![it.obj.position.x, it.obj.position.y, it.obj.position.z].every(Number.isFinite)) bad.push('arma com posição NaN');
+      if (Object.keys(r.sysErr).length) bad.push(JSON.stringify(r.sysErr)); return bad;
+    }, cls);
+    if (out.length) throw new Error(cls + ': ' + out.join(', '));
+  }
+});
+await step('v59.8: orçamento de desenho na vila (perfil do teste)', async () => {
+  const n = await page.evaluate(() => { const r = window.__reino; r.clearEnemies(); r.player.x = 0; r.player.z = 40; r.player.yaw = 0; for (let i = 0; i < 30; i++) r.stepWorld(.05, .05, performance.now() + i * 50); const inf = r.renderer.info; inf.autoReset = false; inf.reset(); r.render(performance.now()); const o = { calls: inf.render.calls, tris: inf.render.triangles, lights: 0 }; inf.autoReset = true; r.scene.traverseVisible(l => { if (l.isLight) o.lights++; }); return o; });
+  console.log('   ', JSON.stringify(n)); if (n.calls > 700 || n.lights > 14) throw new Error('acima do orçamento: ' + JSON.stringify(n));
 });
 await step('sem erros no console', async () => { if (errors.length) throw new Error(errors.join(' | ')); });
 

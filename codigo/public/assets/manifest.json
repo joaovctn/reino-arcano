@@ -12,6 +12,7 @@
     "npc_account_vault": { "path": "assets/characters/npc_blacksmith.glb", "targetHeight": 1.94, "tint": "#b9c6e6" },
     "npc_relic_merchant": { "path": "assets/enemies/necromancer.glb", "targetHeight": 1.96, "tint": "#d9b8ff" },
     "npc_elder": { "path": "assets/characters/hero.glb", "targetHeight": 1.92, "tint": "#8ea2ff" },
+    "hero_dark_mage": { "path": "assets/enemies/necromancer.glb", "targetHeight": 1.98, "tint": "#c48f92" },
     "royal_guard": { "path": "assets/characters/royal_guard.glb", "targetHeight": 2.06 },
 
     "weapon_staff": { "path": "assets/weapons/staff.glb", "targetHeight": 1.95 },

@@ -11,7 +11,7 @@ test('v56.0 Combate Estilo Lineage 2: avatar 3D proprio por classe + maquina de 
   assert.equal(heroAvatarAssetForClass('mage'), 'hero');
   assert.equal(heroAvatarAssetForClass('warrior'), 'royal_guard');
   assert.equal(heroAvatarAssetForClass('archer'), 'mob_archer');
-  assert.equal(heroAvatarAssetForClass('dark_mage'), 'mob_necromancer');
+  assert.equal(heroAvatarAssetForClass('dark_mage'), 'hero_dark_mage');
   assert.notEqual(heroAvatarAssetForClass('warrior'), heroAvatarAssetForClass('mage'));
 
   // 2. Perfis de combate Lineage 2
@@ -33,7 +33,7 @@ test('v56.0 Combate Estilo Lineage 2: avatar 3D proprio por classe + maquina de 
 
   // 5. Integracao 3D: Arco de Lamina, Target Ring, Cast Bar L2, syncHeroClassAvatar e animacao 'attack'
   const csk = read('../src/magic/class_skills.js');
-  assert.match(csk, /spawnSwordSlashArc/);
+  assert.match(csk, /crescent\(/);
   assert.match(csk, /ensureTargetRing/);
   assert.match(csk, /l2castbar/);
   assert.match(csk, /syncHeroClassAvatar/);

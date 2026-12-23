@@ -123,7 +123,7 @@ export function heroAvatarAssetForClass(classId = 'mage') {
     mage: 'hero',
     warrior: 'royal_guard',
     archer: 'mob_archer',
-    dark_mage: 'mob_necromancer'
+    dark_mage: 'hero_dark_mage'
   };
   return map[classId] || 'hero';
 }

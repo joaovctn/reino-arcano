@@ -1,0 +1,143 @@
+// Sons das classes, dos monstros, das construções e das magias (v59.8). Nada de arquivo de áudio: tudo é síntese.
+// @imports-begin
+import { SFX, bell, crackles, epic, holdVoice, nz, registerSounds, riser, route, sound, tn, voiceOk, vol } from './audio.js';
+import { clamp, rand } from './math.js';
+// @imports-end
+// TRÊS TÉCNICAS, uma para cada tipo de coisa:
+//  • modal():  objeto duro batido (metal, osso, pedra) = soma de tons que NÃO são múltiplos inteiros, cada um
+//              morrendo no seu tempo. É a proporção entre os tons que diz "sino", "espada" ou "tábua";
+//  • grains(): muitos estalos curtos sorteados no tempo = madeira partindo, entulho rolando, ossos chacoalhando;
+//  • voice():  garganta = onda dente de serra (cordas vocais) + sopro, passando por filtros "formantes" (a boca).
+//              Tremer o volume 20–40 vezes por segundo transforma a voz em rosnado.
+const on = () => SFX.ctx && SFX.on;
+const MODES = { sword: [1, 2.76, 5.40, 8.93, 13.3], plate: [1, 1.52, 2.34, 3.51, 4.8], wood: [1, 2.57, 4.2], bone: [1, 2.9, 5.1], stone: [1, 1.7, 2.6], glass: [1, 2.32, 4.25, 6.63] };
+function modal(mat, f, dur, gain, { delay = 0, rev = .25, damp = .55 } = {}) { (MODES[mat] || MODES.plate).forEach((m, i) => tn(dur * Math.pow(damp, i), { f0: f * m * rand(.985, 1.015), f1: f * m * .992, gain: gain / (1 + i * .7), attack: .0015, delay, rev })); }
+function grains(n, span, { f = 1200, spread = .6, q = 4, gain = .3, len = .05, delay = 0, curve = 1, type = 'bandpass', rev = .1 } = {}) { for (let i = 0; i < n; i++) nz(len * rand(.5, 1.6), { type, f0: f * rand(1 - spread, 1 + spread), f1: f * rand(.4, .8), q, gain: gain * rand(.35, 1), attack: .002, delay: delay + Math.pow(Math.random(), curve) * span, rev }); }
+function voice({ f0 = 120, f1 = f0, f2 = f1, dur = .5, form = [500, 1100, 2400], gain = .3, rough = 0, breath = .3, attack = .04, delay = 0, rev = .3, type = 'sawtooth', vib = 0 } = {}) {
+  const c = SFX.ctx; if (!on() || gain < .004 || !voiceOk(gain)) return;
+  const t = c.currentTime + delay, out = c.createGain(), src = c.createGain(), o = holdVoice(c.createOscillator()); o.type = type;
+  o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t + dur * .35); o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur); o.connect(src);
+  const stop = [o]; const lfo = (hz, to, depth) => { const l = c.createOscillator(), g = c.createGain(); l.frequency.value = hz; g.gain.value = depth; l.connect(g); g.connect(to); stop.push(l); };
+  if (vib) lfo(vib, o.frequency, f1 * .06); if (rough) { src.gain.value = .6; lfo(rough, src.gain, .45); lfo(rough * 1.37, o.detune, 90); }
+  if (breath) { const n = c.createBufferSource(), g = c.createGain(); n.buffer = SFX.noise; n.loop = true; g.gain.value = breath * .5; n.connect(g); g.connect(src); stop.push(n); }
+  form.forEach((f, i) => { const b = c.createBiquadFilter(), g = c.createGain(); b.type = i ? 'bandpass' : 'lowpass'; b.frequency.setValueAtTime(f * 1.15, t); b.frequency.linearRampToValueAtTime(f * .85, t + dur); b.Q.value = i ? 6 : 1.2; g.gain.value = 1 / (1 + i * .55); src.connect(b); b.connect(g); g.connect(out); });
+  out.gain.setValueAtTime(.0001, t); out.gain.exponentialRampToValueAtTime(gain, t + attack); out.gain.setValueAtTime(gain, t + dur * .55); out.gain.exponentialRampToValueAtTime(.0001, t + dur); route(out, rev); for (const s of stop) { s.start(t); s.stop(t + dur + .05); }
+}
+const air = (dur, a, b, g0, o = {}) => { const gain = g0 * 1.8; nz(dur * .5, { type: 'bandpass', f0: a, f1: b, q: 1.6, gain, attack: dur * .38, ...o }); nz(dur * .6, { type: 'bandpass', f0: b, f1: a * .7, q: 1.6, gain: gain * .7, attack: .01, delay: (o.delay || 0) + dur * .42 }); };
+const thud = (f, dur, gain, delay = 0) => tn(dur, { f0: f, f1: f * .38, gain, attack: .003, delay });
+
+// ---------- de que cada monstro é feito e como é a garganta dele ----------
+// ⚠️ pura (testada no Node)
+export function creatureKind(e = {}) {
+  const s = String(e.mmoSpecies || e.type || '').toLowerCase();
+  if (/dragon|drake|wyrm|wyvern|vaelgor/.test(s)) return 'dragon';
+  if (/golem|gargoyle|titan|magma|stone|statue|digger/.test(s)) return 'stone';
+  if (/skeleton|lich|bone/.test(s)) return 'bone';
+  if (/slime/.test(s)) return 'slime';
+  if (/wisp|specter|spectre|wraith|ghost|efire|eice|estorm|elem|phylactery|mirror|necro|shade/.test(s)) return 'spirit';
+  if (/spider|scorpion|mimic/.test(s)) return 'insect';
+  if (/bat|harpy|bird/.test(s)) return 'bird';
+  if (/wolf|boar|bear|fenrir|hound|beast/.test(s)) return 'beast';
+  if (/knight|warden|guard|assassin|archer|bandit|shaman/.test(s)) return 'human';
+  if (/zombie|ghoul|cultist/.test(s)) return 'undead';
+  return 'brute';
+}
+const size = e => clamp(Math.pow(2 / Math.max(.8, e?.height || 2), .55), .45, 1.5); // maior = mais grave
+const VOX = {
+  brute: { f: 88, form: [420, 900, 2200], rough: 27, b: .5 }, beast: { f: 150, form: [600, 1300, 2700], rough: 38, b: .7 }, human: { f: 128, form: [620, 1150, 2500], rough: 0, b: .4 }, undead: { f: 82, form: [380, 1500, 2300], rough: 13, b: 1 },
+  bone: { f: 96, form: [300, 1700, 3100], rough: 17, b: 1.4 }, dragon: { f: 58, form: [300, 700, 1700], rough: 22, b: .8 }
+};
+export function cry(e, what, p, g = 1) { // what: aggro | swing | hurt | die
+  const k = creatureKind(e), z = size(e), v = vol(p) * g; if (v < .03) return; const j = rand(.92, 1.08) * z, X = VOX[k];
+  if (X) {
+    const base = { form: X.form.map(f => f * Math.pow(z, .5)), rough: X.rough, breath: X.b };
+    if (what === 'aggro') voice({ ...base, f0: X.f * j, f1: X.f * j * 1.5, f2: X.f * j * .75, dur: .75 / Math.pow(z, .7), gain: .42 * v, rev: .5 });
+    else if (what === 'swing') voice({ ...base, f0: X.f * j * 1.25, f1: X.f * j * 1.6, f2: X.f * j, dur: .26, gain: .26 * v, attack: .015 });
+    else if (what === 'hurt') voice({ ...base, f0: X.f * j * 1.9, f1: X.f * j * 1.5, f2: X.f * j * .9, dur: .2, gain: .30 * v, attack: .008 });
+    else { voice({ ...base, f0: X.f * j * 1.8, f1: X.f * j * 1.5, f2: X.f * j * .45, dur: .85 / Math.pow(z, .8), gain: .46 * v, rev: .6 }); thud(90 * z, .3, .35 * v, .42); nz(.35, { f0: 500, f1: 90, gain: .25 * v, delay: .42 }); }
+    if (k === 'bone' && what !== 'swing') grains(what === 'die' ? 16 : 5, what === 'die' ? .55 : .1, { f: 1900, q: 9, gain: .30 * v, len: .035 });
+  } else if (k === 'stone') { const n = what === 'die' ? 26 : 7; grains(n, what === 'die' ? 1 : .22, { f: 520 * z, q: 2, gain: .42 * v, len: .09, type: 'lowpass' }); tn(what === 'die' ? 1.1 : .4, { type: 'triangle', f0: 62 * z, f1: 30, gain: .45 * v, attack: .02 }); }
+  else if (k === 'slime') { for (let i = 0; i < (what === 'die' ? 5 : 2); i++) { const d = i * .07; tn(.14, { f0: 180 * z * rand(.8, 1.2), f1: 520 * z, gain: .22 * v, attack: .02, delay: d }); nz(.12, { type: 'bandpass', f0: 500, f1: 1100, q: 5, gain: .25 * v, attack: .03, delay: d }); } }
+  else if (k === 'spirit') { const f = 330 * j; [1, 1.19, 1.5].forEach((m, i) => tn(what === 'die' ? 1.5 : .5, { type: 'triangle', f0: f * m, f1: f * m * (what === 'die' ? .4 : 1.12), gain: .07 * v, attack: .06 + i * .03, rev: 1.1 })); nz(what === 'die' ? 1.2 : .45, { type: 'bandpass', f0: 1800, f1: 500, q: 5, gain: .2 * v, attack: .12, rev: .9 }); }
+  else if (k === 'insect') { grains(what === 'die' ? 18 : 8, what === 'die' ? .5 : .2, { f: 3600, q: 8, gain: .2 * v, len: .02 }); nz(.3, { type: 'highpass', f0: 4200, f1: 2200, gain: .16 * v, attack: .04 }); }
+  else if (k === 'bird') voice({ f0: 880 * j, f1: 1350 * j, f2: 700 * j, dur: what === 'die' ? .6 : .28, form: [1500, 2900, 4200], gain: .16 * v, rough: 46, breath: .5, attack: .012, rev: .5 });
+}
+// carne, osso, metal, pedra… cada corpo devolve um som diferente quando a arma acerta
+export function hitBody(e, p, heavy = false) {
+  const k = creatureKind(e), v = vol(p) * (heavy ? 1.35 : 1), z = size(e); thud((heavy ? 120 : 165) * z, heavy ? .22 : .13, .5 * v);
+  if (k === 'human') { modal('plate', rand(620, 780), .28, .13 * v); nz(.06, { type: 'bandpass', f0: 3200, f1: 1500, q: 2, gain: .3 * v }); }
+  else if (k === 'bone') modal('bone', rand(520, 700), .12, .30 * v, { rev: .1 });
+  else if (k === 'stone') { modal('stone', 260 * z, .1, .34 * v); grains(4, .1, { f: 1500, gain: .3 * v, len: .03 }); }
+  else if (k === 'spirit') { nz(.25, { type: 'bandpass', f0: 2600, f1: 700, q: 4, gain: .26 * v, rev: .7 }); }
+  else if (k === 'slime') nz(.14, { type: 'bandpass', f0: 420, f1: 1300, q: 5, gain: .5 * v, attack: .012 });
+  else { nz(.09, { f0: 1500, f1: 240, gain: .55 * v, attack: .002 }); nz(.05, { type: 'bandpass', f0: 2600, f1: 1100, q: 1.5, gain: .22 * v, delay: .012 }); }
+}
+// um grito por vez: 12 monstros morrendo juntos não viram ruído
+const last = {}; const every = (k, ms) => { const n = performance.now(); if (n - (last[k] || -1e9) < ms) return false; last[k] = n; return true; };
+
+const wood = (v, k = 1) => { grains(Math.round(9 * k), .35 * k, { f: 950, q: 7, gain: .5 * v, len: .05 }); modal('wood', rand(150, 210), .16, .3 * v, { rev: .15 }); };
+const rocks = (v, k = 1, d = 0) => { grains(Math.round(20 * k), 1.3 * k, { f: 620, q: 1.8, gain: .5 * v, len: .11, curve: 1.5, delay: d, type: 'lowpass' }); grains(Math.round(12 * k), 1.6 * k, { f: 2300, q: 3, gain: .2 * v, len: .035, curve: 1.4, delay: d + .1 }); };
+
+registerSounds({
+  // ===== monstros =====
+  mobHit: (e, p, heavy) => { if (every('mh', 45)) hitBody(e, p, heavy); if (e.alive !== false && Math.random() < .5 && every('mv', 260)) cry(e, 'hurt', p); },
+  mobDie: (e, p) => { if (every('md', 90)) cry(e, 'die', p); },
+  mobSwing: (e, p) => { if (every('ms', 150)) { cry(e, 'swing', p); air(.28, 260 * size(e), 900 * size(e), .28 * vol(p)); } },
+  mobAggro: (e, p) => { if (every('ma', 900)) cry(e, 'aggro', p); },
+  roar: p => { const v = vol(p); voice({ f0: 62, f1: 92, f2: 44, dur: 1.7, form: [320, 760, 1900], gain: .62 * v, rough: 24, breath: .9, attack: .12, rev: .9 }); voice({ f0: 41, f1: 60, f2: 33, dur: 1.9, form: [180, 420], gain: .5 * v, rough: 15, breath: .3, attack: .1, rev: .6 }); tn(1.6, { f0: 48, f1: 26, gain: .4 * v, attack: .08 }); },
+  // ===== guerreiro =====
+  swordSwing: (step = 0, heavy = false) => { const k = [1, 1.18, .78][step] || 1; air(heavy ? .34 : .24, 320 * k, 2100 * k, heavy ? .5 : .36); bell([3900 * k, 5600 * k], .22, .018, .3, .06); },
+  swordHit: (heavy = false) => { nz(.07, { type: 'highpass', f0: 5200, f1: 2200, gain: heavy ? .42 : .3 }); modal('sword', heavy ? 780 : 940, heavy ? .5 : .32, heavy ? .10 : .07, { rev: .35 }); thud(heavy ? 105 : 150, heavy ? .24 : .14, heavy ? .6 : .4); },
+  cleave: () => { air(.4, 240, 1700, .62); modal('sword', 620, .9, .07, { delay: .1, rev: .6 }); nz(.5, { type: 'bandpass', f0: 700, f1: 3800, q: 1.2, gain: .3, attack: .08, delay: .1, rev: .4 }); },
+  charge: () => { grains(8, .35, { f: 1500, q: 8, gain: .16, len: .04 }); air(.5, 180, 1300, .6); voice({ f0: 120, f1: 165, f2: 130, dur: .42, form: [650, 1100, 2500], gain: .24, breath: .5, rev: .3 }); thud(70, .4, .6, .34); nz(.4, { f0: 900, f1: 90, gain: .5, delay: .34, rev: .3 }); },
+  steelStorm: () => { for (let i = 0; i < 4; i++) { air(.22, 330 + i * 40, 1900 + i * 160, .42, { delay: i * .15 }); bell([3300 + i * 240, 5100], .2, .02, .4, i * .15 + .06); } tn(.8, { type: 'triangle', f0: 90, f1: 140, gain: .2, attack: .3 }); },
+  shieldWall: () => { modal('plate', 340, 1.5, .2, { rev: .8, damp: .7 }); thud(85, .35, .7); [196, 294, 392].forEach((f, i) => tn(1.6, { type: 'triangle', f0: f, gain: .05, attack: .25, delay: .06 * i, rev: .9 })); },
+  block: () => { modal('plate', rand(400, 480), .5, .16, { rev: .4 }); thud(130, .15, .4); nz(.05, { type: 'highpass', f0: 4500, gain: .25 }); },
+  groundSlam: p => { const v = p ? vol(p) : 1; nz(.09, { type: 'highpass', f0: 4200, f1: 1200, gain: .6 * v }); tn(1.5, { f0: 78, f1: 24, gain: v, attack: .004 }); modal('stone', 120, .3, .5 * v); nz(1.5, { f0: 1700, f1: 60, gain: .7 * v, attack: .008, rev: .5 }); rocks(v, .9, .12); },
+  flameBlade: p => { const v = p ? vol(p) : 1; air(.35, 260, 1500, .5 * v); nz(1.1, { type: 'bandpass', f0: 300, f1: 1500, q: .8, gain: .6 * v, attack: .08, delay: .12, rev: .3 }); thud(80, .5, .7 * v, .16); crackles(12, 1, { f: 2800, gain: .2 * v, delay: .2 }); },
+  warCry: () => { for (const [d, k] of [[0, 1], [.02, .75], [.035, 1.26]]) voice({ f0: 118 * k, f1: 176 * k, f2: 128 * k, dur: 1.15, form: [720, 1180, 2650], gain: .3, rough: k === 1 ? 9 : 0, breath: .55, attack: .06, delay: d, rev: .9 }); tn(1.2, { f0: 65, f1: 40, gain: .4, attack: .05 }); modal('plate', 300, .7, .06, { delay: .08 }); },
+  // ===== arqueiro =====
+  bowDraw: () => { grains(9, .3, { f: 640, spread: .25, q: 14, gain: .22, len: .03, rev: 0 }); tn(.32, { type: 'triangle', f0: 150, f1: 235, gain: .05, attack: .2 }); },
+  bowRelease: (heavy = false) => { modal('wood', heavy ? 135 : 172, .13, .42, { rev: .05 }); tn(.2, { type: 'triangle', f0: 235, f1: 200, gain: .22, attack: .001 }); tn(.12, { type: 'sawtooth', f0: 470, f1: 410, gain: .05, attack: .001 }); nz(heavy ? .45 : .28, { type: 'bandpass', f0: 5200, f1: 1500, q: 2.4, gain: .34, attack: .006, delay: .012 }); },
+  arrowHit: p => { const v = vol(p); modal('wood', rand(230, 300), .09, .42 * v, { rev: .05 }); nz(.07, { f0: 2200, f1: 300, gain: .5 * v }); tn(.24, { type: 'triangle', f0: 95, f1: 88, gain: .14 * v, delay: .01 }); },
+  starArrow: () => { sound.bowRelease(true); tn(.9, { f0: 520, f1: 1750, gain: .10, attack: .02, rev: .8 }); nz(.8, { type: 'bandpass', f0: 1200, f1: 6500, q: 3, gain: .34, attack: .03, rev: .7 }); bell([1568, 2349, 3136], 1.1, .06, 1.1, .05); },
+  volley: p => { const v = vol(p); for (let i = 0; i < 12; i++) { const d = .18 + i * .065 + rand(0, .05); nz(.24, { type: 'bandpass', f0: rand(3800, 5600), f1: 1300, q: 5, gain: .15 * v, attack: .1, delay: d - .1 }); modal('wood', rand(210, 330), .06, .2 * v, { delay: d + .14, rev: .1 }); } },
+  iceTrap: p => { const v = vol(p); modal('plate', 900, .12, .2 * v); sound.freeze(p); air(.3, 300, 1500, .3 * v); },
+  eagle: () => { voice({ f0: 1500, f1: 2350, f2: 1250, dur: .85, form: [2400, 3400, 4800], gain: .16, rough: 33, breath: .35, attack: .02, rev: 1.3 }); nz(.8, { type: 'bandpass', f0: 500, f1: 1800, q: 1, gain: .22, attack: .3 }); },
+  venom: p => { const v = p ? vol(p) : 1; for (let i = 0; i < 7; i++) tn(.09, { f0: rand(260, 520), f1: rand(700, 1100), gain: .11 * v, attack: .02, delay: i * .055 + rand(0, .03) }); nz(.7, { type: 'highpass', f0: 3400, f1: 1800, gain: .16 * v, attack: .08 }); },
+  gust: () => { nz(.7, { type: 'bandpass', f0: 380, f1: 2700, q: 1.3, gain: .55, attack: .2, rev: .3 }); nz(.5, { type: 'bandpass', f0: 2500, f1: 700, q: 2, gain: .25, attack: .05, delay: .3 }); },
+  // ===== mago das trevas =====
+  darkCast: () => { voice({ f0: 74, f1: 98, f2: 58, dur: .42, form: [260, 1500, 2700], gain: .2, rough: 11, breath: 1.4, rev: .9 }); tn(.35, { type: 'triangle', f0: 210, f1: 78, gain: .24, attack: .02, rev: .5 }); nz(.3, { type: 'bandpass', f0: 2400, f1: 420, q: 4, gain: .22, attack: .04, rev: .6 }); },
+  shadowLance: () => { riser(.16, .25); nz(.55, { type: 'bandpass', f0: 4200, f1: 420, q: 2.4, gain: .5, attack: .01, delay: .1, rev: .7 }); tn(.6, { type: 'sawtooth', f0: 330, f1: 62, gain: .12, delay: .1, rev: .5 }); tn(.6, { f0: 92, f1: 34, gain: .5, delay: .1 }); },
+  shadowHit: p => { const v = vol(p); nz(.4, { type: 'bandpass', f0: 1900, f1: 220, q: 2, gain: .4 * v, rev: .8 }); tn(.35, { f0: 130, f1: 40, gain: .45 * v }); [311, 370].forEach(f => tn(.5, { type: 'triangle', f0: f, f1: f * .7, gain: .05 * v, rev: 1 })); },
+  soulDrain: () => { [0, .12, .25].forEach((d, i) => voice({ f0: 210 + i * 45, f1: 300 + i * 60, f2: 170, dur: 1.05, form: [500, 1700, 2900], gain: .12, breath: 1.6, attack: .3, delay: d, rev: 1.4, type: 'triangle', vib: 5 })); nz(1.2, { type: 'bandpass', f0: 500, f1: 2600, q: 4, gain: .26, attack: .8, rev: .8 }); tn(1, { f0: 48, f1: 82, gain: .35, attack: .5 }); },
+  raiseDead: p => { rocks(.7, .6); grains(24, 1.1, { f: 1800, q: 10, gain: .28, len: .035, delay: .3 }); voice({ f0: 62, f1: 84, f2: 50, dur: 1.4, form: [340, 1350, 2400], gain: .32, rough: 14, breath: 1.2, attack: .3, delay: .2, rev: 1 }); tn(1.4, { f0: 44, f1: 31, gain: .5, attack: .1 }); },
+  abyss: p => { const v = vol(p); epic(.45 * v); for (const f of [41, 43.5, 61.7]) tn(4.6, { type: 'sawtooth', f0: f, f1: f * .82, gain: .09 * v, attack: .8, rev: .3 }); nz(4.8, { type: 'bandpass', f0: 160, f1: 520, q: 3, gain: .5 * v, attack: 1.2, rev: .5 }); },
+  darkNova: () => { riser(.32, .4); tn(.34, { f0: 40, f1: 170, gain: .45, attack: .28 }); setTimeout(() => { epic(1.05); [155, 185, 220].forEach(f => tn(2, { type: 'sawtooth', f0: f, f1: f * .5, gain: .05, rev: 1.4 })); }, 300); },
+  chains: () => { for (let i = 0; i < 16; i++) modal('plate', rand(900, 1900), .10, .10, { delay: i * .04 + rand(0, .03), rev: .3 }); thud(70, .5, .6, .3); modal('plate', 260, .9, .14, { delay: .55, rev: .7 }); },
+  pact: () => { voice({ f0: 82, f1: 110, f2: 73, dur: 1.3, form: [300, 900, 2300], gain: .26, breath: 1, attack: .3, rev: 1.4, type: 'triangle' }); [220, 261.6, 329.6, 415.3].forEach((f, i) => tn(1.7, { type: 'triangle', f0: f, gain: .055, attack: .2, delay: i * .11, rev: 1.3 })); },
+  // ===== construções, árvores e entulho =====
+  wood: p => wood(vol(p), 1),
+  treeFall: p => { const v = vol(p); grains(16, .9, { f: 420, spread: .3, q: 12, gain: .42 * v, len: .05 }); wood(v, .8); nz(1.3, { type: 'bandpass', f0: 1800, f1: 3600, q: .7, gain: .22 * v, attack: .8, delay: .3 }); thud(62, .6, .8 * v, 1.35); nz(.7, { f0: 900, f1: 80, gain: .5 * v, delay: 1.35 }); },
+  crumble: p => { const v = vol(p); modal('stone', 150, .14, .4 * v); nz(.8, { f0: 1500, f1: 130, gain: .42 * v, attack: .006 }); rocks(v, .5); },
+  collapse: (p, big = 1) => { // desabamento em três atos: viga parte → paredes caem → entulho assenta
+    const v = vol(p); wood(v, 1.6); modal('wood', 96, .4, .5 * v, { delay: .08 }); grains(7, .3, { f: 4300, q: 9, gain: .2 * v, len: .05, delay: .12 }); modal('glass', 2100, .25, .05 * v, { delay: .16 });
+    tn(1.8 + big, { f0: 66, f1: 24, gain: .95 * v, attack: .06, delay: .22 }); nz(2 + big, { f0: 1500, f1: 55, gain: .85 * v, attack: .1, delay: .22, rev: .6 }); rocks(v, 1.2 + big * .4, .35); nz(3, { type: 'bandpass', f0: 1300, f1: 500, q: .6, gain: .14 * v, attack: .9, delay: .8 });
+  },
+  crack: p => { if (every('ck', 120)) { const v = vol(p); wood(v * .8, .6); modal('stone', 210, .1, .3 * v); grains(5, .4, { f: 900, q: 2, gain: .25 * v, len: .06 }); } },
+  // ===== magias que dividiam o mesmo som =====
+  meteorHit: p => { const v = vol(p); epic(1.05 * v); nz(2.6, { type: 'bandpass', f0: 260, f1: 900, q: .7, gain: .55 * v, attack: .18, rev: .5 }); rocks(v, 1, .2); crackles(16, 2.2, { f: 2600, gain: .17 * v, delay: .3 }); },
+  shockwave: () => { nz(.06, { type: 'highpass', f0: 6000, gain: .4 }); tn(1, { f0: 150, f1: 32, gain: .9, attack: .004 }); nz(.9, { type: 'bandpass', f0: 2900, f1: 230, q: 1, gain: .6, attack: .008, rev: .6 }); bell([880, 1318, 1760], .8, .05, 1.1, .03); },
+  tidal: () => { nz(2.6, { f0: 500, f1: 1900, gain: .6, attack: .9, rev: .4 }); nz(2.2, { type: 'highpass', f0: 2600, f1: 4200, gain: .22, attack: 1.1, delay: .4 }); tn(2.2, { f0: 52, f1: 34, gain: .6, attack: .6 }); for (let i = 0; i < 9; i++) tn(.08, { f0: rand(500, 900), f1: rand(1100, 1700), gain: .05, delay: .9 + i * .11 }); },
+  phoenix: () => { voice({ f0: 900, f1: 1650, f2: 760, dur: 1.2, form: [1700, 2800, 4300], gain: .18, rough: 21, breath: .3, attack: .05, rev: 1.4 }); nz(1.6, { type: 'bandpass', f0: 350, f1: 2100, q: .9, gain: .6, attack: .25, rev: .4 }); crackles(12, 1.4, { f: 3000, gain: .16, delay: .2 }); },
+  blackhole: p => { const v = vol(p); riser(.9, .42 * v); tn(1, { f0: 28, f1: 130, gain: .5 * v, attack: .85 }); setTimeout(() => { epic(1.1 * v); for (const f of [36.7, 38.9, 55]) tn(3.6, { type: 'sawtooth', f0: f, f1: f * .7, gain: .1 * v, attack: .3, rev: .4 }); }, 900); },
+  heal: p => { const v = vol(p); [523, 659, 784, 1046].forEach((f, i) => { tn(.9, { type: 'triangle', f0: f, gain: .05 * v, attack: .03, delay: i * .07, rev: 1 }); tn(.5, { f0: f * 2, gain: .018 * v, delay: i * .07 + .02, rev: 1 }); }); },
+  cast: () => { bell([659, 988, 1318], .7, .06, 1); nz(.4, { type: 'bandpass', f0: 700, f1: 3400, q: 2, gain: .28, attack: .12, rev: .6 }); },
+  levelUp: () => sound.win(),
+  win: () => { [[262, 0], [330, .16], [392, .32], [523, .5]].forEach(([f, d]) => { for (const k of [1, 1.004, 1.5]) tn(d > .4 ? 1.6 : .5, { type: 'triangle', f0: f * k, gain: .09, attack: .02, delay: d, rev: .9 }); }); thud(65, .9, .5, .5); },
+  dodge: () => { air(.32, 220, 1200, .4); nz(.16, { f0: 420, f1: 110, gain: .35, delay: .16 }); },
+  hurt: () => { thud(140, .25, .7); nz(.12, { f0: 1300, f1: 240, gain: .5 }); voice({ f0: 175, f1: 150, f2: 105, dur: .24, form: [600, 1100, 2400], gain: .22, breath: .5, attack: .01, rev: .15 }); },
+  die: p => { thud(90, .3, .4 * vol(p)); nz(.5, { f0: 700, f1: 90, gain: .4 * vol(p) }); }
+});
+// chamada pelo main.js só para garantir que este arquivo entre no pacote
+export function initSfxPack() { return true; }

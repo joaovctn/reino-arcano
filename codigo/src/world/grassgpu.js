@@ -27,13 +27,14 @@ export const grassWaveU = new THREE.Vector4(0, 0, 0, 0);
 export function grassWave(p, k = 1) { if (k < grassWaveU.w * .7) return; grassWaveU.set(p.x, p.z, 1, Math.min(1.2, k)); }
 export function updateGrassWave(dt) { if (grassWaveU.w <= 0) return; grassWaveU.z += 38 * dt; grassWaveU.w = Math.max(0, grassWaveU.w - dt * .9); }
 export const gpuGrass = { on: false, rings: [], hTex: null, fTex: null };
-const PROFILES = [null, [{ R: 18, S: .5, seg: 3, blades: 3 }, { R: 42, S: 1.25, seg: 1, blades: 3 }], [{ R: 24, S: .4, seg: 3, blades: 3 }, { R: 62, S: 1.05, seg: 1, blades: 3 }]];
+const PROFILES = [null, [{ R: 18, S: .5, seg: 2, blades: 6 }, { R: 42, S: 1.2, seg: 1, blades: 5 }], [{ R: 24, S: .4, seg: 3, blades: 6 }, { R: 62, S: 1.0, seg: 1, blades: 5 }]];
 
 // tufo: folhas finas e curvas, cada uma com "seg" segmentos (mais segmentos = curva mais suave)
 function clumpGeo(blades, seg) {
   const pos = [], uv = [], idx = [];
   for (let b = 0; b < blades; b++) {
-    const a = b / blades * Math.PI * 2 + .4, ox = Math.cos(a) * .08, oz = Math.sin(a) * .08, w = seg > 1 ? .055 : .09;
+    // folha fina de verdade: ~4 cm perto, mais larga longe (senão some entre um pixel e outro)
+    const a = b * 2.4 + .4, sp = seg > 1 ? .05 + .17 * (b / blades) : .10 + .42 * (b / blades), ox = Math.cos(a) * sp, oz = Math.sin(a) * sp, w = seg > 1 ? .015 : .034;
     const base = pos.length / 3, dx = Math.cos(a + Math.PI / 2), dz = Math.sin(a + Math.PI / 2);
     for (let s = 0; s <= seg; s++) {
       const t = s / seg, ww = w * (1 - t * .85);
@@ -109,8 +110,8 @@ const FRAG = /* glsl */`
   #include <common>
   #include <fog_pars_fragment>
   void main() {
-    vec3 base = mix(vec3(.022, .055, .016), vec3(.038, .082, .022), vTint);
-    vec3 tip = mix(vec3(.13, .26, .06), vec3(.25, .34, .09), mix(vTint, vLight, .55)); // v42.0: campinas naturais adultas (sem verde neon)
+    vec3 base = mix(vec3(.018, .032, .013), vec3(.032, .050, .018), vTint);
+    vec3 tip = mix(vec3(.12, .165, .062), vec3(.27, .265, .125), mix(vTint, vLight, .55)); // v59.8: verde seco, de campo frio — combina com o tom sombrio do reino
     vec3 c = mix(base, tip, pow(vT, 1.25));
     c = mix(c, vec3(.78, .84, .88), vRegion.x * .8);                    // neve
     c = mix(c, vec3(.20, .24, .10), vRegion.y * .7);                    // pântano

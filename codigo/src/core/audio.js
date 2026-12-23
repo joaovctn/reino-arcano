@@ -44,11 +44,20 @@ function dest(c) {
   if (_rel.lengthSq() < 1) _rel.set(0, 0, -1);
   _rel.normalize();
   if (p.positionX) { p.positionX.value = _rel.x; p.positionY.value = _rel.y; p.positionZ.value = _rel.z; } else p.setPosition(_rel.x, _rel.y, _rel.z);
-  p.connect(SFX.out); return p;
+  // longe, o ar "come" os agudos: a explosão distante vira um ronco abafado
+  const far = Math.hypot((curPos.x || 0) - camera.position.x, (curPos.z || 0) - camera.position.z);
+  if (far > 28) { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.max(500, 15000 * Math.exp(-(far - 28) / 55)); p.connect(lp); lp.connect(SFX.out); } else p.connect(SFX.out);
+  return p;
 }
+// para sons montados fora deste arquivo (core/sfx_pack.js): liga um nó na saída (com posição) e no eco
+export function route(node, rev = 0) { const c = SFX.ctx; node.connect(dest(c)); send(c, node, rev); }
+// limite de vozes: numa briga com 30 monstros, o que não cabe no ouvido só gasta processador
+let voices = 0; const MAX_VOICES = 90;
+export function voiceOk(gain = 1) { return voices < MAX_VOICES * (gain < .08 ? .6 : 1); }
+export function holdVoice(src) { voices++; src.addEventListener('ended', () => { voices--; src.disconnect(); }, { once: true }); return src; }
 export function nz(dur, { type = 'lowpass', f0 = 1000, f1 = f0, q = 1, gain = .5, attack = .005, delay = 0, rev = 0 } = {}) {
-  const c = SFX.ctx; if (!c || !SFX.on || !Number.isFinite(gain) || gain <= .001 || !Number.isFinite(dur) || dur <= 0 || !Number.isFinite(f0) || !Number.isFinite(f1) || !Number.isFinite(delay) || !Number.isFinite(attack)) return;
-  const t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+  const c = SFX.ctx; if (!c || !SFX.on || !Number.isFinite(gain) || gain <= .001 || !Number.isFinite(dur) || dur <= 0 || !Number.isFinite(f0) || !Number.isFinite(f1) || !Number.isFinite(delay) || !Number.isFinite(attack) || !voiceOk(gain)) return;
+  const t = c.currentTime + delay, s = holdVoice(c.createBufferSource()), f = c.createBiquadFilter(), g = c.createGain();
   s.buffer = SFX.noise; f.type = type; f.Q.value = Number.isFinite(q) ? q : 1;
   f.frequency.setValueAtTime(Math.max(20, f0), t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.max(.001, attack)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
@@ -57,8 +66,8 @@ export function nz(dur, { type = 'lowpass', f0 = 1000, f1 = f0, q = 1, gain = .5
 // manda uma parte do som para a reverberação
 function send(c, node, amt) { if (amt > 0 && SFX.rev) { const s = c.createGain(); s.gain.value = amt; node.connect(s); s.connect(SFX.rev); } }
 export function tn(dur, { type = 'sine', f0 = 440, f1 = f0, gain = .3, attack = .005, delay = 0, rev = 0 } = {}) {
-  const c = SFX.ctx; if (!c || !SFX.on || !Number.isFinite(gain) || gain <= .001 || !Number.isFinite(dur) || dur <= 0 || !Number.isFinite(f0) || !Number.isFinite(f1) || !Number.isFinite(delay) || !Number.isFinite(attack)) return;
-  const t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+  const c = SFX.ctx; if (!c || !SFX.on || !Number.isFinite(gain) || gain <= .001 || !Number.isFinite(dur) || dur <= 0 || !Number.isFinite(f0) || !Number.isFinite(f1) || !Number.isFinite(delay) || !Number.isFinite(attack) || !voiceOk(gain)) return;
+  const t = c.currentTime + delay, o = holdVoice(c.createOscillator()), g = c.createGain();
   o.type = type; o.frequency.setValueAtTime(Math.max(20, f0), t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.max(.001, attack)); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
   o.connect(g); g.connect(dest(c)); send(c, g, rev); o.start(t); o.stop(t + dur + .05);
@@ -115,9 +124,9 @@ export function setSound(on) { SFX.on = on; try { localStorage.setItem('reino-so
 // O golpe épico é o som dos trailers: estalo agudo + queda grave sub (55→22 Hz) + corpo + estrondo
 // filtrado + rabo de ronco longo + brilho no eco. Cada camada ocupa uma faixa de frequência,
 // então somadas elas soam enormes sem embolar.
-const bell = (fs, dur, gain, rev = .6, delay = 0) => fs.forEach((f, i) => tn(dur * (1 - i * .12), { f0: f, f1: f * .996, gain: gain / (1 + i * .6), attack: .002, delay, rev }));
-const crackles = (n, span, { f = 2500, gain = .2, type = 'bandpass', delay = 0 } = {}) => { for (let i = 0; i < n; i++) nz(rand(.04, .14), { type, f0: f * rand(.6, 1.6), f1: f * .5, q: 3, gain: gain * rand(.5, 1), delay: delay + rand(0, span) }); };
-const riser = (dur, gain = .3) => nz(dur, { type: 'bandpass', f0: 250, f1: 6500, q: 2.5, gain, attack: dur * .92, rev: .4 });
+export const bell = (fs, dur, gain, rev = .6, delay = 0) => fs.forEach((f, i) => tn(dur * (1 - i * .12), { f0: f, f1: f * .996, gain: gain / (1 + i * .6), attack: .002, delay, rev }));
+export const crackles = (n, span, { f = 2500, gain = .2, type = 'bandpass', delay = 0 } = {}) => { for (let i = 0; i < n; i++) nz(rand(.04, .14), { type, f0: f * rand(.6, 1.6), f1: f * .5, q: 3, gain: gain * rand(.5, 1), delay: delay + rand(0, span) }); };
+export const riser = (dur, gain = .3) => nz(dur, { type: 'bandpass', f0: 250, f1: 6500, q: 2.5, gain, attack: dur * .92, rev: .4 });
 export function epic(k = 1) {
   nz(.12, { type: 'highpass', f0: 7000, f1: 1800, gain: .45 + .3 * k, rev: .3 });               // estalo
   tn(2.6 + k, { f0: 58, f1: 21, gain: .65 + .4 * k, attack: .008 });                              // queda sub
@@ -174,7 +183,10 @@ export function rainLevel(k) {
 }
 
 // todo som chamado com uma posição (Vector3) entre os argumentos vira espacial
-for (const k of Object.keys(sound)) {
-  const fn = sound[k];
-  sound[k] = (...args) => { curPos = args.find(a => a && a.isVector3) || null; try { return fn(...args); } finally { curPos = null; } };
+export function registerSounds(list) {
+  for (const k of Object.keys(list)) {
+    const fn = list[k];
+    sound[k] = (...args) => { const old = curPos; curPos = args.find(a => a && a.isVector3) || old; try { return fn(...args); } finally { curPos = old; } };
+  }
 }
+registerSounds({ ...sound });

@@ -159,7 +159,7 @@ function explodeCore(p) {
   if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
   for (let i = 0; i < 6; i++) emitters.push({ p: p.clone().add(V(rv(11), 0, rv(11))), life: rand(5, 10), spread: 2.5 });
-  if (!nova) sound.boom(p); // na supernova o som dela já tocou (fireCombos) — não empilhar dois estrondos
+  if (!nova) sound.meteorHit(p); // na supernova o som dela já tocou (fireCombos) — não empilhar dois estrondos
   bigHit(V(p.x, groundY(p.x, p.z) + .2, p.z), nova ? 2 : 1, { ground: true, size: nova ? 60 : 34, colors: nova ? ['#1a0b00', '#fff3c4'] : ['#3b0d0a', '#ffd38a'], runeColor: nova ? [3, 2.4, .8] : [2.2, .9, .25], sound: false });
 }
 export const domeMat = new THREE.ShaderMaterial({
@@ -181,7 +181,7 @@ export function shockwave() {
   ring.position.copy(center).add(V(0, .6, 0)); scene.add(ring);
   waves.push({ ring, dome, center, r: 0, prev: -100, max: 85, speed: 60, hits: true });
   applyBlast(center, 45, 24, .6); detonateBarrelsNear(center, 16); cutGrassAt(center, 12); // #1: onda de choque empurra destroços, detona barris e corta grama
-  S.shake = 1.2; S.screenFlash = .3; scare(center, 100); sound.wave();
+  S.shake = 1.2; S.screenFlash = .3; scare(center, 100); sound.shockwave();
   shockRing(center, [3, 5.5, 7], 4, 90, 1.1, .35); shockRing(center, [1.5, 2.2, 3], 3, 50, .7, .2); punch(.012, .8);
 }
 export const boltMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 8, 14), fog: false });
@@ -1147,7 +1147,7 @@ export function castTidal() {
   const f = flatForward(), m = new THREE.Mesh(tideGeo, tideMat.clone());
   const pos = V(player.x, 0, player.z).addScaledVector(f, 4);
   m.rotation.y = Math.atan2(f.x, f.z); scene.add(m);
-  tides.push({ m, pos, f, life: 2.2, hit: new Set() }); S.shake = 1.4; punch(.015, .9); sound.wave();
+  tides.push({ m, pos, f, life: 2.2, hit: new Set() }); S.shake = 1.4; punch(.015, .9); sound.tidal();
   bigHit(null, .7, { colors: ['#04213b', '#bae6fd'], runes: false }); nz(2.5, { f0: 900, f1: 120, gain: .5, attack: .2, rev: .6 }); // rugido de água
 }
 export function updateTides(dt, now) {

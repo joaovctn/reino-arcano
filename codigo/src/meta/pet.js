@@ -1,4 +1,4 @@
-// Pet mágico (v25): Faísca, uma raposinha espiritual que segue você, busca ervas e orbes e sobe de nível.
+// Pet mágico (v25): Faísca, uma filhote de lobo espectral que segue você, busca ervas e orbes e sobe de nível.
 // @imports-begin
 import * as THREE from 'three';
 import { meta, saveMeta } from './talents.js';
@@ -16,6 +16,7 @@ import { glow } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { withKind } from '../magic/spells.js';
 import { zap } from '../magic/alts.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 //
 // COMO ELE "PENSA" (uma máquina de estados bem simples):
@@ -31,30 +32,22 @@ meta.pet ??= { on: true, xp: 0, lvl: 1 };
 export const pet = { g: null, pos: new THREE.Vector3(), vel: new THREE.Vector3(), target: null, think: 0, zapT: 3, carry: null };
 const radius = () => 14 + meta.pet.lvl * 5, speed = () => 9 + meta.pet.lvl * 2;
 
+// Faísca é um filhote de lobo espectral: o mesmo modelo do lobo, pequeno, feito de luz azul que só aparece no contorno.
+const ghostMat = new THREE.MeshStandardMaterial({ color: '#0a1422', roughness: .9, transparent: true, opacity: .82, emissive: '#2f7fc4', emissiveIntensity: 1 });
+ghostMat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'float rimP = pow(1. - abs(dot(normalize(vNormal), normalize(vViewPosition))), 2.); totalEmissiveRadiance *= .10 + 2.1 * rimP; diffuseColor.a *= .45 + .55 * rimP;'); };
 function build() {
-  const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: '#7dd3fc', emissive: '#1d4ed8', emissiveIntensity: .5, roughness: .4, transparent: true, opacity: .92 });
-  const light = new THREE.MeshStandardMaterial({ color: '#e0f2fe', emissive: '#60a5fa', emissiveIntensity: .6, roughness: .5 });
-  const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(.2, 2.5, 3.5) });
-  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  add(new THREE.SphereGeometry(.28, 14, 10), body, 0, 0, 0).scale.set(1, .85, 1.35);   // corpo
-  add(new THREE.SphereGeometry(.2, 14, 10), body, 0, .16, .32);                         // cabeça
-  add(new THREE.ConeGeometry(.08, .22, 8).rotateX(Math.PI / 2), light, 0, .12, .5);       // focinho
-  for (const s of [-1, 1]) { add(new THREE.ConeGeometry(.07, .2, 6), body, s * .1, .36, .3).rotation.z = -s * .25; add(new THREE.SphereGeometry(.03, 8, 6), eye, s * .08, .2, .48); }
-  const tail = new THREE.Group(); tail.position.set(0, .05, -.32); g.add(tail);
-  const tm = new THREE.Mesh(new THREE.ConeGeometry(.13, .55, 10).rotateX(-Math.PI / 2 - .5).translate(0, .12, -.25), light); tail.add(tm);
-  g.userData.tail = tail;
-  scene.add(g); pet.g = g;
-  pet.pos.set(player.x - 1.5, groundY(player.x, player.z) + 1.4, player.z + 1.5);
+  const g = new THREE.Group(); scene.add(g); pet.g = g;
+  attachGlbToGroup(g, 'mob_wolf', { targetHeight: .62, onReady: ({ inst }) => inst.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = false; } }) });
+  pet.pos.set(player.x - 1.5, groundY(player.x, player.z) + .1, player.z + 1.5);
 }
 export function togglePet() {
   meta.pet.on = !meta.pet.on; saveMeta();
-  banner(meta.pet.on ? `🦊 Faísca voltou (nível ${meta.pet.lvl})` : '🦊 Faísca foi descansar', 2);
+  banner(meta.pet.on ? `🐺 Faísca voltou (nível ${meta.pet.lvl})` : '🐺 Faísca foi descansar', 2);
 }
 function gain() {
   meta.pet.xp++; const next = LEVELS[meta.pet.lvl];
   if (next !== undefined && meta.pet.xp >= next) {
-    meta.pet.lvl++; banner(`🦊 Faísca subiu para o nível ${meta.pet.lvl}!${meta.pet.lvl === 3 ? ' Agora ela solta faíscas nos inimigos' : ' Busca mais longe e mais rápido'}`, 3.5);
+    meta.pet.lvl++; banner(`🐺 Faísca subiu para o nível ${meta.pet.lvl}!${meta.pet.lvl === 3 ? ' Agora ela solta faíscas nos inimigos' : ' Busca mais longe e mais rápido'}`, 3.5);
     sound.perk(); shockRing(pet.pos.clone().setY(groundY(pet.pos.x, pet.pos.z) + .1), [1, 2.5, 5], .5, 4, .6, .2);
   }
   saveMeta();
@@ -76,12 +69,12 @@ export function updatePet(dt, now) {
   let goal;
   if (t?.kind === 'herb') goal = V(t.h.pos.x, t.h.pos.y + .8, t.h.pos.z);
   else if (t?.kind === 'orb') goal = t.o.m.position.clone();
-  else { const s = Math.sin(player.yaw), c = Math.cos(player.yaw); goal = V(player.x + s * 1.8 + c * 1.3, groundY(player.x, player.z) + 1.5 + Math.sin(now / 500) * .2, player.z + c * 1.8 - s * 1.3); }
+  else { const s = Math.sin(player.yaw), c = Math.cos(player.yaw); goal = V(player.x + s * .4 + c * 1.9, groundY(player.x, player.z) + .05, player.z + c * .4 - s * 1.9); }
   // mola: acelera na direção do alvo e freia (amortecimento) — movimento suave, sem teleporte
   const to = goal.clone().sub(pet.pos), d = to.length(), maxV = t ? speed() : Math.max(6, d * 3);
   pet.vel.addScaledVector(to.normalize().multiplyScalar(Math.min(maxV, d * 6)).sub(pet.vel), Math.min(1, dt * 5));
   pet.pos.addScaledVector(pet.vel, dt);
-  const floor = groundY(pet.pos.x, pet.pos.z) + .5; if (pet.pos.y < floor) pet.pos.y = floor;
+  const floor = groundY(pet.pos.x, pet.pos.z) + .03; if (pet.pos.y < floor || t?.kind === 'herb' || (!t && pet.pos.y < floor + 1.5)) pet.pos.y = floor; // corre no chão; só flutua para pegar orbe no ar
   if (d > 60) pet.pos.set(player.x, groundY(player.x, player.z) + 2, player.z); // ficou muito para trás (teleporte, dragão): reaparece
   // chegou no alvo
   if (t && d < 1) {
@@ -98,7 +91,6 @@ export function updatePet(dt, now) {
   // aparência: olha para onde vai, abana o rabo, deixa um rastro de brilho
   pet.g.position.copy(pet.pos);
   if (pet.vel.lengthSq() > .3) pet.g.rotation.y = Math.atan2(pet.vel.x, pet.vel.z);
-  pet.g.userData.tail.rotation.y = Math.sin(now / 150) * .5;
-  pet.g.rotation.z = Math.sin(now / 400) * .08;
-  if (Math.random() < .5) glow.add(pet.pos.x + rv(.2), pet.pos.y - .1, pet.pos.z + rv(.2), rv(.3), rand(-.2, .4), rv(.3), .4, .25, .04, [.6, 1.6, 3.5], [.1, .3, .8], 1, 0, 0);
+  const pv = Math.hypot(pet.vel.x, pet.vel.z); pet.g.__glbAnim?.play(pv > 4 ? 'run' : pv > .5 ? 'walk' : 'idle');
+  if (Math.random() < .25) glow.add(pet.pos.x + rv(.25), pet.pos.y + rand(.1, .5), pet.pos.z + rv(.25), rv(.2), rand(.1, .5), rv(.2), .5, .09, .02, [.4, 1.1, 2.2], [.05, .2, .6], 1, 0, 0);
 }

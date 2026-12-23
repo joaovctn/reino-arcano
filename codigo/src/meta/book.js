@@ -63,7 +63,7 @@ export const BOOK = [
     text: 'Ervas brilhantes nascem pelo mapa: 🌺 vermelha, 💠 azul e 🍃 verde. Passe por cima para coletar. 3 iguais viram uma poção (até 5 de cada): ❤️ vida (+50), 💧 mana (+60) e 💨 velocidade (+60% por 15 s). Abra com o botão 🧪 no topo, a tecla P ou a voz "poção".' }),
   T({ id: 'requests', ch: 'O mundo', icon: '🪧', title: 'Pedidos dos aldeões', open: true,
     text: 'Todo dia, 2 moradores da vila pedem ajuda. No modo Livre eles andam pela vila com um "!" amarelo em cima da cabeça (aparece também no mapa). Chegue perto para ouvir o pedido. Quando terminar, o "!" vira "?" dourado: volte nele para receber 12 cristais. Os mesmos pedidos ficam no Mural de missões.' }),
-  T({ id: 'pet', ch: 'O mundo', icon: '🦊', title: 'Faísca, a raposinha', open: true,
+  T({ id: 'pet', ch: 'O mundo', icon: '🐺', title: 'Faísca, o lobinho espectral', open: true,
     text: 'A Faísca segue você e busca sozinha as ervas e os orbes que estão longe. Cada coisa que ela traz dá experiência: nos níveis 5, 15, 35 e 70 ela busca mais longe e mais rápido, e do nível 3 em diante solta faíscas nos inimigos perto. Liga e desliga no botão 🦊, na tecla L ou pela voz "raposa".' }),
   T({ id: 'dungeon2', ch: 'O mundo', icon: '🕳️', title: 'Segredos da masmorra', open: true,
     text: 'Placas no chão brilham em vermelho antes de soltar espinhos: espere o ritmo e passe. A sala do tesouro tem 3 pilares de runa: acerte o 🔥 com o Meteoro, o ⚡ com a Tempestade e o 🪨 com o Terremoto para abrir um baú com cristais e ervas. Vencendo o chefe aparece um baú dourado com cristais e um item.' }),

@@ -66,7 +66,7 @@ import { recordRaidTank, triggerCounterWindow, triggerDodgeRoll, tryCombatRevive
 import { getActiveSubclassBonuses } from './world/endgame_systems.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
-const heroLight = new THREE.PointLight('#ffd296', 0, 22, 1.5); scene.add(heroLight);
+const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
 import { yInv } from './core/aimsettings.js';
@@ -278,7 +278,7 @@ world.onpointerup = world.onpointercancel = e => {
 // com a cor da capa equipada. Padrão LIGADO sem câmera; tecla E (ou o botão na pausa)
 // volta para a primeira pessoa. A câmera fica 6 m atrás, sobre o ombro, e nunca entra
 // debaixo do chão.
-let myAvatar = null, lastAtkNonce = 0;
+let myAvatar = null;
 export const thirdPersonOn = () => S.noCamera && !S.landmarker && settings.thirdPerson !== false;
 function updateAvatar(dt) {
   if (!myAvatar) {
@@ -303,33 +303,27 @@ function updateAvatar(dt) {
   updateContactShadowHeight(myAvatar.__contactShadow, airH, 0.86, 0.85);
   player.attackAnimT = Math.max(0, (player.attackAnimT || 0) - dt);
   player.castT = Math.max(0, (player.castT || 0) - dt);
-  let swingTwist = 0;
-  if (player.attackAnimT > 0) {
-    const u = Math.min(1, player.attackAnimT / 0.34);
-    const dir = ((player.attackStep || 0) % 2 === 0) ? 1 : -1;
-    swingTwist = Math.sin(u * Math.PI) * 0.58 * dir;
-  }
-  myAvatar.rotation.y = player.yaw + Math.PI + swingTwist; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
+  const atkU = player.attackAnimT > 0 ? 1 - player.attackAnimT / Math.max(.05, player.attackDur || .34) : 0; // 0 → 1 ao longo do golpe
+  const spin = player.attackAnimT > 0 && player.attackSpin ? Math.PI * 2 * player.attackSpin * Math.min(1, atkU * 1.08) : 0; // redemoinho: o corpo todo gira
+  myAvatar.rotation.y = player.yaw + Math.PI + spin; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
   const mounted = mount.on || wolf.on || mmoMount.on; // Parte B, item 3: montado não há corrida — o mago senta
   const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
   if (myAvatar.__glbAnim) {
-    if (player.attackAnimT > 0) {
-      const fresh = (player.attackNonce || 0) !== lastAtkNonce;
-      if (fresh) lastAtkNonce = player.attackNonce || 0;
-      myAvatar.__glbAnim.play('attack', 0.06, fresh);
-    } else if (player.castT > 0) {
-      myAvatar.__glbAnim.play('cast', 0.10);
-    } else {
-      myAvatar.__glbAnim.play(sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle');
-    }
+    myAvatar.__glbAnim.play(sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle'); // pernas; os braços e a arma são do fx/armrig.js
+    const st = myAvatar.__rigState ||= {}, c = classState.cast;
+    if ((player.castT || 0) > (st.castPrev || 0) + .02) st.castMax = player.castT; st.castPrev = player.castT || 0;
+    st.speed = sp; st.draw = c?.isBow ? Math.min(1, c.t / Math.max(.05, c.dur)) : 0; st.move = null;
+    if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); }
+    else if (player.castT > 0 && getActiveHeroClass().id === 'mage') { st.move = 'staffcast'; st.u = 1 - player.castT / (st.castMax || .42); }
   }
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: Math.max(player.castT || 0, player.attackAnimT || 0) });
-  if (u?.staff) u.staff.rotation.x = player.attackAnimT > 0 ? -1.45 * Math.sin((player.attackAnimT / 0.34) * Math.PI) : 0;
+  if (u?.staff) u.staff.rotation.x = player.attackAnimT > 0 ? -1.45 * Math.sin(atkU * Math.PI) : 0;
   if (mounted) applySeatedPose(u.rig);
   // luz quente de lanterna do herói: ilumina o chão e os monstros ao redor à noite!
-  if (!u.orbLight) { u.orbLight = heroLight; heroLight.position.set(.35, 2.2, .15); myAvatar.add(heroLight); }
-  u.orbLight.distance = day.night > .2 ? 24 : 10;
-  u.orbLight.intensity = 2.2 + day.night * 6.5 + .6 * Math.sin(performance.now() / 280) + (player.castT > 0 ? 2.5 : 0);
+  if (!u.orbLight) { u.orbLight = heroLight; heroLight.position.set(.8, 2.1, -1.4); // atrás do ombro, do lado da câmera: o herói não vira silhueta preta contra o sol
+    myAvatar.add(heroLight); }
+  u.orbLight.distance = day.night > .2 ? 24 : 4.6;
+  u.orbLight.intensity = 11 + day.night * 6.5 + .6 * Math.sin(performance.now() / 280) + (player.castT > 0 ? 2.5 : 0);
   // #6: partículas discretas de Conjunto Completo 6/6 nos pés/ombros (SEM ASAS!)
   const fullSet = activeMmoSetBonuses(meta.eq || {}).find(s => s.rank === 6);
   if (fullSet && Math.random() < 0.22) {

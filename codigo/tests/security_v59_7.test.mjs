@@ -46,17 +46,15 @@ describe('v59.7 Pente Fino de Segurança (Cliente + Contrato Backend)', () => {
 
   it('account.js inclui o Baú da Conta no save atômico e bloqueia ADM offline sem JWT', () => {
     const acc = readFileSync(new URL('../src/meta/account.js', import.meta.url), 'utf8');
-    assert.equal(acc.includes('reino-vault-v1:'), true);
+    assert.equal(acc.includes('data.__vault = JSON.stringify(readVault())'), true); // uma chave só, a da conta (v59.8)
     assert.equal(acc.includes('expectedUpdatedAt'), true);
     assert.equal(acc.includes("if (!p || p.role === 'adm') return;"), true);
     assert.equal(acc.includes('if (!account.token)'), true);
   });
 
-  it('coop.js aplica rate limit P2P, restringe d.hurt a duelo ativo e limita d.hit', () => {
+  it('coop.js aplica rate limit P2P, aceita hurt só do dono na batalha e limita d.hit', () => {
     const coop = readFileSync(new URL('../src/net/coop.js', import.meta.url), 'utf8');
-    assert.equal(coop.includes("coop.mode === 'duel'"), true);
-    assert.equal(coop.includes('sender._msgN > 60'), true);
-    assert.equal(coop.includes('sender._hitN <= 12'), true);
+    for (const f of ['allowMessage(', 'acceptHurt(', 'acceptHit(']) assert.equal(coop.includes(f), true, f); // regras testadas em p2pguard.test.mjs
   });
 
   it('backend Program.cs e Replay.cs aplicam OCC 409, stats admin, headers de segurança e combo monotônico', () => {

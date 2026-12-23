@@ -47,7 +47,7 @@ const STEPS = [
     how: { hand: 'No teclado é Q; no celular, o botão de esquiva no canto da tela.', pc: 'Aperte Q (com WASD escolhe a direção).', touch: 'Toque no botão de esquiva no canto da tela.' },
     start(st) { st.t0 = performance.now(); }, tick: st => (player.dashAt || 0) > st.t0 },
   { id: 'herb', title: 'Pegue uma erva brilhante 🌺',
-    how: { hand: 'Ervas brilham no chão por perto. Ande por cima. A Faísca 🦊 também busca para você.', pc: 'Ervas brilham no chão por perto. Ande por cima. A Faísca 🦊 também busca para você.', touch: 'Ervas brilham no chão por perto. Ande por cima. A Faísca 🦊 também busca para você.' },
+    how: { hand: 'Ervas brilham no chão por perto. Ande por cima. A Faísca 🐺 também busca para você.', pc: 'Ervas brilham no chão por perto. Ande por cima. A Faísca 🐺 também busca para você.', touch: 'Ervas brilham no chão por perto. Ande por cima. A Faísca 🐺 também busca para você.' },
     start(st) { st.h0 = stats2.herbs || 0; st.t0 = performance.now(); }, tick: st => (stats2.herbs || 0) > st.h0 || performance.now() - st.t0 > 45000 }
 ];
 export const firstRun = { on: false, i: 0, st: {}, el: null };

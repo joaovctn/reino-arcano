@@ -19,10 +19,20 @@ export function punch(aberr, kick) { lens.aberr = Math.max(lens.aberr, aberr); l
 
 const live = [];
 const additive = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-const ringGeo = new THREE.RingGeometry(.9, 1, 96).rotateX(-Math.PI / 2);
+const ringGeo = new THREE.RingGeometry(.55, 1, 96, 1).rotateX(-Math.PI / 2);
+// Onda de choque: fio fino e claro na borda, poeira de luz rasgada atrás dele. Antes era um aro liso de cor
+// chapada — com o brilho (bloom) virava uma faixa creme atravessando a tela. Vale para TODAS as magias.
+const ringMat = new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, k: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 color; uniform float k; varying vec2 vP;
+    float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+    void main(){ float r = length(vP), a = atan(vP.y, vP.x), n = ns(vec2(a * 7., r * 6. - k * 5.)) * .6 + ns(vec2(a * 19., r * 13.)) * .4;
+      float edge = smoothstep(.945, .985, r) * (1. - smoothstep(.988, 1., r)), wake = smoothstep(.55, .98, r) * smoothstep(.35, .8, n + r * .2);
+      gl_FragColor = vec4(color * (edge * .75 + wake * .30) * (1. - k) * (1. - k * .4), 1.); }` });
 // anel no chão que cresce (ou encolhe, se r1 < r0) e apaga
 export function shockRing(p, color, r0, r1, life, y = .5) {
-  const m = new THREE.Mesh(ringGeo, additive(new THREE.Color(...color))); m.position.set(p.x, p.y + y, p.z); scene.add(m);
+  const m = new THREE.Mesh(ringGeo, ringMat.clone()); m.material.uniforms.color.value.setRGB(...color); m.position.set(p.x, p.y + y, p.z); scene.add(m);
   live.push({ m, life, max: life, kind: 'ring', r0, r1 });
 }
 // coluna de luz: cilindro aberto com brilho que some para cima
@@ -117,7 +127,7 @@ export function slashRune(p, size = 7) {
 export function updateSpellFx(dt, now) {
   for (const o of live) {
     o.life -= dt; const t = 1 - Math.max(0, o.life) / o.max, m = o.m;
-    if (o.kind === 'ring') { const e = 1 - Math.pow(1 - t, 3); m.scale.setScalar(Math.max(.01, o.r0 + (o.r1 - o.r0) * e)); m.material.opacity = 1 - t; }
+    if (o.kind === 'ring') { const e = 1 - Math.pow(1 - t, 3); m.scale.setScalar(Math.max(.01, o.r0 + (o.r1 - o.r0) * e)); m.material.uniforms.k.value = t; }
     else if (o.kind === 'rune') {
       m.rotation.y += dt * 1.8; o.inner.rotation.y -= dt * 3.6; // camadas giram em sentidos opostos
       const op = .9 * Math.min(1, o.life / .5) * Math.min(1, (o.max - o.life) / .12);

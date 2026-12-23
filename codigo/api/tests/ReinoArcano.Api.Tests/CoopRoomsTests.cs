@@ -85,4 +85,26 @@ public class CoopRoomsTests
         Assert.False(r.AllowJoinAttempt("5.5.5.5", 42));
         Assert.True(r.AllowJoinAttempt("5.5.5.5", 43)); // minuto seguinte libera
     }
+
+    [Fact]
+    public void Ipv6_conta_por_bloco_e_ipv4_mapeado_vira_ipv4()
+    {
+        string K(string ip) => CoopRooms.ClientKey(System.Net.IPAddress.Parse(ip));
+        Assert.Equal(K("2804:14c:1:2::1"), K("2804:14c:1:2:ffff::9"));
+        Assert.True(K("2804:14c:1:2::1") != K("2804:14c:1:3::1"));
+        Assert.Equal("187.1.2.3", K("::ffff:187.1.2.3"));
+        Assert.Equal("anon", CoopRooms.ClientKey(null));
+    }
+
+    [Fact]
+    public void Contadores_por_ip_nao_acumulam_memoria()
+    {
+        var r = new CoopRooms();
+        for (int i = 0; i < 300; i++) { r.RecordJoinFail($"1.1.{i / 250}.{i % 250}", 7); }
+        r.RecordJoinFail("2.2.2.2", 8);          // minuto novo: os 300 antigos saem
+        Assert.Equal(1, r.TrackedIps);
+        Assert.True(r.PlazaAdd("p", "3.3.3.3")); Assert.True(r.PlazaRemove("p"));
+        Assert.True(r.TryHost("h", "ABCDEF", "3.3.3.3")); r.Leave("h");
+        Assert.Equal(1, r.TrackedIps);
+    }
 }

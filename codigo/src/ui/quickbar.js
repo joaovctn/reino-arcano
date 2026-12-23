@@ -80,7 +80,7 @@ const EXTRA_BTNS = [
   { id: 'hourglass', icon: '⌛', key: 'T', show: () => learned('hourglass'), go: () => castRune('hourglass') },
   { id: 'golem', icon: '🗿', key: 'G', show: () => learned('golem'), go: () => castRune('golem') },
   { id: 'wolf', icon: '🐺', key: 'K', show: () => highOrAdm(), go: () => toggleWolf() },
-  { id: 'pet', icon: '🦊', key: 'L', show: () => highOrAdm(), go: () => togglePet() },
+  { id: 'pet', icon: '🐺', key: 'L', show: () => highOrAdm(), go: () => togglePet() },
   { id: 'potion', icon: '🧪', key: 'P', show: () => Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n), go: () => openPotions() },
   { id: 'f0', icon: '⚗️', key: 'Z', show: () => !!meta.forged?.[0], go: () => castForged(0) },
   { id: 'f1', icon: '⚗️', key: 'H', show: () => !!meta.forged?.[1], go: () => castForged(1) },

@@ -6,7 +6,7 @@ import { applyPaperdoll3D } from '../world/paperdoll3d.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
 import { HERO_CLASSES, WARRIOR_STANCES, heroAvatarAssetForClass, heroClassById } from '../meta/classes_calc.js';
-import { attachGlbToGroup, syncHeroGlbWeapons } from '../core/assets3d.js';
+import { attachGlbToGroup, syncHeroGlbWeapons, tickGlb } from '../core/assets3d.js';
 import { getActiveHeroClass, selectHeroClass } from '../magic/class_skills.js';
 import { unlockedHeroTitles } from '../meta/titles_calc.js';
 import { lvl } from '../meta/progress.js';
@@ -98,7 +98,7 @@ function startClassPreview(canvas, cls) {
       rotY += 0.012;
       if (prevHero) {
         prevHero.rotation.y = rotY;
-        prevHero.__glbAnim?.mixer?.update(dt);
+        tickGlb(prevHero, dt);
       }
       prevRenderer.render(prevScene, prevCam);
       prevRaf = requestAnimationFrame(tick);

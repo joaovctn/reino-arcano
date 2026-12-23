@@ -456,7 +456,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   if (knock >= 5 && !e.huge && !e.fly) e.airVy = Math.max(e.airVy || 0, knockArcVy(knock, mass)); // #2: arremesso em arco no ar
   if (knock) e.stun = Math.max(e.stun, .3);
   e.fear += dmg / e.maxHp;
-  if (e.hp <= 0) killEnemy(e, from, knock + 6); else if (dmg >= .5) sound.hit();
+  if (e.hp <= 0) killEnemy(e, from, knock + 6); else if (dmg >= .5) sound.mobHit(e, e.pos, knock >= 7);
 }
 export function killEnemy(e, from, force, silentBody = false) {
   if (!e.alive) return;
@@ -467,12 +467,12 @@ export function killEnemy(e, from, force, silentBody = false) {
   if (e.worldBoss || e.raidGroupBoss) finalizeRaidBoard(e.mmoName || e.bossLabel);
   if (e.dummy) { tokens.delete(e); const f = from || e.pos, dir = V(e.pos.x - f.x, 0, e.pos.z - f.z).normalize(); corpses.push({ e, v: dir.multiplyScalar(force * .3).add(V(0, force * .5, 0)), spin: V(rv(4), rv(2), rv(4)), life: 4 }); return; } // alvo de treino: cai, mas não dá ponto, XP nem prêmio
   const combo = S.comboT > 0 ? S.combo + 1 : 1; S.combo = combo; S.comboT = 3; match.kills++; match.maxCombo = Math.max(match.maxCombo, combo);
-  S.score += Math.round(e.points * (1 + (combo - 1) * .25) * style.mult * (S.eventScore || 1) * (blood.on ? 2 : 1)); recKill(e.type, combo, style.mult); S.kills++; battle.kills++; stat('kills', 1); if (e.huge && e.type !== 'tentacle') stat('bosses', 1); if (e.type === 'dragon') stat('dragons', 1); addXp(XP.kill(e));
+  S.score += Math.round(e.points * (1 + (combo - 1) * .25) * style.mult * (S.eventScore || 1) * (blood.on ? 2 : 1)); recKill(e.type, combo, style.mult, (S.eventScore || 1) * (blood.on ? 2 : 1)); S.kills++; battle.kills++; stat('kills', 1); if (e.huge && e.type !== 'tentacle') stat('bosses', 1); if (e.type === 'dragon') stat('dragons', 1); addXp(XP.kill(e));
   if (mods.shatter && e.frozen > 0) { withKind('ice', () => hurtArea(e.pos, 6, 5 * mods.dmg, 12)); for (let i = 0; i < 30; i++) glow.add(e.pos.x, e.pos.y + 1, e.pos.z, rv(12), rand(2, 9), rv(12), .8, .4, .1, [3, 5, 7], [.8, 1.4, 2], 1, .3, 12); } // evolução: estilhaços de GELO — withKind fixa o elemento (antes herdava o da magia que matou, ex.: 'bolt' dentro de um strike)
   if (mods.vamp) stats.hp = Math.min(stats.maxHp, stats.hp + mods.vamp);
   tokens.delete(e);
   if (!e.huge && !e.fly && e.type !== 'skeleton') { graves.push({ x: e.pos.x, z: e.pos.z, t: performance.now() }); if (graves.length > 20) graves.shift(); }
-  sound.die(e.pos); regionKill(e); repKill(e); chainKill(); villageKill(e); gearDrop(e); onMmoEnemyKilled(e); recordKarmaEvent('mob', e.mobLevel || 1); stat('kill_' + e.type, 1);
+  sound.mobDie(e, e.pos); regionKill(e); repKill(e); chainKill(); villageKill(e); gearDrop(e); onMmoEnemyKilled(e); recordKarmaEvent('mob', e.mobLevel || 1); stat('kill_' + e.type, 1);
   if (e.elite) { meta.crystals += 5; saveMeta(); stat('elites', 1); popAt(e, e.height + 1, '+5 💎', '#fde047'); if (e.elite === 'explosiva') eliteBlast(e); }
   if (e.type === 'mimic') { const got = earn(0, 8); popAt(e, 2, `+${got} 💎`, '#fde047'); }
   if (e.type === 'slime' && !e.puppet) for (const s of [-1, 1]) { const c = spawnEnemy('slimelet', { x: e.pos.x + s * 1.2, z: e.pos.z + rv(1) }); if (c) { c.knock.set(s * 6, 5, 0); c.cdT = 1; } }
@@ -619,6 +619,7 @@ function think(e) {
     const dP = Math.hypot(player.x - e.pos.x, player.z - e.pos.z);
     if (!e.aggroed) {
       if (shouldAggro({ passive: e.passive, attacked: false, distToPlayer: dP, aggroR: e.aggroR || 22, playerInSafeZone: safeP })) {
+        if (!e.aggroed) sound.mobAggro(e, e.pos);
         e.aggroed = true;
       } else {
         // Patrulha tranquila dentro do território fixo (nunca ataca sozinho!)
@@ -753,7 +754,7 @@ export function updateEnemies(dt, now) {
       if (!e.rig) e.hitT = Math.max(0, (e.hitT || 0) - dt);
       e.g.__glbInstance.rotation.x = (e.hitT || 0) > 0 ? -Math.min(0.32, e.hitT * 1.1) : 0;
     }
-    for (const m of e.mats) m.emissive?.setRGB(e.flash * 2.6 + (e.frozen > 0 ? .2 : 0), e.flash * 2.2 + (e.frozen > 0 ? .5 : 0), e.flash * 1.9 + (e.frozen > 0 ? .8 : 0)); // v25: clarão branco-quente (antes vermelho, se confundia com fogo)
+    for (const m of e.mats) m.emissive?.setRGB(e.flash * .62 + (e.frozen > 0 ? .2 : 0), e.flash * .30 + (e.frozen > 0 ? .5 : 0), e.flash * .16 + (e.frozen > 0 ? .8 : 0)); // v25: clarão branco-quente (antes vermelho, se confundia com fogo)
     if (e.held) continue; // na telecinese: quem manda é o jogador
     if (e.dummy) continue; // alvo de treino: fica parado e não ataca — só recebe dano
     if (e.staticTarget || e.treasureGoblin) continue; // estrutura destrutível / goblin do tesouro
@@ -868,7 +869,7 @@ export function updateEnemies(dt, now) {
         else if (d < e.reach + .8) hitTarget(e, e.dmg);
       }
     } else if (e.cdT <= 0 && e.stun <= 0) {
-      if ((e.state === 'attack' || e.role === 'boss') && d < e.reach) { e.struck = true; e.cdT = e.cd; e.swingT = e.type === 'boss' ? 1.1 : .45; e.swing = e.swingT; e.hit = false; if (!e.huge) shockRing(V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), [3, .3, .2], e.reach + 1.5, .6, e.swingT * .8, .2); e.flash = Math.max(e.flash, .6); if (e.type === 'boss') e.slamAt = V(player.x, 0, player.z); }
+      if ((e.state === 'attack' || e.role === 'boss') && d < e.reach) { e.struck = true; sound.mobSwing(e, e.pos); e.cdT = e.cd; e.swingT = e.type === 'boss' ? 1.1 : .45; e.swing = e.swingT; e.hit = false; if (!e.huge) shockRing(V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), [3, .3, .2], e.reach + 1.5, .6, e.swingT * .8, .2); e.flash = Math.max(e.flash, .6); if (e.type === 'boss') e.slamAt = V(player.x, 0, player.z); }
       else if (e.state === 'shoot') { e.cdT = e.cd + rand(0, .8); shoot(e, e.type === 'efire' ? 'fire' : e.type === 'estorm' ? 'spark' : 'arrow'); e.arms[1] && (e.arms[1].rotation.x = -1.5); }
       else if (e.state === 'cast') {
         e.cdT = e.cd + rand(0, 1);

@@ -12,6 +12,10 @@ import { toast } from '../meta/achievements.js';
 import { banner } from '../ui/hud.js';
 import { ASSET_BY_ID, ASSET_CATALOG, ASSET_STYLE, buildingLod, computeNormalizeTransform, matchBoneName, matchClipName, resolveAssetId, sanitizeManifest } from './assets3d_calc.js';
 import { level } from '../config.js';
+import { ArmRig } from '../fx/armrig.js';
+import { equip } from '../fx/herokit.js';
+import { feedTrail } from '../fx/classfx.js';
+import { classState } from '../magic/class_skills.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -72,6 +76,7 @@ function applyLod(b, d) {
 
 // Sintonia PBR Semi-Realista WoW/Diablo em qualquer malha .glb carregada
 function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry = null, isBuilding = false, useMaxDim = false) {
+  const isWeapon = useMaxDim;
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
   const size = new THREE.Vector3();
@@ -100,7 +105,7 @@ function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry
       if (!orig) return orig;
       const m = (tintCol || emisCol) ? orig.clone() : orig;
       if (orig.name === 'vertex_pbr') vertexPbr(m); // clone() não copia o onBeforeCompile
-      if ('envMapIntensity' in m) m.envMapIntensity = 1.15;
+      if ('envMapIntensity' in m) m.envMapIntensity = isWeapon ? 2.2 : root.getObjectByProperty('isSkinnedMesh', true) ? 1.8 : 1.15; // personagem e arma refletem mais o céu: sem isso viram silhueta contra o sol
       if (m.map) m.map.anisotropy = ANISO;
       if (m.normalMap) m.normalMap.anisotropy = ANISO;
       if (tintCol && m.color) m.color.multiply(tintCol);
@@ -254,6 +259,7 @@ export function attachGlbToGroup(containerGroup, assetId, opts = {}) {
 export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
   if (!containerGroup || !loaded?.template) return false;
   if (containerGroup.__glbInstance) {
+    containerGroup.__armRig?.dispose(); containerGroup.__armRig = null;
     containerGroup.remove(containerGroup.__glbInstance);
     containerGroup.__glbAnim?.dispose?.();
   }
@@ -282,100 +288,23 @@ export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
   return true;
 }
 
-// Encaixa armas 3D reais (.glb) diretamente nos ossos das mãos do Herói (Cajado / Espada+Escudo / Orbe)
-const _tmpWorldScale = new THREE.Vector3();
-function clearBoneWeapon(bone) {
-  if (!bone) return;
-  for (let i = bone.children.length - 1; i >= 0; i--) {
-    if (bone.children[i].userData.__glbWeapon) bone.remove(bone.children[i]);
-  }
-}
-
-async function attachWeaponToBone(bone, assetId, pose = {}) {
-  if (!bone || !hasManifestAsset(assetId)) return;
-  const loaded = await loadGlbAsset(assetId);
-  if (!loaded || !bone.parent) return;
-  clearBoneWeapon(bone);
-  bone.updateWorldMatrix(true, false);
-  bone.getWorldScale(_tmpWorldScale);
-  const inst = loaded.template.clone(true);
-  inst.userData.__glbWeapon = true;
-  inst.scale.set(
-    (pose.scale || 1) / Math.max(0.001, _tmpWorldScale.x),
-    (pose.scale || 1) / Math.max(0.001, _tmpWorldScale.y),
-    (pose.scale || 1) / Math.max(0.001, _tmpWorldScale.z)
-  );
-  if (pose.pos) inst.position.set(pose.pos[0] / Math.max(0.001, _tmpWorldScale.x), pose.pos[1] / Math.max(0.001, _tmpWorldScale.y), pose.pos[2] / Math.max(0.001, _tmpWorldScale.z));
-  if (pose.rot) inst.rotation.set(pose.rot[0], pose.rot[1], pose.rot[2]);
-  bone.add(inst);
-}
-
-function attachProceduralBow(rHand, lHand) {
-  const woodM = new THREE.MeshStandardMaterial({ color: '#7c4f28', roughness: 0.78, metalness: 0.08 });
-  const cordM = new THREE.MeshStandardMaterial({ color: '#e5e7eb', roughness: 0.65 });
-  const tipM = new THREE.MeshStandardMaterial({ color: '#9ca3af', metalness: 0.75, roughness: 0.35 });
-  if (lHand) {
-    lHand.updateMatrixWorld(true);
-    lHand.getWorldScale(_tmpWorldScale);
-    const bowG = new THREE.Group();
-    bowG.userData.__glbWeapon = true;
-    const arc = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.022, 7, 18, Math.PI * 0.94), woodM);
-    arc.rotation.z = -Math.PI * 0.47;
-    bowG.add(arc);
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1.05, 5), cordM);
-    cord.position.x = 0.04;
-    bowG.add(cord);
-    bowG.scale.set(1 / Math.max(0.001, _tmpWorldScale.x), 1 / Math.max(0.001, _tmpWorldScale.y), 1 / Math.max(0.001, _tmpWorldScale.z));
-    bowG.position.set(0.05 / Math.max(0.001, _tmpWorldScale.x), 0.12 / Math.max(0.001, _tmpWorldScale.y), 0.04 / Math.max(0.001, _tmpWorldScale.z));
-    bowG.rotation.set(0.2, Math.PI * 0.5, 0.25);
-    lHand.add(bowG);
-  }
-  if (rHand) {
-    rHand.updateMatrixWorld(true);
-    rHand.getWorldScale(_tmpWorldScale);
-    const arrG = new THREE.Group();
-    arrG.userData.__glbWeapon = true;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.78, 6), woodM);
-    arrG.add(shaft);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.10, 4), tipM);
-    tip.position.y = 0.42;
-    arrG.add(tip);
-    arrG.scale.set(1 / Math.max(0.001, _tmpWorldScale.x), 1 / Math.max(0.001, _tmpWorldScale.y), 1 / Math.max(0.001, _tmpWorldScale.z));
-    arrG.position.set(0.06 / Math.max(0.001, _tmpWorldScale.x), 0.1 / Math.max(0.001, _tmpWorldScale.y), 0.08 / Math.max(0.001, _tmpWorldScale.z));
-    arrG.rotation.set(Math.PI * 0.45, 0, -0.2);
-    rHand.add(arrG);
-  }
-}
-
+// Braços, arma e peças vestidas do herói: a pose vem de fx/armrig.js; aqui só se decide QUANDO remontar.
 export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
-  const sockets = avatarGroup?.__glbSockets;
-  if (!sockets) return;
-  const wStyle = eq?.staff?.weaponStyle || 'staff';
-  const rHand = sockets.rightHand;
-  const lHand = sockets.leftHand;
-  clearBoneWeapon(rHand);
-  clearBoneWeapon(lHand);
-  if (wStyle === 'bow') {
-    attachProceduralBow(rHand, lHand);
-  } else if (wStyle === 'sword_1h') {
-    attachWeaponToBone(rHand, 'weapon_sword', { scale: 0.92, pos: [0.20, 0.04, 0.20], rot: [0, -0.75, 0.35] });
-  } else if (wStyle === 'dual_sword') {
-    attachWeaponToBone(rHand, 'weapon_sword', { scale: 0.98, pos: [0.22, 0.04, 0.22], rot: [0, -0.75, 0.35] });
-    attachWeaponToBone(lHand, 'weapon_sword', { scale: 0.98, pos: [-0.22, 0.04, 0.22], rot: [0, 0.75, -0.35] });
-  } else if (wStyle === 'sword_shield') {
-    // Mixamo RightHand: +Y aponta para baixo, +X direita/frente, +Z esquerda/frente.
-    // sword.glb tem lâmina ao longo de +X (empunhadura em -0.35): rot Y=-0.75 aponta lâmina para frente!
-    attachWeaponToBone(rHand, 'weapon_sword', { scale: 1.02, pos: [0.22, 0.04, 0.22], rot: [0, -0.75, 0.35] });
-    // shield.glb tem face no plano XY (+Z normal): rot Y=PI aponta emblema para fora do antebraço esquerdo!
-    attachWeaponToBone(lHand, 'weapon_shield', { scale: 0.92, pos: [0.04, -0.24, -0.08], rot: [0.35, Math.PI, 0.45] });
-  } else if (wStyle === 'grimoire_orb') {
-    attachWeaponToBone(rHand, 'weapon_orb', { scale: 1.05, pos: [0.03, 0.14, 0.04], rot: [Math.PI, 0, 0] });
-    attachWeaponToBone(lHand, 'weapon_grimoire', { scale: 1.0, pos: [0.04, 0.14, -0.06], rot: [0.6, Math.PI * 0.5, 0.4] });
-  } else {
-    // staff.glb vai de y=0 (base) a y=1.95 (cristal): segura no meio da haste (0.92) inclinado para frente/fora do ombro!
-    attachWeaponToBone(rHand, 'weapon_staff', { scale: 1.0, pos: [0.05, 0.92, -0.02], rot: [Math.PI + 0.28, 0, -0.28] });
-  }
+  const inst = avatarGroup?.__glbInstance;
+  if (!inst || !avatarGroup.__glbSockets) return;
+  const style = eq?.staff?.weaponStyle || 'staff';
+  let rig = avatarGroup.__armRig;
+  if (!rig || rig.inst !== inst) { rig?.dispose(); rig = avatarGroup.__armRig = new ArmRig(avatarGroup, inst, style); }
+  rig.style = style;
+  // só remonta se algo visível mudou (a função é chamada a cada clique no inventário)
+  const sig = JSON.stringify([style, ...['staff', 'armor', 'gloves', 'cloak'].map(k => { const i = eq?.[k]; return i ? [i.tier, i.plus, i.color, i.plate, i.trim] : 0; })]);
+  if (rig.sig === sig) return;
+  rig.sig = sig;
+  equip(rig, async id => (await loadGlbAsset(id))?.template.clone(true), eq, avatarGroup.__glbAssetId === 'royal_guard');
 }
+// avança a animação de UM modelo (as prévias do lobby e da escolha de classe não passam pelo laço do jogo)
+export function tickGlb(group, dt) { group?.__glbAnim?.mixer?.update(dt); group?.__armRig?.update(dt, group.__rigState || PREVIEW_STATE); }
+const PREVIEW_STATE = { speed: 0 };
 
 export function syncHeroClassAvatar(assetId, eq = {}) {
   if (!heroRef || !assetId) return Promise.resolve(false);
@@ -473,6 +402,12 @@ export function updateAssets3D(dt) {
       if (!ctrl.root.parent) { activeMixers.delete(ctrl); continue; }
       ctrl.mixer.update(dt);
     }
+  }
+  const rig = heroRef?.__armRig;
+  if (rig && heroRef.visible) {
+    rig.update(dt, heroRef.__rigState || PREVIEW_STATE);
+    const m = heroRef.__rigState?.move, u = heroRef.__rigState?.u || 0, hot = !!m && u > .12 && u < .84;
+    if (rig.items.some(i => i.kind === 'sword')) { feedTrail(0, rig.base, rig.tip, hot, classState.trailColor); if (rig.tip2) feedTrail(1, rig.base2, rig.tip2, hot && rig.style === 'dual_sword', classState.trailColor); }
   }
   if (glbBuildings.length) {
     _cullAccum += dt;

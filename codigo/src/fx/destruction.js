@@ -39,6 +39,7 @@ export function shatter(t, from, force = 1, burning = false) {
   throwDebris(t, from, force, small ? 5 : 16);
   dust(c, small ? 3 : 12, small ? 2 : 5, small ? 2 : 4);
   if (t.kind === 'tree') { for (let i = 0; i < 12; i++) smk.add(c.x + rv(2), c.y + rv(2), c.z + rv(2), rv(5), rand(0, 6), rv(5), rand(1, 2), .35, .3, [.12, .3, .06], [.1, .2, .05], 1, 1, 6); sound.wood(c); }
+  else if (t.kind === 'building') sound.collapse(c, Math.min(2, t.height / 9));
   else sound.crumble(c);
   if (burning) { fire(c, 10, 2, 4, 2); emitters.push({ p: V(t.pos.x, t.pos.y + .5, t.pos.z), life: rand(4, 8), spread: 2 }); }
 }
@@ -54,12 +55,12 @@ export function topple(t, from, life = 9) { // life: quanto tempo a árvore caí
   const slope = Math.atan2(heightAt(tipX, tipZ) - t.pos.y, Math.max(2, t.height * .65));
   const targetAngle = Math.max(Math.PI / 2 - .38, Math.min(Math.PI / 2 + .32, Math.PI / 2 - slope - .04));
   fallers.push({ g, axis, dir, q0: g.quaternion.clone(), angle: 0, targetAngle, vel: rand(.35, .75), bounces: 0, landed: false, life, t });
-  sound.wood(t.pos);
+  sound.treeFall(t.pos);
 }
 export function hitThings(p, radius, dmg, how) {
   for (const t of near(p.x, p.z, radius)) {
     if (t.dead || distXZ(t.pos, p) - effR(t) > radius) continue;
-    if ((t.hp -= dmg) > 0) { dust(t.pos.clone().setY(t.pos.y + t.height * .5), 2, 2, 2); onBuildingCracked(t, p); continue; }
+    if ((t.hp -= dmg) > 0) { dust(t.pos.clone().setY(t.pos.y + t.height * .5), 2, 2, 2); if (t.kind === 'building') sound.crack(t.pos); onBuildingCracked(t, p); continue; }
     if (how === 'bolt' && t.kind === 'tree') shatter(t, p, .6, true); else shatter(t, p, 1);
   }
 }
@@ -92,7 +93,7 @@ function crumble(q, speed) {
   const p = q.pivot.position, mats = q.mats.length ? q.mats : [q.cap];
   const vel = q.b ? q.b.body.linvel() : { x: 0, z: 0 };
   burst(mats, p, q.r, q.h * .5, p.clone().sub(V(vel.x, 0, vel.z)).add(V(rv(1), -2, rv(1))), .7, Math.min(1.3, .4 + q.h / 14));
-  dust(p.clone(), 16, q.r + 3, 5); sound.crumble(p.clone()); S.shake = Math.max(S.shake, .9);
+  dust(p.clone(), 16, q.r + 3, 5); sound.collapse(p.clone(), Math.min(1.5, q.h / 9)); S.shake = Math.max(S.shake, .9);
   removeBody(q.b); q.b = null; q.life = Math.min(q.life, .01); // o pedaço inteiro some; ficam os blocos
 }
 export function cutGroup(g, center, floor, plane, r, h, kind = '') {

@@ -50,7 +50,7 @@ test('v55.0 Classes autenticas: fada desativada, arco inicial, 3 posturas do Gue
   assert.match(pd, /wStyle === 'bow'/);
   assert.match(pd, /dual_sword/);
   const a3d = read('../src/core/assets3d.js');
-  assert.match(a3d, /attachProceduralBow/);
+  assert.match(a3d, /new ArmRig\(/); // v59.8: arco, espada, escudo e cajado passaram para fx/armrig.js
   assert.match(a3d, /dual_sword/);
 
   // 6. Login sem botoes de acesso rapido de teste (lbadm / lbp1)

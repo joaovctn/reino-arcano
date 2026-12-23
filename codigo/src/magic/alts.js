@@ -113,7 +113,7 @@ export function castPhoenix() {
   const f = flatForward();
   live.phoenix = { f, t: .5, hit: new Set() };
   player.pushX = f.x * 48; player.pushZ = f.z * 48; player.invuln = Math.max(player.invuln, .7);
-  sound.whoosh(); punch(.012, .7); inkFrame(.06, '#3a0c02', '#ffcf7a');
+  sound.phoenix(); punch(.012, .7); inkFrame(.06, '#3a0c02', '#ffcf7a');
 }
 // ---------- RAIO ----------
 const totemMat = std({ color: '#3b3346', roughness: .8 });
@@ -161,7 +161,7 @@ export function castBlackHole(target, free = false) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 5.8, 56), holeRing); ring.position.copy(p); scene.add(ring);
   const disk = new THREE.Mesh(new THREE.RingGeometry(3.2, 8.6, 56).rotateX(Math.PI / 2 - .28), diskMat); disk.position.copy(p); scene.add(disk);
   live.holes.push({ p, core, photon, ring, disk, orbit: [], life: 4.4, max: 4.4, ripT: 0 });
-  sound.implode(p); S.shake = 1.4; inkFrame(.06, '#05010d', '#fde68a');
+  sound.blackhole(p); S.shake = 1.4; inkFrame(.06, '#05010d', '#fde68a');
   pulseHeatWave(p, .38, 1.15); triggerFovPunch(5, .55);
 }
 // ---------- variantes da escola de Terra (item 29) ----------

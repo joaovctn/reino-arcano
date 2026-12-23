@@ -390,3 +390,7 @@ body.class-bar-active #mountbtn{right:122px!important;bottom:164px!important;top
   #quickmore{top:42px!important;left:auto!important;right:0!important;transform:none!important}
 }
 
+/* v59.8: a regra geral "canvas{position:fixed}" jogava a prévia 3D do herói no canto da tela, por cima do título */
+#classprev3d,#lobbystage3d{position:static;inset:auto;touch-action:auto}
+/* janela média: o painel do herói não pode entrar debaixo dos atalhos do centro */
+@media (min-width:721px) and (max-width:1180px) and (min-height:501px){#unitframe{max-width:calc(50vw - 130px);overflow:hidden}}

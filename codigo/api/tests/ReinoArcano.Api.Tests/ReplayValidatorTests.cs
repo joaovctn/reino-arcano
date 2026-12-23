@@ -110,4 +110,28 @@ public class ReplayValidatorTests
         Assert.False(ReplayValidator.Check(R("""[[0,"w",1.5]]"""), 0, 1, 60).Ok);
         Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[1,"k","knight",1.5]]"""), 10, 1, 60).Ok);
     }
+
+    [Fact]
+    public void Inimigos_dos_temas_da_semana_valem_pontos()
+    {
+        var r = ReplayValidator.Check(R("""[[0,"w",1],[1,"k","harpy",1],[9,"k","mirror",1],[18,"k","digger",1]]"""), 97, 1, 60);
+        Assert.True(r.Ok, r.Error); Assert.Equal(97, r.Computed);
+    }
+
+    [Fact]
+    public void Eclipse_dobra_os_pontos_mas_nao_a_partida_inteira()
+    {
+        var ok = ReplayValidator.Check(R("""[[0,"w",1],[2,"x",2],[3,"k","golem",1],[50,"x",1],[60,"k","golem",1]]"""), 150, 1, 120);
+        Assert.True(ok.Ok, ok.Error); Assert.Equal(150, ok.Computed);
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[0,"x",2],[900,"k","golem",1]]"""), 100, 1, 1000).Ok);
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[0,"x",50],[5,"k","golem",1]]"""), 2500, 1, 60).Ok);
+    }
+
+    [Fact]
+    public void Chefe_de_regiao_e_aceito_em_qualquer_onda_com_teto()
+    {
+        Assert.True(ReplayValidator.Check(R("""[[0,"w",1],[40,"k","lich",1]]"""), 500, 1, 60).Ok);
+        var many = string.Join(",", Enumerable.Range(1, 4).Select(i => $"[{20 + i * 8},\"k\",\"lich\",1]"));
+        Assert.False(ReplayValidator.Check(R($"[[0,\"w\",1],{many}]"), 4 * 500, 1, 90).Ok);
+    }
 }

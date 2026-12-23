@@ -8,7 +8,7 @@ import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
 import { HERO_CLASSES, heroAvatarAssetForClass, heroClassById } from '../meta/classes_calc.js';
-import { attachGlbToGroup, syncHeroGlbWeapons } from '../core/assets3d.js';
+import { attachGlbToGroup, syncHeroGlbWeapons, tickGlb } from '../core/assets3d.js';
 import { refreshClassSkillBar, selectHeroClass } from '../magic/class_skills.js';
 import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRosterForAccount, deleteCharacterFromRoster, isValidHeroName, sanitizeHeroName, updateCharacterInRoster } from '../meta/roster_calc.js';
 import { toast } from '../meta/achievements.js';
@@ -172,7 +172,7 @@ function startStage3D(canvas, heroClassId, level = 1) {
       if (!dragging) rotY += 0.01;
       if (prevHero) {
         prevHero.rotation.y = rotY;
-        prevHero.__glbAnim?.mixer?.update(dt);
+        tickGlb(prevHero, dt);
       }
       runeRing.rotation.z += 0.012;
       prevRenderer.render(prevScene, prevCam);

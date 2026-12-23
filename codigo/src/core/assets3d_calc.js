@@ -14,6 +14,7 @@ export const ASSET_CATALOG = [
   { id: 'npc_raid_board', cat: 'characters', label: '☠️ Mestre de Raides', targetHeight: 2.04, animated: true, path: 'assets/characters/royal_guard.glb' },
   { id: 'npc_account_vault', cat: 'characters', label: '📦 Guardião do Cofre', targetHeight: 1.94, animated: true, path: 'assets/characters/npc_blacksmith.glb' },
   { id: 'npc_relic_merchant', cat: 'characters', label: '🛒 Mercador de Relíquias', targetHeight: 1.96, animated: true, path: 'assets/enemies/necromancer.glb' },
+  { id: 'hero_dark_mage', cat: 'characters', label: '☠️ Herói · Mago das Trevas', targetHeight: 1.98, animated: true, path: 'assets/enemies/necromancer.glb' },
   { id: 'npc_elder', cat: 'characters', label: '🧙 Mestre Aldric', targetHeight: 1.92, animated: true, path: 'assets/characters/hero.glb' },
   { id: 'royal_guard', cat: 'characters', label: '🛡️ Guarda Real de Valdória', targetHeight: 2.05, animated: true, path: 'assets/characters/royal_guard.glb' },
 

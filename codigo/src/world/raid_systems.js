@@ -184,7 +184,7 @@ export function triggerDodgeRoll() {
   player.mz = f.z * DODGE_CFG.impulse;
   const pos = V(player.x, groundY(player.x, player.z), player.z);
   dust(pos, 12, 2.2, 3.5);
-  sound.wave?.();
+  sound.dodge?.();
   popNumber(pos.clone().add(V(0, 2.1, 0)), '💨 ROLAMENTO!', '#7dd3fc');
   return true;
 }
