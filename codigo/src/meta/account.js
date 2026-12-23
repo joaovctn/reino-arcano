@@ -88,7 +88,7 @@ const META_KEY = 'reino-save-meta', SYNC_KEY = 'reino-save-sync';
 const readJSON = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignora */ } };
 // hash barato do save local: muda sempre que qualquer parte do progresso muda
-const hashSave = data => { const s = KEYS.map(k => data[k] || '').join('|'); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
+const hashSave = data => { const s = [...KEYS.map(k => data[k] || ''), data.__vault || ''].join('|'); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
 // Baú da Conta: UMA chave por conta, a mesma para a tela do baú (world/endgame_systems.js) e para a nuvem.
 // Até a v59.7 a tela gravava pelo nome do HERÓI e a nuvem lia pelo nome da CONTA: o baú não era dividido
 // entre os heróis, nunca ia para a nuvem, e "salvar, guardar no baú, carregar" duplicava o item.
