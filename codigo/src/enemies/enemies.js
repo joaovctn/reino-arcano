@@ -64,7 +64,7 @@ import { connectedPeers } from '../net/peers.js';
 import { raidDamageMultiplier } from '../world/raid_boss_calc.js';
 import { finalizeRaidBoard, getCounterDamageMul, recordRaidDmg } from '../world/raid_systems.js';
 import { eclipseSetBonus } from '../world/raid_systems_calc.js';
-import { checkCrossClassCombo, dropRandomGem, endgameState, getActiveSubclassBonuses, getEquippedGemBonuses, recordSpeciesKill, speciesMasteryMul } from '../world/endgame_systems.js';
+import { checkCrossClassCombo, dropRandomGem, endgameState, getActiveSubclassBonuses, recordSpeciesKill, speciesMasteryMul } from '../world/endgame_systems.js';
 import { weatherCombatModifiers } from '../meta/endgame_calc.js';
 // @imports-end
 //
@@ -405,10 +405,9 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
   if (dmg > 0) {
     const subB = getActiveSubclassBonuses();
-    const gemB = getEquippedGemBonuses();
     const wMod = weatherCombatModifiers({ weatherKind: weather.name, hitKind: hitKind.k, bloodMoon: blood.on });
     const ccMul = checkCrossClassCombo(e, hitKind.k);
-    dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * eclipseDmgMul() * raidBuffDmgMul() * getCounterDamageMul() * ((e.worldBoss || e.raidGroupBoss || e.huge) ? eclipseSetBonus(meta.eq).bossDmgMul : 1) * subB.dmgMul * (1 + gemB.dmg) * speciesMasteryMul(e.mmoSpecies) * ccMul * wMod.dmgMul * (endgameState.elixirT > 0 ? 1.2 : 1) * (isBossRaidShielded(e) ? 0.35 : 1) * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1);
+    dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * eclipseDmgMul() * raidBuffDmgMul() * getCounterDamageMul() * ((e.worldBoss || e.raidGroupBoss || e.huge) ? eclipseSetBonus(meta.eq).bossDmgMul : 1) * subB.dmgMul * speciesMasteryMul(e.mmoSpecies) * ccMul * wMod.dmgMul * (endgameState.elixirT > 0 ? 1.2 : 1) * (isBossRaidShielded(e) ? 0.35 : 1) * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1);
   }
   if (e.raidArmor && dmg > 0) {
     const partySize = coop.on ? connectedPeers(peers).length + 1 : 1;
@@ -442,7 +441,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   }
   if (e.frozen > 0) dmg *= 2; // congelado quebra fácil
   if (e.exposed > 0) dmg *= 2; // chefe com núcleo exposto
-  const totalCrit = (mods.crit || 0) + getActiveSubclassBonuses().critBonus + getEquippedGemBonuses().crit;
+  const totalCrit = (mods.crit || 0) + getActiveSubclassBonuses().critBonus;
   const isCrit = dmg > 0 && totalCrit > 0 && Math.random() < totalCrit;
   if (isCrit) dmg *= 1.75;
   if (e.mmoHome) { e.aggroed = true; e.leashing = false; }

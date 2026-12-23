@@ -26,12 +26,14 @@ export const WEAPON_STYLES = {
 export const WEAPON_STYLE_KEYS = Object.keys(WEAPON_STYLES);
 
 // #2: 5 Gemas engastáveis (Sockets) — mudam fisicamente a cor das runas em 3D!
+// v59.8: catálogo ÚNICO (havia um segundo em endgame_calc.js, e a mesma gema somava nos dois caminhos). Os
+// valores cumprem o que as duas telas prometiam, aplicados uma vez só, em mmoGearTotals.
 export const MMO_GEMS = {
-  ruby:     { id: 'ruby',     icon: '🔴', name: 'Rubi Flamejante',   color: '#ef4444', dmgPct: 0.06, desc: '+6% dano mágico' },
-  sapphire: { id: 'sapphire', icon: '🔵', name: 'Safira Glacial',    color: '#38bdf8', manaPct: 0.10, costRed: 0.05, desc: '+10% mana/s · −5% custo' },
+  ruby:     { id: 'ruby',     icon: '🔴', name: 'Rubi Flamejante',   color: '#ef4444', dmgPct: 0.10, desc: '+10% dano' },
+  sapphire: { id: 'sapphire', icon: '🔵', name: 'Safira Glacial',    color: '#38bdf8', manaPct: 0.15, costRed: 0.05, desc: '+15% mana/s · −5% custo' },
   topaz:    { id: 'topaz',    icon: '🟡', name: 'Topázio Voltaico',  color: '#facc15', critPct: 0.05, speedPct: 0.03, desc: '+5% crítico · +3% vel.' },
-  onyx:     { id: 'onyx',     icon: '🟣', name: 'Ônix Vampírico',    color: '#a855f7', vamp: 3, dmgPct: 0.03, desc: '+3 cura/abate · +3% dano' },
-  emerald:  { id: 'emerald',  icon: '🟢', name: 'Esmeralda de Vigor',color: '#22c55e', hpFlat: 28, armorRed: 0.04, desc: '+28 vida · −4% dano sofrido' }
+  onyx:     { id: 'onyx',     icon: '🟣', name: 'Ônix Vampírico',    color: '#a855f7', vamp: 3, dmgPct: 0.03, critPct: 0.06, desc: '+6% crítico · +3 cura/abate · +3% dano' },
+  emerald:  { id: 'emerald',  icon: '🟢', name: 'Esmeralda de Vigor',color: '#22c55e', hpFlat: 80, armorRed: 0.04, desc: '+80 vida · −4% dano sofrido' }
 };
 export const MMO_GEM_KEYS = Object.keys(MMO_GEMS);
 

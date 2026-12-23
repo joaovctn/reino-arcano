@@ -42,6 +42,7 @@ import { getActiveRealmId } from '../world/realms_mmo.js';
 import { buildMmoMountModel, mmoMountCoopCode } from '../world/mmo_mounts.js';
 import { onIncomingCoopChat, onIncomingCoopTrade } from './coop_social.js';
 import { generateRoomCode, isValidRoomCode } from './roomcode.js';
+import { acceptHit, acceptHurt, allowMessage } from './p2pguard.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -331,27 +332,17 @@ function handleData(d, peer) {
   if (typeof d.resync === 'string' && COOP_MODES.includes(d.resync) && !coop.host) { coop.mode = d.resync; banner('👥 De volta à sala!', 3); status('Conectado!'); return; }
   if (COOP_MODES.includes(d.start) && !coop.host) { coop.mode = d.start; coop.mutators = validMutators(d.mut); $('coopov').hidden = true; startCoop?.(d.start); }
   if (d.e && !coop.host) applySnapshot(d);
-  // v59.7 segurança P2P: rate limit por remetente (protege WebRTC direto contra flood)
-  if (sender) {
-    const nowSec = (performance.now() / 1000) | 0;
-    if (sender._msgSec !== nowSec) { sender._msgSec = nowSec; sender._msgN = 0; sender._hitN = 0; }
-    if (++sender._msgN > 60) return;
-  }
+  // limites do que aceitar do outro lado: net/p2pguard.js (puro e testado em tests/p2pguard.test.mjs)
+  const guard = sender ? (sender.guard ??= {}) : (coop.guard ??= {}), tNow = performance.now();
+  if (!allowMessage(guard, tNow)) return;
   if (Array.isArray(d.hit) && coop.host) {
-    const dmg = num(d.hit[1], 0, 350), knock = num(d.hit[2] ?? 0, -40, 40), e = enemies.find(o => o.netId === d.hit[0] && o.alive);
-    const inRange = !sender?.avatar || Math.hypot(sender.avatar.position.x - (e?.pos?.x || 0), sender.avatar.position.z - (e?.pos?.z || 0)) <= 50;
-    const underRate = !sender || ++sender._hitN <= 12;
-    if (e && dmg !== null && knock !== null && inRange && underRate) damageEnemy(e, dmg, sender?.avatar?.position || e.pos, knock, true);
+    const e = enemies.find(o => o.netId === d.hit[0] && o.alive), knock = num(d.hit[2] ?? 0, -60, 60), a = sender?.avatar?.position;
+    const dmg = e ? acceptHit({ st: guard, now: tNow, value: d.hit[1], isHost: coop.host, dist: a ? Math.hypot(a.x - e.pos.x, a.z - e.pos.z) : null }) : 0;
+    if (dmg && knock !== null) damageEnemy(e, dmg, a || e.pos, knock, true);
   }
-  // v59.7 segurança P2P: ignora d.hurt fora de duelo ativo e aplica cooldown + teto por golpe
-  const hurt = num(d.hurt, 0, 45);
-  if (hurt && coop.mode === 'duel') {
-    const nowMs = performance.now();
-    if (!sender || nowMs - (sender._lastHurtAt || 0) >= 250) {
-      if (sender) sender._lastHurtAt = nowMs;
-      damagePlayer(hurt);
-    }
-  }
+  // golpe de monstro vindo do dono da sala (d.from = repasse de outro hóspede: não vale)
+  const hurt = acceptHurt({ st: guard, now: tNow, value: d.hurt, isHost: coop.host, fromHost: !d.from, mode: coop.mode });
+  if (hurt) damagePlayer(hurt);
   if (d.lost) { const n = performance.now(); if (n - lastLostAt > 2000) { lastLostAt = n; duelRound(true); } } // derrota aceita no máximo 1× a cada 2 s (o teleporte da rodada leva 2,5 s)
   if (typeof d.gear === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.gear) && sender?.avatar) { sender.avatar.userData.robe.color.set(d.gear); sender.avatar.userData.capeMat?.color.set(d.gear).multiplyScalar(.72); } // cor da capa do amigo: só hex #RRGGBB
   // v27: visual do mago do amigo (criação do mago). Só aceita cores #RRGGBB — nunca outro texto vindo da rede.

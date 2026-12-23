@@ -28,8 +28,8 @@ describe('v41.0 — Motor gráfico mais bonito e mais leve', () => {
     assert.equal(shadowStride(false, true), 3);
     assert.equal(shadowStride(true, false), 6);
     assert.equal(shadowStride(true, true), 8);
-    assert.equal(spellLightPoolSize(false), 4);
-    assert.equal(spellLightPoolSize(true), 2);
+    assert.equal(spellLightPoolSize(false), 2);
+    assert.equal(spellLightPoolSize(true), 1);
   });
 
   it('stepPerfAdapt reduz resolução suavemente antes de sacrificar sombras/bloom e sobe após 4s estáveis', () => {

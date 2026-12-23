@@ -46,7 +46,7 @@ export function setupPostFx() {
   const glowT = tex((g, s) => { const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(.25, 'rgba(255,220,170,.5)'); gr.addColorStop(1, 'rgba(255,200,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }, 256);
   const ringT = tex((g, s) => { g.strokeStyle = 'rgba(180,220,255,.35)'; g.lineWidth = 6; g.beginPath(); g.arc(s / 2, s / 2, s * .4, 0, 7); g.stroke(); });
   const hexT = tex((g, s) => { g.fillStyle = 'rgba(200,170,255,.25)'; g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.lineTo(s / 2 + Math.cos(a) * s * .45, s / 2 + Math.sin(a) * s * .45); } g.fill(); });
-  flareLight = new THREE.PointLight('#ffffff', 0, 1);
+  flareLight = new THREE.Object3D(); // só carrega o reflexo de lente: como PointLight, aparecer/sumir com as nuvens recompilava todos os shaders
   const lf = new Lensflare();
   lf.addElement(new LensflareElement(glowT, 150, 0, new THREE.Color(.8, .75, .65)));
   lf.addElement(new LensflareElement(hexT, 70, .45)); lf.addElement(new LensflareElement(ringT, 120, .7)); lf.addElement(new LensflareElement(hexT, 50, .9)); lf.addElement(new LensflareElement(ringT, 200, 1.1));

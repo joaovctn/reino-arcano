@@ -65,6 +65,8 @@ import { day } from './core/daynight.js';
 import { recordRaidTank, triggerCounterWindow, triggerDodgeRoll, tryCombatRevive } from './world/raid_systems.js';
 import { getActiveSubclassBonuses } from './world/endgame_systems.js';
 // @imports-end
+// luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
+const heroLight = new THREE.PointLight('#ffd296', 0, 22, 1.5); scene.add(heroLight);
 import { S, player, stats, mods } from './state.js';
 import { $, V, clamp, rv } from './core/util.js';
 import { yInv } from './core/aimsettings.js';
@@ -325,7 +327,7 @@ function updateAvatar(dt) {
   if (u?.staff) u.staff.rotation.x = player.attackAnimT > 0 ? -1.45 * Math.sin((player.attackAnimT / 0.34) * Math.PI) : 0;
   if (mounted) applySeatedPose(u.rig);
   // luz quente de lanterna do herói: ilumina o chão e os monstros ao redor à noite!
-  if (!u.orbLight) { u.orbLight = new THREE.PointLight('#ffd296', 0, 22, 1.5); u.orbLight.position.set(.35, 2.2, .15); myAvatar.add(u.orbLight); }
+  if (!u.orbLight) { u.orbLight = heroLight; heroLight.position.set(.35, 2.2, .15); myAvatar.add(heroLight); }
   u.orbLight.distance = day.night > .2 ? 24 : 10;
   u.orbLight.intensity = 2.2 + day.night * 6.5 + .6 * Math.sin(performance.now() / 280) + (player.castT > 0 ? 2.5 : 0);
   // #6: partículas discretas de Conjunto Completo 6/6 nos pés/ombros (SEM ASAS!)

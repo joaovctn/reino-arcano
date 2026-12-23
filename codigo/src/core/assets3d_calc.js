@@ -11,6 +11,10 @@ export const ASSET_CATALOG = [
   { id: 'npc_alchemist', cat: 'characters', label: '🧪 Alquimista Lyra', targetHeight: 1.82, animated: true, path: 'assets/characters/npc_alchemist.glb' },
   { id: 'npc_captain', cat: 'characters', label: '⚔️ Capitão Varek', targetHeight: 1.98, animated: true, path: 'assets/characters/npc_captain.glb' },
   { id: 'npc_gatekeeper', cat: 'characters', label: '🌀 Guardiã Selene', targetHeight: 1.88, animated: true, path: 'assets/characters/npc_gatekeeper.glb' },
+  { id: 'npc_raid_board', cat: 'characters', label: '☠️ Mestre de Raides', targetHeight: 2.04, animated: true, path: 'assets/characters/royal_guard.glb' },
+  { id: 'npc_account_vault', cat: 'characters', label: '📦 Guardião do Cofre', targetHeight: 1.94, animated: true, path: 'assets/characters/npc_blacksmith.glb' },
+  { id: 'npc_relic_merchant', cat: 'characters', label: '🛒 Mercador de Relíquias', targetHeight: 1.96, animated: true, path: 'assets/enemies/necromancer.glb' },
+  { id: 'npc_elder', cat: 'characters', label: '🧙 Mestre Aldric', targetHeight: 1.92, animated: true, path: 'assets/characters/hero.glb' },
   { id: 'royal_guard', cat: 'characters', label: '🛡️ Guarda Real de Valdória', targetHeight: 2.05, animated: true, path: 'assets/characters/royal_guard.glb' },
 
   // Armas 3D (soquete nas mãos)
@@ -172,6 +176,13 @@ export const BIOME_PBR_PRESETS = {
 
 export function biomePbrPreset(realmId) {
   return BIOME_PBR_PRESETS[realmId] || BIOME_PBR_PRESETS.valdoria;
+}
+
+// Versão da construção pela distância. A folga (6%) evita ficar trocando quando se anda bem no limite.
+export function buildingLod(d, cur = -1, quality = 1) {
+  const [near, far] = [[20, 60], [32, 95], [48, 140]][quality] || [32, 95];
+  const n = near * (cur === 0 ? 1.06 : 1), f = far * (cur >= 0 && cur <= 1 ? 1.06 : 1);
+  return d < n ? 0 : d < f ? 1 : 2;
 }
 
 // Normaliza qualquer bounding box .glb para altura exata (m) com pés apoiados em y = 0

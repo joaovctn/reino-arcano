@@ -84,38 +84,7 @@ export function subclassCombatBonuses(subId) {
   return s ? s.bonuses : { dmgMul: 1.0, armorMul: 1.0, critBonus: 0, lifeSteal: 0 };
 }
 
-// #2 Sistema de Gemas e Engastes (Sockets)
-export const GEM_TYPES = {
-  ruby:     { id: 'ruby',     icon: '♦️', name: 'Rubi Carmesim',     color: '#ef4444', statLabel: '+10% Dano',     dmg: 0.10, hp: 0,  crit: 0,    mana: 0 },
-  sapphire: { id: 'sapphire', icon: '🔷', name: 'Safira Arcana',     color: '#38bdf8', statLabel: '+15% Mana',     dmg: 0,    hp: 0,  crit: 0,    mana: 0.15 },
-  emerald:  { id: 'emerald',  icon: '💚', name: 'Esmeralda Vital',   color: '#4ade80', statLabel: '+80 Vida Máx',  dmg: 0,    hp: 80, crit: 0,    mana: 0 },
-  onyx:     { id: 'onyx',     icon: '🖤', name: 'Ônix Abissal',      color: '#a855f7', statLabel: '+6% Crítico',   dmg: 0,    hp: 0,  crit: 0.06, mana: 0 }
-};
-
-export const GEM_IDS = Object.keys(GEM_TYPES);
-
-export function maxSocketsForRarity(r = 0) {
-  if (r >= 4) return 2;
-  if (r >= 2) return 1;
-  return 0;
-}
-
-export function aggregateGemBonuses(eq = {}) {
-  const out = { dmg: 0, hp: 0, crit: 0, mana: 0, count: 0 };
-  for (const item of Object.values(eq || {})) {
-    if (!item || !Array.isArray(item.gems)) continue;
-    for (const gid of item.gems) {
-      const g = GEM_TYPES[gid];
-      if (!g) continue;
-      out.dmg += g.dmg;
-      out.hp += g.hp;
-      out.crit += g.crit;
-      out.mana += g.mana;
-      out.count++;
-    }
-  }
-  return out;
-}
+// #2 Gemas e engastes: catálogo único em gear_mmo.js (MMO_GEMS)
 
 // #3 Baú Compartilhado da Conta (entre os 4 Heróis do Salão)
 export const VAULT_MAX_SLOTS = 24;
@@ -123,6 +92,12 @@ export const VAULT_MAX_SLOTS = 24;
 export function vaultKeyForAccount(user = 'guest') {
   const clean = String(user || 'guest').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'guest';
   return `reino-vault-v1:${clean}`;
+}
+
+// junta dois baús sem repetir a mesma peça (vaultUid) e sem jogar nada fora, mesmo passando do limite de vagas
+export function mergeVaults(a = [], b = []) {
+  const seen = new Set(a.map(i => i?.vaultUid).filter(Boolean));
+  return [...a, ...b.filter(i => i && !(i.vaultUid && seen.has(i.vaultUid)))];
 }
 
 export function depositVaultItem(vault = [], item) {

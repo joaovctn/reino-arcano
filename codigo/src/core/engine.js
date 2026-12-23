@@ -147,9 +147,9 @@ export const handCam = new THREE.PerspectiveCamera(50, 1, .1, 100);
 // ---------- pós-processamento ----------
 // correção de cor: um pouco mais de contraste e saturação, mais vinheta nas bordas
 const GradeShader = {
-  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, heat: { value: new THREE.Vector4(.5, .5, .2, 0) }, lens: { value: new THREE.Vector4(.5, .5, .2, 0) }, speedLines: { value: 0 }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
+  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, heat: { value: new THREE.Vector4(.5, .5, .2, 0) }, lens: { value: new THREE.Vector4(.5, .5, .2, 0) }, speedLines: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; uniform vec4 heat; uniform vec4 lens; uniform float speedLines; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; uniform vec4 heat; uniform vec4 lens; uniform float speedLines; uniform vec2 texel; varying vec2 vUv;
     void main() {
       vec2 uv = vUv;
       float einstein = 0.0;
@@ -185,7 +185,7 @@ const GradeShader = {
         float L2 = dot(col, vec3(.299, .587, .114));
         col = mix(vec3(L2), col, 1.0 + .28 * style);
         col += (vec3(.065, .04, -.035) * smoothstep(.42, 1.0, L2) + vec3(-.03, .012, .065) * (1.0 - smoothstep(.0, .48, L2))) * style;
-        vec2 px = vec2(1.0 / 1280.0, 1.0 / 720.0);
+        vec2 px = texel;
         vec3 n1 = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
         vec3 n2 = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
         float e1 = abs(L2 - dot(n1, vec3(.299, .587, .114)));
@@ -194,7 +194,7 @@ const GradeShader = {
         col += clamp((c.rgb - (n1 + n2) * .5) * .16, -.05, .05) * style;
         col = mix(col, col * vec3(.58, .55, .64), edge * .28 * style);
       } else { // v42.0: Visual 3D Adulto PBR (Lineage II / Fantasia Sombria — sombras profundas, nitidez realista, sem contorno cartoon)
-        vec2 px = vec2(1.0 / 1280.0, 1.0 / 720.0);
+        vec2 px = texel;
         vec3 n1 = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
         vec3 n2 = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
         col += clamp((c.rgb - (n1 + n2) * .5) * .22, -.05, .05); // micro-nitidez para pedra, metal e armaduras
@@ -250,6 +250,7 @@ export function resize() {
   composer?.setPixelRatio(ratio); composer?.setSize(innerWidth, innerHeight);
   // v41.0: bloom em meia resolução (4x menos pixels no desfoque = enorme ganho de GPU e halo mais cinematográfico!)
   if (bloom) { const br = bloomResolution(innerWidth, innerHeight, ratio); bloom.setSize(br.w, br.h); }
+  grade.uniforms.texel.value.set(1 / (innerWidth * ratio), 1 / (innerHeight * ratio)); // nitidez de 1 pixel real (era fixa em 1280×720 e borrava/serrilhava no celular)
   fxaa?.material.uniforms.resolution.value.set(1 / (innerWidth * ratio), 1 / (innerHeight * ratio));
   for (const c of [camera, handCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }
   resizeHooks.forEach(fn => fn(ratio));

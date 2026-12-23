@@ -84,9 +84,9 @@ export function smoke(p, n, spread, size = 5, life = 4, dark = .16) {
 export function dust(p, n, spread, size = 3) {
   for (let i = 0; i < n; i++) { const c = [.36, .3, .22]; smk.add(p.x + rv(spread), p.y + rand(0, 1), p.z + rv(spread), rv(5), rand(1, 5), rv(5), rand(1.5, 3), size, size * 3.5, c, c, .5, 1.8, -.4); }
 }
-export const flashes = Array.from({ length: 3 }, () => { const l = new THREE.PointLight('#fff', 0, 150, 1.6); scene.add(l); return { l, t: 0, dur: 1, peak: 0 }; });
+export const flashes = Array.from({ length: 2 }, () => { const l = new THREE.PointLight('#fff', 0, 150, 1.6); scene.add(l); return { l, t: 0, dur: 1, peak: 0 }; });
 export let flashIdx = 0;
-export function flashLight(p, color, peak, dur) { const f = flashes[flashIdx++ % 3]; f.l.position.copy(p); f.l.color.set(color); f.peak = peak; f.t = f.dur = dur; }
+export function flashLight(p, color, peak, dur) { const f = flashes[flashIdx++ % 2]; f.l.position.copy(p); f.l.color.set(color); f.peak = peak; f.t = f.dur = dur; }
 export const meteorLight = new THREE.PointLight('#ff8a3a', 0, 120, 1.5); scene.add(meteorLight);
 export function updateFx(dt) {
   glow.mat.uniforms.maxPx.value = smk.mat.uniforms.maxPx.value = fxq.maxPx;

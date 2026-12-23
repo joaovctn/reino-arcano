@@ -10,17 +10,18 @@ import { withKind } from '../magic/spells.js';
 import { shockRing } from '../fx/spellfx.js';
 import { sparks } from '../fx/particles.js';
 import { sound } from '../core/audio.js';
-import { banner, popNumber, updateCrystals } from '../ui/hud.js';
+import { banner, esc, popNumber, updateCrystals } from '../ui/hud.js';
 import { toast } from '../meta/achievements.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
-import { isAdmin } from '../meta/account.js';
+import { activeAccountLabel, isAdmin, readVault, writeVault } from '../meta/account.js';
 import { refreshLiveStats } from '../meta/gear.js';
 import { registerTownNpc } from './town_npcs.js';
 import { MMO_MOBS } from './mobs_mmo_calc.js';
 import { grantEclipseRaidLoot, raidSys } from './raid_systems.js';
 import { DODGE_CFG } from './raid_systems_calc.js';
-import { GEM_IDS, GEM_TYPES, INVASION_CFG, INVASION_GENERALS, SUBCLASS_REQ_LV, VAULT_MAX_SLOTS, aggregateGemBonuses, bestiaryMasteryFor, canChooseSubclass, cryptStageByIndex, depositVaultItem, dropTableForSpecies, invasionBuffMultiplier, maxSocketsForRarity, resolveCrossClassCombo, rotatingMarketStock, staminaBarPct, subclassById, subclassCombatBonuses, subclassesForClass, vaultKeyForAccount, withdrawVaultItem } from '../meta/endgame_calc.js';
+import { INVASION_CFG, INVASION_GENERALS, SUBCLASS_REQ_LV, VAULT_MAX_SLOTS, bestiaryMasteryFor, canChooseSubclass, cryptStageByIndex, depositVaultItem, dropTableForSpecies, invasionBuffMultiplier, resolveCrossClassCombo, rotatingMarketStock, staminaBarPct, subclassById, subclassCombatBonuses, subclassesForClass, withdrawVaultItem } from '../meta/endgame_calc.js';
+import { MMO_GEMS, MMO_GEM_KEYS, MMO_SLOTS, MMO_SLOT_KEYS, socketGem, socketsForRarity } from '../meta/gear_mmo.js';
 // @imports-end
 
 export const endgameState = {
@@ -41,9 +42,6 @@ let counterGlowEl = null;
 let townEndgameBuilt = false;
 let hudAcc = 0;
 
-function activeAccountUser() {
-  return meta.accountUser || meta.heroName || 'guest';
-}
 
 function ensureModal(id, z = 66) {
   let el = document.getElementById(id);
@@ -156,51 +154,47 @@ export function openSubclassModal() {
 // ---------- #2 Sistema de Gemas e Engastes (Sockets) ----------
 export function dropRandomGem(chance = 0.25) {
   if (Math.random() > chance) return null;
-  const gid = GEM_IDS[Math.floor(Math.random() * GEM_IDS.length)];
+  const gid = MMO_GEM_KEYS[Math.floor(Math.random() * MMO_GEM_KEYS.length)];
   meta.gems = meta.gems || {};
   meta.gems[gid] = (meta.gems[gid] || 0) + 1;
   saveMeta();
-  const g = GEM_TYPES[gid];
-  toast(`${g.icon} Gema encontrada!`, `${g.name} (${g.statLabel})`);
+  const g = MMO_GEMS[gid];
+  toast(`${g.icon} Gema encontrada!`, `${g.name} (${g.desc})`);
   return gid;
-}
-
-export function getEquippedGemBonuses() {
-  return aggregateGemBonuses(meta.eq || {});
 }
 
 export function openGemsModal() {
   gemModalEl = ensureModal('gemsov', 66);
   meta.gems = meta.gems || {};
   const eq = meta.eq || {};
-  const slots = ['staff', 'armor', 'helm', 'ring'];
-  const totals = aggregateGemBonuses(eq);
+  const count = MMO_SLOT_KEYS.reduce((n, k) => n + (eq[k]?.gems?.length || 0), 0);
 
   gemModalEl.innerHTML = `<div class="mmo-card" style="width:min(520px,95vw);max-height:88vh;overflow:auto;text-align:left">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
       <h2 style="margin:0;color:#c084fc">💎 Gemas & Engastes</h2>
-      <span style="font-size:11px;color:#fde68a">Ativas: ${totals.count} gema(s)</span>
+      <span style="font-size:11px;color:#fde68a">Ativas: ${count} gema(s)</span>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
-      ${GEM_IDS.map(id => {
-        const g = GEM_TYPES[id];
-        return `<span style="padding:4px 8px;border-radius:6px;background:#0f172acc;border:1px solid ${g.color}88;font-size:11px">${g.icon} <b>${meta.gems[id] || 0}×</b> ${g.name} <small>(${g.statLabel})</small></span>`;
+      ${MMO_GEM_KEYS.map(id => {
+        const g = MMO_GEMS[id];
+        return `<span style="padding:4px 8px;border-radius:6px;background:#0f172acc;border:1px solid ${g.color}88;font-size:11px">${g.icon} <b>${meta.gems[id] || 0}×</b> ${g.name} <small>(${g.desc})</small></span>`;
       }).join('')}
     </div>
     <div style="display:grid;gap:8px;margin-bottom:12px">
-      ${slots.map(sl => {
+      ${MMO_SLOT_KEYS.map(sl => {
+        const slotName = MMO_SLOTS[sl].label;
         const it = eq[sl];
-        if (!it) return `<div style="padding:8px;border-radius:8px;background:#0f172a88;border:1px dashed #334155;font-size:12px;opacity:.7">Slot ${sl}: vazio</div>`;
-        const maxS = Math.max(1, maxSocketsForRarity(it.r || 2));
+        if (!it) return `<div style="padding:8px;border-radius:8px;background:#0f172a88;border:1px dashed #334155;font-size:12px;opacity:.7">${slotName}: vazio</div>`;
+        const maxS = it.sockets ?? socketsForRarity(it.rar || 0); // mesma regra da tela de equipamento
         const curG = Array.isArray(it.gems) ? it.gems : [];
         return `<div style="padding:9px;border-radius:8px;background:#0f172acc;border:1px solid #475569">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
             <b style="font-size:13px">${it.icon || '⚔️'} ${it.name || sl}</b>
-            <span style="font-size:11px;color:#fde68a">Engastes: ${curG.length}/${maxS} ${curG.map(id => GEM_TYPES[id]?.icon || '').join('')}</span>
+            <span style="font-size:11px;color:#fde68a">Engastes: ${curG.length}/${maxS} ${curG.map(id => MMO_GEMS[id]?.icon || '').join('')}</span>
           </div>
           ${curG.length < maxS ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
-            ${GEM_IDS.map(gid => `<button data-sock-slot="${sl}" data-sock-gem="${gid}" ${(meta.gems[gid] || 0) <= 0 ? 'disabled' : ''} style="padding:4px 7px;font-size:11px">Engastar ${GEM_TYPES[gid].icon}</button>`).join('')}
-          </div>` : `<div style="font-size:11px;color:#4ade80;margin-top:4px">✅ Engastes completos</div>`}
+            ${MMO_GEM_KEYS.map(gid => `<button data-sock-slot="${sl}" data-sock-gem="${gid}" ${(meta.gems[gid] || 0) <= 0 ? 'disabled' : ''} style="padding:4px 7px;font-size:11px">Engastar ${MMO_GEMS[gid].icon}</button>`).join('')}
+          </div>` : `<div style="font-size:11px;color:${maxS ? '#4ade80' : '#94a3b8'};margin-top:4px">${maxS ? '✅ Engastes completos' : 'Sem engaste (só itens Raros ou melhores)'}</div>`}
         </div>`;
       }).join('')}
     </div>
@@ -212,31 +206,19 @@ export function openGemsModal() {
     b.onclick = () => {
       const sl = b.dataset.sockSlot, gid = b.dataset.sockGem;
       const it = meta.eq?.[sl];
-      if (!it || (meta.gems[gid] || 0) <= 0) return;
-      it.gems = Array.isArray(it.gems) ? it.gems : [];
-      it.gems.push(gid);
-      meta.gems[gid] -= 1;
+      if (!it || !socketGem(it, gid, meta.gems).ok) return;
       saveMeta();
       refreshLiveStats?.();
       sound.perk?.();
-      toast(`${GEM_TYPES[gid].icon} Gema engastada!`, `${it.name} agora tem ${GEM_TYPES[gid].statLabel}`);
+      toast(`${MMO_GEMS[gid].icon} Gema engastada!`, `${it.name} agora tem ${MMO_GEMS[gid].desc}`);
       openGemsModal();
     };
   });
 }
 
 // ---------- #3 Baú Compartilhado da Conta ----------
-function loadAccountVault() {
-  try {
-    const raw = localStorage.getItem(vaultKeyForAccount(activeAccountUser()));
-    const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr : [];
-  } catch { return []; }
-}
-
-function saveAccountVault(arr) {
-  try { localStorage.setItem(vaultKeyForAccount(activeAccountUser()), JSON.stringify(arr)); } catch {}
-}
+// chave, migração e gravação: meta/account.js (a mesma que a nuvem usa)
+const loadAccountVault = readVault, saveAccountVault = writeVault;
 
 export function openAccountVaultModal() {
   vaultModalEl = ensureModal('vaultov', 66);
@@ -246,7 +228,7 @@ export function openAccountVaultModal() {
   vaultModalEl.innerHTML = `<div class="mmo-card" style="width:min(540px,95vw);max-height:88vh;overflow:auto;text-align:left">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
       <h2 style="margin:0;color:#fde68a">📦 Baú Compartilhado da Conta</h2>
-      <span style="font-size:11px;color:#93c5fd">${vault.length}/${VAULT_MAX_SLOTS} slots · Conta: <b>${activeAccountUser()}</b></span>
+      <span style="font-size:11px;color:#93c5fd">${vault.length}/${VAULT_MAX_SLOTS} slots · Conta: <b>${esc(activeAccountLabel())}</b></span>
     </div>
     <p class="small" style="margin:0 0 8px">Transfira itens do Conjunto Eclipse e equipamentos raros entre os 4 heróis da sua conta.</p>
     <div style="font-size:12px;font-weight:700;color:#fde68a;margin-bottom:4px">No Baú (clique para retirar):</div>
@@ -283,6 +265,7 @@ export function openAccountVaultModal() {
   });
   vaultModalEl.querySelectorAll('[data-vtake]').forEach(b => {
     b.onclick = () => {
+      if ((meta.inv || []).length >= 36) { banner('🎒 Mochila cheia (36)!', 1.8); return; }
       const res = withdrawVaultItem(loadAccountVault(), b.dataset.vtake);
       if (!res.ok || !res.item) return;
       saveAccountVault(res.vault);

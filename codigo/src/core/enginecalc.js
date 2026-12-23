@@ -25,7 +25,7 @@ export function shadowStride(calm = false, mobile = false) {
 }
 
 export function spellLightPoolSize(mobile = false) {
-  return mobile ? 2 : 4;
+  return mobile ? 1 : 2; // ficam sempre na cena (número fixo de luzes = nenhum shader recompilado no combate)
 }
 
 // DRS: baixa a resolução suavemente antes de sacrificar sombras/bloom; sobe só com 4s estáveis.

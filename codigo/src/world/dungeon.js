@@ -9,7 +9,7 @@ import { S, player, stats } from '../state.js';
 import { clearEnemies, spawnEnemy } from '../enemies/enemies.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
-import { fire, glow } from '../fx/particles.js';
+import { fire, glow, meteorLight } from '../fx/particles.js';
 import { battle } from '../enemies/battle.js';
 import { statMax, stats2 } from '../meta/stats.js';
 import { endlessHpMul, endlessMobs, endlessPool, endlessReward } from './endless.js';
@@ -72,7 +72,9 @@ function generate(seed) {
   return { grid, rooms };
 }
 export const toWorld = (i, j) => ({ x: OX + (i + .5) * CELL, z: OZ + (j + .5) * CELL });
-let group = null, torchLight = null;
+let group = null;
+// criada já no início (força 0): criar a luz só na entrada mudava o número de luzes e recompilava todos os shaders
+const torchLight = new THREE.PointLight('#ffb070', 0, 34, 1.4); scene.add(torchLight);
 const wallMat = (M.stone || M.rock).clone(); wallMat.color.set('#6e6560'); // pedra mais escura e úmida
 const torches = [];
 function build() {
@@ -98,7 +100,6 @@ function build() {
   const st = toWorld(...dungeon.start.c);
   dungeon.portal = makePortal(st.x, FLOOR_Y, st.z, [1.4, .6, 4]); group.add(dungeon.portal);
   scene.add(group);
-  if (!torchLight) { torchLight = new THREE.PointLight('#ffb070', 0, 34, 1.4); scene.add(torchLight); }
 }
 export function makePortal(x, y, z, col) {
   const g = new THREE.Group(); g.position.set(x, y, z);
@@ -143,7 +144,7 @@ function descendEndless() {
 export function leaveDungeon(reward = 0) {
   if (!dungeon.on) return;
   clearEnemies(); dungeon.on = false; S.dungeon = false;
-  if (group) { scene.remove(group); group = null; } if (torchLight) torchLight.intensity = 0; clearDungeon2();
+  if (group) { scene.remove(group); group = null; } torchLight.intensity = 0; clearDungeon2();
   Object.assign(player, { x: saved.x, z: saved.z + 6 });
   if (reward) { const n = earn(0, reward); banner(`Você saiu da masmorra · +${n} 💎`, 3); }
 }

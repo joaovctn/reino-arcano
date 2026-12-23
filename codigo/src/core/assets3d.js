@@ -10,7 +10,8 @@ import { unbatchThing } from '../world/things.js';
 import { KINDS, TREE, treeMesh } from '../world/vegetation.js';
 import { toast } from '../meta/achievements.js';
 import { banner } from '../ui/hud.js';
-import { ASSET_BY_ID, ASSET_CATALOG, ASSET_STYLE, computeNormalizeTransform, matchBoneName, matchClipName, resolveAssetId, sanitizeManifest } from './assets3d_calc.js';
+import { ASSET_BY_ID, ASSET_CATALOG, ASSET_STYLE, buildingLod, computeNormalizeTransform, matchBoneName, matchClipName, resolveAssetId, sanitizeManifest } from './assets3d_calc.js';
+import { level } from '../config.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -51,6 +52,24 @@ const glbBuildings = [];         // construções .glb com culling automático p
 let _cullAccum = 0;
 let studioEl = null;
 
+// Construções de tools/buildlods.mjs: uma malha só, com a cor pronta no vértice e a rugosidade no canal alfa da cor.
+// O latão (rugosidade ~.32) é a única peça metálica desses modelos.
+export function vertexPbr(m) {
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vColor.a;')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = step(.28, vColor.a) * step(vColor.a, .37) * .6;');
+  };
+  m.customProgramCacheKey = () => 'vpbr1';
+  return m;
+}
+// Qual versão do modelo desenhar, pela distância (0 = completa, 1 = leve, 2 = silhueta)
+function applyLod(b, d) {
+  const k = buildingLod(d, b.lod, level);
+  if (k === b.lod) return;
+  b.lod = k; b.lods.forEach((o, i) => { o.visible = i === k; });
+}
+
 // Sintonia PBR Semi-Realista WoW/Diablo em qualquer malha .glb carregada
 function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry = null, isBuilding = false, useMaxDim = false) {
   root.updateMatrixWorld(true);
@@ -80,6 +99,7 @@ function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry
     const tuned = mats.map(orig => {
       if (!orig) return orig;
       const m = (tintCol || emisCol) ? orig.clone() : orig;
+      if (orig.name === 'vertex_pbr') vertexPbr(m); // clone() não copia o onBeforeCompile
       if ('envMapIntensity' in m) m.envMapIntensity = 1.15;
       if (m.map) m.map.anisotropy = ANISO;
       if (m.normalMap) m.normalMap.anisotropy = ANISO;
@@ -220,7 +240,12 @@ export function attachGlbToGroup(containerGroup, assetId, opts = {}) {
     if (opts.thing) unbatchThing(opts.thing);
     const ok = mountLoadedTemplate(containerGroup, loaded, opts);
     if (ok && id.startsWith('bld_')) {
-      glbBuildings.push({ group: containerGroup, thing: opts.thing || null, maxDist: opts.maxDist || 155 });
+      const lods = [];
+      containerGroup.__glbInstance.traverse(o => { const m = /^LOD(\d)$/.exec(o.name); if (m && !lods[+m[1]]) lods[+m[1]] = o; });
+      // com versão leve a casa pode ficar visível até a neblina; antes sumia de repente a 155 m
+      const b = { group: containerGroup, thing: opts.thing || null, maxDist: opts.maxDist || (lods.length ? 460 : 155), lods, lod: -1 };
+      if (lods.length) applyLod(b, Math.hypot(containerGroup.position.x - player.x, containerGroup.position.z - player.z));
+      glbBuildings.push(b);
     }
     return ok;
   });
@@ -456,10 +481,11 @@ export function updateAssets3D(dt) {
       const px = player.x || 0, pz = player.z || 0;
       for (let i = glbBuildings.length - 1; i >= 0; i--) {
         const b = glbBuildings[i];
-        if (b.thing?.dead || !b.group.parent) { glbBuildings.splice(i, 1); continue; }
+        if (b.thing ? b.thing.dead : !b.group.parent) { if (!b.thing) glbBuildings.splice(i, 1); continue; } // destruída: volta a ser cuidada se o tempo for rebobinado
         const dx = b.group.position.x - px, dz = b.group.position.z - pz;
         const d2 = dx * dx + dz * dz;
         b.group.visible = d2 <= b.maxDist * b.maxDist;
+        if (b.lods.length && b.group.visible) applyLod(b, Math.sqrt(d2));
       }
     }
   }

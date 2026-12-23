@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   SUBCLASSES, subclassesForClass, canChooseSubclass, subclassCombatBonuses,
-  GEM_IDS, maxSocketsForRarity, aggregateGemBonuses,
   VAULT_MAX_SLOTS, vaultKeyForAccount, depositVaultItem, withdrawVaultItem,
   resolveCrossClassCombo, bestiaryMasteryFor, dropTableForSpecies,
   ECLIPSE_CRYPT_STAGES, cryptStageByIndex,
@@ -26,14 +25,7 @@ test('v59.6 (#1-#3): Subclasses Nv 20, Gemas/Engastes e Bau Compartilhado da Con
   assert.ok(subclassCombatBonuses('gladiator').dmgMul > 1.2);
 
   // #2 Gems & Sockets
-  assert.equal(GEM_IDS.length, 4);
-  assert.equal(maxSocketsForRarity(4), 2);
-  const gSum = aggregateGemBonuses({
-    staff: { gems: ['ruby', 'onyx'] },
-    armor: { gems: ['emerald'] }
-  });
-  assert.equal(gSum.count, 3);
-  assert.ok(gSum.dmg >= 0.1 && gSum.hp >= 80 && gSum.crit >= 0.06);
+  // catálogo único desde a v59.8 (gear_mmo.js); testado em tests/v59_8.test.mjs
 
   // #3 Shared Account Vault
   assert.equal(VAULT_MAX_SLOTS, 24);

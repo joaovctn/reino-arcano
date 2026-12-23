@@ -5,6 +5,7 @@ import { $ } from '../core/util.js';
 import { SAVE_VERSION, decideSync, readStamped, stampSave } from './saveconflict.js';
 import { tr } from '../ui/i18n.js';
 import { TEST_PROFILES, freshAdminMeta, freshPlayerMeta, isAdminAccount, mmoRuntime } from './mmo_core.js';
+import { mergeVaults, vaultKeyForAccount } from './endgame_calc.js';
 // @imports-end
 // O token fica no localStorage e vai no cabeçalho "Authorization: Bearer ..." de cada pedido.
 // RISCO LATENTE (review 2026-12-07): token em localStorage é legível por qualquer XSS futuro.
@@ -12,7 +13,6 @@ import { TEST_PROFILES, freshAdminMeta, freshPlayerMeta, isAdminAccount, mmoRunt
 // só depois de esc() (ui/hud.js) — manter isso em código novo. Se um dia a API emitir cookie
 // HttpOnly de sessão, preferir ele e aposentar o token no localStorage.
 const KEYS = ['reino-meta', 'reino-stats', 'reino-conq', 'reino-baus'];
-const vaultStorageKey = () => 'reino-vault-v1:' + String(account.user || account.profile || 'local').toLowerCase();
 export const account = { user: null, token: null, admin: false, profile: 'jogador_nv1' };
 try { Object.assign(account, JSON.parse(localStorage.getItem('reino-conta') || '{}')); } catch { /* sem conta */ }
 // v59.7 segurança: privilégio admin nunca é aceito localmente sem JWT emitido pelo servidor
@@ -89,10 +89,29 @@ const readJSON = k => { try { return JSON.parse(localStorage.getItem(k) || 'null
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignora */ } };
 // hash barato do save local: muda sempre que qualquer parte do progresso muda
 const hashSave = data => { const s = KEYS.map(k => data[k] || '').join('|'); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
+// Baú da Conta: UMA chave por conta, a mesma para a tela do baú (world/endgame_systems.js) e para a nuvem.
+// Até a v59.7 a tela gravava pelo nome do HERÓI e a nuvem lia pelo nome da CONTA: o baú não era dividido
+// entre os heróis, nunca ia para a nuvem, e "salvar, guardar no baú, carregar" duplicava o item.
+export const accountVaultKey = () => vaultKeyForAccount(account.profile);
+const readList = k => { try { const a = JSON.parse(localStorage.getItem(k) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } };
+export function readVault() {
+  const key = accountVaultKey(), own = readList(key), names = new Set();
+  try { const m = JSON.parse(localStorage.getItem('reino-meta') || '{}'); names.add(m.heroName || 'guest'); } catch { /* sem save */ }
+  for (const c of readList('reino-roster-' + account.profile)) if (c?.name) names.add(c.name);
+  let all = own;
+  for (const n of names) {
+    const old = vaultKeyForAccount(n); if (old === key) continue;
+    const items = readList(old); if (!items.length) continue;
+    all = mergeVaults(all, items);
+    try { localStorage.setItem(key, JSON.stringify(all)); localStorage.removeItem(old); } catch { return own; } // move, não copia
+  }
+  return all;
+}
+export function writeVault(arr) { try { localStorage.setItem(accountVaultKey(), JSON.stringify(arr)); return true; } catch { return false; } }
 const localData = () => {
   const data = {};
   for (const k of KEYS) { try { data[k] = localStorage.getItem(k); } catch { data[k] = null; } }
-  try { data.__vault = localStorage.getItem(vaultStorageKey()); } catch { data.__vault = null; }
+  data.__vault = JSON.stringify(readVault()); // sempre texto: '[]' = baú vazio; ausente/null = save antigo, sem informação do baú
   return data;
 };
 // carimbo do save local; legacy = nunca foi carimbado (idade desconhecida, não confia no relógio)
@@ -119,10 +138,8 @@ export async function checkCloud() {
 }
 const applyCloud = cloud => {
   for (const k of KEYS) if (typeof cloud.data?.[k] === 'string') { try { localStorage.setItem(k, cloud.data[k]); } catch { /* ignora */ } }
-  try {
-    if (typeof cloud.data?.__vault === 'string') localStorage.setItem(vaultStorageKey(), cloud.data.__vault);
-    else localStorage.removeItem(vaultStorageKey());
-  } catch { /* ignora */ }
+  // save anterior à v59.8 não traz o baú: mantém o deste aparelho (apagar seria perder itens do jogador)
+  if (typeof cloud.data?.__vault === 'string') { readVault(); try { localStorage.setItem(accountVaultKey(), cloud.data.__vault); } catch { /* ignora */ } }
   const h = hashSave(localData());
   writeJSON(SYNC_KEY, { updatedAt: cloud.updatedAt, serverAt: cloud.serverAt || '', hash: h, side: 'cloud' });
   writeJSON(META_KEY, { updatedAt: cloud.updatedAt, hash: h, v: SAVE_VERSION });

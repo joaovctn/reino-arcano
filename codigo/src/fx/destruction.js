@@ -109,7 +109,7 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
     for (const o of meshes) {
       const isCard = !Array.isArray(o.material) && (o.material.alphaTest > 0 || o.material.transparent);
       // o material pode ser uma lista (malha única do personagem: um material por parte do corpo)
-      const cl = m => { const c = m.clone(); c.clippingPlanes = [live]; c.side = (m.alphaTest > 0 || m.transparent) ? THREE.DoubleSide : THREE.FrontSide; own.push(c); return c; };
+      const cl = m => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.clippingPlanes = [live]; c.side = (m.alphaTest > 0 || m.transparent) ? THREE.DoubleSide : THREE.FrontSide; own.push(c); return c; };
       o.material = Array.isArray(o.material) ? o.material.map(cl) : cl(o.material);
       o.castShadow = !!Q.shadow;
       if (!isCard) o.add(new THREE.Mesh(o.geometry, cap));

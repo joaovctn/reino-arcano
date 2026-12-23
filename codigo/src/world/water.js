@@ -15,13 +15,30 @@ export const waterMat = std({ color: '#163f52', roughness: .06, metalness: .1, n
 TEX.water.repeat.set(10, 10);
 export const riverTex = TEX.water.clone(); riverTex.repeat.set(1, 1);
 export const riverMat = waterMat.clone(); riverMat.normalMap = riverTex; riverMat.color.set('#1f4a55'); riverMat.polygonOffset = true; riverMat.polygonOffsetFactor = -2;
+// Lago do Médio/Baixo: duas camadas de ondas andando em sentidos diferentes, mais espelho quanto mais rasante o olhar (Fresnel)
+const lakeU = { wt: { value: 0 }, deep: { value: new THREE.Color('#0c2733') } };
+const lakeMat = waterMat.clone(); lakeMat.envMapIntensity = 1.5; lakeMat.roughness = .09; lakeMat.metalness = 0; lakeMat.opacity = .94;
+lakeMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, lakeU);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float wt; uniform vec3 deep;')
+    .replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vNormalMapUv * 1.7 + vec2(wt * .021, wt * .013)).xyz + texture2D(normalMap, vNormalMapUv * 4.1 - vec2(wt * .017, wt * .029)).xyz - 1.0;
+      mapN.xy *= normalScale * .55; normal = normalize(tbn * mapN);`)
+    .replace('#include <opaque_fragment>', `float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+      outgoingLight = mix(outgoingLight * .8 + deep * .12, outgoingLight, fr); diffuseColor.a = mix(.88, 1.0, fr);
+      #include <opaque_fragment>`);
+};
+lakeMat.customProgramCacheKey = () => 'lake1';
 export function buildWater() {
-  if (level >= 1) { // reflexo de verdade (a cena desenhada espelhada) no Médio e no Alto; no Médio com menos resolução
-    const res = level === 2 ? 512 : 256;
+  // Reflexo espelhado = desenhar a cena inteira de novo (+340 chamadas e +760 mil triângulos olhando o lago). Só no Alto,
+  // e um quadro sim, um não. No Médio e no Baixo a água reflete o céu do bioma (mapa de ambiente), com ondas animadas.
+  if (level === 2) {
+    const res = 512;
     mirror = new Water(new THREE.CircleGeometry(LAKE.r * 1.45, 72), { textureWidth: res, textureHeight: res, waterNormals: TEX.water, sunDirection: sunDir.clone(), sunColor: 0xfff1dc, waterColor: 0x0d3442, distortionScale: 2.4, fog: true });
     mirror.rotation.x = -Math.PI / 2; mirror.position.set(LAKE.x, WATER, LAKE.z); scene.add(mirror);
+    const draw = mirror.onBeforeRender; let skip = 0;
+    mirror.onBeforeRender = function (...a) { if (skip++ % 2 === 0) draw.apply(this, a); };
   } else {
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r * 1.45, 72).rotateX(-Math.PI / 2), waterMat);
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r * 1.45, 72).rotateX(-Math.PI / 2), lakeMat);
     lake.position.set(LAKE.x, WATER, LAKE.z); scene.add(lake);
   }
   buildFoam();
@@ -45,7 +62,7 @@ export function buildWater() {
 }
 let mirror = null;
 export function updateWater(dt) {
-  foamU.time.value += dt;
+  foamU.time.value += dt; lakeU.wt.value += dt;
   foamU.sunCol.value.copy(sun.color);
   if (!mirror) return;
   mirror.material.uniforms.time.value += dt * .5;

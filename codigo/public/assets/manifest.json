@@ -8,6 +8,10 @@
     "npc_alchemist": { "path": "assets/characters/npc_alchemist.glb", "targetHeight": 1.84 },
     "npc_captain": { "path": "assets/characters/royal_guard.glb", "targetHeight": 2.02, "tint": "#f5d79b" },
     "npc_gatekeeper": { "path": "assets/characters/npc_gatekeeper.glb", "targetHeight": 1.88 },
+    "npc_raid_board": { "path": "assets/characters/royal_guard.glb", "targetHeight": 2.04, "tint": "#ff9d9d" },
+    "npc_account_vault": { "path": "assets/characters/npc_blacksmith.glb", "targetHeight": 1.94, "tint": "#b9c6e6" },
+    "npc_relic_merchant": { "path": "assets/enemies/necromancer.glb", "targetHeight": 1.96, "tint": "#d9b8ff" },
+    "npc_elder": { "path": "assets/characters/hero.glb", "targetHeight": 1.92, "tint": "#8ea2ff" },
     "royal_guard": { "path": "assets/characters/royal_guard.glb", "targetHeight": 2.06 },
 
     "weapon_staff": { "path": "assets/weapons/staff.glb", "targetHeight": 1.95 },

@@ -41,8 +41,7 @@ export function initVisPhys38() {
   const n = spellLightPoolSize(MOBILE);
   for (let i = 0; i < n; i++) {
     const l = new THREE.PointLight('#ffffff', 0, 42, 1.5);
-    l.visible = false;
-    scene.add(l);
+    scene.add(l); // sempre visível, com força 0: mudar o NÚMERO de luzes recompila todos os materiais (engasgo)
     lightPool.push({ light: l, base: 0, t: 0, dur: 0.5 });
   }
 }
@@ -57,7 +56,6 @@ export function pulseSpellLight(pos, color = '#ffaa44', intensity = 18, dist = 4
   slot.light.color.set(color);
   slot.light.distance = dist;
   slot.light.intensity = intensity;
-  slot.light.visible = true;
   slot.base = intensity; slot.t = dur; slot.dur = dur;
 }
 
@@ -220,7 +218,7 @@ export function updateVisPhys38(dt) {
     if (s.t <= 0) continue;
     s.t -= dt;
     s.light.intensity = spellLightIntensity(s.base, s.t, s.dur);
-    if (s.t <= 0) s.light.visible = false;
+    if (s.t <= 0) s.light.intensity = 0;
   }
 
   // #3 Aurora Boreal + Estrelas Cadentes à noite
@@ -359,7 +357,7 @@ export function updateVisPhys38(dt) {
 }
 
 export function resetVisPhys38() {
-  for (const s of lightPool) { s.t = 0; s.light.intensity = 0; s.light.visible = false; }
+  for (const s of lightPool) { s.t = 0; s.light.intensity = 0; }
   for (const st of shootingStars) scene.remove(st.mesh);
   shootingStars.length = 0;
   for (const b of boulders) scene.remove(b.mesh);

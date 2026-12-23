@@ -12,6 +12,7 @@ import { settings } from '../core/settings.js';
 import { lang, tr } from '../ui/i18n.js';
 import { villageRequests } from '../meta/quests.js';
 import { animateWizard, buildWizard } from '../net/coop.js';
+import { attachGlbToGroup } from '../core/assets3d.js';
 // @imports-end
 const LORE = [
   'Há mil anos, o Reino Arcano era protegido pela Pedra das Marés. Quando ela rachou, a magia vazou para o mundo.',
@@ -48,6 +49,7 @@ function build() {
     g.add(s); npc.stars.push(s);
   }
   g.position.set(npc.pos.x, groundY(npc.pos.x, npc.pos.z), npc.pos.z); scene.add(g); npc.g = g; npc.orb = u.orb;
+  attachGlbToGroup(g, 'npc_elder');
 }
 // caixa de diálogo com efeito de máquina de escrever e botões de escolha
 const dlg = { lines: [], i: 0, shown: 0, choices: null, after: null };
