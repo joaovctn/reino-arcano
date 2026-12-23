@@ -1,0 +1,23 @@
+// Mundo online: contas do navegador (posição suave, equipamento, magias) e combinação com o servidor
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { eqFor3d, mageSkill, pushSample, sample } from '../src/online/state.js';
+import { HERO_CLASSES } from '../src/meta/classes_calc.js'; import { MMO_MOBS } from '../src/world/mobs_mmo_calc.js';
+const read = p => readFileSync(new URL(p, import.meta.url), 'utf8'), data = read('../api/src/ReinoArcano.Api/World/WorldData.cs');
+test('posição suave fica entre duas fotos e gira pelo lado curto', () => {
+  const b = []; pushSample(b, { t: 0, x: 0, z: 0, r: 3.1 }); pushSample(b, { t: 200, x: 10, z: 4, r: -3.1 });
+  const s = sample(b, 100); assert.equal(s.x, 5); assert.equal(s.z, 2); assert.ok(Math.abs(Math.abs(s.r) - Math.PI) < .01, String(s.r));
+  assert.equal(sample(b, 900).x, 10); assert.equal(sample(b, -50).x, 0); assert.equal(sample([], 1), null); for (let i = 0; i < 50; i++) pushSample(b, { t: 300 + i, x: 0, z: 0, r: 0 }); assert.equal(b.length, 8);
+});
+test('equipamento do servidor vira o formato do modelo 3D', () => {
+  const items = { a: { slot: 'Weapon', tier: 3, plate: '#fff' }, b: { slot: 'Cloak', tier: 1, color: '#123456' } }, e = eqFor3d('warrior', 'dual_sword', ['a', 'b', 'sumiu'], items);
+  assert.equal(e.staff.weaponStyle, 'dual_sword'); assert.equal(e.staff.tier, 3); assert.equal(e.cloak.color, '#123456'); assert.equal(eqFor3d('archer', null, [], {}).staff.weaponStyle, 'bow');
+});
+test('toda técnica das classes existe no servidor, para a classe certa', () => {
+  for (const c of HERO_CLASSES.filter(c => c.id !== 'mage')) for (const s of [c.basicAttack, ...c.skills, ...c.buyableSkills]) assert.match(data, new RegExp(`new\\("${s.id}", "${c.id}"`), s.id);
+  for (const id of ['slash', 'meteor', 'phoenix', 'blackhole', 'inventada']) assert.match(data, new RegExp(`new\\("${mageSkill(id)}", "mage"`));
+});
+test('servidor nunca é mais lento que o botão do jogo: golpe honesto não é recusado', () => {
+  for (const c of HERO_CLASSES.filter(c => c.id !== 'mage')) for (const s of [...c.skills, ...c.buyableSkills]) { const [, cd, cost] = data.match(new RegExp(`"${s.id}", "${c.id}", [\\d.]+, ([\\d.]+), ([\\d.]+)`)); assert.ok(+cd * 1000 <= s.cd, `${s.id}: ${cd}s × ${s.cd}ms`); assert.ok(+cost <= s.cost, s.id); }
+});
+test('todo monstro do servidor tem modelo e nome no jogo', () => { for (const [, id, name] of data.matchAll(/new\("(\w+)", "([^"]+)", \d+, \d+, \d+, [\d.]+, \d+, \d+, (?:true|false)/g)) { assert.ok(MMO_MOBS[id], id); assert.equal(MMO_MOBS[id].name, name); } });
+test('texto de outro jogador nunca entra como HTML', () => assert.doesNotMatch(read('../src/online/ui.js') + read('../src/online/world.js'), /innerHTML|insertAdjacentHTML/));

@@ -18,6 +18,7 @@ import { bloodCastle } from './blood_castle.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { toast } from '../meta/achievements.js';
 import { grantEclipseRaidLoot } from './raid_systems.js';
+import { online } from '../online/state.js';
 // @imports-end
 // - Territórios fixos por reino com streaming por distância (135 m spawn / 185 m despawn)
 // - Respawn automático (18–30 s) após cada abate
@@ -240,7 +241,7 @@ export function getBossRespawnMap() {
 }
 
 export function updateMobsMmo(dt, now) {
-  if (!S.playing || S.paused || S.mode !== 'mmorpg' || dungeon.on || bloodCastle.on) return;
+  if (online.on || !S.playing || S.paused || S.mode !== 'mmorpg' || dungeon.on || bloodCastle.on) return;
   tickAcc += dt;
   if (tickAcc < 0.35) return;
   const step = tickAcc;

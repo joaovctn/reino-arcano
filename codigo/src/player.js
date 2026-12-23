@@ -64,6 +64,7 @@ import { createContactShadow, updateContactShadowHeight } from './world/contact_
 import { day } from './core/daynight.js';
 import { recordRaidTank, triggerCounterWindow, triggerDodgeRoll, tryCombatRevive } from './world/raid_systems.js';
 import { getActiveSubclassBonuses } from './world/endgame_systems.js';
+import { online } from './online/state.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -462,6 +463,7 @@ export function updatePlayer(dt) {
 }
 
 export function damagePlayer(n, src) {
+  if (online.on) return; // no mundo online a vida é do servidor
   noteHitter(src); // para saber quem te derrotou (meta/nemesis.js)
   if (!(S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel || S.mode === 'duel') || !S.playing) return;
   if (gmState.god) return;

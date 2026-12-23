@@ -19,6 +19,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { glow } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { GUILD_COLORS, GUILD_CRESTS, SIEGE_CFG, createGuildCalc, createSiegeState, donateGuildCalc, guildPassives, guildXpNeed, stepSiegeState } from '../meta/guild_calc.js';
+import { onlineBlocks } from '../online/state.js';
 // @imports-end
 // e Cerco ao Castelo Real (v49.0 — Onda C #8).
 
@@ -227,6 +228,7 @@ function renderSiegeHud() {
 }
 
 export function startCastleSiege() {
+  if (onlineBlocks('Cerco')) return false;
   if (!S.playing) { toast('🏰 Cerco ao Castelo', 'Entre no mundo primeiro!'); return false; }
   if (bloodCastle.on || dungeon.on) { toast('🏰 Cerco ao Castelo', 'Saia da instância atual antes do Cerco!'); return false; }
   if (!meta.guild) {

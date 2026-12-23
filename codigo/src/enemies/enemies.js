@@ -66,6 +66,8 @@ import { finalizeRaidBoard, getCounterDamageMul, recordRaidDmg } from '../world/
 import { eclipseSetBonus } from '../world/raid_systems_calc.js';
 import { checkCrossClassCombo, dropRandomGem, endgameState, getActiveSubclassBonuses, recordSpeciesKill, speciesMasteryMul } from '../world/endgame_systems.js';
 import { weatherCombatModifiers } from '../meta/endgame_calc.js';
+import { online, onlineHit } from '../online/state.js';
+import { onlineMobTick } from '../online/world.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -362,6 +364,7 @@ function eliteBlast(e) {
     if (Math.hypot(player.x - p.x, player.z - p.z) < 5.5) damagePlayer(14, { pos: p }); }, 900);
 } // qual magia está batendo agora ('bolt' quebra a bolha do guardião)
 export function spawnEnemy(type, at) {
+  if (online.on && !online.spawning) return null; // no mundo online só o servidor cria monstros
   seeEnemy(type); // diário de criaturas: primeira vez que o tipo aparece (meta/bestiary.js)
   for (let tries = 0; tries < 26; tries++) {
     const a = rand(0, 7), d = type === 'boss' ? 90 : rand(110, 170);
@@ -400,6 +403,7 @@ export function spawnEnemy(type, at) {
 }
 
 export function damageEnemy(e, dmg, from, knock = 0, area = false) {
+  if (e.online) { onlineHit(e, hitKind.k); return; } // o servidor decide o dano
   if (!e.alive) return;
   if (varietyGuard(e)) return; // harpia (só raio), escavador enterrado (só terremoto)
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
@@ -758,6 +762,7 @@ export function updateEnemies(dt, now) {
     if (e.held) continue; // na telecinese: quem manda é o jogador
     if (e.dummy) continue; // alvo de treino: fica parado e não ataca — só recebe dano
     if (e.staticTarget || e.treasureGoblin) continue; // estrutura destrutível / goblin do tesouro
+    if (e.online) { onlineMobTick(e, dt); continue; } // mundo online: posição e golpes vêm do servidor
     if (e.puppet) { puppetTick(e, dt); continue; } // cooperativo: inimigo do servidor
     if (e.type === 'dragon') { updateDragon(e, dt, now); continue; }
     if (updateBoss(e, dt, now)) continue;

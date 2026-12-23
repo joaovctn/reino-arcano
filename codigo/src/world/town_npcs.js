@@ -12,6 +12,7 @@ import { hasAvailableQuest, hasReadyQuest, openAlchemistModal, openMageMasterMod
 import { dungeon } from './dungeon.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
 import { createContactShadow } from './contact_shadows.js';
+import { onlineNpc } from '../online/ui.js';
 // @imports-end
 // 1. 📚 Mestre Arcano Eldrin (-10, 6)  — Livros de Magia & Evolução de Classe
 // 2. ⚒️ Ferreiro Borin (10, 6)         — Equipamento 3D, Ferreiro +1..+15 & Loja de Ouro
@@ -167,7 +168,7 @@ function ensurePrompt() {
 
 export function interactNearestTownNpc() {
   if (!activeNpc || !S.playing || S.paused) return false;
-  activeNpc.onInteract();
+  if (!onlineNpc(activeNpc.id)) activeNpc.onInteract();
   return true;
 }
 

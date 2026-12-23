@@ -21,6 +21,7 @@ import { V, distXZ } from '../core/util.js';
 import { clamp } from '../core/math.js';
 import { TREASURE_GOBLIN_CFG, goblinFleeDir, treasureGoblinReward } from './treasure_goblin_calc.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
+import { online } from '../online/state.js';
 // @imports-end
 // Monstro raro que carrega um saco gigante de ouro, foge derrubando moedas e abre portal de fuga em 22 s.
 // Abatê-lo dispara uma Fonte de Loot 3D repleta de Ouro, Jóias, Gemas e Equipamentos!
@@ -62,6 +63,7 @@ function buildGoldSack() {
 }
 
 export function spawnTreasureGoblin(at = null) {
+  if (online.on) return null;
   if (activeGoblin?.alive) return activeGoblin;
   removeEscapePortal();
   let x, z;

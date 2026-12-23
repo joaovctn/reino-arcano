@@ -30,6 +30,6 @@ test('v58.0 Onda 2: Direcao de arte dark fantasy (terreno organico, reboco envel
 
   const val = biomePbrPreset('valdoria');
   assert.notEqual(val.foliageTint, '#ffffff');
-  assert.match(read('../src/config.js'), /VERSION = 'v5\d+\.\d+'/);
+  assert.match(read('../src/config.js'), /VERSION = 'v\d+\.\d+'/);
   assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

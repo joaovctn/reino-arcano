@@ -16,6 +16,7 @@ import { ArmRig } from '../fx/armrig.js';
 import { equip } from '../fx/herokit.js';
 import { feedTrail } from '../fx/classfx.js';
 import { classState } from '../magic/class_skills.js';
+import { online } from '../online/state.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -291,6 +292,7 @@ export function mountLoadedTemplate(containerGroup, loaded, opts = {}) {
 // Braços, arma e peças vestidas do herói: a pose vem de fx/armrig.js; aqui só se decide QUANDO remontar.
 export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
   const inst = avatarGroup?.__glbInstance;
+  if (online.on && avatarGroup === heroRef && online.eq3d) eq = online.eq3d; // online, o herói veste o que o servidor diz
   if (!inst || !avatarGroup.__glbSockets) return;
   const style = eq?.staff?.weaponStyle || 'staff';
   let rig = avatarGroup.__armRig;

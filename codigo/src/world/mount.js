@@ -19,12 +19,14 @@ import { dungeon } from './dungeon.js';
 import { breathReady, inBreathCone, mountForwardInput, mountWantSpeed } from './mountlogic.js';
 import { igniteArea, mark } from './extras.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
+import { onlineBlocks } from '../online/state.js';
 // @imports-end
 // Olhar para baixo desce, olhar para cima sobe; andar para frente acelera.
 // O jogador continua lançando magias lá de cima.
 export const mount = { on: false, alt: 0, speed: 0, model: null, landing: false, flap: 0, breathAt: -Infinity };
 export const mountUnlocked = () => (stats2.dragons || 0) >= 1 || hasAch('d1');
 export function toggleMount() {
+  if (onlineBlocks('Voar')) return false;
   if (!S.playing) return;
   if (dungeon.on) { banner('🐉 Não dá para voar dentro da masmorra', 2.5); return; } // Parte B, item 2: teto baixo e saída só pelo portal
   if (!mountUnlocked()) { banner('Derrote o dragão para poder montá-lo 🐉', 2.5); return; }
@@ -103,6 +105,7 @@ export function buildWolf() {
   return { g, legs };
 }
 export function toggleWolf() {
+  if (onlineBlocks('Montaria')) return false;
   if (!S.playing) return;
   if (mount.on) { banner('Desça do dragão primeiro', 1.5); return; }
   if (wolf.on) { wolf.on = false; wolf.g.visible = false; player.ride = 0; banner('🐺 Você desceu do lobo', 1.2); return; }

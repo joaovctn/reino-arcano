@@ -31,7 +31,7 @@ const RANGE = 70;
 let ring = null, frame = null;
 
 const canUseTargetLock = () => classUsesTargetLock(meta.heroClass || 'mage');
-const alive = e => e && e.alive && !e.puppet && e.pos;
+const alive = e => e && e.alive && (!e.puppet || e.online) && e.pos;
 export function lockedTarget() {
   if (!canUseTargetLock()) { tgt.e = null; return null; }
   if (!alive(tgt.e) || tgt.e.pos.distanceTo(camera.position) > RANGE + 20) tgt.e = null;

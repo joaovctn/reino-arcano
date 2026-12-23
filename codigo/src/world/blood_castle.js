@@ -18,6 +18,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { fire, glow } from '../fx/particles.js';
 import { V } from '../core/util.js';
 import { BLOOD_CASTLE, bloodCastleReward, clampBloodCastlePos, createBloodCastleState, insideBloodCastleBridge, stepBloodCastleState } from './blood_castle_calc.js';
+import { onlineBlocks } from '../online/state.js';
 // @imports-end
 // Ponte de pedra suspensa sobre abismo vulcânico, cronômetro de 3 min, ondas densas,
 // Portão de Obsidiana destrutível e Estátua de Cristal Arcano com Fonte de Loot 3D!
@@ -280,6 +281,7 @@ function spawnBridgeMob(z) {
 }
 
 export function enterBloodCastle() {
+  if (onlineBlocks('Castelo de Sangue')) return false;
   if (!S.playing) {
     toast('🩸 Castelo de Sangue', 'Entre no mundo primeiro para desafiar a ponte!');
     return false;

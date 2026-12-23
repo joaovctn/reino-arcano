@@ -12,6 +12,7 @@ import { banner } from '../ui/hud.js';
 import { learn } from '../meta/book.js';
 import { enemies } from '../enemies/enemies.js';
 import { pushOut } from './things.js';
+import { onlineBlocks } from '../online/state.js';
 // @imports-end
 //
 // PORTAIS: um círculo de pedras com um anel brilhante em cada região e na vila. Chegar perto (12 m)
@@ -80,6 +81,7 @@ export function updateTravel(dt, now) {
 const busy = () => enemies.some(e => e.alive && !e.puppet && Math.hypot(e.pos.x - player.x, e.pos.z - player.z) < 30);
 // chamado pelo mapa grande com a posição tocada (em metros do mundo); devolve true se viajou
 export function tryTravelAt(x, z) {
+  if (onlineBlocks('Viagem rápida')) return false;
   if (S.mode !== 'free' || S.dungeon) return false;
   const p = portals().find(q => portalOn(q.id) && Math.hypot(q.x - x, q.z - z) < 45); if (!p) return false;
   if (busy()) { banner('⚔️ Inimigos por perto: não dá para usar o portal agora', 2.5); return true; }

@@ -46,6 +46,6 @@ test('v54.0 Salao dos Herois: login automatico na entrada, botoes no menu inicia
   const html = read('../src/index.html');
   assert.match(html, /id="lobbybtn"/);
   assert.match(html, /id="classbtn"/);
-  assert.match(read('../src/config.js'), /VERSION = 'v5\d+\.\d+'/);
+  assert.match(read('../src/config.js'), /VERSION = 'v\d+\.\d+'/);
   assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

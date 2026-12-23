@@ -71,6 +71,8 @@ import { getActiveHeroClass } from '../magic/class_skills.js';
 import { openMmoLobby } from './mmo_lobby.js';
 import { openClassSelectModal } from './class_select.js';
 import { lockedTarget } from './target.js';
+import { online } from '../online/state.js';
+import { onlineOthers } from '../online/world.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -528,22 +530,23 @@ export function updateHud(dt, now) {
     $('mp').style.background = curHeroCls.resourceColor;
     $('hpt').textContent = `${Math.ceil(Math.max(0, stats.hp))} / ${stats.maxHp}`; $('mpt').textContent = `${Math.floor(mp)} / 100 ${curHeroCls.resourceName}`;
     $('hpbar').classList.toggle('low', hp < 30);
-    const xneed = xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, (lvl.xp || 0) / xneed));
+    const om = online.on ? online.me : null, xpLv = om ? om.lv : lvl.level, xpNow = om ? om.xp : lvl.xp || 0; // online: nível, XP e ouro do servidor
+    const xneed = om ? om.need : xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, xpNow / xneed));
     $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`;
     if ($('xpstripfill')) $('xpstripfill').style.width = (xfrac * 100).toFixed(1) + '%';
-    if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${lvl.level} · ${Math.floor(lvl.xp || 0)} / ${xneed} XP`;
-    if ($('uflv')) $('uflv').textContent = String(lvl.level || 1);
+    if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${xpLv} · ${Math.floor(xpNow)} / ${xneed} XP`;
+    if ($('uflv')) $('uflv').textContent = String(xpLv || 1);
     if ($('ufname')) {
       const gTag = meta.guild?.tag ? `[${meta.guild.tag}] ` : '';
       const outlaw = getKarmaStatus() === 'outlaw';
-      $('ufname').textContent = (outlaw ? '☠️ ' : '') + gTag + (meta.heroName || activeAccountLabel());
+      $('ufname').textContent = (outlaw ? '☠️ ' : '') + gTag + (om ? om.name : meta.heroName || activeAccountLabel());
       $('ufname').style.color = outlaw ? '#f87171' : '';
     }
     if ($('ufzone')) {
       const rlm = getActiveRealm();
       $('ufzone').textContent = S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
     }
-    if ($('ufgold')) $('ufgold').textContent = `🪙 ${meta.gold || 0}`;
+    if ($('ufgold')) $('ufgold').textContent = `🪙 ${om ? om.gold : meta.gold || 0}`;
     if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;
     if (S.playing && hp < 30 && !lowHpCap) { lowHpCap = true; showCaption('❤️ Vida baixa!'); } else if (hp > 35) lowHpCap = false; }
   $('mpbar').classList.toggle('flash', (S.noMana = Math.max(0, (S.noMana || 0) - dt)) > 0);
@@ -564,6 +567,7 @@ export function updateHud(dt, now) {
       const targets = [];
       if (mission.marker) targets.push({ x: mission.marker.x, z: mission.marker.z, icon: '★', cls: 'obj' });
       if (battle.boss?.alive) targets.push({ x: battle.boss.pos.x, z: battle.boss.pos.z, icon: '👑', cls: 'boss' });
+      if (online.on) for (const o of onlineOthers().values()) if (o.g.visible) targets.push({ x: o.g.position.x, z: o.g.position.z, icon: '👥', cls: 'pal' });
       for (const p of peers.values()) if (p.avatar) targets.push({ x: p.avatar.position.x, z: p.avatar.position.z, icon: '👥', cls: 'pal' });
       renderCompass($('compass'), player.yaw, player.x, player.z, targets, lang.cur);
     } else $('compass').innerHTML = '';
@@ -687,7 +691,7 @@ function drawOverlay(dt) {
   // estados elementais em cima dos inimigos: o jogador vê a combinação antes de usar
   //   💧 molhado (raio dá choque em cadeia) · ❄️ congelado (fogo faz vapor) · 🔥 queimando · ⚡ eletrizado · 🥶 esfriando
   g2d.save(); g2d.font = '16px system-ui'; g2d.textAlign = 'center';
-  const myLv = meta.lvl?.level || 1;
+  const myLv = online.on ? online.me?.lv || 1 : meta.lvl?.level || 1;
   for (const e of enemies) {
     const distE = distXZ(e.pos, player);
     if (!e.alive || e.cloak || distE > (e.elite || e.worldBoss ? 90 : 48)) continue;

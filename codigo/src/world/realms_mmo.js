@@ -22,6 +22,7 @@ import { setRealmVisualProps } from './realms_props.js';
 import { enterBloodCastle, leaveBloodCastle } from './blood_castle.js';
 import { buildRaidBoardNpc, preloadRegionGlbs } from './raid_systems.js';
 import { buildEndgameTownNpcs } from './endgame_systems.js';
+import { onlineBlocks } from '../online/state.js';
 // @imports-end
 
 let activeRealmId = 'valdoria';
@@ -100,6 +101,7 @@ export function applyRealmAtmosphere(realm = getActiveRealm()) {
 }
 
 export function travelToRealm(realmId) {
+  if (onlineBlocks('Viajar entre reinos')) return false;
   const r = realmById(realmId);
   const lv = lvl.level || 1, adm = isAdmin();
   if (!canTravelRealm(r.id, lv, adm)) {

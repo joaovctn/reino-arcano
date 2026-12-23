@@ -30,6 +30,7 @@ public class ScoresDb(DbContextOptions<ScoresDb> options) : DbContext(options)
     public DbSet<SaveData> Saves => Set<SaveData>();
     public DbSet<RejectedScore> Rejected => Set<RejectedScore>();
     public DbSet<Ban> Bans => Set<Ban>();
+    public DbSet<World.CharacterRow> Characters => Set<World.CharacterRow>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -42,6 +43,8 @@ public class ScoresDb(DbContextOptions<ScoresDb> options) : DbContext(options)
         b.Entity<RejectedScore>().Property(x => x.Reason).HasMaxLength(300);
         b.Entity<Account>().HasIndex(a => a.Username).IsUnique();
         b.Entity<Account>().Property(a => a.Username).HasMaxLength(16);
+        b.Entity<World.CharacterRow>().HasKey(c => new { c.AccountId, c.Cls });
+        b.Entity<World.CharacterRow>().Property(c => c.Cls).HasMaxLength(16);
         b.Entity<SaveData>().HasKey(s => s.AccountId);
         b.Entity<GameEvent>().Property(e => e.Session).HasMaxLength(40);
         b.Entity<GameEvent>().Property(e => e.Type).HasMaxLength(20);

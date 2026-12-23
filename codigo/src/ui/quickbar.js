@@ -33,6 +33,8 @@ import { openClassSelectModal } from './class_select.js';
 import { castHealingTotem, openRaidBoardModal, triggerDodgeRoll } from '../world/raid_systems.js';
 import { getBossRespawnMap } from '../world/mobs_mmo.js';
 import { openAccountVaultModal, openBestiaryMasteryModal, openGemsModal, openRelicMarketModal, openSubclassModal } from '../world/endgame_systems.js';
+import { online } from '../online/state.js';
+import { openOnlineBag, openOnlineQuest } from '../online/ui.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -43,10 +45,10 @@ const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
 // Barra principal: no máximo 6 botões compactos (nunca estoura a tela no celular!)
 const CORE_BTNS = [
   { id: 'gm', icon: '🛡️', key: 'F8', show: () => isAdmin(), go: () => toggleGmPanel() },
-  { id: 'gear', icon: '🎒', key: 'B', show: () => true, go: () => { renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; } },
+  { id: 'gear', icon: '🎒', key: 'B', show: () => true, go: () => { if (online.on) { openOnlineBag(); return; } renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; } },
   { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => openMageMasterModal() },
   { id: 'realms', icon: '🌀', key: 'T', show: () => true, go: () => openWorldMapModal() },
-  { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog() },
+  { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => online.on ? openOnlineQuest() : S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog() },
   { id: 'more', icon: '✨', key: '+', show: () => true, go: () => { moreOpen = !moreOpen; if (moreEl) moreEl.hidden = !moreOpen; } }
 ];
 

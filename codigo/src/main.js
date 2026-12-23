@@ -45,7 +45,7 @@ import { applyEvolutions, lvl } from './meta/progress.js';
 import { applyAccess, showCaption, updateAccess, updateGamepad, wrapCaptions } from './ui/access.js';
 import { prefetchTracking, stopTracking } from './hand/tracking.js';
 import { startReplay, stopReplay } from './meta/replay.js';
-import { activeAccountLabel, autoSave, initAccountUi } from './meta/account.js';
+import { account, activeAccountLabel, autoSave, initAccountUi } from './meta/account.js';
 import { fxq } from './fx/particles.js';
 import { resetMatch } from './meta/matchstats.js';
 import { buildRegions, region, resetRegions, updateRegions } from './world/regions.js';
@@ -155,6 +155,9 @@ import { closeMmoLobby, loadAccountRoster, openMmoLobby, setLobbyEnterWorldHandl
 import { updateRaidSystems } from './world/raid_systems.js';
 import { updateEndgameSystems } from './world/endgame_systems.js';
 import { initSfxPack } from './core/sfx_pack.js';
+import { onOnlineEnd, onlineMobs, onlineOthers, startOnline, stopOnline, updateOnline } from './online/world.js';
+import { online } from './online/state.js';
+import { openOnlineBag, openOnlineQuest, openOnlineShop } from './online/ui.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -237,7 +240,7 @@ setLiveStatsRefresher(refreshHeroStats);
 
 let startedAt = 0;
 function prepare(mode) {
-  loadPhysics(); // baixa o motor de física em segundo plano na primeira partida
+  stopOnline(); loadPhysics(); // baixa o motor de física em segundo plano na primeira partida
   S.noCamera = true;
   if (mode !== 'mmorpg') toggleAR(false);
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); dismountMmoMount(); S.ink = 0; leaveDungeon(); leaveBloodCastle(true); stopCastleSiege(true); resetRaidMechanics(); resetTreasureGoblin(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena(); stopDuel();
@@ -338,7 +341,7 @@ function updateArena(dt) {
   else arena.dummyHp = Math.max(0, arenaDummy.hp);
   if ((arenaBarT -= dt) <= 0) { arenaBarT = .25; const b = $('arenabar'); if (b) { b.hidden = false; b.textContent = `🎯 DPS (5s): ${arenaDps(arena, performance.now()).toFixed(0)} · Total: ${Math.round(arena.total)} · ${Math.floor(arenaElapsed(arena, performance.now()))}s · Alvo: ${Math.round(arena.dummyHp)}/${ARENA_HP} HP`; } }
 }
-function quit() { autoSave(); clearMutators(); stopArena(); stopDuel(); clearClassEntities(); clearBossTelegraphs(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
+function quit() { stopOnline(); autoSave(); clearMutators(); stopArena(); stopDuel(); clearClassEntities(); clearBossTelegraphs(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {
   nemesisOnDeath(); // quem te derrotou vira (ou fica mais forte como) nêmesis (meta/nemesis.js)
@@ -509,6 +512,7 @@ export function stepWorld(dt, real, now) {
     updateMusic(real, !S.playing || S.tutorial ? 0 : battle.boss ? 1 : Math.min(1, n / 3));
   });
   sys('ambiente', () => { updateAmbient(dt, now); updateVisual29(dt); updateGraphics30(dt); updateCinema34(dt); updateVisPhys38(dt); }); sys('física', () => updatePhysics(dt)); sys('destruição', () => updateDestruction(dt)); sys('partículas', () => updateFx(dt));
+  sys('online', () => updateOnline(dt));
   if (S.playing && !S.paused) sys('v29', () => { updateCombat29(dt); updateExplore29(dt, now); updateMeta29(dt); updateContent31(dt); updateLore32(dt); updateRewind(dt); updateGrand35(dt); updateEpic36(dt, now); updateEpic37(dt); updateChaos39(dt); updateV40(dt); updateLoot3D(dt, now); updateMobsMmo(dt, now); updateBloodCastle(dt, now); updateTreasureGoblin(dt, now); updateMmoMount(dt); updateCastleSiege(dt, now); updateRoyalGuards(dt, now); updateRaidMechanics(dt, now); updateRaidSystems(dt); updateEndgameSystems(dt); updateClassSkills(dt); updateBossTelegraphs(dt); updateGatherNodes(dt, now); updateAssets3D(dt); });
   sys('npcs cidade', () => { updateTownNpcs(dt, now); updateRpgUi(real); updateRealmPortal(dt, now); updatePartyHud(real); });
   sys('regiões', () => { updateRegions(dt, now); survivalTick(); }); sys('céu', () => { updateDayNight(dt); updateBloodMoon(dt); updateWeatherFx(dt); updateSky(dt, now); updateWeather(dt); updateWater(dt); });
@@ -616,11 +620,11 @@ async function boot() {
   // gancho para depuração e testes automáticos — SÓ com ?debug=1 na URL: sem a flag, nada é
   // exposto (antes qualquer visitante da página publicada ganhava killEnemy/spawnEnemy/etc.
   // no console e trapaceava no próprio progresso). Os testes usam a URL com ?debug=1.
-  setLobbyEnterWorldHandler(() => start('mmorpg'));
+  setLobbyEnterWorldHandler(() => start('mmorpg')); onOnlineEnd(() => openMmoLobby(account.token ? 'roster' : 'login'));
   if (!new URLSearchParams(location.search).has('debug')) {
     openMmoLobby('login');
   }
-  if (new URLSearchParams(location.search).has('debug')) window.__reino = { SFX, leaveDungeon, openMmoLobby, closeMmoLobby, loadAccountRoster, openClassSelectModal, selectHeroClass, castBasicClassAttack, castClassSkill, cycleWarriorStance, openClassShopModal, getActiveHeroClass, classState, spawnBossTelegraph, gatherNodes, collectNearestGatherNode, assetsState, openAssetStudioModal, applyBiomePbrMood, getActiveBiomePbr, attachGlbToGroup, openGuildModal, plantGuildBanner, startCastleSiege, stopCastleSiege, castleSiege, openKarmaModal, recordKarmaEvent, royalGuards, openTradeModal, openPartyChatModal, sendPartyChat, onIncomingCoopTrade, onIncomingCoopChat, spawnRaidSoak, spawnRaidPillar, raidMech, enterBloodCastle, leaveBloodCastle, bloodCastle, spawnTreasureGoblin, getActiveTreasureGoblin, toggleMmoMount, triggerMountCharge, mmoMount, openStablesModal, travelToRealm, getActiveRealm, openWorldMapModal, openMageMasterModal, openAlchemistModal, openQuestCaptainModal, adminLegendaryKit, gearLook, refreshLiveStats, lootDrops, townNpcs, allocateAttr, drinkQuickPotion, texStats, carve, startDuel, duelDbg, companionDbg, hireCompanion, startRaid, openProfessions, chainObjective, tgt, lockNearest, cycleTarget, objectives, toggleQuestLog, openHotbarEditor, tryTravelAt, portals, fogPercent, startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
+  if (new URLSearchParams(location.search).has('debug')) window.__reino = { online, startOnline, stopOnline, onlineMobs, onlineOthers, openOnlineBag, openOnlineShop, openOnlineQuest, account, SFX, leaveDungeon, openMmoLobby, closeMmoLobby, loadAccountRoster, openClassSelectModal, selectHeroClass, castBasicClassAttack, castClassSkill, cycleWarriorStance, openClassShopModal, getActiveHeroClass, classState, spawnBossTelegraph, gatherNodes, collectNearestGatherNode, assetsState, openAssetStudioModal, applyBiomePbrMood, getActiveBiomePbr, attachGlbToGroup, openGuildModal, plantGuildBanner, startCastleSiege, stopCastleSiege, castleSiege, openKarmaModal, recordKarmaEvent, royalGuards, openTradeModal, openPartyChatModal, sendPartyChat, onIncomingCoopTrade, onIncomingCoopChat, spawnRaidSoak, spawnRaidPillar, raidMech, enterBloodCastle, leaveBloodCastle, bloodCastle, spawnTreasureGoblin, getActiveTreasureGoblin, toggleMmoMount, triggerMountCharge, mmoMount, openStablesModal, travelToRealm, getActiveRealm, openWorldMapModal, openMageMasterModal, openAlchemistModal, openQuestCaptainModal, adminLegendaryKit, gearLook, refreshLiveStats, lootDrops, townNpcs, allocateAttr, drinkQuickPotion, texStats, carve, startDuel, duelDbg, companionDbg, hireCompanion, startRaid, openProfessions, chainObjective, tgt, lockNearest, cycleTarget, objectives, toggleQuestLog, openHotbarEditor, tryTravelAt, portals, fogPercent, startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
   requestAnimationFrame(loop);
 }
 // ?wand=CÓDIGO: este aparelho é a varinha (tela leve, sem gerar o mundo)

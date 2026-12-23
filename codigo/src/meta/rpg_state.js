@@ -16,6 +16,7 @@ import { V } from '../core/util.js';
 import { ATTR_INFO, ATTR_POINTS_PER_LEVEL, CLASS_EVOLUTIONS, DEFAULT_ATTRS, MMO_POTIONS, MMO_QUESTS, SPELLBOOKS, advanceQuestKill, availableEvolutions, calcPotionEffect, canBuySpellbook, canLearnSpellbook, classEvolutionBonuses, classEvolutionById, computeAttrBonuses, questStatus, randomSpellbookForLevel } from './rpg_progression.js';
 import { shockRing } from '../fx/spellfx.js';
 import { heroClassBonuses } from './classes_calc.js';
+import { online } from '../online/state.js';
 // @imports-end
 // - Atributos manuais (INT/SAB/VIT/AGI) + +3 pontos por nível
 // - Livraria de Magias & Evolução de Classe (Mestre Arcano Eldrin)
@@ -127,6 +128,7 @@ let potBarEl = null;
 let potCooldown = 0;
 
 export function drinkQuickPotion(kind) {
+  if (online.on) { online.act('Potion', kind); return true; }
   ensureRpgMeta();
   if (!S.playing || S.paused) return false;
   if (potCooldown > 0) return false;

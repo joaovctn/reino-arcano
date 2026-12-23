@@ -24,6 +24,7 @@ import { forgeWeaponBonuses } from '../world/raid_systems_calc.js';
 import { triggerDodgeRoll, triggerWarriorTaunt } from '../world/raid_systems.js';
 import { arrowRain, chainTo, clearClassFx, crescent, decal, dome, freeShot, later, shotMesh, soul, spinShot, spiritTo, updateClassFx } from '../fx/classfx.js';
 import { rand, rv } from '../core/math.js';
+import { online, onlineCast } from '../online/state.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -172,7 +173,7 @@ export function cycleWarriorStance() {
   gearLook?.();
   refreshLiveStats?.();
   refreshClassSkillBar();
-  sound.pickup?.();
+  sound.pickup?.(); if (online.on) online.act('Stance', next.id);
   banner(`${next.icon} Postura do Guerreiro: ${next.label}`, 2.0);
   return next;
 }
@@ -228,7 +229,7 @@ function dealClassDmg(e, skillId, baseDmg, knock = 5, kind = 'blade', shotColor 
     const c = new THREE.Color(shotColor), d = V(e.pos.x - player.x, 0, e.pos.z - player.z).normalize();
     for (let i = 0; i < (isCrit ? 20 : 10); i++) glow.add(hitPos.x - d.x * .4, hitPos.y + rv(.3), hitPos.z - d.z * .4, d.x * rand(1, 9) + rv(5), rand(-1, 6), d.z * rand(1, 9) + rv(5), rand(.18, .42), isCrit ? .13 : .085, .015, [1 + c.r * 2.4, .8 + c.g * 2.4, .6 + c.b * 2.4], [c.r, c.g * .5, c.b * .5], 1, 2.5, 14);
   }
-  if (isCrit) {
+  if (isCrit && !e.online) {
     popNumber(e.pos.clone().add(V(0, (e.height || 2) + 0.9, 0)), `CRÍTICO! ${dmg}`, '#fde047');
   }
   return dmg;
@@ -239,6 +240,9 @@ function spawnClassProjectile({ pos, dir, speed, color, size = 1, width = .16, t
   obj.position.copy(pos); obj.lookAt(pos.clone().add(dir));
   classState.projectiles.push({ mesh: obj, pos: pos.clone(), dir: dir.clone().normalize(), speed, life, pierce, hitIds: new Set(), skillId, baseDmg, kind, curse, color, target, wake, ghost, arrow: arrowVisual });
 }
+
+// flecha ou esfera só para os olhos (golpe de outro jogador no mundo online)
+export function ghostShot(p, f, arrow, id) { spawnClassProjectile({ pos: p, dir: f, speed: 62, color: arrow ? '#d8d2b0' : '#9a4df0', arrowVisual: arrow, lance: id === 'shadow_lance', size: id === 'piercing_arrow' ? 1.6 : 1, width: arrow ? .18 : .5, trail: 2.4, life: .55, baseDmg: 0, ghost: true }); }
 
 function spawnAllySkeleton(x, z) {
   while (classState.skeletons.length >= 3) {
@@ -280,7 +284,7 @@ function executeWarriorSwing(target) {
   const heavy = step === 2, dur = (heavy ? .50 : .42) * fb.speedMul;
   playMove(weaponMove(step), dur);
   classState.trailColor = fb.auraTier > 0 ? fb.auraColor : '#ffd9a8';
-  sound.swordSwing?.(step, heavy);
+  sound.swordSwing?.(step, heavy); onlineCast('basic_sword');
   const reach = prof.range * fb.rangeMul;
   const baseDmg = (11 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 24)) * 2 : 0)) * (heavy ? 1.18 : 1.0);
   later(dur * .36, () => { // o dano acontece quando a lâmina passa pelo inimigo, não quando o botão é apertado
@@ -335,6 +339,7 @@ function finishL2BasicCast(c) {
   const prof = l2ProfileForClass(cls.id);
   const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
   const now = performance.now();
+  onlineCast(c.skillId);
   classState.cooldowns[c.skillId] = now + Math.round((cls.basicAttack?.cd || 400) * fb.speedMul);
 
   const gy = groundY(player.x, player.z);
@@ -365,7 +370,7 @@ function finishL2BasicCast(c) {
 }
 
 export function castBasicClassAttack(toggleAuto = false) {
-  if (!S.playing || S.paused) return false;
+  if (!S.playing || S.paused || online.dead) return false;
   const cls = getActiveHeroClass();
   if (cls.id === 'mage') return false;
 
@@ -412,7 +417,7 @@ export function castBasicClassAttack(toggleAuto = false) {
 }
 
 export function castClassSkill(skillIdOrIndex) {
-  if (!S.playing || S.paused) return false;
+  if (!S.playing || S.paused || online.dead) return false;
   const cls = getActiveHeroClass();
   const skill = typeof skillIdOrIndex === 'number'
     ? cls.skills[skillIdOrIndex]
@@ -430,7 +435,7 @@ export function castClassSkill(skillIdOrIndex) {
 
   if (skill.cost > 0) stats.mp = Math.max(0, stats.mp - skill.cost);
   if (skill.gain > 0) stats.mp = Math.min(stats.maxMp || 100, stats.mp + skill.gain);
-  classState.cooldowns[skill.id] = now + skill.cd;
+  classState.cooldowns[skill.id] = now + skill.cd; onlineCast(skill.id);
   if (classUsesTargetLock(cls.id) && tgt.e?.alive) facePoint(tgt.e.pos.x, tgt.e.pos.z);
 
   const gy = groundY(player.x, player.z);

@@ -19,6 +19,7 @@ import { rv } from '../core/math.js';
 import { bossChest, buildDungeon2, clearDungeon2, updateDungeon2 } from './dungeon2.js';
 import { DUNGEON, insideDungeonRect } from './dungeonrules.js';
 import { dismount } from './mount.js';
+import { onlineBlocks } from '../online/state.js';
 // @imports-end
 // Algoritmo: pega um retângulo grande e corta em dois, de novo e de novo (como uma árvore).
 // Cada pedaço final ganha uma sala; salas "irmãs" são ligadas por um corredor em L.
@@ -111,6 +112,7 @@ export function makePortal(x, y, z, col) {
 }
 const saved = { x: 0, z: 0 };
 export function enterDungeon(floor = meta.dungeon || 1, endless = false) {
+  if (onlineBlocks('Masmorra')) return false;
   if (dungeon.on) return;
   dismount(); // Parte B, item 2: nada de entrar voando — o dragão fica lá fora
   Object.assign(saved, { x: player.x, z: player.z });

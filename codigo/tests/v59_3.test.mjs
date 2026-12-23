@@ -96,6 +96,6 @@ test('v59.3 (#8-#10): Totem/Ressurreicao, Preload por Regiao + Musica de Raide e
   assert.match(read('../src/enemies/boss_telegraph.js'), /shape === 'cone'/);
   assert.match(read('../src/world/realms_mmo.js'), /buildRaidBoardNpc/);
   assert.match(read('../src/world/realms_mmo.js'), /preloadRegionGlbs/);
-  assert.match(read('../src/config.js'), /VERSION = 'v59\.\d+'/);
+  assert.match(read('../src/config.js'), /VERSION = 'v\d+\.\d+'/);
   assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

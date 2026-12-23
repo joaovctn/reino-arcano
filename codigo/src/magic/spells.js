@@ -66,6 +66,7 @@ import { checkTreasureDig } from '../world/epic37.js';
 import { pulseSpellLight, spawnWaterImpact } from '../fx/visphys38.js';
 import { triggerVillagerReaction } from '../world/chaos39.js';
 import { igniteOilChain } from '../world/v40.js';
+import { onlineCast } from '../online/state.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -362,6 +363,7 @@ export function styleBreak(reason) {
   style.list = []; style.mult = 1; style.t = 0;
 }
 export function notifyCast(id) {
+  onlineCast(id);
   player.castT = .42; flashSpellLight(id); // ergue o cajado na terceira pessoa e acende luz dinâmica da magia
   styleCast(id); mCast(id); countCast(id); elementHand(id); learn('spell:' + id); // Livro do Aprendiz
   const now = performance.now(), combo = COMBOS.find(c => c.b === id && lastCast.id === c.a && now - lastCast.t < 2500);

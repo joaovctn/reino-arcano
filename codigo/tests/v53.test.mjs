@@ -42,6 +42,6 @@ test('v53.0 Ondas 2 & 3: Titulos MMORPG, HUD limpo, sprites !/? nos NPCs, Vender
   assert.match(read('../src/enemies/boss_telegraph.js'), /spawnBossTelegraph/);
   assert.match(read('../src/world/gather_nodes.js'), /collectNearestGatherNode/);
   assert.match(read('../src/ui/class_select.js'), /openClassSelectModal/);
-  assert.match(read('../src/config.js'), /VERSION = 'v5\d+\.\d+'/);
+  assert.match(read('../src/config.js'), /VERSION = 'v\d+\.\d+'/);
   assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

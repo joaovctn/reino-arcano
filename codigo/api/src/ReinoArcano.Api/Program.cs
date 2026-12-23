@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ReinoArcano.Api;
+using ReinoArcano.Api.World;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -35,6 +36,12 @@ var origins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).WithMethods("GET", "POST", "PUT", "DELETE")
     .WithHeaders("Content-Type", "Authorization", "X-Requested-With", "X-SignalR-User-Agent"))); // os 2 últimos: cabeçalhos do cliente SignalR
 builder.Services.AddSignalR();
+// mundo online: laço da simulação e gravação dos personagens, cada um no seu serviço
+builder.Services.AddSingleton<ICharacterStore, EfCharacterStore>();
+builder.Services.AddSingleton<CharacterSaver>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<CharacterSaver>());
+builder.Services.AddSingleton<WorldService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<WorldService>());
 builder.Services.AddSingleton<CoopRooms>(); // salas do cooperativo ficam na memória (somem se o servidor reiniciar)
 
 // Rate limit: cada IP pode enviar 5 placares por minuto. Evita spam no ranking.
@@ -80,7 +87,10 @@ if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
 var authService = new AuthService(jwtKey);
 builder.Services.AddSingleton(authService);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(o => { o.MapInboundClaims = false; o.TokenValidationParameters = authService.ValidationParameters; });
+    .AddJwtBearer(o => { o.MapInboundClaims = false; o.TokenValidationParameters = authService.ValidationParameters;
+        // o navegador não deixa pôr cabeçalho em WebSocket: o cliente do SignalR manda o token na URL, e só o hub do mundo o aceita assim
+        o.Events = new JwtBearerEvents { OnMessageReceived = c => { if (c.HttpContext.Request.Path.StartsWithSegments("/hubs/world") && c.Request.Query["access_token"].ToString() is { Length: > 0 } t) c.Token = t; return Task.CompletedTask; } };
+    });
 builder.Services.AddAuthorization(o => o.AddPolicy("admin", p => p.RequireClaim("role", AdminRules.Role)));
 var admins = builder.Configuration.GetSection("Admins").Get<string[]>() ?? [];
 
@@ -92,7 +102,10 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
     // v27: EnsureCreated só cria tabelas novas; ele NÃO adiciona colunas numa tabela que já existe.
     // No Postgres de produção, a coluna Class entra com ALTER TABLE ... IF NOT EXISTS (roda sempre, sem erro).
-    if (db.Database.ProviderName?.Contains("Npgsql") == true)
+    var pg = db.Database.ProviderName?.Contains("Npgsql") == true;
+    // tabela do mundo online: o banco de produção já existia, então EnsureCreated não a cria sozinho
+    db.Database.ExecuteSqlRaw($"CREATE TABLE IF NOT EXISTS \"Characters\" (\"AccountId\" integer NOT NULL, \"Cls\" varchar(16) NOT NULL, \"Level\" integer NOT NULL, \"Gold\" bigint NOT NULL, \"Json\" text NOT NULL, \"UpdatedAt\" {(pg ? "timestamptz" : "TEXT")} NOT NULL, PRIMARY KEY (\"AccountId\", \"Cls\"))");
+    if (pg)
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Scores\" ADD COLUMN IF NOT EXISTS \"Class\" text NULL");
 }
 
@@ -279,6 +292,8 @@ app.MapGet("/api/stats/heatmap", async (ScoresDb db) =>
 
 app.MapHub<ScoresHub>("/hubs/scores");
 app.MapHub<CoopHub>("/hubs/coop");
+app.MapHub<WorldHub>("/hubs/world");
+app.MapGet("/api/world", (WorldService w) => Results.Ok(new { online = w.Online, max = Data.MaxPlayers }));
 
 app.Run();
 

@@ -12,6 +12,7 @@ import { attachGlbToGroup, syncHeroGlbWeapons, tickGlb } from '../core/assets3d.
 import { refreshClassSkillBar, selectHeroClass } from '../magic/class_skills.js';
 import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRosterForAccount, deleteCharacterFromRoster, isValidHeroName, sanitizeHeroName, updateCharacterInRoster } from '../meta/roster_calc.js';
 import { toast } from '../meta/achievements.js';
+import { startOnline } from '../online/world.js';
 // @imports-end
 // Fluxo: 1) Login & Senha da Conta -> 2) Salão dos Heróis 3D (até 4 slots) -> 3) Forja de Herói (Criar + Classe).
 
@@ -354,7 +355,8 @@ export function openMmoLobby(startStep = 'login') {
             }).join('')}
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
-              <button id="lbenter" ${sel ? '' : 'disabled'} style="grid-column:1/-1;padding:13px;font-size:16px;font-weight:800;letter-spacing:.5px;background:linear-gradient(135deg,#b45309,#991b1b);border:2px solid #facc15;border-radius:12px;color:#fff;cursor:pointer;box-shadow:0 4px 20px #b4530955">⚔️ ENTRAR NO REINO</button>
+              <button id="lbonline" ${sel ? '' : 'disabled'} style="grid-column:1/-1;padding:13px;font-size:16px;font-weight:800;letter-spacing:.5px;background:linear-gradient(135deg,#b45309,#991b1b);border:2px solid #facc15;border-radius:12px;color:#fff;cursor:pointer;box-shadow:0 4px 20px #b4530955">🌐 ENTRAR NO MUNDO ONLINE<br><small style="font:500 11px system-ui;opacity:.85">Um reino só, com todos os jogadores · progresso no servidor</small></button>
+              <button id="lbenter" ${sel ? '' : 'disabled'} class="alt" style="grid-column:1/-1;padding:9px;font-size:13px;font-weight:700">⚔️ Jogar sozinho</button>
               <button id="lbcreate" ${roster.length >= MAX_CHARACTERS ? 'disabled' : ''} class="alt" style="padding:9px;font-weight:700">➕ Novo Personagem</button>
               <button id="lbswapcls" ${sel ? '' : 'disabled'} class="alt" style="padding:9px;font-weight:700">🎭 Trocar Classe</button>
             </div>
@@ -389,7 +391,7 @@ export function openMmoLobby(startStep = 'login') {
         saveAccountRoster(roster);
         render();
       };
-      lobbyEl.querySelector('#lbenter').onclick = () => {
+      const goIn = isOnline => {
         if (!sel) return;
         meta.activeCharId = sel.id;
         meta.heroName = sel.name;
@@ -400,8 +402,10 @@ export function openMmoLobby(startStep = 'login') {
         });
         saveMeta();
         closeMmoLobby();
-        Promise.resolve(enterWorldCb?.(sel)).finally(() => refreshClassSkillBar());
+        Promise.resolve(enterWorldCb?.(sel)).then(() => isOnline ? startOnline(sel.heroClass) : true).then(ok => { if (!ok) openMmoLobby(account.token ? 'roster' : 'login'); }).finally(() => refreshClassSkillBar());
       };
+      lobbyEl.querySelector('#lbenter').onclick = () => goIn(false);
+      lobbyEl.querySelector('#lbonline').onclick = () => { if (!account.token) { loginErr = 'Entre com sua conta (ou crie uma) para jogar no mundo online.'; step = 'login'; render(); return; } goIn(true); };
 
       if (sel) startStage3D(lobbyEl.querySelector('#lobbystage3d'), sel.heroClass, sel.level);
       return;

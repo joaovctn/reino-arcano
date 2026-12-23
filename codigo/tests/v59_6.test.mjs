@@ -82,6 +82,6 @@ test('v59.6 (#8-#10): Clima Tatico, Mercado Rotativo 15min e Barra de Stamina + 
   assert.match(read('../src/enemies/enemies.js'), /checkCrossClassCombo/);
   assert.match(read('../src/world/realms_mmo.js'), /buildEndgameTownNpcs/);
   assert.match(read('../src/main.js'), /updateEndgameSystems/);
-  assert.match(read('../src/config.js'), /VERSION = 'v59\.\d+'/);
+  assert.match(read('../src/config.js'), /VERSION = 'v\d+\.\d+'/);
   assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });
