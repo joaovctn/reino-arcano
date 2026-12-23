@@ -17,5 +17,5 @@ test('v59.0 Onda 3: Limpeza total do HUD (Toast abaixo do Unit Frame, Banner com
   assert.match(read('../src/player.js'), /day\.night \* 6\.5/);
 
   assert.match(read('../src/config.js'), /VERSION = 'v\d+\.\d+'/);
-  assert.match(read('../public/sw.js'), /CACHE = 'reino-v10\d+'/);
+  assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);
 });

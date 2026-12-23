@@ -1,10 +1,7 @@
-# Roda a cada push e pull request (repositório público: minutos grátis). Um push novo cancela a rodada antiga.
+# Desligado do disparo automático (só roda manual) para não gerar avisos de cobrança no GitHub Actions.
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 concurrency:

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 //   4. a arma é desenhada no punho JÁ na direção pedida pela pose. Por isso ela nunca fica torta.
 // As pernas continuam com a animação original: dá para correr e bater ao mesmo tempo.
 
-const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4;
+const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, _tmpE = new THREE.Euler();
 const UP = new V3(0, 1, 0), FRONT = new V3(0, 0, 1), LEFT = new V3(1, 0, 0);
 const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const FIELDS = ['r', 'rt', 'l', 'lt', 's']; // punho dir., polegar dir., punho esq., polegar esq., [torção, inclinação, escudo]
@@ -240,7 +240,7 @@ export class ArmRig {
       if (it.kind === 'shield') { // preso ao antebraço, sempre de frente para o inimigo
         const m = v[0].setFromMatrixPosition(this.b.LeftForeArm.matrixWorld).lerp(v[1].setFromMatrixPosition(this.b.LeftHand.matrixWorld), .62); this.group.worldToLocal(m); const n = v[2].set(.62 - c.s[2] * 2, .02, .78).normalize(); o.position.copy(m).addScaledVector(n, .245); frameQuat(v[3].set(-.12, 1, 0).normalize(), n, o.quaternion);
       } else if (it.kind === 'orb') { // flutua acima da palma
-        const t = performance.now() / 1000; o.position.y += .17 + Math.sin(t * 2.1) * .018; o.quaternion.setFromEuler(new THREE.Euler(0, t * .9, 0)); if (st.move) o.scale.setScalar(it.s0 * (1 + .35 * Math.sin(Math.PI * Math.min(1, st.u || 0)))); else o.scale.setScalar(it.s0 ||= o.scale.x);
+        const t = performance.now() / 1000; o.position.y += .17 + Math.sin(t * 2.1) * .018; o.quaternion.setFromEuler(_tmpE.set(0, t * .9, 0)); if (st.move) o.scale.setScalar(it.s0 * (1 + .35 * Math.sin(Math.PI * Math.min(1, st.u || 0)))); else o.scale.setScalar(it.s0 ||= o.scale.x);
       } else if (it.kind === 'book') { // aberto sobre a palma, virado para o rosto
         o.position.y += .055; frameQuat(v[3].set(0, .82, -.57), v[2].set(0, .57, .82), o.quaternion);
       } else if (it.kind === 'bow') this.string(o, st);
