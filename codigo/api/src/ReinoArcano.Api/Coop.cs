@@ -22,9 +22,19 @@ public class CoopRooms
     // limite de mensagens repassadas por conexão (janela de 1 s): protege o servidor grátis de abuso
     private readonly ConcurrentDictionary<string, (long Sec, int N)> rate = new();
     private readonly ConcurrentDictionary<string, (long Sec, int N)> plazaRate = new();
+    public const int CodeLength = 6;
     public const int MaxRelayPerSec = 40;
     public const int MaxPlazaPerSec = 5; // o jogo manda 2/s na praça; 5/s dá folga sem permitir amplificação
     public const int MaxRooms = 500;
+    public const int MaxPlazaPerIp = 5;   // protege contra DoS de 1 IP sem bloquear CGNAT/Wi-Fi compartilhado
+    public const int MaxRoomsPerIp = 5;
+    public const int MaxJoinFailsPerMin = 10;
+
+    private readonly ConcurrentDictionary<string, string> connIp = new();
+    private readonly ConcurrentDictionary<string, int> plazaByIp = new();
+    private readonly ConcurrentDictionary<string, int> roomsByIp = new();
+    private readonly ConcurrentDictionary<string, (long Min, int N)> joinFailByIp = new();
+
     public bool AllowRelay(string conn, long nowSec)
     {
         var r = rate.AddOrUpdate(conn, _ => (nowSec, 1), (_, o) => o.Sec == nowSec ? (o.Sec, o.N + 1) : (nowSec, 1));
@@ -35,29 +45,51 @@ public class CoopRooms
         var r = plazaRate.AddOrUpdate(conn, _ => (nowSec, 1), (_, o) => o.Sec == nowSec ? (o.Sec, o.N + 1) : (nowSec, 1));
         return r.N <= MaxPlazaPerSec;
     }
-    public void Forget(string conn) { rate.TryRemove(conn, out _); plazaRate.TryRemove(conn, out _); }
+    public bool AllowJoinAttempt(string ip, long nowMin)
+    {
+        if (joinFailByIp.TryGetValue(ip, out var cur) && cur.Min == nowMin && cur.N >= MaxJoinFailsPerMin) return false;
+        return true;
+    }
+    public void RecordJoinFail(string ip, long nowMin)
+    {
+        joinFailByIp.AddOrUpdate(ip, _ => (nowMin, 1), (_, o) => o.Min == nowMin ? (o.Min, o.N + 1) : (nowMin, 1));
+    }
+    public void Forget(string conn) { rate.TryRemove(conn, out _); plazaRate.TryRemove(conn, out _); connIp.TryRemove(conn, out _); }
 
     // ---------- v27: PRAÇA ONLINE ----------
     // Quem está na vila entra num grupo "plaza" e vê os outros andando (posição ~2 vezes por segundo).
     // Limite de vagas para o servidor grátis aguentar; quem chega com a praça cheia joga sozinho.
     public const int PlazaMax = 30;
     public readonly ConcurrentDictionary<string, byte> Plaza = new();
-    public bool PlazaAdd(string conn)
+    public bool PlazaAdd(string conn, string ip = "anon")
     {
-        if (Plaza.Count >= PlazaMax || !Plaza.TryAdd(conn, 0)) return false;
-        if (Plaza.Count > PlazaMax) { Plaza.TryRemove(conn, out _); return false; } // evita estourar o limite em entrada simultânea
+        if (Plaza.Count >= PlazaMax) return false;
+        var count = plazaByIp.AddOrUpdate(ip, 1, (_, c) => c + 1);
+        if (count > MaxPlazaPerIp) { plazaByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; }
+        if (!Plaza.TryAdd(conn, 0)) { plazaByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; }
+        connIp[conn] = ip;
+        if (Plaza.Count > PlazaMax) { PlazaRemove(conn); return false; } // evita estourar o limite em entrada simultânea
         return true;
     }
-    public bool PlazaRemove(string conn) => Plaza.TryRemove(conn, out _);
+    public bool PlazaRemove(string conn)
+    {
+        if (!Plaza.TryRemove(conn, out _)) return false;
+        if (connIp.TryGetValue(conn, out var ip)) plazaByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1));
+        return true;
+    }
     public bool InPlaza(string conn) => Plaza.ContainsKey(conn);
 
-    public static bool ValidCode(string? code) => code is { Length: 4 } && code.All(c => c is >= 'A' and <= 'Z');
+    public static bool ValidCode(string? code) => code is { Length: CodeLength } && code.All(c => c is >= 'A' and <= 'Z');
 
-    public bool TryHost(string conn, string code)
+    public bool TryHost(string conn, string code, string ip = "anon")
     {
         if (!ValidCode(code) || ByConn.ContainsKey(conn) || ByCode.Count >= MaxRooms) return false;
-        if (!ByCode.TryAdd(code, new Room(conn, null))) return false; // código já em uso
-        ByConn[conn] = code; return true;
+        var rc = roomsByIp.AddOrUpdate(ip, 1, (_, c) => c + 1);
+        if (rc > MaxRoomsPerIp) { roomsByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; }
+        if (!ByCode.TryAdd(code, new Room(conn, null))) { roomsByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1)); return false; } // código já em uso
+        ByConn[conn] = code;
+        connIp[conn] = ip;
+        return true;
     }
     // devolve o id do dono, ou null se a sala não existe / já tem convidado
     public string? TryJoin(string conn, string code)
@@ -73,7 +105,13 @@ public class CoopRooms
     public string? Leave(string conn)
     {
         if (!ByConn.TryRemove(conn, out var code) || !ByCode.TryGetValue(code, out var r)) return null;
-        if (r.Host == conn) { ByCode.TryRemove(code, out _); if (r.Guest is not null) ByConn.TryRemove(r.Guest, out _); return r.Guest; }
+        if (r.Host == conn)
+        {
+            ByCode.TryRemove(code, out _);
+            if (connIp.TryGetValue(conn, out var ip)) roomsByIp.AddOrUpdate(ip, 0, (_, c) => Math.Max(0, c - 1));
+            if (r.Guest is not null) ByConn.TryRemove(r.Guest, out _);
+            return r.Guest;
+        }
         ByCode.TryUpdate(code, r with { Guest = null }, r); return r.Host;
     }
 }
@@ -81,13 +119,23 @@ public class CoopRooms
 public class CoopHub(CoopRooms rooms) : Hub
 {
     public const int MaxSignal = 16_000; // uma oferta WebRTC tem ~2–5 KB; 16 KB sobra
+    private string ClientIp => Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? "anon";
 
-    public bool Host(string code) => rooms.TryHost(Context.ConnectionId, code);
+    public bool Host(string code)
+    {
+        var nowMin = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60;
+        if (!rooms.AllowJoinAttempt(ClientIp, nowMin)) return false;
+        var ok = rooms.TryHost(Context.ConnectionId, code, ClientIp);
+        if (!ok) rooms.RecordJoinFail(ClientIp, nowMin);
+        return ok;
+    }
 
     public async Task<bool> Join(string code)
     {
+        var nowMin = DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 60;
+        if (!rooms.AllowJoinAttempt(ClientIp, nowMin)) return false;
         var host = rooms.TryJoin(Context.ConnectionId, code);
-        if (host is null) return false;
+        if (host is null) { rooms.RecordJoinFail(ClientIp, nowMin); return false; }
         await Clients.Client(host).SendAsync("guestJoined");
         return true;
     }
@@ -119,7 +167,7 @@ public class CoopHub(CoopRooms rooms) : Hub
 
     public async Task<bool> PlazaJoin()
     {
-        if (!rooms.PlazaAdd(Context.ConnectionId)) return rooms.InPlaza(Context.ConnectionId);
+        if (!rooms.PlazaAdd(Context.ConnectionId, ClientIp)) return rooms.InPlaza(Context.ConnectionId);
         await Groups.AddToGroupAsync(Context.ConnectionId, "plaza");
         return true;
     }
@@ -142,8 +190,8 @@ public class CoopHub(CoopRooms rooms) : Hub
     public override async Task OnDisconnectedAsync(Exception? e)
     {
         if (rooms.PlazaRemove(Context.ConnectionId)) await Clients.Group("plaza").SendAsync("plazaLeft", ShortId);
-        rooms.Forget(Context.ConnectionId);
         var other = rooms.Leave(Context.ConnectionId);
+        rooms.Forget(Context.ConnectionId);
         if (other is not null) await Clients.Client(other).SendAsync("peerLeft");
         await base.OnDisconnectedAsync(e);
     }

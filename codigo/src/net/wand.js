@@ -8,6 +8,7 @@ import { SPELL, castRune, cd, notifyCast, now0, ready, slash, spend } from '../m
 import { tryAwaken } from '../magic/power.js';
 import { qrcode } from './qrcode.js';
 import { esc } from '../ui/hud.js';
+import { generateRoomCode } from './roomcode.js';
 // @imports-end
 // Conexão: a mesma do cooperativo (WebRTC direto, apresentado pelo servidor gratuito do PeerJS).
 // O PC cria a "sala" reino-arcano-wand-CÓDIGO e mostra um QR com o endereço ?wand=CÓDIGO.
@@ -24,7 +25,7 @@ export async function openWandHost() {
   if (!el) { el = document.createElement('div'); el.id = 'wandov'; document.body.appendChild(el); }
   el.style.cssText = 'position:fixed;inset:8vh 50% auto auto;transform:translateX(50%);z-index:77;width:min(420px,94vw);padding:18px;border-radius:16px;background:rgba(14,10,30,.96);border:1px solid #6d5bd0;color:#fff;font:14px/1.45 system-ui;text-align:center';
   el.hidden = false;
-  if (!W.code) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ', b = new Uint8Array(6); crypto.getRandomValues(b); W.code = Array.from(b, x => a[x % a.length]).join(''); } // 6 letras via CSPRNG
+  if (!W.code) W.code = generateRoomCode(); // 6 letras via CSPRNG sem viés (roomcode.js)
   const url = `${location.origin}${location.pathname}?wand=${W.code}`;
   // QR gerado LOCALMENTE: antes a imagem vinha da api.qrserver.com com a URL completa (com o
   // código da sala, que é a única "senha" da varinha) na query — vazava para um terceiro toda

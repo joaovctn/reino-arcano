@@ -23,20 +23,23 @@ let rotY = 0.4, dragging = false, lastX = 0;
 const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const ROSTER_PREFIX = 'reino-roster-';
-const LOCAL_ACC_KEY = 'reino-local-accounts';
+// v59.7: nunca armazenamos senha ou hash derivado de senha no localStorage.
+const SAVED_USERS_KEY = 'reino-saved-users';
 
-function hashPass(u, p) {
-  const s = String(u).toLowerCase() + '::' + String(p) + '::r54';
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return (h >>> 0).toString(16);
+function readSavedUsers() {
+  try {
+    localStorage.removeItem('reino-local-accounts'); // limpa legado inseguro com hash FNV-1a
+    const arr = JSON.parse(localStorage.getItem(SAVED_USERS_KEY) || '[]');
+    return Array.isArray(arr) ? arr.filter(u => typeof u === 'string' && u.length >= 3).slice(0, 6) : [];
+  } catch { return []; }
 }
-
-function readLocalAccounts() {
-  try { return JSON.parse(localStorage.getItem(LOCAL_ACC_KEY) || '{}') || {}; } catch { return {}; }
-}
-function writeLocalAccounts(map) {
-  try { localStorage.setItem(LOCAL_ACC_KEY, JSON.stringify(map)); } catch { /* ignora */ }
+function rememberUsername(u) {
+  try {
+    const clean = String(u || '').trim();
+    if (clean.length < 3) return;
+    const list = [clean, ...readSavedUsers().filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+    localStorage.setItem(SAVED_USERS_KEY, JSON.stringify(list));
+  } catch { /* ignora */ }
 }
 
 function activeAccountId() {
@@ -220,78 +223,74 @@ export function openMmoLobby(startStep = 'login') {
     // ---------- PASSO 1: PORTAL DE LOGIN & SENHA (Lineage II × MU Online) ----------
     if (step === 'login') {
       const savedUser = account.user || '';
-      const localAccs = Object.values(readLocalAccounts());
-      const savedChips = localAccs.length
+      const savedList = readSavedUsers();
+      const savedChips = savedList.length
         ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #c89b3c33">
-            <div style="font-size:11px;opacity:.75;margin-bottom:6px">Contas salvas neste aparelho</div>
+            <div style="font-size:11px;opacity:.75;margin-bottom:6px">Contas recentes neste aparelho</div>
             <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
-              ${localAccs.map(a => `<button type="button" data-pickacc="${escHtml(a.user)}" class="alt" style="font-size:12px;padding:6px 11px">👤 ${escHtml(a.user)}</button>`).join('')}
+              ${savedList.map(u => `<button type="button" data-pickacc="${escHtml(u)}" class="alt" style="font-size:12px;padding:6px 11px">👤 ${escHtml(u)}</button>`).join('')}
             </div>
           </div>`
         : '';
       lobbyEl.innerHTML = `<div style="width:min(440px,94vw);margin:auto;background:linear-gradient(175deg,#121526f5,#090b14fa);border:2px solid #c89b3caa;border-radius:16px;padding:20px;box-shadow:0 0 42px #c89b3c28,inset 0 0 24px #000c;text-align:center;color:#f3e8d2">
         <div style="font-size:11px;letter-spacing:3px;color:#c89b3c;text-transform:uppercase;margin-bottom:4px">Portal dos Cinco Reinos</div>
         <h1 style="margin:0 0 4px;font-size:28px;background:linear-gradient(180deg,#fff3c4,#c89b3c);-webkit-background-clip:text;-webkit-text-fill-color:transparent">⚔️ Reino Arcano</h1>
-        <p class="small" style="margin:0 0 14px;opacity:.85">Entre com sua conta para acessar o <b>Salão dos Heróis</b></p>
+        <p class="small" style="margin:0 0 14px;opacity:.85">Entre com sua conta online para acessar o <b>Salão dos Heróis</b></p>
         <form id="lbform" style="display:grid;gap:10px;text-align:left">
-          <label style="font-size:12px;color:#e2d5b5">Usuário da Conta
-            <input id="lbuser" type="text" autocomplete="username" maxlength="24" value="${escHtml(savedUser)}" placeholder="Ex.: joaovctn" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid #c89b3c66;background:#070912;color:#fff;font-size:14px">
+          <label style="font-size:12px;color:#e2d5b5">Usuário da Conta (3–16 letras, números ou _)
+            <input id="lbuser" type="text" autocomplete="username" maxlength="16" value="${escHtml(savedUser)}" placeholder="Ex.: joaovctn" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid #c89b3c66;background:#070912;color:#fff;font-size:14px">
           </label>
-          <label style="font-size:12px;color:#e2d5b5">Senha
-            <input id="lbpass" type="password" autocomplete="current-password" maxlength="40" placeholder="••••••••" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid #c89b3c66;background:#070912;color:#fff;font-size:14px">
+          <label style="font-size:12px;color:#e2d5b5">Senha (mín. 8 caracteres)
+            <input id="lbpass" type="password" autocomplete="current-password" maxlength="128" placeholder="••••••••" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid #c89b3c66;background:#070912;color:#fff;font-size:14px">
           </label>
           ${loginErr ? `<div style="color:#f87171;font-size:12px;padding:6px 10px;border-radius:8px;background:#450a0aaa;border:1px solid #ef444466">${escHtml(loginErr)}</div>` : ''}
+          ${loginBusy ? `<div style="color:#fde68a;font-size:12px;padding:6px 10px;border-radius:8px;background:#422006aa;border:1px solid #f59e0b66">⏳ Conectando ao servidor (pode levar até 45 s se ele estiver acordando)...</div>` : ''}
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">
             <button type="submit" id="lblogin" ${loginBusy ? 'disabled' : ''} style="padding:11px;font-weight:700;background:linear-gradient(135deg,#b45309,#7c2d12);border:1.5px solid #f59e0b;border-radius:10px;color:#fff;cursor:pointer">🔑 Entrar</button>
             <button type="button" id="lbreg" ${loginBusy ? 'disabled' : ''} style="padding:11px;font-weight:700;background:linear-gradient(135deg,#312e81,#1e1b4b);border:1.5px solid #818cf8;border-radius:10px;color:#fff;cursor:pointer">✨ Criar Conta</button>
           </div>
+          <button type="button" id="lboffline" ${loginBusy ? 'disabled' : ''} class="alt" style="padding:8px;font-size:12px;margin-top:2px;opacity:.85">🎮 Jogar Offline (sem conta online)</button>
         </form>
         ${savedChips}
       </div>`;
 
       const doAuth = async isRegister => {
-        const u = sanitizeHeroName(lobbyEl.querySelector('#lbuser')?.value || '');
+        const u = sanitizeHeroName(lobbyEl.querySelector('#lbuser')?.value || '').trim();
         const p = String(lobbyEl.querySelector('#lbpass')?.value || '');
-        if (u.length < 2) { loginErr = 'Digite um usuário com pelo menos 2 letras.'; render(); return; }
-        if (p.length < 3) { loginErr = 'Digite uma senha com pelo menos 3 caracteres.'; render(); return; }
+        if (!/^[A-Za-z0-9_]{3,16}$/.test(u)) { loginErr = 'Usuário: 3 a 16 letras, números ou _ (sem espaços).'; render(); return; }
+        if (p.length < 8 || p.length > 128) { loginErr = 'A senha deve ter entre 8 e 128 caracteres.'; render(); return; }
         loginBusy = true; loginErr = ''; render();
         try {
           await Promise.race([
             login(u, p, isRegister),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 2500))
+            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 45000))
           ]);
+          rememberUsername(u);
           loginBusy = false; step = 'roster'; render(); return;
-        } catch {
-          // Fallback local seguro quando offline / API indisponível
-          const accs = readLocalAccounts();
-          const key = u.toLowerCase();
-          const h = hashPass(key, p);
-          if (isRegister) {
-            if (accs[key]) { loginBusy = false; loginErr = 'Este usuário já existe neste aparelho. Clique em Entrar.'; render(); return; }
-            accs[key] = { user: u, hash: h, createdAt: Date.now() };
-            writeLocalAccounts(accs);
-          } else {
-            if (accs[key] && accs[key].hash !== h) {
-              loginBusy = false; loginErr = 'Senha incorreta para esta conta.'; render(); return;
-            }
-            if (!accs[key]) {
-              accs[key] = { user: u, hash: h, createdAt: Date.now() };
-              writeLocalAccounts(accs);
-            }
-          }
-          account.user = u;
-          account.token = null;
-          account.admin = false;
-          account.profile = 'cloud:' + key;
-          try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch {}
+        } catch (err) {
+          // v59.7 segurança: NUNCA faz fallback silencioso criando conta local em erro 401/409/400!
           loginBusy = false;
-          step = 'roster';
+          const msg = String(err?.message || '');
+          if (msg === 'timeout' || /Failed to fetch|NetworkError|Load failed/i.test(msg)) {
+            loginErr = 'Servidor indisponível no momento. Tente novamente ou clique em "Jogar Offline".';
+          } else {
+            loginErr = msg || 'Usuário ou senha inválidos.';
+          }
           render();
         }
       };
 
       lobbyEl.querySelector('#lbform').onsubmit = e => { e.preventDefault(); doAuth(false); };
       lobbyEl.querySelector('#lbreg').onclick = () => doAuth(true);
+      lobbyEl.querySelector('#lboffline').onclick = () => {
+        account.user = null;
+        account.token = null;
+        account.admin = false;
+        account.profile = 'jogador_nv1';
+        try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch {}
+        step = 'roster';
+        render();
+      };
       lobbyEl.querySelectorAll('[data-pickacc]').forEach(btn => {
         btn.onclick = () => {
           const inp = lobbyEl.querySelector('#lbuser');

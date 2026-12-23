@@ -73,9 +73,11 @@ test('v35.3 auditoria de segurança e bugs: SW ancorado, RTC JSON protegido, CSP
   const duel = fs.readFileSync(new URL('../src/world/duel.js', import.meta.url), 'utf8');
   assert.match(sw, /\^\(cdn\\\.jsdelivr\\\.net\|storage\\\.googleapis\\\.com\|unpkg\\\.com\)\$/);
   assert.match(rtc, /try \{ m = JSON\.parse\(p\); \} catch/);
-  assert.match(wand, /crypto\.getRandomValues/);
+  const roomcode = fs.readFileSync(new URL('../src/net/roomcode.js', import.meta.url), 'utf8');
+  assert.match(roomcode, /crypto\.getRandomValues/);
+  assert.match(wand, /generateRoomCode/);
   assert.match(wand, /\$\{esc\(url\)\}/);
-  assert.match(coop, /crypto\.getRandomValues/);
+  assert.match(coop, /generateRoomCode/);
   assert.match(ach, /\n\s*el\.classList\.remove\('go'\)/);
   assert.match(diag, /import \{ GPU as GPU_INFO \} from '\.\.\/config\.js'/);
   assert.match(duel, /disposeMesh/);

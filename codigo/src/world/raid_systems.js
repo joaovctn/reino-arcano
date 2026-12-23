@@ -11,7 +11,7 @@ import { flatForward } from '../magic/spells.js';
 import { shockRing } from '../fx/spellfx.js';
 import { dust, sparks } from '../fx/particles.js';
 import { sound } from '../core/audio.js';
-import { banner, popNumber, updateCrystals } from '../ui/hud.js';
+import { banner, esc, popNumber, updateCrystals } from '../ui/hud.js';
 import { toast } from '../meta/achievements.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
@@ -414,7 +414,7 @@ export function updateRaidSystems(dt) {
       el.innerHTML = `<div style="font-weight:700;color:#fca5a5;margin-bottom:3px;border-bottom:1px solid #ef444455;padding-bottom:2px">⚔️ Raide · Contribuição</div>` +
         (ranked.length
           ? ranked.map(r => `<div style="display:flex;justify-content:space-between;gap:4px">
-              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.isTopTank ? '🛡️' : '⚔️'} ${r.name}</span>
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.isTopTank ? '🛡️' : '⚔️'} ${esc(r.name)}</span>
               <b style="color:#fde68a">${r.dmg} <small style="opacity:.75">(${r.pct}%)</small></b>
             </div>`).join('')
           : '<div style="opacity:.75">Ataque para pontuar...</div>');

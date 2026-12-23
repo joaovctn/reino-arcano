@@ -28,11 +28,15 @@ public static class ReplayValidator
         return q.Count <= max;
     }
 
+    private static readonly HashSet<string> BossKinds = ["boss", "dragon", "lich", "kraken"];
+    public const int MinBossWave = 3;
+
     public static Result Check(JsonElement[][]? replay, int claimed, int claimedWave, int serverSeconds)
     {
         if (replay is null || replay.Length == 0) return new(false, 0, "Sem replay.");
         if (replay.Length > MaxEvents) return new(false, 0, "Replay grande demais.");
         long total = 0; double last = 0, lastWave = -MinWaveSeconds; int wave = 0;
+        int lastCombo = 0, waveKills = 0, waveBosses = 0;
         var kills = new Queue<double>(); var combos = new Queue<double>(); var breaks = new Queue<double>();
         foreach (var ev in replay)
         {
@@ -46,8 +50,15 @@ public static class ReplayValidator
             {
                 case "k":
                     if (ev.Length < 4 || ev[2].ValueKind != JsonValueKind.String || !Points.TryGetValue(ev[2].GetString()!, out var p)) return new(false, total, "Inimigo desconhecido.");
+                    var kind = ev[2].GetString()!;
                     if (ev[3].ValueKind != JsonValueKind.Number || !ev[3].TryGetInt32(out var combo)) return new(false, total, "Combo impossível.");
-                    if (combo < 1 || combo > 500) return new(false, total, "Combo impossível.");
+                    if (combo < 1 || combo > 500 || combo > lastCombo + 1) return new(false, total, "Combo impossível.");
+                    lastCombo = combo;
+                    if (BossKinds.Contains(kind))
+                    {
+                        if (wave < MinBossWave || ++waveBosses > 1) return new(false, total, "Chefe impossível nesta onda.");
+                    }
+                    if (++waveKills > 45 + Math.Max(1, wave) * 8) return new(false, total, "Inimigos demais nesta onda.");
                     // estilo (variar magias): 1 a 3, sempre em passos de 0,25
                     var style = ev.Length > 4 && ev[4].ValueKind == JsonValueKind.Number ? ev[4].GetDouble() : 1;
                     if (!double.IsFinite(style) || style < 1 || style > 3 || Math.Abs(style * 4 - Math.Round(style * 4)) > 1e-6) return new(false, total, "Estilo impossível.");
@@ -65,7 +76,7 @@ public static class ReplayValidator
                 case "w":
                     if (ev.Length <= 2 || ev[2].ValueKind != JsonValueKind.Number || !ev[2].TryGetInt32(out var n) || n != wave + 1) return new(false, total, "Ondas fora de sequência.");
                     if (n > 1 && t - lastWave < MinWaveSeconds) return new(false, total, "Ondas rápido demais.");
-                    wave = n; lastWave = t; break;
+                    wave = n; lastWave = t; waveKills = 0; waveBosses = 0; break;
                 default: return new(false, total, "Tipo de evento desconhecido.");
             }
         }

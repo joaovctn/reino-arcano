@@ -1345,7 +1345,13 @@ export const EN2 = {
   'Cofre entre os 4 Heróis': 'Shared across 4 Heroes',
   'Mercador de Relíquias': 'Relic Merchant',
   '🏆 INVASÃO REPELIDA! Bênção do Reino (+20% XP/Ouro por 15 min) +${INVASION_CFG.rewardCrystals} 💎!': '🏆 INVASION REPELLED! Kingdom Blessing (+20% XP/Gold for 15 min) +${INVASION_CFG.rewardCrystals} 💎!',
-  '🔥 Invasão de Valdória': '🔥 Valdoria Invasion'
+  '🔥 Invasão de Valdória': '🔥 Valdoria Invasion',
+  '🤝 Troca Direta (Temporariamente Desativada)': '🤝 Direct Trade (Temporarily Disabled)',
+  'Por segurança contra duplicação de itens e ouro, a troca direta P2P foi desativada até a ativação da economia autoritativa no servidor. O Chat de Grupo continua 100% ativo.': 'For security against item and gold duplication, P2P direct trading has been disabled until authoritative server economy launches. Party Chat remains 100% active.',
+  'Usuário da Conta (3–16 letras, números ou _)': 'Account Username (3–16 letters, numbers or _)',
+  'Senha (mín. 8 caracteres)': 'Password (min. 8 characters)',
+  'Servidor indisponível no momento. Tente novamente ou clique em "Jogar Offline".': 'Server unavailable right now. Please try again or click "Play Offline".',
+  'Usuário ou senha inválidos.': 'Invalid username or password.'
 };
 
 

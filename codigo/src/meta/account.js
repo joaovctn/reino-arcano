@@ -12,17 +12,20 @@ import { TEST_PROFILES, freshAdminMeta, freshPlayerMeta, isAdminAccount, mmoRunt
 // só depois de esc() (ui/hud.js) — manter isso em código novo. Se um dia a API emitir cookie
 // HttpOnly de sessão, preferir ele e aposentar o token no localStorage.
 const KEYS = ['reino-meta', 'reino-stats', 'reino-conq', 'reino-baus'];
+const vaultStorageKey = () => 'reino-vault-v1:' + String(account.user || account.profile || 'local').toLowerCase();
 export const account = { user: null, token: null, admin: false, profile: 'jogador_nv1' };
 try { Object.assign(account, JSON.parse(localStorage.getItem('reino-conta') || '{}')); } catch { /* sem conta */ }
+// v59.7 segurança: privilégio admin nunca é aceito localmente sem JWT emitido pelo servidor
+if (!account.token) { account.admin = false; if (account.profile === 'adm_joao') account.profile = 'jogador_nv1'; }
 if (!account.profile) account.profile = account.user ? 'cloud:' + account.user.toLowerCase() : 'jogador_nv1';
-const syncRt = () => { mmoRuntime.profile = account.profile; mmoRuntime.admin = !!account.admin; };
+const syncRt = () => { mmoRuntime.profile = account.profile; mmoRuntime.admin = !!(account.token && account.admin); };
 syncRt();
 const keep = () => { syncRt(); try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch { /* ignora */ } };
-export const isAdmin = () => isAdminAccount(account);
+export const isAdmin = () => !!(account.token && isAdminAccount(account));
 export function activeAccountLabel() {
   if (account.token && account.user) return (account.admin ? '🛡️ ADM · ' : '☁️ ') + account.user;
   const p = TEST_PROFILES[account.profile];
-  return p ? `${p.badge} · ${p.name}` : '⚔️ Jogador';
+  return p && p.role !== 'adm' ? `${p.badge} · ${p.name}` : '⚔️ Jogador';
 }
 const slotKey = id => 'reino-slot-' + String(id || 'default').replace(/[^a-z0-9_:-]/gi, '_');
 function saveCurrentSlot() {
@@ -44,15 +47,16 @@ function loadSlot(id, seedFn) {
 }
 export function switchProfileAccount(profileId, { reset = false } = {}) {
   const p = TEST_PROFILES[profileId];
-  if (!p) return;
+  // v59.7 segurança: perfil ADM local desativado em build público
+  if (!p || p.role === 'adm') return;
   saveCurrentSlot();
   account.user = null;
   account.token = null;
-  account.admin = p.role === 'adm';
+  account.admin = false;
   account.profile = p.id;
   keep();
   if (reset) { try { localStorage.removeItem(slotKey(p.id)); } catch { /* ignora */ } }
-  loadSlot(p.id, p.role === 'adm' ? freshAdminMeta : freshPlayerMeta);
+  loadSlot(p.id, freshPlayerMeta);
   location.reload();
 }
 async function call(path, method = 'GET', body) {
@@ -85,7 +89,12 @@ const readJSON = k => { try { return JSON.parse(localStorage.getItem(k) || 'null
 const writeJSON = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignora */ } };
 // hash barato do save local: muda sempre que qualquer parte do progresso muda
 const hashSave = data => { const s = KEYS.map(k => data[k] || '').join('|'); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
-const localData = () => { const data = {}; for (const k of KEYS) { try { data[k] = localStorage.getItem(k); } catch { data[k] = null; } } return data; };
+const localData = () => {
+  const data = {};
+  for (const k of KEYS) { try { data[k] = localStorage.getItem(k); } catch { data[k] = null; } }
+  try { data.__vault = localStorage.getItem(vaultStorageKey()); } catch { data.__vault = null; }
+  return data;
+};
 // carimbo do save local; legacy = nunca foi carimbado (idade desconhecida, não confia no relógio)
 export function localSaveInfo() {
   const data = localData();
@@ -110,13 +119,19 @@ export async function checkCloud() {
 }
 const applyCloud = cloud => {
   for (const k of KEYS) if (typeof cloud.data?.[k] === 'string') { try { localStorage.setItem(k, cloud.data[k]); } catch { /* ignora */ } }
+  try {
+    if (typeof cloud.data?.__vault === 'string') localStorage.setItem(vaultStorageKey(), cloud.data.__vault);
+    else localStorage.removeItem(vaultStorageKey());
+  } catch { /* ignora */ }
   const h = hashSave(localData());
   writeJSON(SYNC_KEY, { updatedAt: cloud.updatedAt, serverAt: cloud.serverAt || '', hash: h, side: 'cloud' });
   writeJSON(META_KEY, { updatedAt: cloud.updatedAt, hash: h, v: SAVE_VERSION });
 };
 export async function cloudSave() {
   const data = localData(), stamped = stampSave(data), h = hashSave(data);
-  const r = await call('/api/save', 'PUT', { json: JSON.stringify(stamped) });
+  const lastSync = readJSON(SYNC_KEY);
+  const body = { json: JSON.stringify(stamped), ...(lastSync?.serverAt ? { expectedUpdatedAt: lastSync.serverAt } : {}) };
+  const r = await call('/api/save', 'PUT', body);
   writeJSON(SYNC_KEY, { updatedAt: stamped.updatedAt, serverAt: r?.updatedAt || '', hash: h, side: 'local' });
   writeJSON(META_KEY, { updatedAt: stamped.updatedAt, hash: h, v: SAVE_VERSION });
   return r;

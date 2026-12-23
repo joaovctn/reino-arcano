@@ -43,9 +43,26 @@ public class ReplayValidatorTests
     [Fact]
     public void Arredonda_como_o_javascript()
     {
-        // wisp (15) em combo 3: 15 * 1,5 = 22,5 → JavaScript arredonda para 23 (C# "do banqueiro" daria 22)
-        var r = ReplayValidator.Check(R("""[[0,"w",1],[1,"k","wisp",3]]"""), 23, 1, 60);
-        Assert.True(r.Ok, r.Error); Assert.Equal(23, r.Computed);
+        // knight (10) combo 1 = 10; knight combo 2 = 12,5 -> 13; wisp (15) combo 3 = 22,5 -> 23 (JS arredonda .5 para cima)
+        var r = ReplayValidator.Check(R("""[[0,"w",1],[1,"k","knight",1],[2,"k","knight",2],[3,"k","wisp",3]]"""), 46, 1, 60);
+        Assert.True(r.Ok, r.Error); Assert.Equal(46, r.Computed);
+    }
+
+    [Fact]
+    public void Salto_de_combo_e_recusado()
+    {
+        // combo 500 na primeira morte ou pular de 1 para 4 deve ser recusado
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[1,"k","knight",500]]"""), 1258, 1, 60).Ok);
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[1,"k","knight",1],[2,"k","knight",4]]"""), 28, 1, 60).Ok);
+    }
+
+    [Fact]
+    public void Chefe_em_onda_impossivel_e_recusado()
+    {
+        // dragão na onda 1 não existe; dois chefes na mesma onda também não
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[2,"k","dragon",1]]"""), 1000, 1, 60).Ok);
+        Assert.False(ReplayValidator.Check(R("""[[0,"w",1],[3,"w",2],[6,"w",3],[7,"k","dragon",1],[8,"k","dragon",2]]"""), 2250, 3, 60).Ok);
+        Assert.True(ReplayValidator.Check(R("""[[0,"w",1],[3,"w",2],[6,"w",3],[7,"k","dragon",1]]"""), 1000, 3, 60).Ok);
     }
 
     [Fact]

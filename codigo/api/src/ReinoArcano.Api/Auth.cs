@@ -26,7 +26,7 @@ public class SaveData
     public DateTime UpdatedAt { get; set; }
 }
 public record AuthInput(string? Username, string? Password);
-public record SaveInput(string? Json);
+public record SaveInput(string? Json, DateTime? ExpectedUpdatedAt = null);
 
 public partial class AuthService
 {

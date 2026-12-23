@@ -32,41 +32,10 @@ export function onIncomingCoopChat(rawText, senderName) {
   toast(`💬 ${sanitizeChatText(senderName || 'Aliado')}`, clean);
 }
 
-export function onIncomingCoopTrade(rawTrade, senderName) {
-  const tr = sanitizeTradePayload(rawTrade);
-  if (!tr) return false;
-  const who = sanitizeChatText(senderName || 'Aliado');
-  if (tr.kind === 'gold') {
-    meta.gold = (meta.gold || 0) + tr.amount;
-    saveMeta();
-    sound.pickup?.();
-    banner(`🤝 ${who} enviou +${tr.amount} 🪙 Ouro para você!`, 3.4);
-    pushChat('Sistema', `${who} enviou +${tr.amount} Ouro.`, false);
-    return true;
-  }
-  if (tr.kind === 'jewel') {
-    meta.jewels ??= { bless: 0, soul: 0 };
-    meta.jewels[tr.jewelKind] = (meta.jewels[tr.jewelKind] || 0) + tr.amount;
-    saveMeta();
-    sound.pickup?.();
-    const label = tr.jewelKind === 'soul' ? '🟣 Jóia(s) da Alma' : '🔷 Jóia(s) da Bênção';
-    banner(`🤝 ${who} enviou +${tr.amount} ${label}!`, 3.4);
-    pushChat('Sistema', `${who} enviou +${tr.amount} ${label}.`, false);
-    return true;
-  }
-  if (tr.kind === 'item') {
-    meta.bag ??= [];
-    if (meta.bag.length >= 60) {
-      toast('🎒 Mochila cheia', `${who} tentou enviar ${tr.item.name}, mas sua mochila está cheia!`);
-      return false;
-    }
-    meta.bag.push(tr.item);
-    saveMeta();
-    sound.perk?.();
-    banner(`🤝 ${who} enviou [${itemDisplayName(tr.item)}] para sua mochila!`, 3.8);
-    pushChat('Sistema', `${who} enviou ${itemDisplayName(tr.item)}.`, false);
-    return true;
-  }
+// Troca P2P desativada por segurança (v59.7): sem servidor autoritativo, P2P permite duplicação de itens/ouro.
+export const P2P_TRADE_DISABLED = true;
+
+export function onIncomingCoopTrade(_rawTrade, _senderName) {
   return false;
 }
 
@@ -146,82 +115,22 @@ export function openTradeModal() {
     tradeModal.hidden = true;
     document.body.appendChild(tradeModal);
   }
-  const bag = meta.bag || [];
   const gold = meta.gold || 0;
   const bless = meta.jewels?.bless || 0;
   const soul = meta.jewels?.soul || 0;
 
   tradeModal.innerHTML = `<div class="mmo-card" style="width:min(540px,95vw);max-height:86vh;overflow:auto;text-align:left">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <h2 style="margin:0">🤝 Troca Direta com Aliados</h2>
+      <h2 style="margin:0">🤝 Troca Direta (Temporariamente Desativada)</h2>
       <span class="gold">🪙 ${gold} · 🔷 ${bless} · 🟣 ${soul}</span>
     </div>
-    <p class="small">${coop.on ? 'Envie Ouro, Jóias ou Equipamentos da sua mochila diretamente para o seu grupo conectado!' : 'Conecte-se em uma sala Cooperativa (menu 👥 Cooperativo) para enviar itens e Ouro aos seus amigos.'}</p>
-    <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px;margin:10px 0">
-      <button id="trgold" class="alt" ${!coop.on || gold < 100 ? 'disabled' : ''}>🪙 Enviar 100 Ouro</button>
-      <button id="trbless" class="alt" ${!coop.on || bless < 1 ? 'disabled' : ''}>🔷 Enviar 1 Bênção</button>
-      <button id="trsoul" class="alt" ${!coop.on || soul < 1 ? 'disabled' : ''}>🟣 Enviar 1 Alma</button>
-    </div>
-    <h3 class="mmo-sec">🎒 Enviar Equipamento da Mochila (${bag.length})</h3>
-    <div id="trbag" style="display:grid;gap:6px;margin:8px 0;max-height:200px;overflow:auto"></div>
-    <div class="row" style="justify-content:space-between">
+    <p class="small" style="color:#fca5a5">Por segurança contra duplicação de itens e ouro, a troca direta P2P foi desativada até a ativação da economia autoritativa no servidor. O Chat de Grupo continua 100% ativo.</p>
+    <div class="row" style="justify-content:space-between;margin-top:12px">
       <button id="trchat" class="alt">💬 Abrir Chat de Grupo</button>
       <button id="trclose" class="alt">Fechar</button>
     </div>
   </div>`;
 
-  const bagBox = tradeModal.querySelector('#trbag');
-  if (!bag.length) {
-    const p = document.createElement('p'); p.className = 'small'; p.textContent = 'Sua mochila está vazia.';
-    bagBox.appendChild(p);
-  } else {
-    bag.forEach((it, idx) => {
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;background:#111420;border-radius:8px;border:1px solid #c89b3c44';
-      const lbl = document.createElement('span');
-      lbl.textContent = itemDisplayName(it);
-      const btn = document.createElement('button');
-      btn.className = 'alt';
-      btn.style.padding = '4px 10px';
-      btn.textContent = 'Enviar';
-      btn.disabled = !coop.on;
-      btn.onclick = () => {
-        if (!coop.on) return;
-        const payload = sanitizeTradePayload({ kind: 'item', item: it });
-        if (!payload) return;
-        meta.bag.splice(idx, 1);
-        saveMeta();
-        coopSend({ trade: payload });
-        sound.perk?.();
-        toast('🤝 Item Enviado', `${itemDisplayName(it)} enviado para o grupo!`);
-        openTradeModal();
-      };
-      row.append(lbl, btn);
-      bagBox.appendChild(row);
-    });
-  }
-
-  tradeModal.querySelector('#trgold').onclick = () => {
-    if (!coop.on || (meta.gold || 0) < 100) return;
-    meta.gold -= 100; saveMeta();
-    coopSend({ trade: { kind: 'gold', amount: 100 } });
-    toast('🤝 Ouro Enviado', '100 Ouro enviados ao grupo!');
-    openTradeModal();
-  };
-  tradeModal.querySelector('#trbless').onclick = () => {
-    if (!coop.on || (meta.jewels?.bless || 0) < 1) return;
-    meta.jewels.bless--; saveMeta();
-    coopSend({ trade: { kind: 'jewel', jewelKind: 'bless', amount: 1 } });
-    toast('🤝 Jóia Enviada', '1 Jóia da Bênção enviada ao grupo!');
-    openTradeModal();
-  };
-  tradeModal.querySelector('#trsoul').onclick = () => {
-    if (!coop.on || (meta.jewels?.soul || 0) < 1) return;
-    meta.jewels.soul--; saveMeta();
-    coopSend({ trade: { kind: 'jewel', jewelKind: 'soul', amount: 1 } });
-    toast('🤝 Jóia Enviada', '1 Jóia da Alma enviada ao grupo!');
-    openTradeModal();
-  };
   tradeModal.querySelector('#trchat').onclick = () => { tradeModal.hidden = true; openPartyChatModal(); };
   tradeModal.querySelector('#trclose').onclick = () => { tradeModal.hidden = true; };
   tradeModal.hidden = false;

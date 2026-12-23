@@ -101,6 +101,10 @@ app.Use(async (ctx, next) =>
 {
     ctx.Response.Headers["X-Content-Type-Options"] = "nosniff";
     ctx.Response.Headers["X-Frame-Options"] = "DENY";
+    ctx.Response.Headers["Referrer-Policy"] = "no-referrer";
+    ctx.Response.Headers["Permissions-Policy"] = "geolocation=(), microphone=()";
+    if (!app.Environment.IsDevelopment())
+        ctx.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
     await next();
 });
 app.UseCors();
@@ -177,7 +181,9 @@ app.MapPost("/api/auth/register", async (AuthInput input, ScoresDb db, AuthServi
     var lower = input.Username!.ToLowerInvariant();
     if (await db.Accounts.AnyAsync(a => a.Username.ToLower() == lower)) return Results.Conflict(new { error = "Esse nome já está em uso." });
     var a = new Account { Username = input.Username!, PasswordHash = auth.Hash(input.Password!), CreatedAt = DateTime.UtcNow };
-    db.Accounts.Add(a); await db.SaveChangesAsync();
+    db.Accounts.Add(a);
+    try { await db.SaveChangesAsync(); }
+    catch (DbUpdateException) { return Results.Conflict(new { error = "Esse nome já está em uso." }); }
     var isAdm = AdminRules.IsAdmin(admins, a.Username);
     return Results.Ok(new { token = auth.CreateToken(a, isAdmin: isAdm), username = a.Username, admin = isAdm });
 }).RequireRateLimiting("auth");
@@ -204,6 +210,8 @@ app.MapPut("/api/save", async (SaveInput input, ClaimsPrincipal user, ScoresDb d
     if (input.Json is null || input.Json.Length > 65536) return Results.BadRequest(new { error = "Progresso grande demais (máx. 64 KB)." });
     try { using var _ = System.Text.Json.JsonDocument.Parse(input.Json); } catch (System.Text.Json.JsonException) { return Results.BadRequest(new { error = "JSON inválido." }); }
     var id = UserId(user); var s = await db.Saves.FindAsync(id);
+    if (s is not null && input.ExpectedUpdatedAt is { } exp && Math.Abs((s.UpdatedAt - exp.ToUniversalTime()).TotalMilliseconds) > 5)
+        return Results.Conflict(new { error = "Outro aparelho salvou um progresso mais recente.", updatedAt = s.UpdatedAt });
     if (s is null) db.Saves.Add(s = new SaveData { AccountId = id });
     s.Json = input.Json; s.UpdatedAt = DateTime.UtcNow;
     await db.SaveChangesAsync();
@@ -219,7 +227,7 @@ app.MapPost("/api/events", async (EventInput[] batch, ScoresDb db) =>
     return Results.Ok(new { accepted = ok.Count });
 }).RequireRateLimiting("events");
 
-// resumo das métricas: em que onda o pessoal perde e o que mais falha
+// resumo das métricas: restrito a admin (v59.7 segurança — evita vazamento de telemetria e DoS de agregação pública)
 app.MapGet("/api/stats", async (ScoresDb db) =>
 {
     var since = DateTime.UtcNow.AddDays(-30);
@@ -235,7 +243,7 @@ app.MapGet("/api/stats", async (ScoresDb db) =>
         byType,
         runeFails
     });
-}).RequireRateLimiting("stats");
+}).RequireAuthorization("admin").RequireRateLimiting("stats");
 
 // ---------- admin (exige JWT com role=admin) ----------
 var adm = app.MapGroup("/api/admin").RequireAuthorization("admin");
@@ -258,8 +266,7 @@ adm.MapPost("/bans", async (BanInput input, ScoresDb db) =>
     await db.SaveChangesAsync(); return Results.Ok(new { removed = old.Count });
 });
 
-// ---------- mapa de calor: onde os jogadores caem e que magias mais usam ----------
-// O jogo manda death_pos com o rótulo "x_z" (célula de 20 m do mapa). Aqui só contamos.
+// ---------- mapa de calor: restrito a admin (v59.7 segurança) ----------
 app.MapGet("/api/stats/heatmap", async (ScoresDb db) =>
 {
     var since = DateTime.UtcNow.AddDays(-30);
@@ -268,7 +275,7 @@ app.MapGet("/api/stats/heatmap", async (ScoresDb db) =>
     var spells = await db.Events.Where(e => e.Type == "spell_cast" && e.CreatedAt > since && e.Label != null)
         .GroupBy(e => e.Label).Select(g => new { label = g.Key, count = g.Count() }).OrderByDescending(x => x.count).ToListAsync();
     return Results.Ok(new { cells, spells });
-}).RequireRateLimiting("stats");
+}).RequireAuthorization("admin").RequireRateLimiting("stats");
 
 app.MapHub<ScoresHub>("/hubs/scores");
 app.MapHub<CoopHub>("/hubs/coop");
