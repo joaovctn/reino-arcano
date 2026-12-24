@@ -12,6 +12,7 @@ public class MailBox { public long Gold { get; set; } public List<BagItem> Items
 public class WorldDocs
 {
     public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = [];
+    public Dictionary<string, Ballot> City { get; set; } = []; public Dictionary<int, Dictionary<int, string>> Friends { get; set; } = []; public Dictionary<int, List<Letter>> Letters { get; set; } = [];
     public string ToJson() => JsonSerializer.Serialize(this);
 }
 
@@ -101,7 +102,7 @@ public partial class Zone
             if (what == "cancel") Settle(p);
             else
             {
-                p.C.Gold -= l.Price; var pay = l.Price - l.Price / 20; p.Say("loot", l.Item); // 5% de taxa: tira ouro do mundo e segura a inflação
+                p.C.Gold -= l.Price; var pay = l.Price - (long)Math.Floor(l.Price * Tax); p.Say("loot", l.Item); // taxa de 5% (2% se a cidade acolheu as famílias): tira ouro do mundo e segura a inflação
                 if (Players.Values.FirstOrDefault(o => o.Account == l.Acc) is { } s) { s.C.Gold += pay; s.Say("msg", $"{p.Name} comprou {Data.Items[l.Item].Name} por {l.Price}."); Settle(p, s); } else { Box(l.Acc).Gold += pay; Settle(p); }
             }
         }

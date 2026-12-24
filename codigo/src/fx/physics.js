@@ -61,7 +61,7 @@ function ensureGround(x, z) {
   for (const t of near(x, z, SIZE / 2)) {
     if (!t.box || t.dead || phys.statics.has(t)) continue;
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), t.rot || 0);
-    const d = R.ColliderDesc.cuboid(t.box.hw, t.height / 2, t.box.hd).setTranslation(t.pos.x, t.pos.y + t.height / 2, t.pos.z).setRotation(q).setFriction(.8);
+    const d = R.ColliderDesc.cuboid((t.col || t.box).hw, t.height / 2, (t.col || t.box).hd).setTranslation(t.pos.x, t.pos.y + t.height / 2, t.pos.z).setRotation(q).setFriction(.8);
     phys.statics.set(t, world.createCollider(d));
   }
 }

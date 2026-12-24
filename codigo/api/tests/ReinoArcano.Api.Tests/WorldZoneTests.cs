@@ -126,13 +126,14 @@ public class WorldZoneTests
     [Fact]
     public void Toda_missao_e_todo_saque_apontam_para_algo_que_existe()
     {
-        foreach (var q in Data.Quests) { Assert.True(q.Item is null || Data.Items.ContainsKey(q.Item)); Assert.True(q.Mob.StartsWith("boss:") ? Data.Camps.Any(c => c.Id == q.Mob[5..] && c.BossName is not null) : Data.Camps.Any(c => c.Mob == q.Mob)); }
+        foreach (var q in Data.Quests) { Assert.True(q.Item is null || Data.Items.ContainsKey(q.Item)); var goal = q.Mob.Split(':'); Assert.True(goal[0] == "mat" ? Data.Mats.ContainsKey(goal[1]) : goal[0] == "run" ? goal[1] is "cripta" or "fornalha" : goal[0] == "choice" ? Data.Choices.ContainsKey(goal[1]) : q.Mob == "boss:mundial" || q.Mob.StartsWith("boss:") ? q.Mob == "boss:mundial" || Data.Camps.Any(c => c.Id == q.Mob[5..] && c.BossName is not null) : Data.Camps.Any(c => c.Mob == q.Mob)); }
         foreach (var (mob, item, _) in Data.Drops) { Assert.True(Data.MobById.ContainsKey(mob)); Assert.True(Data.Items.ContainsKey(item)); }
         foreach (var c in Data.Camps) Assert.True(Math.Sqrt(c.X * c.X + c.Z * c.Z) - c.R > Data.SafeR); // nenhum acampamento dentro da cidade
     }
 
     // ---------- v61 ----------
     private static void Act(Zone z, Player p, string what, params string[] a) => z.Handle(p, new ActCmd(what, a));
+    private static bool Said(Player p, string kind) => p.Ev.Any(e => (string)e[0] == kind);
     private static bool Said(Player p, string kind, string val) => p.Ev.Any(e => (string)e[0] == kind && e.Skip(1).Any(v => v?.ToString() == val));
 
     [Fact]
@@ -397,5 +398,37 @@ public class WorldZoneTests
     {
         Assert.True(Walls.Thick(-70, -262, -20, -262)); Assert.False(Walls.Thick(0, 98, 6, 98)); var (z, p) = New(); var m = z.Mobs.First(o => o.S.Id == "orc" && !o.Boss); m.StunT = 999; m.X = m.HomeX = -36; m.Z = m.HomeZ = -262;
         p.C.Cls = "archer"; p.X = -52; p.Z = -262; z.Handle(p, new CastCmd("basic_arrow", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.Equal(m.MaxHp, m.Hp); z.Handle(p, new CastCmd("arrow_rain", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.True(m.Hp < m.MaxHp);
+    }
+
+    // ---------- v64: história com escolhas, amigos e recados ----------
+    private static void At(Player p, string quest) { p.C.Quest = Array.FindIndex(Data.Quests, q => q.Id == quest); p.C.QuestN = -1; p.C.Level = 20; p.X = 10; p.Z = -8; p.Dead = false; }
+    [Fact]
+    public void Escolha_da_historia_muda_a_cidade_pela_maioria()
+    {
+        var (z, a) = New(); var b = Add(z, 2); var c = Add(z, 3); a.C.Gold = 1000; At(a, "refugiados"); Act(z, a, "choose", "refugiados", "b"); Assert.Equal("", z.City("refugiados")); // ainda não aceitou
+        z.Handle(a, new QuestCmd()); Act(z, a, "choose", "coracao", "a"); Assert.Equal("", z.City("coracao")); Act(z, a, "choose", "refugiados", "x"); Act(z, a, "choose", "refugiados", "b"); Assert.Equal("b", z.City("refugiados"));
+        Act(z, a, "choose", "refugiados", "a"); Assert.Equal("b", z.City("refugiados")); // decidiu, está decidido
+        z.Handle(a, new QuestCmd()); Assert.Equal("orcs", Data.Quests[a.C.Quest].Id);
+        foreach (var p in new[] { b, c }) { At(p, "refugiados"); z.Handle(p, new QuestCmd()); Act(z, p, "choose", "refugiados", "a"); } Assert.Equal("a", z.City("refugiados")); // 2 contra 1
+        At(a, "coracao"); z.Handle(a, new QuestCmd()); Act(z, a, "choose", "coracao", "b"); var g = a.C.Gold; z.Handle(a, new BuyCmd("hp")); Assert.Equal(g - 13, a.C.Gold); // poção com 30% de desconto
+        var back = System.Text.Json.JsonSerializer.Deserialize<WorldDocs>(z.Docs.ToJson())!; Assert.Equal(3, back.City["refugiados"].By.Count); // sobrevive ao banco
+    }
+
+    [Fact]
+    public void Historia_anda_com_coleta_masmorra_e_chefe_mundial()
+    {
+        var (z, p) = New(); At(p, "ferro"); p.C.Level = 1; z.Handle(p, new QuestCmd()); Assert.Equal(-1, p.C.QuestN); p.C.Level = 6; z.Handle(p, new QuestCmd()); Assert.Equal(0, p.C.QuestN); // nível mínimo
+        var n = Data.Nodes[0]; p.X = n.X; p.Z = n.Z; p.HurtT = 99; Act(z, p, "gather", "0"); for (int i = 0; i < 25; i++) { p.InvulnT = 9; z.Tick(.1); } Assert.True(p.C.QuestN >= 1);
+        At(p, "vozes"); z.Handle(p, new QuestCmd()); Act(z, p, "crypt", "enter"); foreach (var m in z.Mobs.Where(m => m.Inst == p.Inst && m.Boss).ToArray()) { m.Hp = 1; m.Phase = 3; p.InvulnT = 99; Kill(z, p, m); } Assert.Equal(1, p.C.QuestN);
+        var (y, q) = New(); At(q, "tita"); y.Handle(q, new QuestCmd()); y.StartTitan(); var t = y.Mobs.Single(m => m.Camp.Id == "mundial"); t.Phase = 3; t.Threat[q.Id] = t.MaxHp * .05; t.Hp = 1; q.InvulnT = 99; Kill(y, q, t); Assert.Equal(1, q.C.QuestN);
+    }
+
+    [Fact]
+    public void Amigos_e_recados_so_entre_quem_aceitou()
+    {
+        var (z, a) = New(); var b = Add(z, 2); z.Handle(a, new ChatCmd("/t 2 oi")); Assert.False(Said(b, "tell")); // ainda não são amigos
+        Act(z, b, "friend", "accept", "1"); Assert.Equal(0, z.Docs.Friends.GetValueOrDefault(2)?.Count ?? 0); Act(z, a, "friend", "ask", "2"); Act(z, b, "friend", "accept", "1"); Assert.True(z.Docs.Friends[1].ContainsKey(2) && z.Docs.Friends[2].ContainsKey(1));
+        Run(z, 1); z.Handle(a, new ChatCmd("/t 2 bora pra Fornalha?")); Assert.True(Said(b, "tell")); z.Leave(2); Run(z, 1); z.Handle(a, new ChatCmd("/t 2 <b>te espero</b>")); Assert.Equal(1, z.Docs.Letters[2].Count); Assert.False(z.Docs.Letters[2][0].Text.Contains('<'));
+        var again = Add(z, 2); Assert.True(Said(again, "tell")); Assert.False(z.Docs.Letters.ContainsKey(2)); Act(z, again, "friend", "remove", "1"); Assert.Equal(0, z.Docs.Friends[1].Count);
     }
 }

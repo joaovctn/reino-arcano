@@ -30,7 +30,7 @@ test('nível da técnica acompanha a tabela do servidor', async () => {
 });
 test('os comandos que os painéis mandam existem no servidor', () => {
   const ui = read('../src/online/realm.js') + read('../src/online/craft.js'), dir = new URL('../api/src/ReinoArcano.Api/World/', import.meta.url);
-  const cs = ['Zone.Growth.cs', 'Zone.Social.cs', 'Zone.Events.cs', 'Zone.Craft.cs', 'Zone.Arena.cs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const cs = ['Zone.Growth.cs', 'Zone.Social.cs', 'Zone.Events.cs', 'Zone.Craft.cs', 'Zone.Arena.cs', 'Zone.Story.cs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...ui.matchAll(/(?<!\.)act\('(\w+)'/g)].map(m => m[1])); assert.ok(used.size >= 9);
   for (const c of used) assert.match(cs, new RegExp(`case "${c}"`), `falta "${c}" no servidor`);
 });
@@ -52,3 +52,9 @@ test('mapa de paredes: caixa girada, coluna, tronco ignorado e o tamanho que o s
 });
 
 test('renascer: a foto do servidor tira a tela de morte', () => { const w = read('../src/online/world.js'); assert.match(w.slice(w.indexOf('function snapshot'), w.indexOf('function addMob')), /online\.dead && !d\.dead\) online\.dead = false/); });
+
+test('personagens da praça ficam fora das paredes e a pé se chega neles', async () => {
+  const { inflateSync } = await import('node:zlib'), { WALL_N, WALL_CELL } = await import('../src/online/walls_calc.js'); const bits = inflateSync(Buffer.from(read('../api/src/ReinoArcano.Api/World/Walls.g.cs').match(/Packed = "([^"]+)"/)[1], 'base64')), h = WALL_N * WALL_CELL / 2, cell = v => Math.floor((v + h) / WALL_CELL), wall = (i, j) => bits[(j * WALL_N + i) >> 3] >> ((j * WALL_N + i) & 7) & 1;
+  const seen = new Set(), q = [[cell(0), cell(14)]]; while (q.length) { const [i, j] = q.pop(), k = i + ',' + j; if (seen.has(k) || wall(i, j) || Math.abs(i - cell(0)) > 70 || Math.abs(j - cell(0)) > 70) continue; seen.add(k); q.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
+  const npcs = [...read('../src/world/town_npcs.js').matchAll(/^ {4}x: (-?[\d.]+), z: (-?[\d.]+),/gm)]; assert.equal(npcs.length, 4); for (const [, x, z] of npcs) assert.ok(seen.has(cell(+x) + ',' + cell(+z)), `${x}, ${z}`);
+});

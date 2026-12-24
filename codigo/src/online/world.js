@@ -30,8 +30,8 @@ import { mission } from '../meta/missions.js';
 import { dismountMmoMount, mmoMount, rideOnline } from '../world/mmo_mounts.js';
 import { raidSys } from '../world/raid_systems.js';
 import { impact } from '../fx/impact.js';
-import { onClan, onMarket, onRanks, onTrade, onWho, showInvite } from './realm.js';
-import { onCraft, onGather } from './craft.js';
+import { onClan, onFriends, onMarket, onRanks, onTell, onTrade, onWho, showInvite } from './realm.js';
+import { craftSpots, onCraft, onGather } from './craft.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -87,7 +87,7 @@ function snapshot(d) {
   if (!online.on) { early?.push(d); return; } const now = performance.now();
   if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, Object.values(d.me.eq).map(e => [e[1], e[2]]), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || old.stance !== d.me.stance) gearLook(); renderOnlineUi(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(); else dismountMmoMount(); } mission.marker = questSpot(); }
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
-  online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.inv = d.inv; online.titan = d.titan; online.nd = d.nd; online.arena = d.arena;
+  online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.inv = d.inv; online.titan = d.titan; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
   const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
   for (const ev of d.ev) try { event(ev); } catch (e) { console.warn('[online]', ev[0], e); }
@@ -139,6 +139,7 @@ function event(ev) {
   else if (k === 'seal') { const p = V(a, 0, b); decal('rune', p, 3.4, 1.4, '#4ade80'); sound.perk(); }
   else if (k === 'share') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#ffb020'); dome(p, c, by, '#ffb020'); banner(ev[5] ? '☄️ Golpe pesado! Saia do círculo ou role!' : '☄️ Golpe dividido! Juntem-se no círculo!', by); sound.warCry(); later(by, () => { decal('crack', p, c, 4, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.4, .6, .3); dust(p, 20, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, 1.2); }); }
   else if (k === 'furnace') { banner({ open: '🔓 A grade se abriu!', hurry: `⏳ ${b} s para derrubar o irmão!`, twin: '🔥 O irmão se levantou! Derrubem os dois juntos.', shield: '🪨 Vulkar se cobriu de rocha! Pisem nos dois selos!', unshield: '💥 O escudo rachou! Ataquem!' }[a], 3.4); (a === 'open' || a === 'unshield' ? sound.collapse : sound.warCry)(); }
+  else if (k === 'friends') onFriends(a); else if (k === 'tell') onTell(a, b, c, by); else if (k === 'city') { banner(`🏛️ Valdória mudou: ${online.cat.choices[a][b]}`, 4.5); sound.win(); }
   else if (k === 'gather') onGather(a, b, c); else if (k === 'craft') onCraft(a);
   else if (k === 'titan') { banner({ start: '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!', win: '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.', gone: 'O Titã de Ferro foi embora sem ser vencido.' }[a], 4.6); (a === 'win' ? sound.win : a === 'start' ? sound.warCry : sound.crumble)(); }
   else if (k === 'crypt') { if (a === 'in') { sound.abyss(); banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
@@ -189,7 +190,7 @@ export function skillName(id) { for (const c of HERO_CLASSES) for (const s of [c
 // para onde a missão manda: vira a estrela da bússola e a distância no quadro da missão
 export function questSpot() {
   const me = online.me; if (!me || me.inst) return null; const q = me.quest, varek = { x: 10, z: -8 }, camp = f => { const c = online.cat.camps.filter(f).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0]; return c ? { x: c.x, z: c.z } : varek; };
-  if (q) { if (q.n < 0 || q.n >= q.count) return varek; return camp(c => q.mob.startsWith('boss:') ? c.id === q.mob.slice(5) : !c.boss && c.mob === q.mob); }
+  if (q) { if (q.n < 0 || q.n >= q.count || /^(choice|run):/.test(q.mob)) return varek; if (q.mob === 'boss:mundial') return online.titan ? { x: online.titan.x, z: online.titan.z } : null; if (q.mob.startsWith('mat:')) return craftSpots().filter(s => s.free && s.kind === q.mob.slice(4)).sort((a, b) => distXZ(a, player) - distXZ(b, player))[0] || varek; return camp(c => q.mob.startsWith('boss:') ? c.id === q.mob.slice(5) : !c.boss && c.mob === q.mob); }
   const b = me.bounty; return b.mob ? b.n >= b.count ? varek : camp(c => !c.boss && c.mob === b.mob) : varek;
 }
 export function updateOnline(dt) {

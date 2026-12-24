@@ -50,6 +50,8 @@ export function house(x, z, rot, style = pick(['timber', 'timber', 'timber', 'st
   k.add(boxGeo(1.7, 2.6, .12), beam, 0, 1.85, hd + .02); // batente da porta
   k.add(boxGeo(1.9, .22, .9), M.stone, 0, .55, hd + .45); // degrau
   const t = addThing(k.build(), x, z, rot, { box: { hw: w / 2 + .3, hd: d / 2 + .3 }, height: top + rh, mats: [wall, stone ? M.thatch : M.roof, M.stone, M.wood] });
+  // a parede do modelo 3D é mais larga que a caixa antiga (dava para entrar meio corpo nela). Proporção medida no próprio modelo
+  const [kw, kd] = big ? [.724, .509] : [.783, .582]; t.col = { hw: Math.max(t.box.hw, (top + rh) * kw), hd: Math.max(t.box.hd, (top + rh) * kd) };
   attachGlbToGroup(t.group, style === 'big' ? 'bld_house_big' : stone ? 'bld_house_stone' : 'bld_house_timber', { thing: t, targetHeight: top + rh });
   if (Math.random() < .6) chimneys.push({ t, p: V(ch[0], ch[1] + rh / 2 + 1.2, ch[2]).applyMatrix4(t.group.matrixWorld) });
   return t;

@@ -128,6 +128,7 @@ export function restoreThing(t) {
   return true;
 }
 // colisão: empurra um círculo para fora de caixas (casas, muros) e círculos (árvores, torres)
+export const colOf = t => t.col || t.box; // caixa que segura quem anda (a das casas segue o modelo 3D)
 // quanto a câmera pode recuar de (x,y,z) na direção (dx,dy,dz) antes de entrar numa construção
 export function cameraReach(x, y, z, dx, dy, dz, dist) {
   const list = near(x + dx * dist * .5, z + dz * dist * .5, dist).filter(t => t.solid && !t.dead && t.kind !== 'tree' && (t.box || t.radius > 1)); if (!list.length) return dist;
@@ -135,7 +136,7 @@ export function cameraReach(x, y, z, dx, dy, dz, dist) {
     const px = x + dx * d, py = y + dy * d, pz = z + dz * d;
     for (const t of list) {
       if (py > t.pos.y + (t.height || 4) + .3) continue; const ox = px - t.pos.x, oz = pz - t.pos.z, c = Math.cos(t.rot || 0), s = Math.sin(t.rot || 0);
-      if (t.box ? Math.abs(ox * c - oz * s) < t.box.hw + .35 && Math.abs(ox * s + oz * c) < t.box.hd + .35 : Math.hypot(ox, oz) < t.radius + .35) return Math.max(.6, d - .35);
+      if (t.box ? Math.abs(ox * c - oz * s) < colOf(t).hw + .35 && Math.abs(ox * s + oz * c) < colOf(t).hd + .35 : Math.hypot(ox, oz) < t.radius + .35) return Math.max(.6, d - .35);
     }
   }
   return dist;
@@ -148,7 +149,7 @@ export function pushOut(p, pr) {
     if (t.box) {
       const c = Math.cos(t.rot), s = Math.sin(t.rot);
       let lx = dx * c - dz * s, lz = dx * s + dz * c;
-      const ex = t.box.hw + pr - Math.abs(lx), ez = t.box.hd + pr - Math.abs(lz);
+      const ex = colOf(t).hw + pr - Math.abs(lx), ez = colOf(t).hd + pr - Math.abs(lz);
       if (ex > 0 && ez > 0) { if (ex < ez) lx += Math.sign(lx) * ex; else lz += Math.sign(lz) * ez; p.x = t.pos.x + lx * c + lz * s; p.z = t.pos.z - lx * s + lz * c; }
     } else {
       const d = Math.hypot(dx, dz) || 1, min = t.radius + pr;

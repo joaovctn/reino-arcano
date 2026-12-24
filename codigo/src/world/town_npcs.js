@@ -15,8 +15,8 @@ import { createContactShadow } from './contact_shadows.js';
 import { onlineNpc } from '../online/ui.js';
 // @imports-end
 // 1. 📚 Mestre Arcano Eldrin (-10, 6)  — Livros de Magia & Evolução de Classe
-// 2. ⚒️ Ferreiro Borin (10, 6)         — Equipamento 3D, Ferreiro +1..+15 & Loja de Ouro
-// 3. 🧪 Alquimista Lyra (-10, -8)      — Poções HP/MP & Pergaminho de Retorno
+// 2. ⚒️ Ferreiro Borin (5, 8)          — Equipamento 3D, Ferreiro +1..+15 & Loja de Ouro
+// 3. 🧪 Alquimista Lyra (-5.5, -12.5)  — Poções HP/MP & Pergaminho de Retorno
 // 4. 📜 Capitão Varek (10, -8)         — Missões MMORPG (! / ?)
 
 export const townNpcs = [];
@@ -46,7 +46,7 @@ const SPECS = [
     name: 'Ferreiro Borin',
     role: 'Forja +15 e Equipamentos',
     icon: '⚒️',
-    x: 10, z: 6,
+    x: 5, z: 8, // fora da casa: em (10, 6) ele nascia dentro da parede
     eq: {
       armor: { tier: 3, color: '#3b1d14', plate: '#4a4e57', trim: '#f97316', rune: '#fb923c', plus: 11 },
       helm: { tier: 1, color: '#3a3d45', plate: '#4a4e57', trim: '#d97706' },
@@ -62,7 +62,7 @@ const SPECS = [
     name: 'Alquimista Lyra',
     role: 'Poções e Pergaminhos',
     icon: '🧪',
-    x: -10, z: -8,
+    x: -5.5, z: -12.5,
     eq: {
       armor: { tier: 2, color: '#14332a', plate: '#1e4d3f', trim: '#d4a94c', rune: '#34d399', plus: 7 },
       helm: { tier: 2, color: '#14332a', plate: '#1e4d3f', trim: '#d4a94c', rune: '#34d399' },

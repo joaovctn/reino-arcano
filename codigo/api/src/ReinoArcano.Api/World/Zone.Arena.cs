@@ -95,7 +95,7 @@ public partial class Zone
         m.Teams[t].Remove(p); m.Body[p].Hp = 0; if (m.Teams[t].Count > 0 || m.Paid) return; m.Wins[1 - t] = 2; m.State = 2; m.T = 4; foreach (var o in m.Teams[1 - t]) o.Say("arena", "end", 1); Pay(m, 1 - t);
     }
     // quanto da vida do rival um golpe tira. Nível e equipamento quase não contam: no máximo 20% a mais
-    private double Share(Player p, double raw) { var bare = (13 + (p.C.Level - 1) * 4) * p.C.Def.DmgMul; return raw / p.C.Atk * .022 * Math.Clamp(p.C.Atk / bare, 1, 1.2); }
+    private double Share(Player p, double raw) { var bare = (13 + (p.C.Level - 1) * 4) * p.C.Def.DmgMul; return raw / p.C.Atk * .022 * Data.ArenaK[p.C.Cls] * Math.Clamp(p.C.Atk / bare, 1, 1.2); }
     private void Duel(Player p, Mob m, double raw, int kind)
     {
         if (m.Body is not { } t || MatchOf(p) is not { State: 1 } mt || t.Dead || mt.Teams.Any(x => x.Contains(p) && x.Contains(t))) return;

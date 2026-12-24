@@ -2,7 +2,7 @@
 // @imports-begin
 import { online } from './state.js';
 import { banner } from '../ui/hud.js';
-import { drawBounty, openRealmMenu, tickRealm } from './realm.js';
+import { drawBounty, openOnlineForge, openRealmMenu, openSkills, tickRealm } from './realm.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -60,13 +60,18 @@ export function openOnlineShop() {
 }
 export function openOnlineQuest() {
   if (!online.me) return; openPanel('📜 Capitão Varek', b => {
-    drawBounty(b); const q = online.me.quest; if (!q) { b.append(mkEl('p', 'on-sum', 'Você fez mais por Valdória do que um exército. Descanse, herói.')); return; }
-    const d = online.cat.quests[q.id]; b.append(mkEl('h4', '', d.name), mkEl('p', '', d.text), mkEl('p', 'on-sum', `Prêmio: ${d.xp} XP · ${d.gold} 🪙${d.item ? ' · ' + online.cat.items[d.item].icon + ' ' + online.cat.items[d.item].name : ''}`));
-    if (q.n < 0) b.append(mkBtn('Aceitar missão', () => online.act('Quest'), 'on-main')); else if (q.n >= q.count) b.append(mkBtn('Receber prêmio', () => online.act('Quest'), 'on-main')); else b.append(mkEl('p', 'on-empty', `Progresso: ${q.n} de ${q.count}`));
+    const q = online.me.quest; if (!q) { b.append(mkEl('p', 'on-sum', 'Você fez mais por Valdória do que um exército. Descanse, herói.')); drawBounty(b); return; }
+    const d = online.cat.quests[q.id], ch = online.cat.choices?.[q.mob.split(':')[1]], ask = q.mob.startsWith('choice:') && ch;
+    if (d.chapter) b.append(mkEl('p', 'on-chap', `Capítulo ${d.chapter} · ${online.cat.chapters?.[d.chapter - 1] || ''}`)); b.append(mkEl('h4', '', d.name), mkEl('p', '', d.text), mkEl('p', 'on-sum', `Prêmio: ${d.xp} XP · ${d.gold} 🪙${d.item ? ' · ' + online.cat.items[d.item].icon + ' ' + online.cat.items[d.item].name : ''}`));
+    if (q.n < 0) { const low = online.me.lv < (d.minLv || 1), x = mkBtn(low ? `Começa no nível ${d.minLv}` : 'Aceitar missão', () => online.act('Quest'), 'on-main'); x.disabled = low; b.append(x); }
+    else if (q.n >= q.count) b.append(mkBtn('Receber prêmio', () => online.act('Quest'), 'on-main'));
+    else if (ask) { const key = q.mob.slice(7), row = mkEl('div', 'on-paths'); for (const [k, name, text] of [['a', ch.a, ch.aText], ['b', ch.b, ch.bText]]) { const x = mkBtn('', () => { if (x.dataset.sure) online.act('Act', 'choose', [key, k]); else { x.dataset.sure = 1; x.append(mkEl('small', 'on-perk', 'Toque de novo para confirmar. Não dá para voltar atrás.')); } }, 'on-path'); x.append(mkEl('b', '', name), mkEl('small', '', text)); row.append(x); } b.append(row, mkEl('p', 'on-empty', 'A cidade segue a maioria dos heróis do reino.')); }
+    else b.append(mkEl('p', 'on-empty', `Progresso: ${q.n} de ${q.count}`));
+    drawBounty(b);
   });
 }
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa
-export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith' || id === 'alchemist') openOnlineShop(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
+export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
 export function showOnlineDeath(by) {
   closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), mkBtn(online.me?.inst ? 'Renascer na entrada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main')); o.append(b); document.body.append(o);
 }

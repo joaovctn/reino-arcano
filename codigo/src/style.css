@@ -421,3 +421,5 @@ body.class-bar-active #mountbtn{right:122px!important;bottom:164px!important;top
 
 .on-gather{position:fixed;left:50%;bottom:172px;transform:translateX(-50%);z-index:24;min-width:130px;min-height:40px;padding:8px 16px;border-radius:12px;border:1.5px solid #c89b3c;background:linear-gradient(180deg,#1a1d28f2,#0c0d14f5);color:#fde68a;font:700 13.5px system-ui;touch-action:none}.on-gather[hidden]{display:none}
 @media (max-height:480px){.on-gather{bottom:auto;top:96px}}
+
+.on-chap{color:#c89b3c!important;font:600 12px Georgia,serif;letter-spacing:.06em;text-transform:uppercase;margin:0!important}.on-tell{display:flex;gap:6px;align-items:center;margin:0 0 10px}.on-tell .on-input{margin:0}.on-path .on-perk{display:block;margin-top:4px}

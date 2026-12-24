@@ -12,7 +12,9 @@ public record Skill(string Id, string Cls, double Mult, double Cd, double Cost, 
 public record Species(string Id, string Name, int Lv, double Hp, double Dmg, double Speed, int Xp, int Gold, bool Passive, double AggroR, double LeashR, double Radius = .6);
 public record Camp(string Id, double X, double Z, double R, string Mob, int Count, double RespawnS, string? BossName = null, double HpMul = 1, double Scale = 1, int Lv = 0);
 public record Item(string Id, string Name, string Icon, Slot Slot, int Tier, int Rar, int Lv, int Atk, int Def, int Hp, int Price, string Color, string Plate, string Trim, string? Perk = null, string? PerkText = null);
-public record Quest(string Id, string Name, string Text, string Mob, int Count, int Xp, int Gold, string? Item = null);
+public record Quest(string Id, string Name, string Text, string Mob, int Count, int Xp, int Gold, string? Item = null, int Chapter = 1, int MinLv = 1);
+/// <summary>Escolha da história: muda a cidade para todos, pela maioria dos votos.</summary>
+public record Choice(string A, string AText, string B, string BText);
 /// <summary>Caminho de evolução: ao chegar no nível 2 de uma técnica, o jogador escolhe "a" ou "b".</summary>
 public record PathDef(string Skill, string Key, string Name, string Text, double Mult = 1, double Cd = 1, double Cost = 1, int Targets = 0, double Stun = 0, double Leech = 0, double Heal = 0, double BuffT = 0, string? Fx = null, double Range = 0);
 public record ClassDef(string Id, double HpMul, double DmgMul, double Def, double Crit, double Regen, double Leech);
@@ -132,7 +134,24 @@ public static class Data
         new("krag", "O rei sem coroa", "Krag, o Rei Goblin, comanda o ataque. Reúna aliados e derrube-o.", "boss:krag", 1, 700, 400, "arma_runica"),
         new("cripta", "Os que não descansam", "A cripta a noroeste se abriu. Mande 12 esqueletos de volta à terra.", "skeleton", 12, 900, 450, "couraca_aco"),
         new("malakor", "O Senhor da Cripta", "Malakor acordou além da cripta. Só um grupo volta vivo.", "boss:malakor", 1, 2500, 1500),
+        // capítulo 2 · Ferro e Cinza
+        new("ferro", "A forja apagada", "Vencemos, mas as armas racharam. O ferreiro não tem mais ferro. Traga 8 minérios dos veios fora da cidade.", "mat:ferro", 8, 900, 350, Chapter: 2, MinLv: 6),
+        new("vozes", "Vozes debaixo da pedra", "Desde a queda de Malakor, algo canta na Cripta. Desça com quem confiar e faça silêncio.", "run:cripta", 1, 1400, 500, Chapter: 2, MinLv: 6),
+        new("refugiados", "As famílias no portão", "Duzentas pessoas fugiram dos orcs e esperam do lado de fora. Há comida para elas ou pedra para o muro, não para os dois. O conselho deixou a decisão com você.", "choice:refugiados", 1, 800, 200, Chapter: 2, MinLv: 6),
+        new("orcs", "O preço da estrada", "Os orcs seguem a trilha das famílias. Corte o avanço: 12 deles.", "orc", 12, 2200, 700, Chapter: 2, MinLv: 8),
+        new("fornalha", "O coração que bate embaixo", "A lava sob a montanha pulsa como um coração. O nome dele é Vulkar. Entre na Fornalha e pare essa batida.", "run:fornalha", 1, 3200, 900, "manto_brasa", 2, 9),
+        // capítulo 3 · O Titã de Ferro
+        new("coracao", "O que fazer com um coração", "Você trouxe o coração de Vulkar, e ele ainda queima. Os ferreiros querem a chama. A capela jura que ela cura. Só um dos dois fica com ele.", "choice:coracao", 1, 1500, 300, Chapter: 3, MinLv: 9),
+        new("jurados", "Os cavaleiros sem rei", "Os amaldiçoados marcham de novo, e agora obedecem a alguém. Derrube 10 e descubra a quem.", "cursed_knight", 10, 4000, 1200, Chapter: 3, MinLv: 11),
+        new("tita", "Astério", "O rei deles é o Titã de Ferro. Ele volta ao reino a cada meia hora, e um herói sozinho não basta. Lute com quem aparecer.", "boss:mundial", 1, 5000, 1800, Chapter: 3, MinLv: 11),
+        new("fim", "O trono vazio", "Malakor voltou para o trono que o Titã deixou. Termine onde tudo começou.", "boss:malakor", 1, 7000, 3000, "lamina_malakor", 3, 12),
     ];
+    public static readonly string[] Chapters = ["Tambores ao Norte", "Ferro e Cinza", "O Titã de Ferro"];
+    public static readonly Dictionary<string, Choice> Choices = new()
+    {
+        ["refugiados"] = new("Abrir os portões", "As famílias acampam na cidade e o comércio cresce: a taxa do mercado cai de 5% para 2%.", "Reforçar a muralha", "As famílias seguem para o sul e o muro sobe: o portão aguenta 40% mais nas invasões."),
+        ["coracao"] = new("Entregar aos ferreiros", "A forja da praça nunca mais se apaga: forjar custa 20% menos.", "Entregar à capela", "A chama vira remédio: poções custam 30% menos."),
+    };
     public static readonly string[] CryptLoot = ["peitoral_ossos", "garras_cripta", "veu_cripta"];
     public static readonly string[] FurnaceLoot = ["martelo_vulkar", "couraca_ignea", "manto_brasa"];
     // usos com acerto para cada nível da técnica; no nível 2 abre a escolha de caminho
@@ -168,6 +187,8 @@ public static class Data
         new("ice", "a", "Zero Absoluto", "+35% de dano", 1.35), new("ice", "b", "Sopro Vital", "Cura 15% do dano causado", Leech: .15),
         new("roots", "a", "Espinhos", "+60% de dano", 1.6), new("roots", "b", "Raiz Antiga", "Prende por mais 1,5 s", Stun: 1.5),
     }.GroupBy(p => p.Skill).ToDictionary(g => g.Key, g => g.ToArray());
+    // ajuste de cada classe SÓ na arena (medido com lutas simuladas; ver BalanceTests.cs)
+    public static readonly Dictionary<string, double> ArenaK = new() { ["mage"] = 1.68, ["warrior"] = .63, ["archer"] = .86, ["dark_mage"] = .84 };
     // caem de cima ou nascem do chão: parede não protege
     public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam"];
     public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;

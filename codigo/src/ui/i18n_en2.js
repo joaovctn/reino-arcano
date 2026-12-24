@@ -1554,5 +1554,25 @@ export const EN2 = {
   '🪨 Vulkar se cobriu de rocha! Pisem nos dois selos!': '🪨 Vulkar is encased in rock! Step on both seals!',
   '💥 O escudo rachou! Ataquem!': '💥 The shield cracked! Attack!',
   '🏆 Masmorra vencida em ${a}m${b}s! Volta à praça em 40 s': '🏆 Dungeon cleared in ${a}m${b}s! Back to the square in 40 s',
-  'Renascer na entrada': 'Respawn at the entrance'
+  'Renascer na entrada': 'Respawn at the entrance',
+  // v64: história, amigos e cidade
+  '🪙 ${a} · O reino fica com ${b}% de cada venda.': '🪙 ${a} · The realm keeps ${b}% of each sale.',
+  '💌 Amigos': '💌 Friends',
+  'quer ser seu amigo': 'wants to be your friend',
+  'Sua lista está vazia. No painel do Grupo, toque em 💌 ao lado de quem está no reino.': 'Your list is empty. In the Party panel, tap 💌 next to someone in the realm.',
+  'Fora do reino. O recado fica guardado.': 'Offline. Your message will be kept.',
+  'Escreva um recado…': 'Write a message…',
+  'Enviar': 'Send',
+  'Chamar': 'Invite',
+  'Confirmar?': 'Confirm?',
+  'Nível ${a} · ${b}': 'Level ${a} · ${b}',
+  'na Cripta': 'in the Crypt',
+  'na Fornalha': 'in the Furnace',
+  'na arena': 'in the arena',
+  'no reino': 'in the realm',
+  'Capítulo ${a} · ${b}': 'Chapter ${a} · ${b}',
+  'Começa no nível ${a}': 'Starts at level ${a}',
+  'Toque de novo para confirmar. Não dá para voltar atrás.': 'Tap again to confirm. There is no going back.',
+  'A cidade segue a maioria dos heróis do reino.': 'The city follows the majority of the realm\'s heroes.',
+  '🏛️ Valdória mudou: ${a}': '🏛️ Valdoria has changed: ${a}'
 };

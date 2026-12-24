@@ -10,6 +10,7 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 | `World/Zone.Growth.cs` | técnicas que evoluem, efeitos e combos, forja, montaria, contratos |
 | `World/Zone.Events.cs` | fases dos chefes, Cripta (cópia só do grupo) e invasão |
 | `World/Zone.Social.cs` | grupo, troca, mercado, correio, clã e ranking |
+| `World/Zone.Story.cs` | escolhas da história, votos da cidade, amigos e recados |
 | `World/Zone.Arena.cs` | duelos e times até 3, pontuação do mês |
 | `World/Zone.Furnace.cs` | Fornalha Profunda, a masmorra de combinação |
 | `World/Zone.Craft.cs` | coleta, oficina e chefe mundial |
@@ -29,9 +30,11 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 8. O mundo do jogo nasce de uma semente fixa (`WORLD_SEED`). Tudo que põe construção no mapa roda dentro de `seeded(...)`; sorteio fora dele faz cada jogador ver um lugar diferente.
 9. Mudou uma construção de lugar? Rode `node tools/smoke.mjs --walls` e publique o `Walls.g.cs` novo. O smoke normal acusa quando os dois não batem.
 10. Na arena cada jogador tem um "corpo" (`Mob.Body`). Todo dano nele passa por `Duel`, que nivela por porcentagem de vida. Nunca aplique dano direto em `Player.Hp` fora de `Duel` e `Wound`.
+11. As escolhas da história são um voto por conta, guardado em `Docs.City`. Efeito de escolha sempre passa por `City(chave)`; nunca grave o efeito no personagem.
+12. `BalanceTests` simula as classes na arena. Se cair, ajuste `Data.ArenaK`, não o dano fora da arena.
 
 ## Comandos do cliente (`Act`)
-`dodge`, `mount 1|0`, `path técnica a|b`, `forge item`, `bounty`, `party invite|accept|leave|kick`, `trade ask|accept|offer|ok|cancel`, `market list|sell|buy|cancel`, `clan create|invite|accept|leave|info`, `crypt enter cripta|fornalha`, `crypt leave`, `arena queue|ask|accept|leave`, `gather ponto`, `craft receita`, `who`, `rank`. O teste `online.test.mjs` confere que todo comando usado nos painéis existe no servidor.
+`dodge`, `mount 1|0`, `path técnica a|b`, `forge item`, `bounty`, `party invite|accept|leave|kick`, `trade ask|accept|offer|ok|cancel`, `market list|sell|buy|cancel`, `clan create|invite|accept|leave|info`, `crypt enter cripta|fornalha`, `crypt leave`, `arena queue|ask|accept|leave`, `choose escolha a|b`, `friend ask|accept|remove|list`, `gather ponto`, `craft receita`, `who`, `rank`. O teste `online.test.mjs` confere que todo comando usado nos painéis existe no servidor.
 
 ## Agenda
 A invasão de Valdória começa aos minutos 0 e 30 de cada hora, se houver alguém no reino. São 3 ondas; o portão tem 100 pontos. O chefe mundial vem aos minutos 15 e 45 e fica até 15 minutos.

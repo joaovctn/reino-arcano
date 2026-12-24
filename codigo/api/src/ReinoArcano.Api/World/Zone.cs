@@ -26,7 +26,7 @@ public class Player(int id, int account, string name, Character c)
     public readonly int Id = id, Account = account; public readonly string Name = name; public readonly Character C = c;
     public double X = c.X, Z = c.Z, Yaw, Hp = c.Hp <= 0 ? c.MaxHp : Math.Min(c.Hp, c.MaxHp), Mp = 100, Budget = Zone.MoveCap, InvulnT = 3, HurtT = 99, PotT, ChatT;
     public bool Dead, Dirty, Mounted; public int Ver = 1, Moving, Inst, Strike; public double Stam = 100;
-    public Party? Party; public Trade? Trade; public int ArenaFrom; public double StunT, StunImm; public double GatherT; public int GatherN, InvitedBy, ClanInvite, TradeFrom;
+    public Party? Party; public Trade? Trade; public int ArenaFrom, FriendFrom; public double StunT, StunImm; public double GatherT; public int GatherN, InvitedBy, ClanInvite, TradeFrom;
     public readonly Dictionary<string, double> Ready = [], Buffs = [];
     public readonly List<Window> Windows = [];
     public readonly List<object[]> Ev = [];
@@ -82,7 +82,7 @@ public partial class Zone
     }
     public static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 
-    public void Join(Player p) { Players[p.Id] = p; ClaimMail(p); RankUp(p); SendMe(p); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"{p.Name} entrou no reino."); }
+    public void Join(Player p) { Players[p.Id] = p; ClaimMail(p); ReadLetters(p); RankUp(p); SendMe(p); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"{p.Name} entrou no reino."); }
     public void Leave(int id)
     {
         if (!Players.Remove(id, out var p)) return;
@@ -219,7 +219,7 @@ public partial class Zone
     {
         if (p.C.BountyMob == m.S.Id && !m.Boss && p.C.BountyN < p.C.BountyCount && ++p.C.BountyN == p.C.BountyCount) p.Say("msg", "Contrato cumprido! Volte ao Capitão Varek.");
         if (p.C.QuestN < 0 || p.C.Quest >= Data.Quests.Length) return;
-        var q = Data.Quests[p.C.Quest]; var ok = q.Mob.StartsWith("boss:") ? m.Boss && m.Camp.Id == q.Mob[5..] : !m.Boss && m.S.Id == q.Mob;
+        var q = Data.Quests[p.C.Quest]; if (q.Mob == "boss:mundial") return; var ok = q.Mob.StartsWith("boss:") ? m.Boss && m.Camp.Id == q.Mob[5..] : !m.Boss && m.S.Id == q.Mob;
         if (ok && p.C.QuestN < q.Count && ++p.C.QuestN == q.Count) p.Say("quest", "ready", q.Id);
     }
     public void GiveXp(Player p, int xp)
@@ -265,7 +265,7 @@ public partial class Zone
         if (p.Dead || p.Trade is not null) return; if (!NearShop(p)) { p.Say("msg", "Volte à praça de Valdória para negociar."); return; }
         if (id is "hp" or "mp")
         {
-            var price = id == "hp" ? Data.HpPotionPrice : Data.MpPotionPrice; var n = id == "hp" ? p.C.HpPots : p.C.MpPots;
+            var price = PotionPrice(id == "hp"); var n = id == "hp" ? p.C.HpPots : p.C.MpPots;
             if (n >= Data.MaxPotions || p.C.Gold < price) { p.Say("msg", n >= Data.MaxPotions ? "Você já carrega o máximo." : "Ouro insuficiente."); return; }
             p.C.Gold -= price; if (id == "hp") p.C.HpPots++; else p.C.MpPots++;
         }
@@ -287,7 +287,7 @@ public partial class Zone
     {
         if (p.Dead || p.C.Quest >= Data.Quests.Length) return; if (p.Inst != 0 || Dist(p.X, p.Z, 10, -8) > 12) { p.Say("msg", "Fale com o Capitão Varek na praça."); return; }
         var q = Data.Quests[p.C.Quest];
-        if (p.C.QuestN < 0) { p.C.QuestN = 0; p.Say("quest", "start", q.Id); }
+        if (p.C.QuestN < 0) { if (p.C.Level < q.MinLv) { p.Say("msg", $"Esta parte da história começa no nível {q.MinLv}."); return; } p.C.QuestN = 0; p.Say("quest", "start", q.Id); }
         else if (p.C.QuestN >= q.Count)
         {
             if (q.Item is not null && p.C.Bag.Count >= Data.BagSize) { p.Say("full"); return; }
@@ -298,7 +298,7 @@ public partial class Zone
     private void Chat(Player p, string text)
     {
         if (Now < p.ChatT) return; text = Clean(text); if (text.Length == 0) return; p.ChatT = Now + .8;
-        if (text.StartsWith("/g ") && p.Party is not null) { foreach (var o in p.Party.Members) o.Say("chat", p.Id, "[Grupo] " + p.Name, text[3..]); return; }
+        if (text.StartsWith("/t ")) { Tell(p, text[3..]); return; } if (text.StartsWith("/g ") && p.Party is not null) { foreach (var o in p.Party.Members) o.Say("chat", p.Id, "[Grupo] " + p.Name, text[3..]); return; }
         foreach (var o in Players.Values) o.Say("chat", p.Id, p.Name, text);
     }
     public static string Clean(string? t) { var s = new string((t ?? "").Where(ch => !char.IsControl(ch) && ch is not ('<' or '>')).ToArray()).Trim(); return s.Length > 120 ? s[..120] : s; }
@@ -420,7 +420,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
             ms.Add([m.Id, Math.Round(m.X, 2), Math.Round(m.Z, 2), Math.Round(m.Yaw, 2), Math.Round(m.Hp / m.MaxHp, 3), m.State, FxBits(m)]);
         }
         var ev = p.Ev.ToArray(); p.Ev.Clear(); var me = p.MeChanged ? Me(p) : null; p.MeChanged = false;
-        return new { t = Math.Round(Now, 2), hp = Math.Round(p.Hp), mp = Math.Round(p.Mp), dead = p.Dead, st = Math.Round(p.Stam), on = Players.Count, pt = PartyRows(p), run = RunRow(p), arena = ArenaRow(p), inv = InvasionRow(), titan = TitanRow(), nd = NodesDown(), p = ps, m = ms, who, mobs, ev, me };
+        return new { t = Math.Round(Now, 2), hp = Math.Round(p.Hp), mp = Math.Round(p.Mp), dead = p.Dead, st = Math.Round(p.Stam), on = Players.Count, pt = PartyRows(p), run = RunRow(p), arena = ArenaRow(p), inv = InvasionRow(), titan = TitanRow(), city = City("refugiados") + "," + City("coracao"), nd = NodesDown(), p = ps, m = ms, who, mobs, ev, me };
     }
-    public static object Catalog() => new { nodes = Data.Nodes.Select(n => new object[] { n.X, n.Z, n.Kind }), mats = Data.Mats.ToDictionary(m => m.Key, m => new { name = m.Value.Name, icon = m.Value.Icon }), recipes = Data.Recipes.Select(r => new { r.Id, r.Name, r.Icon, r.Cost, r.Gold, r.Item }), items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item }), camps = Data.Camps.Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, furnaceLv = Data.FurnaceLv, crypt = new[] { Data.CryptX, Data.CryptZ }, cols = Data.CryptColumns.Select(c => new[] { c.X, c.Z }), gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }) };
+    public static object Catalog() => new { nodes = Data.Nodes.Select(n => new object[] { n.X, n.Z, n.Kind }), mats = Data.Mats.ToDictionary(m => m.Key, m => new { name = m.Value.Name, icon = m.Value.Icon }), recipes = Data.Recipes.Select(r => new { r.Id, r.Name, r.Icon, r.Cost, r.Gold, r.Item }), items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item, q.Chapter, q.MinLv, q.Mob }), chapters = Data.Chapters, choices = Data.Choices, camps = Data.Camps.Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, furnaceLv = Data.FurnaceLv, crypt = new[] { Data.CryptX, Data.CryptZ }, cols = Data.CryptColumns.Select(c => new[] { c.X, c.Z }), gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }) };
 }

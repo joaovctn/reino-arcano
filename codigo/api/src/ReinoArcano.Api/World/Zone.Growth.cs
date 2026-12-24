@@ -62,6 +62,8 @@ public partial class Zone
             case "forge": Forge(p, A(0), A(1) == "1"); break;
             case "bounty": Bounty(p); break;
             case "arena": ArenaAct(p, A(0), N(1)); break;
+            case "choose": Choose2(p, A(0), A(1)); break;
+            case "friend": FriendAct(p, A(0), N(1)); break;
             case "gather": Gather(p, N(0)); break;
             case "craft": Craft(p, A(0)); break;
             case "party": PartyAct(p, A(0), N(1)); break;
@@ -70,7 +72,7 @@ public partial class Zone
             case "clan": ClanAct(p, A(0), A(1), A(2), A(3)); break;
             case "crypt": CryptAct(p, A(0), A(1)); break;
             case "who": p.Say("who", Players.Values.Where(o => o != p).Take(60).Select(o => new object[] { o.Id, o.Name, o.C.Cls, o.C.Level, o.Party is null ? 0 : 1, ClanOf(o.Account)?.Tag ?? "" }).ToArray()); break;
-            case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray(), Docs.Ranks.Where(r => r.Season == Season && r.W + r.L > 0).OrderByDescending(r => r.Elo).Take(20).Select(r => new { r.Name, r.Cls, r.Elo, r.W, r.L }).ToArray()); break;
+            case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).Select(r => new { r.Name, r.Cls, r.Lv, r.Bosses }).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray(), Docs.Ranks.Where(r => r.Season == Season && r.W + r.L > 0).OrderByDescending(r => r.Elo).Take(20).Select(r => new { r.Name, r.Cls, r.Elo, r.W, r.L }).ToArray()); break;
         }
     }
     private void Mount(Player p, bool on)
@@ -91,7 +93,7 @@ public partial class Zone
     {
         if (p.Dead) return; if (!NearShop(p)) { p.Say("msg", "A forja fica na praça de Valdória."); return; }
         var b = p.C.Bag.Concat(p.C.Eq.Values).FirstOrDefault(i => i.Uid == uid); if (b is null || b.Plus >= Data.ForgeOdds.Length || p.Trade is not null) return;
-        var cost = Data.ForgeCost(Data.Items[b.Id], b.Plus); if (p.C.Gold < cost) { p.Say("msg", "Ouro insuficiente."); return; }
+        var cost = ForgePrice(Data.Items[b.Id], b.Plus); if (p.C.Gold < cost) { p.Say("msg", "Ouro insuficiente."); return; }
         if (stone && p.C.Mats.GetValueOrDefault("pedra") < 1) { p.Say("msg", "Você não tem pedra de forja."); return; } if (stone) p.C.Mats["pedra"]--;
         p.C.Gold -= cost; var ok = rng.NextDouble() < Data.ForgeOdds[b.Plus] + (stone ? .2 : 0); if (ok) { b.Plus++; p.Ver++; } // falhou: perde o ouro, nunca o item nem o nível
         p.Say("forge", ok ? 1 : 0, b.Id, b.Plus); if (ok && b.Plus >= 7) foreach (var o in Players.Values) o.Say("sys", $"{p.Name} forjou {Data.Items[b.Id].Name} +{b.Plus}!");

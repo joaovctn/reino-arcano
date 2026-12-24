@@ -18,7 +18,7 @@ public partial class Zone
 
     private void TickFurnace(Run r, double dt)
     {
-        var team = Players.Values.Where(p => p.Inst == r.Inst && !p.Dead).ToArray(); var solo = Players.Values.Count(p => p.Inst == r.Inst) < 2; double cx = Data.CryptX - 14, cz = Data.CryptZ;
+        var team = Players.Values.Where(p => p.Inst == r.Inst && !p.Dead).ToArray(); var solo = Players.Values.Count(p => p.Inst == r.Inst) < 2;
         if (r.Plates.Count > 0)
         {
             foreach (var s in r.Plates) { s.T -= dt; if (team.Any(p => Dist(p.X, p.Z, s.X, s.Z) < 2.6)) { if (s.T <= 0) Tell(r, "seal", Math.Round(s.X, 1), Math.Round(s.Z, 1)); s.T = solo ? 14 : 2.5; } }

@@ -59,7 +59,7 @@ public partial class Zone
         r.Done = true; r.EndT = 40;
         foreach (var p in Players.Values.Where(p => p.Inst == r.Inst).ToArray())
         {
-            var deep = r.Kind == "fornalha"; var gold = (120 + p.C.Level * 30) * (deep ? 8 : 5) / 5; if (deep) AddMat(p.C, "pedra", 2); var pool = deep ? Data.FurnaceLoot : Data.CryptLoot; p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .22)); ClanScore(p, 5);
+            var deep = r.Kind == "fornalha"; var gold = (120 + p.C.Level * 30) * (deep ? 8 : 5) / 5; if (deep) AddMat(p.C, "pedra", 2); var pool = deep ? Data.FurnaceLoot : Data.CryptLoot; p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .22)); ClanScore(p, 5); Advance(p, "run:" + r.Kind);
             if (rng.NextDouble() < .45) GiveItem(p, pool[rng.Next(pool.Length)]); else GiveItem(p, rng.Next(2) == 0 ? "manoplas" : "arma_runica");
             p.Say("crypt", "win", Math.Round(r.T)); SendMe(p); Checkpoint?.Invoke(p);
         }
@@ -69,14 +69,14 @@ public partial class Zone
     private object? RunRow(Player p) => p.Inst != 0 && runs.TryGetValue(p.Inst, out var r) ? new { kind = r.Kind, gate = r.GateZ < 1e8 ? r.GateZ : 0, shield = r.Shield, seals = r.Plates.Select(s => new object[] { s.X, s.Z, s.T > 0 ? 1 : 0 }), n = r.Stage, total = r.Total, t = Math.Round(r.T), done = r.Done } : null;
 
     // ---------- invasão: três ondas marcham até o portão norte ----------
-    private class Invasion { public int Wave = 1; public double Gate = 100, PauseT = 12; public bool Waiting = true; public HashSet<int> Heroes = []; }
+    private class Invasion { public int Wave = 1; public double Gate = 100, Max = 100, PauseT = 12; public bool Waiting = true; public HashSet<int> Heroes = []; }
     private Invasion? inv; public bool Invaded => inv is not null;
     public bool StartInvasion()
     {
-        if (inv is not null || Players.Count == 0) return false; inv = new Invasion();
+        if (inv is not null || Players.Count == 0) return false; inv = new Invasion { Gate = GateMax, Max = GateMax };
         foreach (var o in Players.Values) o.Say("inv", "start"); return true;
     }
-    private object? InvasionRow() => inv is null ? null : new { wave = inv.Wave, gate = Math.Ceiling(inv.Gate), left = Mobs.Count(m => m.Camp.Id == "invasao" && m.Alive), wait = inv.Waiting ? Math.Ceiling(inv.PauseT) : 0 };
+    private object? InvasionRow() => inv is null ? null : new { wave = inv.Wave, gate = Math.Ceiling(inv.Gate / inv.Max * 100), left = Mobs.Count(m => m.Camp.Id == "invasao" && m.Alive), wait = inv.Waiting ? Math.Ceiling(inv.PauseT) : 0 };
     private void March(Mob m, double sp, double dt)
     {
         if (inv is null) { m.State = 4; m.March = 0; return; }

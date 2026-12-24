@@ -20,7 +20,7 @@ public partial class Zone
             if (p.Dead || p.Inst != 0 || p.HurtT < .3 || nodeT[p.GatherN] > 0 || Dist(p.X, p.Z, n.X, n.Z) > 5.5) { p.GatherT = 0; p.Say("gather", "stop"); continue; } // apanhou, saiu ou outro chegou antes
             if ((p.GatherT -= dt) > 0) continue; p.GatherT = 0; nodeT[p.GatherN] = 55 + rng.NextDouble() * 30;
             var c = p.C; var lv = Data.Rank(c.Prof.GetValueOrDefault(n.Kind)); var got = 1 + (rng.NextDouble() < .15 + lv * .15 ? 1 : 0) + (lv >= 4 && rng.NextDouble() < .3 ? 1 : 0);
-            c.Prof[n.Kind] = c.Prof.GetValueOrDefault(n.Kind) + 1; AddMat(c, n.Kind, got); p.Say("gather", "done", n.Kind, got); if (Data.RankAt.Contains(c.Prof[n.Kind])) p.Say("msg", $"Você ficou melhor em colher {Data.Mats[n.Kind].Name}: nível {lv + 1}.");
+            c.Prof[n.Kind] = c.Prof.GetValueOrDefault(n.Kind) + 1; AddMat(c, n.Kind, got); Advance(p, "mat:" + n.Kind, got); p.Say("gather", "done", n.Kind, got); if (Data.RankAt.Contains(c.Prof[n.Kind])) p.Say("msg", $"Você ficou melhor em colher {Data.Mats[n.Kind].Name}: nível {lv + 1}.");
             GiveXp(p, 6 + c.Level * 3); p.Dirty = true; SendMe(p);
         }
         TickTitan(dt);
@@ -58,7 +58,7 @@ public partial class Zone
         titan = null; foreach (var o in Players.Values) o.Say("titan", "win");
         foreach (var (pid, thr) in m.Threat) // basta ter ajudado de verdade (2% do dano): é o chefe do reino, não de um grupo
         {
-            if (thr < m.MaxHp * .02 || !Players.TryGetValue(pid, out var p)) continue; var g = 150 + p.C.Level * 25; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .25)); ClanScore(p, 8);
+            if (thr < m.MaxHp * .02 || !Players.TryGetValue(pid, out var p)) continue; var g = 150 + p.C.Level * 25; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .25)); ClanScore(p, 8); Advance(p, "boss:mundial");
             GiveItem(p, rng.NextDouble() < .35 ? Data.CryptLoot[rng.Next(Data.CryptLoot.Length)] : rng.Next(2) == 0 ? "arma_runica" : "couraca_aco"); AddMat(p.C, "pedra", 2); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
         }
     }
