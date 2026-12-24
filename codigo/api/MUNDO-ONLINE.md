@@ -10,6 +10,8 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 | `World/Zone.Growth.cs` | técnicas que evoluem, efeitos e combos, forja, montaria, contratos |
 | `World/Zone.Events.cs` | fases dos chefes, Cripta (cópia só do grupo) e invasão |
 | `World/Zone.Social.cs` | grupo, troca, mercado, correio, clã e ranking |
+| `World/Zone.Craft.cs` | coleta, oficina e chefe mundial |
+| `World/Walls.cs` + `Walls.g.cs` | onde não dá para andar, e a busca de caminho dos monstros |
 | `World/WorldService.cs` | laço de 10 passos/s, sessões, envio das fotos e a gravação separada do laço |
 | `World/WorldHub.cs` | porta SignalR `/hubs/world` (exige o JWT do login) |
 | `World/WorldStoreEf.cs` | tabela `Characters` (chave: conta + classe) |
@@ -22,16 +24,18 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 5. Troca, compra e venda mudam os dois lados no mesmo passo da simulação e são gravadas **na mesma transação**. Nunca grave só um dos dois.
 6. Mercado, clãs, ranking e correio ficam num documento da conta 0 (`_reino`). O mundo só abre depois de lê-lo; se ele não carregar, ninguém entra (melhor que abrir vazio e gravar por cima).
 7. Quem está em outra cópia (`Inst`) não vê, não acerta e não troca com quem está fora.
+8. O mundo do jogo nasce de uma semente fixa (`WORLD_SEED`). Tudo que põe construção no mapa roda dentro de `seeded(...)`; sorteio fora dele faz cada jogador ver um lugar diferente.
+9. Mudou uma construção de lugar? Rode `node tools/smoke.mjs --walls` e publique o `Walls.g.cs` novo. O smoke normal acusa quando os dois não batem.
 
 ## Comandos do cliente (`Act`)
-`dodge`, `mount 1|0`, `path técnica a|b`, `forge item`, `bounty`, `party invite|accept|leave|kick`, `trade ask|accept|offer|ok|cancel`, `market list|sell|buy|cancel`, `clan create|invite|accept|leave|info`, `crypt enter|leave`, `who`, `rank`. O teste `online.test.mjs` confere que todo comando usado nos painéis existe no servidor.
+`dodge`, `mount 1|0`, `path técnica a|b`, `forge item`, `bounty`, `party invite|accept|leave|kick`, `trade ask|accept|offer|ok|cancel`, `market list|sell|buy|cancel`, `clan create|invite|accept|leave|info`, `crypt enter|leave`, `gather ponto`, `craft receita`, `who`, `rank`. O teste `online.test.mjs` confere que todo comando usado nos painéis existe no servidor.
 
 ## Agenda
-A invasão de Valdória começa aos minutos 0 e 30 de cada hora, se houver alguém no reino. São 3 ondas; o portão tem 100 pontos.
+A invasão de Valdória começa aos minutos 0 e 30 de cada hora, se houver alguém no reino. São 3 ondas; o portão tem 100 pontos. O chefe mundial vem aos minutos 15 e 45 e fica até 15 minutos.
 
 ## Limites conhecidos
 - Um processo só: duas instâncias da API seriam dois mundos diferentes. Não aumente o número de instâncias.
-- O servidor não conhece paredes nem relevo: monstros andam em linha reta.
+- Monstros contornam construções, morros e o lago (grade de 1,5 m), mas não árvores nem ladeiras. Golpe de jogador ainda atravessa parede.
 - O alvo de cada golpe é proposto pelo cliente. Dá para mentir a mira, mas não o dano, o ritmo nem o alcance.
 - No plano grátis do Render o serviço dorme sem jogadores; o primeiro a entrar espera cerca de 1 minuto.
 - Medido na bancada: 40 robôs lutando = 7% de um núcleo, 7 KB/s por jogador.

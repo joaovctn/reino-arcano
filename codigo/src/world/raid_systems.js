@@ -406,7 +406,7 @@ export function updateRaidSystems(dt) {
   if (dpsTick >= 0.35) {
     dpsTick = 0;
     const el = ensureDpsEl();
-    const showDps = Boolean(battle.boss?.alive && (battle.boss.worldBoss || battle.boss.raidGroupBoss));
+    const showDps = !online.on && Boolean(battle.boss?.alive && (battle.boss.worldBoss || battle.boss.raidGroupBoss));
     if (!showDps) {
       el.style.display = 'none';
     } else {

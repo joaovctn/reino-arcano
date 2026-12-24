@@ -25,6 +25,7 @@ public partial class Zone
     private void Fallen(Mob m)
     {
         if (m.Inst != 0 && runs.TryGetValue(m.Inst, out var r)) CryptStep(r);
+        if (m == titan) TitanFell(m);
         if (m.Camp.Id == "invasao" && inv is not null) foreach (var (pid, thr) in m.Threat) if (thr >= 1) inv.Heroes.Add(pid); // só estar perto não conta como defesa
     }
 
@@ -38,10 +39,10 @@ public partial class Zone
         if (team.FirstOrDefault(m => m.C.Level < Data.CryptLv) is { } low) { p.Say("msg", $"{low.Name} precisa do nível {Data.CryptLv}."); return; }
         var run = new Run { Inst = ++instSeq }; runs[run.Inst] = run; var lv = (int)Math.Round(team.Average(m => m.C.Level)); var n = team.Length;
         double hp(string s) => Scale(lv, s) * (1 + .65 * (n - 1)); double dm(string s) => Scale(lv, s) * .9;
-        void Pack(double x, double z, params string[] who) { for (int i = 0; i < who.Length; i++) { var a = i * Math.Tau / who.Length; Spawn(who[i], x + Math.Cos(a) * 3.2, z + Math.Sin(a) * 3.2, lv, run.Inst, hp(who[i]) * .9, dm(who[i]), camp: "cripta" + x); run.Total++; } }
+        void Pack(double x, double z, params string[] who) { for (int i = 0; i < who.Length; i++) { var a = i * Math.Tau / who.Length; Spawn(who[i], x + Math.Cos(a) * 3.2, z + Math.Sin(a) * 3.2, lv, run.Inst, hp(who[i]) * 1.5, dm(who[i]) * 1.15, camp: "cripta" + x); run.Total++; } }
         var (cx, cz) = (Data.CryptX, Data.CryptZ);
         Pack(cx - 6, cz + 26, "skeleton", "skeleton", "skeleton"); Pack(cx - 24, cz + 46, "spider", "spider", "skeleton", "skeleton"); Pack(cx - 8, cz + 72, "skeleton", "cursed_knight", "skeleton", "cursed_knight");
-        Spawn("cursed_knight", cx - 14, cz + 98, lv + 1, run.Inst, hp("cursed_knight") * 7.5, dm("cursed_knight") * 1.3, 1.7, run.Boss, "guardiao"); run.Total++;
+        Spawn("cursed_knight", cx - 14, cz + 98, lv + 1, run.Inst, hp("cursed_knight") * 20, dm("cursed_knight") * 1.4, 1.7, run.Boss, "guardiao"); run.Total++;
         foreach (var m in team) { CancelTrade(m); Mount(m, false); m.Inst = run.Inst; m.X = cx; m.Z = cz; m.Budget = MoveCap; m.InvulnT = 4; m.Hp = m.C.MaxHp; m.Say("fix", m.X, m.Z); m.Say("crypt", "in"); m.Ver++; SendMe(m); }
     }
     // monstro fora do nível dele: a força acompanha o nível do grupo

@@ -59,8 +59,10 @@ public partial class Zone
             case "dodge": if (!p.Dead && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); } break;
             case "mount": Mount(p, A(0) == "1"); break;
             case "path": Choose(p, A(0), A(1)); break;
-            case "forge": Forge(p, A(0)); break;
+            case "forge": Forge(p, A(0), A(1) == "1"); break;
             case "bounty": Bounty(p); break;
+            case "gather": Gather(p, N(0)); break;
+            case "craft": Craft(p, A(0)); break;
             case "party": PartyAct(p, A(0), N(1)); break;
             case "trade": TradeAct(p, A(0), a.Skip(1).ToArray()); break;
             case "market": MarketAct(p, A(0), A(1), N(2)); break;
@@ -84,12 +86,13 @@ public partial class Zone
         if (p.C.Path.ContainsKey(skill)) { if (p.C.Gold < Data.PathSwapPrice) { p.Say("msg", $"Trocar de caminho custa {Data.PathSwapPrice} de ouro."); return; } p.C.Gold -= Data.PathSwapPrice; }
         p.C.Path[skill] = key; p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }
-    private void Forge(Player p, string uid)
+    private void Forge(Player p, string uid, bool stone)
     {
         if (p.Dead) return; if (!NearShop(p)) { p.Say("msg", "A forja fica na praça de Valdória."); return; }
         var b = p.C.Bag.Concat(p.C.Eq.Values).FirstOrDefault(i => i.Uid == uid); if (b is null || b.Plus >= Data.ForgeOdds.Length || p.Trade is not null) return;
         var cost = Data.ForgeCost(Data.Items[b.Id], b.Plus); if (p.C.Gold < cost) { p.Say("msg", "Ouro insuficiente."); return; }
-        p.C.Gold -= cost; var ok = rng.NextDouble() < Data.ForgeOdds[b.Plus]; if (ok) { b.Plus++; p.Ver++; } // falhou: perde o ouro, nunca o item nem o nível
+        if (stone && p.C.Mats.GetValueOrDefault("pedra") < 1) { p.Say("msg", "Você não tem pedra de forja."); return; } if (stone) p.C.Mats["pedra"]--;
+        p.C.Gold -= cost; var ok = rng.NextDouble() < Data.ForgeOdds[b.Plus] + (stone ? .2 : 0); if (ok) { b.Plus++; p.Ver++; } // falhou: perde o ouro, nunca o item nem o nível
         p.Say("forge", ok ? 1 : 0, b.Id, b.Plus); if (ok && b.Plus >= 7) foreach (var o in Players.Values) o.Say("sys", $"{p.Name} forjou {Data.Items[b.Id].Name} +{b.Plus}!");
         p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }

@@ -12,6 +12,7 @@ import { dropStatic } from '../fx/physics.js';
 import { stat } from '../meta/stats.js';
 import { recordDestroyedThing } from '../magic/rewind33.js';
 import { restoreTree } from './vegetation.js';
+import { online } from '../online/state.js';
 // @imports-end
 // @exported
 export const things = [], HASH = new Map(), HC = 20, buildings = [];
@@ -101,6 +102,7 @@ export function blocked(x, z, r) { // posição livre para construir ou plantar
 }
 export function claim(t) {
   if (t.dead) return null;
+  if (online.on && t.kind !== 'tree') return null; // no mundo online a construção é de todos: ninguém derruba uma casa só na própria tela
   if (typeof t.take !== 'function') return null; // sem grupo para fatiar (ex.: muro da torre): não destrói nem quebra
   t.dead = true; stat('destroyed', 1); // contador para os contratos do modo Livre
   recordDestroyedThing(t);
@@ -126,6 +128,18 @@ export function restoreThing(t) {
   return true;
 }
 // colisão: empurra um círculo para fora de caixas (casas, muros) e círculos (árvores, torres)
+// quanto a câmera pode recuar de (x,y,z) na direção (dx,dy,dz) antes de entrar numa construção
+export function cameraReach(x, y, z, dx, dy, dz, dist) {
+  const list = near(x + dx * dist * .5, z + dz * dist * .5, dist).filter(t => t.solid && !t.dead && t.kind !== 'tree' && (t.box || t.radius > 1)); if (!list.length) return dist;
+  for (let d = .5; d <= dist; d += .25) {
+    const px = x + dx * d, py = y + dy * d, pz = z + dz * d;
+    for (const t of list) {
+      if (py > t.pos.y + (t.height || 4) + .3) continue; const ox = px - t.pos.x, oz = pz - t.pos.z, c = Math.cos(t.rot || 0), s = Math.sin(t.rot || 0);
+      if (t.box ? Math.abs(ox * c - oz * s) < t.box.hw + .35 && Math.abs(ox * s + oz * c) < t.box.hd + .35 : Math.hypot(ox, oz) < t.radius + .35) return Math.max(.6, d - .35);
+    }
+  }
+  return dist;
+}
 export function pushOut(p, pr) {
   dungeonCollide(p, pr);
   for (const t of near(p.x, p.z, pr + 2)) {

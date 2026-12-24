@@ -65,6 +65,8 @@ import { day } from './core/daynight.js';
 import { recordRaidTank, triggerCounterWindow, triggerDodgeRoll, tryCombatRevive } from './world/raid_systems.js';
 import { getActiveSubclassBonuses } from './world/endgame_systems.js';
 import { online } from './online/state.js';
+import { gatherNearest } from './online/craft.js';
+import { cameraReach } from './world/things.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -145,7 +147,7 @@ addEventListener('keydown', e => {
     if (dn === 'slash') banner(selectHint('slash'), 2.5);
     else if (!SPELL[dn]?.hold && dn !== 'storm') beginCharge(dn); // instantânea: segurar carrega, soltar lança
   }
-  if (e.code === 'KeyF') toggleMount();
+  if (e.code === 'KeyF' && !gatherNearest()) toggleMount();
   if (e.code === 'KeyU') { if (mount.on) castDragonBreath(); else cycleTarget(); } // montado no dragão: sopro; a pé: troca o alvo travado
   if (e.code === 'Period') toggleQuestLog(); if (e.code === 'Comma') openHotbarEditor(); // diário de missões / montar a barra
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
@@ -441,7 +443,10 @@ export function updatePlayer(dt) {
   } else if (tp) {
     updateAvatar(dt);
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
-    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), dist = innerWidth < innerHeight ? 8.5 : 6; // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
+    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), full = innerWidth < innerHeight ? 8.5 : 6; // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
+    // parede atrás do herói: a câmera chega mais perto na hora e volta devagar, em vez de entrar na casa
+    const reach = cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, (player.camD ?? full) + dt * 7);
+    const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 1.5;
     const cx = player.x - fx * dist, cz = player.z - fz * dist;
     const minCamY = Math.max(groundY(cx, cz) + 1.4, groundY((player.x + cx) * .5, (player.z + cz) * .5) + 1.1);
     const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, minCamY);

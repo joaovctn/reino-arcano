@@ -19,6 +19,7 @@ import { distXZ } from '../core/util.js';
 import { player } from '../state.js';
 import { smk } from '../fx/particles.js';
 import { initGrassGPU } from './grassgpu.js';
+import { WORLD_SEED, seeded } from '../core/seed.js';
 // @imports-end
 // @exported
 export function village(cx, cz, r, market) {
@@ -104,8 +105,8 @@ export function buildWorld() {
       const bt = addThing(b.build(), -245 + Math.sin(a) * (8 + i * 7) + Math.cos(a) * 4, 170 + Math.cos(a) * (8 + i * 7) - Math.sin(a) * 4, a + rv(.4), { y: WATER, radius: 2, height: 1, hp: 1, mats: [M.wood], mark: false, solid: false, batch: false });
       boats.push(bt); void dx; void dz;
     } }
-  // árvores
-  for (let tries = 0; trees.length < Q.trees && tries < Q.trees * 30; tries++) {
+  // árvores: a quantidade depende da qualidade, mas a ordem não — o celular vê as primeiras do PC
+  seeded(WORLD_SEED + 100, () => { for (let tries = 0; trees.length < Q.trees && tries < Q.trees * 30; tries++) {
     const x = rand(-EDGE, EDGE), z = rand(-EDGE, EDGE), h = heightAt(x, z), fn = forestN(x, z);
     if (!(fn > .5 || Math.random() < .05) || h > 105 || blocked(x, z, 4)) continue;
     if (SITES.slice(0, 6).some(s => Math.hypot(x - s.x, z - s.z) < s.r)) continue;
@@ -116,7 +117,7 @@ export function buildWorld() {
     const color = new THREE.Color().setHSL(type === 'pine' ? rand(.28, .36) : type === 'birch' ? rand(.22, .28) : rand(.22, .3), rand(.35, .55), rand(.85, 1.1) * (type === 'birch' ? 1.15 : 1)); // copas mais vivas e amareladas, como na referência
     trees.push({ type, x, z, y: h - .2, s: rand(.75, 1.45), rot: rand(0, 7), color });
     markArea(x, z, 1, F_BUILD);
-  }
+  } });
   plantTrees();
   for (let i = 0; i < 700; i++) { const x = rand(-EDGE, EDGE), z = rand(-EDGE, EDGE); if (forestN(x, z) > .42 && !blocked(x, z, 1)) KINDS.bush.add(x, z, rand(0, 7), rand(.7, 1.5), new THREE.Color().setHSL(rand(.2, .3), .45, rand(.8, 1.05))); }
   for (let i = 0; i < 500; i++) {

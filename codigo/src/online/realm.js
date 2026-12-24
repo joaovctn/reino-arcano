@@ -8,17 +8,18 @@ import { sound } from '../core/audio.js';
 import { banner } from '../ui/hud.js';
 import { mission } from '../meta/missions.js';
 import { player } from '../state.js';
+import { openWorkshop } from './craft.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
-let whoRows = [], market = [], clan = null, ranks = null, trade = null, seen = '', cardT = 0;
+let useStone = false, whoRows = [], market = [], clan = null, ranks = null, trade = null, seen = '', cardT = 0;
 const input = (type, ph, max) => { const i = mkEl('input', 'on-input'); i.type = type; i.placeholder = ph; i.maxLength = max || 24; if (type === 'number') { i.min = 0; i.inputMode = 'numeric'; } i.onkeydown = e => e.stopPropagation(); return i; };
 const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); t.append(mkEl('b', '', title)); if (sub) t.append(mkEl('small', '', sub)); r.append(t, ...bs); return r; };
 
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('⚒️ Forja', openOnlineForge); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest);
+    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('⚒️ Forja', openOnlineForge); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest);
     add(me.mount ? '🐎 Desmontar' : `🐎 Montar${me.lv < online.cat.mountLv ? ` (Nv ${online.cat.mountLv})` : ''}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }); add(me.inst ? '🚪 Sair da Cripta' : `🕯️ Cripta${me.lv < online.cat.cryptLv ? ` (Nv ${online.cat.cryptLv})` : ''}`, () => { if (me.inst) { act('crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
@@ -39,8 +40,8 @@ const el0 = t => mkEl('p', 'on-sum', t);
 // ---------- forja ----------
 export function openOnlineForge() {
   if (!online.me) return; openPanel('⚒️ Forja', b => {
-    const me = online.me, all = [...Object.values(me.eq), ...me.bag]; b.append(el0(`🪙 ${me.gold} · Cada nível soma 8% aos atributos. Se falhar, você perde só o ouro.`)); if (!all.length) b.append(mkEl('p', 'on-empty', 'Você ainda não tem equipamento.'));
-    for (const [uid, id, plus] of all) { const i = item(id), odds = online.cat.forge[plus], cost = (30 + Math.floor(i.price / 6)) * (plus + 1), x = mkBtn(odds === undefined ? 'Máximo' : `+${plus + 1} · ${Math.round(odds * 100)}% · ${cost} 🪙`, () => act('forge', uid)); x.disabled = odds === undefined || me.gold < cost; b.append(itemRow(i, plus, x)); }
+    const me = online.me, all = [...Object.values(me.eq), ...me.bag]; b.append(el0(`🪙 ${me.gold} · Cada nível soma 8% aos atributos. Se falhar, você perde só o ouro.`)); const gems = me.mats.pedra || 0; if (!gems) useStone = false; const sw = mkBtn(`${useStone ? '✅' : '⬜'} Usar pedra de forja (+20%) · 🔶 ${gems}`, () => { useStone = !useStone; redrawPanel(); }); sw.disabled = !gems; b.append(sw); if (!all.length) b.append(mkEl('p', 'on-empty', 'Você ainda não tem equipamento.'));
+    for (const [uid, id, plus] of all) { const i = item(id), base = online.cat.forge[plus], odds = base === undefined ? base : Math.min(1, base + (useStone ? .2 : 0)), cost = (30 + Math.floor(i.price / 6)) * (plus + 1), x = mkBtn(odds === undefined ? 'Máximo' : `+${plus + 1} · ${Math.round(odds * 100)}% · ${cost} 🪙`, () => act('forge', uid, useStone && base < 1 ? 1 : 0)); x.disabled = odds === undefined || me.gold < cost; b.append(itemRow(i, plus, x)); }
   });
 }
 
@@ -103,6 +104,6 @@ export function drawBounty(b) {
 export function tickRealm(dt) {
   if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('oncard')?.remove(); const box = document.getElementById('onparty'), evb = document.getElementById('onevent'); if (!box) return;
   const m = mission.marker, far = document.getElementById('onfar'); if (far) { const t = m ? `➤ ${Math.round(Math.hypot(m.x - player.x, m.z - player.z))} m` : ''; if (far.textContent !== t) far.textContent = t; }
-  const v = online.inv, r = online.run, ev = v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.done ? '🏆 Cripta vencida' : `🕯️ Cripta · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
+  const v = online.inv, r = online.run, w = !r && online.titan, ev = w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.done ? '🏆 Cripta vencida' : `🕯️ Cripta · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
   const sig = JSON.stringify(online.party); if (sig === seen) return; if ((online.party || []).length !== box.childElementCount) redrawPanel(); seen = sig; box.replaceChildren(); for (const p of online.party || []) { const d = mkEl('div', 'on-mate' + (p[7] ? '' : ' away')); d.append(mkEl('span', '', `${p[8] ? '👑' : ''}${clsIcon(p[2])} ${p[1]} ${p[3]}`)); const bar = mkEl('i'), fill = mkEl('i'); fill.style.width = p[4] * 100 + '%'; bar.append(fill); d.append(bar); box.append(d); }
 }

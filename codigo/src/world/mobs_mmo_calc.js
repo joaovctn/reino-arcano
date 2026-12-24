@@ -36,7 +36,7 @@ export const REALM_ZONES = [
   { id: 'val_crypt_nw',   realm: 'valdoria', x: -185, z: 160,  r: 30, mobId: 'skeleton',      count: 5, respawnS: 22 },
   { id: 'val_spiders_sw', realm: 'valdoria', x: -210, z: -175, r: 30, mobId: 'spider',        count: 5, respawnS: 24 },
   { id: 'val_orcs_se',    realm: 'valdoria', x: 245,  z: -210, r: 34, mobId: 'orc',           count: 5, respawnS: 25 },
-  { id: 'val_cursed_far', realm: 'valdoria', x: -340, z: 320,  r: 36, mobId: 'cursed_knight', count: 4, respawnS: 28 },
+  { id: 'val_cursed_far', realm: 'valdoria', x: -285, z: 395,  r: 30, mobId: 'cursed_knight', count: 4, respawnS: 28 },
 
   // === TERRAS GÉLIDAS DE BOREALIS (Nv 12–24) ===
   { id: 'bor_wolves',     realm: 'borealis', x: 0,    z: 105,  r: 26, mobId: 'orc',           count: 4, respawnS: 20 },

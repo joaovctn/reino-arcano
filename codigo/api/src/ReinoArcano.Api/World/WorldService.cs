@@ -117,7 +117,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
             try { var j = await saver.LoadAsync(0, CharacterSaver.DocKey); if (j is not null) zone.Docs = System.Text.Json.JsonSerializer.Deserialize<WorldDocs>(j) ?? new(); break; }
             catch (Exception e) { log.LogError(e, "Não leu o estado do reino; tenta de novo"); try { await Task.Delay(3000, stop); } catch (OperationCanceledException) { return; } }
         zone.Checkpoint += p => saver.Queue([p], zone.Docs); zone.Deal += ps => saver.Queue(ps, zone.Docs); ready = true;
-        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100)); var clock = Stopwatch.StartNew(); double last = 0, saveT = 0; var n = 0; var lastInv = -1;
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100)); var clock = Stopwatch.StartNew(); double last = 0, saveT = 0; var n = 0; int lastInv = -1, lastTitan = -1;
         try
         {
             while (!stop.IsCancellationRequested)
@@ -130,7 +130,8 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                     for (int i = 0; i < 3000 && inbox.Reader.TryRead(out var a); i++) try { a(); } catch (Exception e) { log.LogError(e, "Pedido de jogador falhou"); }
                     foreach (var s in byConn.Values) ApplyMove(s);
                     var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays;
-                    if (utc.Minute is 0 or 30 && utc.Hour * 60 + utc.Minute != lastInv) { lastInv = utc.Hour * 60 + utc.Minute; zone.StartInvasion(); } // a cada meia hora, os tambores
+                    if (utc.Minute is 0 or 30 && utc.Hour * 60 + utc.Minute != lastInv) { lastInv = utc.Hour * 60 + utc.Minute; zone.StartInvasion(); }
+                    if (utc.Minute is 15 or 45 && utc.Hour * 60 + utc.Minute != lastTitan) { lastTitan = utc.Hour * 60 + utc.Minute; zone.StartTitan(); } // e, no meio do caminho, o chefe do reino // a cada meia hora, os tambores
                     zone.Tick(dt);
                     if ((saveT += dt) > 20) { saveT = 0; saver.Queue(zone.Players.Values, zone.Docs); }
                     n++; foreach (var (conn, s) in byConn) Push(conn, s, n);

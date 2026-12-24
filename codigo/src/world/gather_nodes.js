@@ -12,6 +12,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { sound } from '../core/audio.js';
 import { V, distXZ } from '../core/util.js';
 import { popNumber } from '../ui/hud.js';
+import { online } from '../online/state.js';
 // @imports-end
 // Veios de Mitril (dourado/azul) e Ervas Arcanas (verde/violeta) espalhados pelos Reinos.
 
@@ -72,7 +73,7 @@ function ensureGatherBtn() {
 }
 
 export function collectNearestGatherNode() {
-  if (!nearNode || nearNode.respawnT > 0 || !S.playing || S.mode !== 'mmorpg' || S.dungeon || bloodCastle.on) return false;
+  if (online.on || !nearNode || nearNode.respawnT > 0 || !S.playing || S.mode !== 'mmorpg' || S.dungeon || bloodCastle.on) return false;
   const n = nearNode;
   n.respawnT = 45;
   n.g.visible = false;
@@ -95,7 +96,7 @@ export function collectNearestGatherNode() {
 export function updateGatherNodes(dt, now) {
   if (!built) buildGatherNodes();
   const btn = ensureGatherBtn();
-  const openWorldMmo = S.playing && !S.paused && S.mode === 'mmorpg' && !S.dungeon && !bloodCastle.on;
+  const openWorldMmo = !online.on && S.playing && /* online, a coleta é a do servidor (online/craft.js) */ !S.paused && S.mode === 'mmorpg' && !S.dungeon && !bloodCastle.on;
   if (!openWorldMmo) {
     for (const n of gatherNodes) n.g.visible = false;
     btn.hidden = true;

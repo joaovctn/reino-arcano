@@ -29,11 +29,24 @@ test('nível da técnica acompanha a tabela do servidor', async () => {
   const cs = readFileSync(new URL('../api/src/ReinoArcano.Api/World/WorldData.cs', import.meta.url), 'utf8'); assert.match(cs, /RankAt = \[30, 120, 320, 700\]/);
 });
 test('os comandos que os painéis mandam existem no servidor', () => {
-  const ui = readFileSync(new URL('../src/online/realm.js', import.meta.url), 'utf8'), dir = new URL('../api/src/ReinoArcano.Api/World/', import.meta.url);
-  const cs = ['Zone.Growth.cs', 'Zone.Social.cs', 'Zone.Events.cs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const ui = read('../src/online/realm.js') + read('../src/online/craft.js'), dir = new URL('../api/src/ReinoArcano.Api/World/', import.meta.url);
+  const cs = ['Zone.Growth.cs', 'Zone.Social.cs', 'Zone.Events.cs', 'Zone.Craft.cs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...ui.matchAll(/(?<!\.)act\('(\w+)'/g)].map(m => m[1])); assert.ok(used.size >= 9);
   for (const c of used) assert.match(cs, new RegExp(`case "${c}"`), `falta "${c}" no servidor`);
 });
 test('texto de outro jogador nunca vira HTML nos painéis', () => {
-  for (const f of ['realm.js', 'ui.js', 'world.js']) assert.doesNotMatch(readFileSync(new URL('../src/online/' + f, import.meta.url), 'utf8'), /innerHTML|insertAdjacentHTML/, f);
+  for (const f of ['realm.js', 'ui.js', 'world.js', 'craft.js']) assert.doesNotMatch(readFileSync(new URL('../src/online/' + f, import.meta.url), 'utf8'), /innerHTML|insertAdjacentHTML/, f);
+});
+
+// ---------- v62 ----------
+test('o mundo nasce igual para todos: a semente repete e o sorteio normal volta depois', async () => {
+  const { seeded } = await import('../src/core/seed.js'); const real = Math.random, roll = () => seeded(7, () => [Math.random(), Math.random(), seeded(9, Math.random), Math.random()]);
+  assert.deepEqual(roll(), roll()); assert.equal(Math.random, real); assert.throws(() => seeded(1, () => { throw new Error('x'); })); assert.equal(Math.random, real);
+  const main = read('../src/main.js'), boot = main.slice(main.indexOf('await generateTerrain'), main.indexOf('buildMapBase();')); assert.match(boot, /seeded\(WORLD_SEED \+ i, f\)/); assert.doesNotMatch(boot, /[;\s]buildWorld\(\)/);
+});
+test('mapa de paredes: caixa girada, coluna, tronco ignorado e o tamanho que o servidor espera', async () => {
+  const { bakeWalls, WALL_N, WALL_CELL } = await import('../src/online/walls_calc.js'); const at = (b, x, z) => { const h = WALL_N * WALL_CELL / 2, k = Math.floor((z + h) / WALL_CELL) * WALL_N + Math.floor((x + h) / WALL_CELL); return b[k >> 3] >> (k & 7) & 1; };
+  const b = bakeWalls([{ solid: true, kind: 'building', pos: { x: 0, z: 0 }, box: { hw: 10, hd: 1 }, rot: Math.PI / 2 }, { solid: true, kind: 'tree', pos: { x: 50, z: 0 }, radius: 3 }, { solid: true, kind: 'hill', pos: { x: -50, z: 0 }, radius: 6 }, { solid: false, kind: 'building', pos: { x: 90, z: 0 }, radius: 6 }]);
+  assert.equal(at(b, 0, 9), 1); assert.equal(at(b, 9, 0), 0); assert.equal(at(b, 50, 0), 0); assert.equal(at(b, -50, 4), 1); assert.equal(at(b, 90, 0), 0);
+  const cs = read('../api/src/ReinoArcano.Api/World/Walls.cs'); assert.match(cs, new RegExp(`N = ${WALL_N}; .*Cell = ${WALL_CELL};`));
 });

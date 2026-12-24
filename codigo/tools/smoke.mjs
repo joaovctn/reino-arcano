@@ -4,6 +4,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { chromium } from 'playwright';
 
 const ROOT = path.resolve('dist');
@@ -43,6 +44,13 @@ const wait = ms => page.waitForTimeout(ms);
 await step('carrega e gera o mundo', async () => {
   await page.goto(url);
   await page.waitForFunction(() => window.__reinoBooted && !!window.__reino, null, { timeout: 90_000 });
+});
+// o servidor online usa um mapa de paredes tirado daqui. Mudou uma construção de lugar? Rode com --walls e publique o arquivo novo.
+await step('paredes do servidor batem com o mundo', async () => {
+  const bits = Buffer.from(await page.evaluate(() => { const R = window.__reino; return btoa(Array.from(R.bakeWalls(R.things, R.deepWater), b => String.fromCharCode(b)).join('')); }), 'base64'), f = 'api/src/ReinoArcano.Api/World/Walls.g.cs';
+  if (process.argv.includes('--walls')) { fs.writeFileSync(f, `// Gerado por "node tools/smoke.mjs --walls". Não edite à mão.\nnamespace ReinoArcano.Api.World;\npublic static partial class Walls { private const string Packed = "${deflateSync(bits, { level: 9 }).toString('base64')}"; }\n`); await browser.close(); process.exit(0); }
+  const old = inflateSync(Buffer.from(fs.readFileSync(f, 'utf8').match(/Packed = "([^"]+)"/)[1], 'base64')); let diff = 0; for (let i = 0; i < bits.length; i++) for (let x = bits[i] ^ old[i]; x; x &= x - 1) diff++;
+  if (diff > 40) throw new Error(`${diff} quadrados diferentes: rode node tools/smoke.mjs --walls`);
 });
 await step('modo livre', async () => {
   await page.evaluate(() => window.__reino.actions.start('free')); // o botão saiu do menu na v54; o modo continua existindo para teste

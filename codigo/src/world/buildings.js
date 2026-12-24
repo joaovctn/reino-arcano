@@ -209,6 +209,8 @@ export function bridge(x, z, rot, L) {
   addThing(k.build(), x, z, rot, { y, box: { hw: L / 2, hd: 3 }, height: 2, hp: 6, solid: false, mark: false, mats: [M.stone], big: true, onDestroy() { surf.alive = false; } });
 }
 export const walkSurfaces = [];
+// lago fundo: monstro de terra contorna (rio é raso, dá para atravessar)
+export const deepWater = (x, z) => nearLake(x, z) > .92 && groundY(x, z) < WATER - .5;
 export function groundY(x, z) {
   const bc = bloodCastleGround(x, z); if (bc !== null) return bc; // ponte do Castelo de Sangue
   const dg = dungeonGround(x, z); if (dg !== null) return dg; // chão da masmorra

@@ -26,6 +26,8 @@ public class Character
     public int Bosses { get; set; }
     public Dictionary<string, int> Uses { get; set; } = [];      // técnica → acertos (vira nível da técnica)
     public Dictionary<string, string> Path { get; set; } = [];   // técnica → "a" ou "b"
+    public Dictionary<string, int> Mats { get; set; } = [];      // materiais: ferro, erva, madeira, pedra
+    public Dictionary<string, int> Prof { get; set; } = [];      // quantas vezes colheu de cada um
     public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
     public int BountyDay { get; set; } public int BountyDone { get; set; }
 
@@ -45,6 +47,8 @@ public class Character
         foreach (var b in c.Bag.Concat(c.Eq.Values)) b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length);
         c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         c.Path = (c.Path ?? []).Where(u => Data.Paths.ContainsKey(u.Key) && u.Value is "a" or "b").ToDictionary(u => u.Key, u => u.Value);
+        c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
+        c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         if (!Data.MobById.ContainsKey(c.BountyMob ?? "")) c.BountyMob = "";
         c.Quest = Math.Clamp(c.Quest, 0, Data.Quests.Length);
         if (!double.IsFinite(c.X) || !double.IsFinite(c.Z) || Math.Abs(c.X) > Data.Edge || Math.Abs(c.Z) > Data.Edge) { c.X = Data.SpawnX; c.Z = Data.SpawnZ; }

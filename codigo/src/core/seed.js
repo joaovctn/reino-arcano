@@ -17,3 +17,11 @@ export function pickN(list, n, seed) {
 export const dayKey = (d = new Date()) => d.getFullYear() * 1000 + Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e5);
 // semanas começando na segunda-feira (para as missões semanais)
 export const weekKey = (d = new Date()) => Math.floor((d.getTime() / 864e5 + 3) / 7);
+// O mundo é o MESMO para todos: enquanto fn roda, Math.random segue uma semente fixa. Sem isso, cada jogador via as casas,
+// árvores e morros em outro lugar, e o servidor não teria como saber onde ficam as paredes.
+export function seeded(seed, fn) {
+  const real = Math.random; let s = seed >>> 0;
+  Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  try { return fn(); } finally { Math.random = real; } // o resto do jogo continua sorteando de verdade
+}
+export const WORLD_SEED = 7319;

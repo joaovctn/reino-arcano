@@ -26,7 +26,7 @@ public class Player(int id, int account, string name, Character c)
     public readonly int Id = id, Account = account; public readonly string Name = name; public readonly Character C = c;
     public double X = c.X, Z = c.Z, Yaw, Hp = c.Hp <= 0 ? c.MaxHp : Math.Min(c.Hp, c.MaxHp), Mp = 100, Budget = Zone.MoveCap, InvulnT = 3, HurtT = 99, PotT, ChatT;
     public bool Dead, Dirty, Mounted; public int Ver = 1, Moving, Inst, Strike; public double Stam = 100;
-    public Party? Party; public Trade? Trade; public int InvitedBy, ClanInvite, TradeFrom;
+    public Party? Party; public Trade? Trade; public double GatherT; public int GatherN, InvitedBy, ClanInvite, TradeFrom;
     public readonly Dictionary<string, double> Ready = [], Buffs = [];
     public readonly List<Window> Windows = [];
     public readonly List<object[]> Ev = [];
@@ -42,7 +42,7 @@ public class Mob
     public double X, Z, Yaw, Hp, HomeX, HomeZ, GoalX, GoalZ, Think, AtkCd, WindT, StunT, SlowT, RespawnT, SpecialT = 6;
     public int State, TargetId, Inst, Phase = 1; public bool Temp; // Temp: não renasce (masmorra, invasão, ajudantes de chefe)
     public readonly Dictionary<string, (double Until, int By, string Cls, double Dps, double Next)> Fx = [];
-    public double ComboT, March; // 0 parado · 1 anda · 2 persegue · 3 armando o golpe · 4 volta para casa
+    public List<(double X, double Z)>? Way; public double WayT, LostT, WayX, WayZ; public double ComboT, March; // 0 parado · 1 anda · 2 persegue · 3 armando o golpe · 4 volta para casa
     public List<(double X, double Z)>? Slam;
     public readonly Dictionary<int, double> Threat = [];
     public bool Alive => Hp > 0; public bool Boss => Camp.BossName is not null;
@@ -71,11 +71,14 @@ public partial class Zone
     }
     private void Place(Mob m)
     {
-        var a = rng.NextDouble() * Math.Tau; var r = m.Camp.R * Math.Sqrt(rng.NextDouble());
-        m.X = m.HomeX = m.GoalX = m.Camp.X + Math.Cos(a) * r; m.Z = m.HomeZ = m.GoalZ = m.Camp.Z + Math.Sin(a) * r;
+        for (int tries = 0; tries < 12; tries++) // nunca dentro de uma parede
+        {
+            var a = rng.NextDouble() * Math.Tau; var r = m.Camp.R * Math.Sqrt(rng.NextDouble());
+            m.X = m.HomeX = m.GoalX = m.Camp.X + Math.Cos(a) * r; m.Z = m.HomeZ = m.GoalZ = m.Camp.Z + Math.Sin(a) * r; if (!Walls.Blocked(m.X, m.Z)) break;
+        }
         m.Hp = m.MaxHp; m.Phase = 1; m.Fx.Clear(); m.State = 0; m.TargetId = 0; m.StunT = m.SlowT = m.WindT = 0; m.Threat.Clear(); m.Slam = null; m.SpecialT = 6; m.Yaw = rng.NextDouble() * Math.Tau;
     }
-    private static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
+    public static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 
     public void Join(Player p) { Players[p.Id] = p; ClaimMail(p); RankUp(p); SendMe(p); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"{p.Name} entrou no reino."); }
     public void Leave(int id)
@@ -305,7 +308,7 @@ public partial class Zone
             p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8)) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);
         }
-        TickEvents(dt);
+        searches = 0; TickEvents(dt); TickCraft(dt);
         foreach (var m in Mobs.ToArray()) if (m.Alive) { Afflict(m); if (m.Alive) Think(m, dt); } else if (!m.Temp && (m.RespawnT -= dt) <= 0) { Place(m); if (m.Boss) foreach (var o in Players.Values) o.Say("sys", $"{m.Camp.BossName} voltou ao reino."); }
     }
 
@@ -322,13 +325,13 @@ public partial class Zone
         foreach (var (pid, thr) in m.Threat) if (Players.TryGetValue(pid, out var p) && !p.Dead && !p.Safe && p.Inst == m.Inst && thr > best) { best = thr; t = p; }
         if (t is null && !m.S.Passive && near is not null && nd < m.S.AggroR) { t = near; m.Threat.TryAdd(near.Id, .5); }
         if (t is null) { if (m.March > 0) { March(m, sp, dt); return; } if (m.State is 2 or 3) { m.State = 4; m.WindT = 0; m.Slam = null; } else Wander(m, dt); return; }
-        if (Dist(m.X, m.Z, m.HomeX, m.HomeZ) > m.S.LeashR * (m.Temp ? 2 : 1) || m.X * m.X + m.Z * m.Z < (Data.SafeR - 1) * (Data.SafeR - 1)) { m.State = 4; m.WindT = 0; m.Slam = null; m.Threat.Clear(); return; }
+        if (Dist(m.X, m.Z, m.HomeX, m.HomeZ) > m.S.LeashR * (m.Temp ? 2 : 1) || m.LostT > 4 || m.X * m.X + m.Z * m.Z < (Data.SafeR - 1) * (Data.SafeR - 1)) { m.LostT = 0; m.State = 4; m.WindT = 0; m.Slam = null; m.Threat.Clear(); return; }
         var dist = Dist(t.X, t.Z, m.X, m.Z); m.TargetId = t.Id;
         if (m.WindT > 0)
         {
             m.WindT -= dt; if (m.WindT > 0) return;
 if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst == m.Inst && cs.Any(c => Dist(p.X, p.Z, c.X, c.Z) < 9)) Hurt(p, m, m.Dmg * 1.9); m.Slam = null; m.AtkCd = 1.6 / (m.Phase >= 3 ? 1.4 : 1); }
-            else if (dist < m.Reach + 1.3) Hurt(t, m, m.Dmg); // recuou a tempo: escapou
+            else if (dist < m.Reach + 1.3 && (m.Inst != 0 || Walls.Clear(m.X, m.Z, t.X, t.Z))) Hurt(t, m, m.Dmg); // recuou a tempo: escapou
             m.State = 2; return;
         }
         if (m.Boss && (m.SpecialT -= dt) <= 0 && dist < 26)
@@ -338,7 +341,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
             foreach (var c in m.Slam) Near(m.X, m.Z, m.Inst, o => o.Say("tele", Math.Round(c.X, 1), Math.Round(c.Z, 1), 9, 1.5)); return;
         }
         m.Yaw = Math.Atan2(t.X - m.X, t.Z - m.Z);
-        if (dist <= m.Reach) { if (m.AtkCd <= 0) { m.State = 3; m.WindT = .45; m.AtkCd = 1.5; } else m.State = 2; return; }
+        if (dist <= m.Reach && (m.Inst != 0 || Walls.Clear(m.X, m.Z, t.X, t.Z))) { if (m.AtkCd <= 0) { m.State = 3; m.WindT = .45; m.AtkCd = 1.5; } else m.State = 2; return; }
         m.State = 2; var ang = m.Id * 2.4; var k = Math.Min(1, dist / 6); // cada um chega por um lado: a matilha cerca em vez de empilhar
         Step(m, t.X + Math.Cos(ang) * (m.Reach - .5) * k, t.Z + Math.Sin(ang) * (m.Reach - .5) * k, sp, dt);
     }
@@ -348,9 +351,26 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         m.State = Dist(m.X, m.Z, m.GoalX, m.GoalZ) < .6 ? 0 : 1; if (m.State == 1) Step(m, m.GoalX, m.GoalZ, m.S.Speed * .32, dt);
         if (m.Hp < m.MaxHp) m.Hp = Math.Min(m.MaxHp, m.Hp + m.MaxHp * .05 * dt);
     }
-    private static double Step(Mob m, double x, double z, double speed, double dt)
+    // anda até o ponto contornando paredes; devolve quanto falta em linha reta
+    private int searches; // buscas de caminho neste passo: teto fixo, para uma multidão não travar o laço
+    private double Step(Mob m, double x, double z, double speed, double dt)
     {
-        var d = Dist(m.X, m.Z, x, z); if (d < .05) return d; var s = Math.Min(d, speed * dt); m.X += (x - m.X) / d * s; m.Z += (z - m.Z) / d * s; m.Yaw = Math.Atan2(x - m.X, z - m.Z); return d - s;
+        var d = Dist(m.X, m.Z, x, z); if (d < .05) return d; double tx = x, tz = z;
+        if (m.Inst == 0 && !Walls.Clear(m.X, m.Z, x, z))
+        {
+            m.WayT -= dt; var moved = Dist(m.WayX, m.WayZ, x, z) > 3;
+            if ((m.Way is null || m.Way.Count == 0 || moved) && m.WayT <= 0 && searches < 4) { searches++; m.WayX = x; m.WayZ = z; m.Way = Walls.Path(m.X, m.Z, x, z); m.WayT = m.Way is null ? 1.5 : .7; }
+            if (m.Way is { Count: > 0 } w)
+            {
+                m.LostT = 0; if (w.Count > 1 && Walls.Clear(m.X, m.Z, w[1].X, w[1].Z)) w.RemoveAt(0);
+                (tx, tz) = w[0]; if (Dist(m.X, m.Z, tx, tz) < .6) { w.RemoveAt(0); return d; }
+            }
+            else if (m.State != 4) { m.LostT += dt; return d; } // sem caminho: espera, e Think desiste depois de alguns segundos. Voltando para casa, atravessa
+        }
+        else { m.Way = null; m.LostT = 0; }
+        var k = Dist(m.X, m.Z, tx, tz); if (k < .01) return d; var s = Math.Min(k, speed * dt); m.X += (tx - m.X) / k * s; m.Z += (tz - m.Z) / k * s; m.Yaw = Math.Atan2(tx - m.X, tz - m.Z);
+        if (m.Inst != 0) foreach (var (cx, cz) in Data.CryptColumns) { var q = Dist(m.X, m.Z, cx, cz); if (q < 2.1 && q > .01) { m.X = cx + (m.X - cx) / q * 2.1; m.Z = cz + (m.Z - cz) / q * 2.1; } }
+        return Dist(m.X, m.Z, x, z);
     }
     private void Hurt(Player p, Mob m, double raw)
     {
@@ -371,7 +391,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     {
         var c = p.C; var q = c.Quest < Data.Quests.Length ? Data.Quests[c.Quest] : null;
         return new { id = p.Id, name = p.Name, cls = c.Cls, stance = c.Stance, lv = c.Level, xp = c.Xp, need = Data.XpNeed(c.Level), gold = c.Gold, hpMax = c.MaxHp, atk = Math.Round(c.Atk), def = Math.Round(c.Armor), pots = new[] { c.HpPots, c.MpPots },
-            bag = c.Bag.Select(b => new object[] { b.Uid, b.Id, b.Plus }), eq = c.Eq.ToDictionary(e => e.Key, e => new object[] { e.Value.Uid, e.Value.Id, e.Value.Plus }), uses = c.Uses, path = c.Path, mount = p.Mounted, inst = p.Inst, bosses = c.Bosses, clan = ClanOf(p.Account)?.Tag, bounty = new { mob = c.BountyMob, n = c.BountyN, count = c.BountyCount, left = Data.BountiesPerDay - (c.BountyDay == Day ? c.BountyDone : 0) }, quest = q is null ? null : new { id = q.Id, mob = q.Mob, n = c.QuestN, count = q.Count }, questsDone = c.Quest };
+            bag = c.Bag.Select(b => new object[] { b.Uid, b.Id, b.Plus }), eq = c.Eq.ToDictionary(e => e.Key, e => new object[] { e.Value.Uid, e.Value.Id, e.Value.Plus }), uses = c.Uses, path = c.Path, mats = c.Mats, prof = c.Prof, mount = p.Mounted, inst = p.Inst, bosses = c.Bosses, clan = ClanOf(p.Account)?.Tag, bounty = new { mob = c.BountyMob, n = c.BountyN, count = c.BountyCount, left = Data.BountiesPerDay - (c.BountyDay == Day ? c.BountyDone : 0) }, quest = q is null ? null : new { id = q.Id, mob = q.Mob, n = c.QuestN, count = q.Count }, questsDone = c.Quest };
     }
     public object View(Player p)
     {
@@ -390,7 +410,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
             ms.Add([m.Id, Math.Round(m.X, 2), Math.Round(m.Z, 2), Math.Round(m.Yaw, 2), Math.Round(m.Hp / m.MaxHp, 3), m.State, FxBits(m)]);
         }
         var ev = p.Ev.ToArray(); p.Ev.Clear(); var me = p.MeChanged ? Me(p) : null; p.MeChanged = false;
-        return new { t = Math.Round(Now, 2), hp = Math.Round(p.Hp), mp = Math.Round(p.Mp), dead = p.Dead, st = Math.Round(p.Stam), on = Players.Count, pt = PartyRows(p), run = RunRow(p), inv = InvasionRow(), p = ps, m = ms, who, mobs, ev, me };
+        return new { t = Math.Round(Now, 2), hp = Math.Round(p.Hp), mp = Math.Round(p.Mp), dead = p.Dead, st = Math.Round(p.Stam), on = Players.Count, pt = PartyRows(p), run = RunRow(p), inv = InvasionRow(), titan = TitanRow(), nd = NodesDown(), p = ps, m = ms, who, mobs, ev, me };
     }
-    public static object Catalog() => new { items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item }), camps = Data.Camps.Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, crypt = new[] { Data.CryptX, Data.CryptZ }, gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }) };
+    public static object Catalog() => new { nodes = Data.Nodes.Select(n => new object[] { n.X, n.Z, n.Kind }), mats = Data.Mats.ToDictionary(m => m.Key, m => new { name = m.Value.Name, icon = m.Value.Icon }), recipes = Data.Recipes.Select(r => new { r.Id, r.Name, r.Icon, r.Cost, r.Gold, r.Item }), items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item }), camps = Data.Camps.Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, crypt = new[] { Data.CryptX, Data.CryptZ }, cols = Data.CryptColumns.Select(c => new[] { c.X, c.Z }), gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }) };
 }

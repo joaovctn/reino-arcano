@@ -276,4 +276,61 @@ public class WorldZoneTests
         Assert.Null(Zone.PathOf(p, "heavy_cleave"));
         z.Handle(p, new CastCmd("heavy_cleave", 0));
     }
+
+    // ---------- v62: paredes, coleta, oficina e chefe mundial ----------
+    [Fact]
+    public void Caminho_contorna_o_castelo_e_nunca_pisa_em_parede()
+    {
+        // de fora do castelo do norte para dentro do pátio: a reta bate no muro, o portão fica ao sul
+        Assert.False(Walls.Clear(-70, -262, -20, -262)); var way = Walls.Path(-70, -262, -20, -262); Assert.NotNull(way);
+        double x = -70, z = -262, len = 0; foreach (var (wx, wz) in way!) { Assert.True(Walls.Clear(x, z, wx, wz)); len += Zone.Dist(x, z, wx, wz); x = wx; z = wz; }
+        Assert.True(Zone.Dist(x, z, -20, -262) < 4); Assert.True(len > 55); // deu a volta
+    }
+
+    [Fact]
+    public void Lugares_do_mundo_ficam_fora_de_paredes()
+    {
+        foreach (var c in Data.Camps) { var bad = 0; for (int i = 0; i < 60; i++) if (Walls.Blocked(c.X + Math.Cos(i) * c.R * (i / 60.0), c.Z + Math.Sin(i) * c.R * (i / 60.0))) bad++; Assert.True(bad < 15, c.Id + " " + bad); }
+        foreach (var n in Data.Nodes) Assert.False(Walls.Blocked(n.X, n.Z)); foreach (var (x, z) in Data.TitanSpots) Assert.False(Walls.Blocked(x, z));
+        Assert.False(Walls.Blocked(Data.SpawnX, Data.SpawnZ)); Assert.False(Walls.Blocked(Data.CryptX, Data.CryptZ));
+        for (int i = 0; i < 8; i++) Assert.NotNull(Walls.Path(-26 + i * 7, -138, Data.GateX + Math.Cos(i) * 5, Data.GateZ - 3)); // a invasão sempre chega ao portão
+    }
+
+    [Fact]
+    public void Monstro_contorna_parede_e_desiste_de_quem_ele_nao_alcanca()
+    {
+        var (z, p) = New(); p.C.Level = 20; p.Hp = 9999; var m = z.Mobs.First(o => o.S.Id == "orc" && !o.Boss); m.X = m.HomeX = -70; m.Z = m.HomeZ = -262; p.X = -20; p.Z = -262; p.InvulnT = 0; m.Threat[p.Id] = 50;
+        var inside = 0; for (int i = 0; i < 300 && Zone.Dist(m.X, m.Z, p.X, p.Z) > 5; i++) { p.InvulnT = 0; p.Hp = 9999; z.Tick(.1); if (Walls.Blocked(m.X, m.Z)) inside++; }
+        Assert.Equal(0, inside); Assert.True(Zone.Dist(m.X, m.Z, p.X, p.Z) < 70);
+        var w = z.Mobs.First(o => o.S.Id == "wolf"); p.X = w.X; p.Z = w.Z; // no meio do lago ninguém chega: o lobo volta para casa em vez de virar alvo parado
+        w.X = w.HomeX = -245; w.Z = w.HomeZ = 260; p.X = -300; p.Z = 240; w.Threat[p.Id] = 50; var home = false; for (int i = 0; i < 120; i++) { p.Hp = 9999; z.Tick(.1); if (w.State == 4 || w.Threat.Count == 0) home = true; } Assert.True(home);
+    }
+
+    [Fact]
+    public void Coleta_leva_tempo_e_o_ponto_e_de_todos()
+    {
+        var (z, a) = New(); var b = Add(z, 2); var n = Data.Nodes[0]; a.X = b.X = n.X; a.Z = b.Z = n.Z; a.HurtT = b.HurtT = 99;
+        Act(z, a, "gather", "0"); Run(z, .5); Assert.Equal(0, a.C.Mats.Count); Act(z, b, "gather", "0"); Run(z, 3); Assert.True(a.C.Mats[n.Kind] >= 1); Assert.Equal(0, b.C.Mats.Count); // um só leva
+        var had = a.C.Mats[n.Kind]; Act(z, a, "gather", "0"); Run(z, 3); Assert.Equal(had, a.C.Mats[n.Kind]); // esgotado
+        a.X = Data.SpawnX; a.Z = Data.SpawnZ; Act(z, a, "gather", "1"); Run(z, 3); Assert.Equal(1, a.C.Mats.Count); // longe não colhe
+    }
+
+    [Fact]
+    public void Oficina_cobra_uma_vez_e_nao_come_material_com_a_mochila_cheia()
+    {
+        var (z, p) = New(); p.C.Gold = 1000; p.C.Mats["ferro"] = 14; p.C.Mats["madeira"] = 8; Act(z, p, "craft", "arma_artesao"); Act(z, p, "craft", "arma_artesao");
+        Assert.Single(p.C.Bag); Assert.Equal(820L, p.C.Gold); Assert.Equal(0, p.C.Mats["ferro"]);
+        while (p.C.Bag.Count < Data.BagSize) z.GiveItem(p, "arma_ferro"); p.C.Mats["ferro"] = 14; p.C.Mats["madeira"] = 8; Act(z, p, "craft", "arma_artesao"); Assert.Equal(14, p.C.Mats["ferro"]); Assert.Equal(820L, p.C.Gold);
+        p.C.HpPots = 19; p.C.Mats["erva"] = 9; Act(z, p, "craft", "hp"); Assert.Equal(9, p.C.Mats["erva"]); p.C.HpPots = 0; Act(z, p, "craft", "hp"); Assert.Equal(2, p.C.HpPots); Assert.Equal(6, p.C.Mats["erva"]);
+        foreach (var r in Data.Recipes) { foreach (var k in r.Cost.Keys) Assert.True(Data.Mats.ContainsKey(k)); if (r.Item is not null) Assert.True(Data.Items[r.Item].Price / 2 <= r.Gold + 20, r.Id); } // fabricar para vender não imprime ouro
+    }
+
+    [Fact]
+    public void Chefe_mundial_premia_quem_ajudou_e_vai_embora_se_ninguem_vence()
+    {
+        var (z, a) = New(); var b = Add(z, 2); a.C.Level = b.C.Level = 10; Assert.True(z.StartTitan()); Assert.False(z.StartTitan()); var t = z.Mobs.Single(m => m.Camp.Id == "mundial");
+        a.X = t.X + 3; a.Z = t.Z; b.X = Data.SpawnX; b.Z = Data.SpawnZ; a.InvulnT = 999; t.Threat[a.Id] = t.MaxHp * .5; t.Hp = 1; Kill(z, a, t);
+        Assert.False(z.Titan); Assert.True(a.C.Bag.Count >= 1); Assert.Equal(2, a.C.Mats["pedra"]); Assert.Equal(0, b.C.Bag.Count);
+        z.StartTitan(); Run(z, 905); Assert.False(z.Titan); Assert.False(z.Mobs.Any(m => m.Camp.Id == "mundial"));
+    }
 }

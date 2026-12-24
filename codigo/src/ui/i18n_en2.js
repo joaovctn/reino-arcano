@@ -1491,5 +1491,22 @@ export const EN2 = {
   '🌋 Terremoto': '🌋 Earthquake',
   '🌪️ Tornado': '🌪️ Tornado',
   '❄️ Nevasca': '❄️ Blizzard',
-  '✨ Magia arcana': '✨ Arcane magic'
+  '✨ Magia arcana': '✨ Arcane magic',
+  // v62: coleta, oficina e chefe mundial
+  '🛠️ Oficina': '🛠️ Workshop',
+  'Colha pedras, ervas e lenha pelo mapa. Quanto mais você colhe, mais rende.': 'Gather stone, herbs and wood across the map. The more you gather, the more you get.',
+  '🛠️ Você fez: ${a}': '🛠️ You made: ${a}',
+  '⛏️ Minerar': '⛏️ Mine',
+  '🌿 Colher ervas': '🌿 Gather herbs',
+  '🪓 Cortar lenha': '🪓 Chop wood',
+  '⛏️ Minerar [F]': '⛏️ Mine [F]',
+  '🌿 Colher ervas [F]': '🌿 Gather herbs [F]',
+  '🪓 Cortar lenha [F]': '🪓 Chop wood [F]',
+  '⬜ Usar pedra de forja (+20%) · 🔶 ${a}': '⬜ Use forge stone (+20%) · 🔶 ${a}',
+  '✅ Usar pedra de forja (+20%) · 🔶 ${a}': '✅ Use forge stone (+20%) · 🔶 ${a}',
+  '${a} Usar pedra de forja (+20%) · 🔶 ${b}': '${a} Use forge stone (+20%) · 🔶 ${b}',
+  '👹 Chefe mundial · ${a}% · ${b} m · ${c} min': '👹 World boss · ${a}% · ${b} m · ${c} min',
+  '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!': '👹 Asterius, the Iron Titan, has invaded the realm! Gather up!',
+  '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.': '🏆 The Iron Titan has fallen! Everyone who helped was rewarded.',
+  'O Titã de Ferro foi embora sem ser vencido.': 'The Iron Titan left undefeated.'
 };

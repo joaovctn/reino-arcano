@@ -33,5 +33,6 @@ export function tickCrypt() {
   if (!online.on || !online.me?.inst) { if (hall) { scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && o.material !== M.stone) o.material.dispose?.(); }); hall = null; } return; }
   hall ??= buildHall(); const { cx, cz } = hall.userData; scene.fog.color.set('#0d0a14'); scene.fog.density = .021;
   player.x = Math.min(cx + HALF_W - 3, Math.max(cx - HALF_W + 3, player.x)); player.z = Math.min(cz + HALF_L - 2, Math.max(cz - HALF_L + 2, player.z));
+  for (const c of online.cat.cols) { const q = Math.hypot(player.x - c[0], player.z - c[1]); if (q < 1.9 && q > .01) { player.x = c[0] + (player.x - c[0]) / q * 1.9; player.z = c[1] + (player.z - c[1]) / q * 1.9; } }
   for (const t of torches) if (Math.random() < .5 && distXZ(t, player) < 55) glow.add(t.x + rv(.15), t.y, t.z + rv(.15), rv(.2), rand(1.2, 2.4), rv(.2), rand(.35, .6), .5, .08, [3.4, 1.4, .35], [.7, .12, 0], 1, 0, -1);
 }

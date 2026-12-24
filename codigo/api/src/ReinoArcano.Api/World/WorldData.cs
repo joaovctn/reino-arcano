@@ -17,6 +17,9 @@ public record Quest(string Id, string Name, string Text, string Mob, int Count, 
 public record PathDef(string Skill, string Key, string Name, string Text, double Mult = 1, double Cd = 1, double Cost = 1, int Targets = 0, double Stun = 0, double Leech = 0, double Heal = 0, double BuffT = 0, string? Fx = null, double Range = 0);
 public record ClassDef(string Id, double HpMul, double DmgMul, double Def, double Crit, double Regen, double Leech);
 
+public record Node(double X, double Z, string Kind);
+public record Recipe(string Id, string Name, string Icon, Dictionary<string, int> Cost, int Gold, string? Item = null);
+
 public static class Data
 {
     public const double SafeR = 68, Edge = 940, SpawnX = 0, SpawnZ = 14, View = 95;
@@ -59,14 +62,33 @@ public static class Data
         new("spider", "Aranha Sombria", 10, 325, 22, 6.4, 82, 34, false, 24, 62, .9), new("orc", "Orc Brutamontes", 12, 460, 27, 5.2, 110, 46, false, 26, 65, 1),
         new("cursed_knight", "Cavaleiro Amaldiçoado", 15, 650, 33, 5.2, 150, 62, false, 28, 68, .8),
     ];
-    public static readonly Dictionary<string, Species> MobById = Mobs.ToDictionary(m => m.Id);
+    public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
+    public static readonly (double X, double Z)[] TitanSpots = [(120, -70), (-125, 95), (60, 175)];
+
+    // coleta e fabricação
+    public const int MatMax = 999;
+    public static readonly Dictionary<string, (string Name, string Icon)> Mats = new() { ["ferro"] = ("minério", "🪨"), ["erva"] = ("ervas", "🌿"), ["madeira"] = ("madeira", "🪵"), ["pedra"] = ("pedra de forja", "🔶") };
+    public static readonly Node[] Nodes =
+    [
+        new(68, 38, "ferro"), new(-74, 48, "erva"), new(84, -42, "ferro"), new(-68, -66, "erva"), new(42, 95, "erva"), new(-48, 108, "ferro"), new(74, 74, "madeira"), new(-88, -20, "madeira"), new(-30, 82, "madeira"), new(56, -78, "madeira"),
+        new(148, 65, "erva"), new(175, -55, "ferro"), new(-155, 75, "ferro"), new(-165, -85, "erva"), new(120, 165, "ferro"), new(-110, 175, "erva"), new(140, 105, "madeira"), new(-140, -120, "madeira"), new(-60, 160, "madeira"),
+        new(-240, -220, "ferro"), new(-280, -180, "erva"), new(260, -240, "ferro"), new(295, -195, "erva"), new(240, 262, "ferro"), new(210, -170, "madeira"), new(-230, -130, "madeira"),
+    ];
+    public static readonly Recipe[] Recipes =
+    [
+        new("hp", "2 Poções de Vida", "🧪", new() { ["erva"] = 3 }, 0), new("mp", "2 Poções de Mana", "💧", new() { ["erva"] = 2, ["madeira"] = 1 }, 0),
+        new("pedra", "Pedra de Forja", "🔶", new() { ["ferro"] = 6, ["madeira"] = 3 }, 40), new("manto_folhas", "", "", new() { ["erva"] = 12, ["madeira"] = 6 }, 80, "manto_folhas"),
+        new("arma_artesao", "", "", new() { ["ferro"] = 14, ["madeira"] = 8 }, 180, "arma_artesao"), new("couraca_artesao", "", "", new() { ["ferro"] = 18, ["madeira"] = 6, ["erva"] = 4 }, 220, "couraca_artesao"),
+    ];
+    // colunas da Cripta (as mesmas de src/online/crypt.js)
+    public static readonly (double X, double Z)[] CryptColumns = Enumerable.Range(0, 9).SelectMany(i => new[] { (CryptX - 31, CryptZ - 6 + i * 14), (CryptX + 3, CryptZ - 6 + i * 14.0) }).ToArray();
 
     // mesmos lugares do mapa offline (src/world/mobs_mmo_calc.js), com mais monstros: agora são vários jogadores
     public static readonly Camp[] Camps =
     [
         new("lobos", 0, 98, 24, "wolf", 8, 12), new("javalis", 98, 24, 22, "boar", 6, 14), new("gosmas", -98, 18, 20, "acid_slime", 6, 14),
         new("goblins", 18, -110, 26, "goblin", 8, 16), new("bandidos", 165, 145, 28, "bandit", 6, 18), new("cripta", -185, 160, 30, "skeleton", 7, 18),
-        new("aranhas", -210, -175, 30, "spider", 6, 20), new("orcs", 245, -210, 34, "orc", 6, 22), new("amaldicoados", -340, 320, 36, "cursed_knight", 5, 25),
+        new("aranhas", -210, -175, 30, "spider", 6, 20), new("orcs", 245, -210, 34, "orc", 6, 22), new("amaldicoados", -285, 395, 30, "cursed_knight", 5, 25),
         new("krag", 26, -245, 6, "orc", 1, 120, "Krag, Rei Goblin", 9, 1.85, 8), new("malakor", -360, 360, 6, "cursed_knight", 1, 180, "Malakor, Senhor da Cripta", 11, 1.9, 16),
     ];
 
@@ -80,6 +102,10 @@ public static class Data
         new("manoplas", "Manoplas do Vigia", "🧤", Slot.Gloves, 2, 2, 5, 4, 7, 15, 210, "#3f4654", "#4d5564", "#c89b3c", "haste", "Técnicas recarregam 8% mais rápido"),
         new("coroa_krag", "Capa Real de Krag", "👑", Slot.Cloak, 3, 4, 8, 8, 10, 60, 900, "#5c141d", "#5c141d", "#e5b94c", "king", "+8% de crítico"),
         new("lamina_malakor", "Relíquia de Malakor", "💀", Slot.Weapon, 4, 4, 14, 38, 0, 40, 2200, "#8a35e0", "#4c1d95", "#e5b94c", "leech", "Cura 6% do dano causado"),
+        // só na oficina
+        new("manto_folhas", "Manto de Folhas", "🍃", Slot.Cloak, 2, 2, 4, 3, 8, 40, 180, "#2f4a2a", "#2f4a2a", "#a8895a", "swift", "Recupera fôlego 40% mais rápido"),
+        new("arma_artesao", "Obra do Artesão", "⚒️", Slot.Weapon, 2, 3, 5, 15, 0, 15, 320, "#a9713a", "#8b93a3", "#e5b94c", "haste", "Técnicas recarregam 8% mais rápido"),
+        new("couraca_artesao", "Couraça do Artesão", "🔩", Slot.Armor, 2, 3, 6, 0, 18, 55, 380, "#5b4a3a", "#7d8593", "#c89b3c", "thorns", "Devolve 30% do golpe recebido"),
         // só na Cripta (masmorra em grupo)
         new("peitoral_ossos", "Peitoral de Ossos", "🦴", Slot.Armor, 4, 4, 10, 0, 34, 95, 1500, "#57534a", "#a39b86", "#c89b3c", "thorns", "Devolve 30% do golpe recebido"),
         new("garras_cripta", "Garras da Cripta", "🩻", Slot.Gloves, 3, 4, 10, 9, 13, 30, 1300, "#3b2f4a", "#6b5a86", "#c89b3c", "haste", "Técnicas recarregam 8% mais rápido"),
