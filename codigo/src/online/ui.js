@@ -68,5 +68,5 @@ export function openOnlineQuest() {
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa
 export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith' || id === 'alchemist') openOnlineShop(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
 export function showOnlineDeath(by) {
-  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), mkBtn('Renascer em Valdória', () => online.act('Respawn'), 'on-main')); o.append(b); document.body.append(o);
+  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), mkBtn(online.me?.inst ? 'Renascer na entrada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main')); o.append(b); document.body.append(o);
 }

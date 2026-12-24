@@ -28,6 +28,8 @@ public class Character
     public Dictionary<string, string> Path { get; set; } = [];   // técnica → "a" ou "b"
     public Dictionary<string, int> Mats { get; set; } = [];      // materiais: ferro, erva, madeira, pedra
     public Dictionary<string, int> Prof { get; set; } = [];      // quantas vezes colheu de cada um
+    public int Elo { get; set; } = 1000; public int ArenaW { get; set; } public int ArenaL { get; set; } public int Season { get; set; }
+    public int ArenaDay { get; set; } public int ArenaPaid { get; set; }
     public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
     public int BountyDay { get; set; } public int BountyDone { get; set; }
 
@@ -47,6 +49,7 @@ public class Character
         foreach (var b in c.Bag.Concat(c.Eq.Values)) b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length);
         c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         c.Path = (c.Path ?? []).Where(u => Data.Paths.ContainsKey(u.Key) && u.Value is "a" or "b").ToDictionary(u => u.Key, u => u.Value);
+        c.Elo = Math.Clamp(c.Elo, 100, 5000);
         c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
         c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         if (!Data.MobById.ContainsKey(c.BountyMob ?? "")) c.BountyMob = "";

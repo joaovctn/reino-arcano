@@ -44,7 +44,7 @@ public partial class Zone
             if (cls != p.C.Cls || !m.Fx.TryGetValue(fx, out var f) || f.By == p.Id || f.Cls == cls) continue;
             m.Fx.Remove(fx); m.ComboT = Now + 1.5; Near(m.X, m.Z, m.Inst, o => o.Say("combo", m.Id, name, fx));
             if (fx is "poison" or "burn") // espalha: metade do golpe em quem estiver a 7 m, e o fogo passa adiante
-                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1); }
+                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1); }
             return dmg * (fx is "chill" or "curse" ? 1.75 : 1.45);
         }
         return dmg;
@@ -61,15 +61,16 @@ public partial class Zone
             case "path": Choose(p, A(0), A(1)); break;
             case "forge": Forge(p, A(0), A(1) == "1"); break;
             case "bounty": Bounty(p); break;
+            case "arena": ArenaAct(p, A(0), N(1)); break;
             case "gather": Gather(p, N(0)); break;
             case "craft": Craft(p, A(0)); break;
             case "party": PartyAct(p, A(0), N(1)); break;
             case "trade": TradeAct(p, A(0), a.Skip(1).ToArray()); break;
             case "market": MarketAct(p, A(0), A(1), N(2)); break;
             case "clan": ClanAct(p, A(0), A(1), A(2), A(3)); break;
-            case "crypt": CryptAct(p, A(0)); break;
+            case "crypt": CryptAct(p, A(0), A(1)); break;
             case "who": p.Say("who", Players.Values.Where(o => o != p).Take(60).Select(o => new object[] { o.Id, o.Name, o.C.Cls, o.C.Level, o.Party is null ? 0 : 1, ClanOf(o.Account)?.Tag ?? "" }).ToArray()); break;
-            case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray()); break;
+            case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray(), Docs.Ranks.Where(r => r.Season == Season && r.W + r.L > 0).OrderByDescending(r => r.Elo).Take(20).Select(r => new { r.Name, r.Cls, r.Elo, r.W, r.L }).ToArray()); break;
         }
     }
     private void Mount(Player p, bool on)

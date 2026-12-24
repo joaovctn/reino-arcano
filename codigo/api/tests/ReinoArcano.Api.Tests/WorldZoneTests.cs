@@ -333,4 +333,69 @@ public class WorldZoneTests
         Assert.False(z.Titan); Assert.True(a.C.Bag.Count >= 1); Assert.Equal(2, a.C.Mats["pedra"]); Assert.Equal(0, b.C.Bag.Count);
         z.StartTitan(); Run(z, 905); Assert.False(z.Titan); Assert.False(z.Mobs.Any(m => m.Camp.Id == "mundial"));
     }
+
+    // ---------- v63: arena, Fornalha e parede contra golpe de jogador ----------
+    private static (Zone, Player, Player) Fight() { var (z, a) = New(); var b = Add(z, 2); Act(z, a, "arena", "ask", "2"); Act(z, b, "arena", "accept", "1"); Assert.True(a.Inst != 0 && a.Inst == b.Inst); return (z, a, b); }
+    private static Mob BodyOf(Zone z, Player p) => z.Mobs.First(m => m.Body == p);
+    private static void Slay(Zone z, Player by, Player who) { for (int i = 0; i < 400 && !who.Dead; i++) { who.InvulnT = 0; by.X = who.X + 2; by.Z = who.Z; z.Handle(by, new CastCmd("basic_sword", 0)); z.Handle(by, new HitCmd([BodyOf(z, who).Id])); z.Tick(.1); } Assert.True(who.Dead); }
+
+    [Fact]
+    public void Arena_melhor_de_tres_paga_e_devolve_os_dois()
+    {
+        var (z, a, b) = Fight(); z.Handle(a, new CastCmd("basic_sword", 0)); z.Handle(a, new HitCmd([BodyOf(z, b).Id])); Assert.Equal(b.C.MaxHp, b.Hp); // antes do "já" ninguém bate
+        Run(z, 4.5); Slay(z, a, b); z.Handle(b, new RespawnCmd()); Assert.True(b.Dead); Run(z, 4.5); Assert.False(b.Dead); Assert.Equal(b.C.MaxHp, b.Hp); // segunda rodada, vida cheia
+        Run(z, 4.5); Slay(z, a, b); Assert.True(a.C.Elo > 1000); Assert.Equal(2000, a.C.Elo + b.C.Elo); Assert.Equal(1, a.C.ArenaW); Assert.Equal(1, b.C.ArenaL); Assert.True(a.C.Gold > 0);
+        Run(z, 5); Assert.Equal(0, a.Inst); Assert.Equal(0, b.Inst); Assert.False(b.Dead); Assert.False(z.Mobs.Any(m => m.Body is not null));
+    }
+
+    [Fact]
+    public void Arena_nivela_e_o_rolamento_protege()
+    {
+        var (z, a, b) = Fight(); a.C.Level = 20; Run(z, 4.5); b.InvulnT = 0; a.X = b.X + 2; a.Z = b.Z; z.Handle(a, new CastCmd("basic_sword", 0)); z.Handle(a, new HitCmd([BodyOf(z, b).Id]));
+        Assert.True(b.Hp < b.C.MaxHp); Assert.True(b.Hp > b.C.MaxHp * .9); // nível 20 contra 1: ainda é uma luta
+        var hp = b.Hp; Run(z, .4); hp = b.Hp; Act(z, b, "dodge"); z.Handle(a, new CastCmd("basic_sword", 0)); z.Handle(a, new HitCmd([BodyOf(z, b).Id])); Assert.Equal(hp, b.Hp);
+        z.Handle(b, new PotionCmd("hp")); Assert.Equal(3, b.C.HpPots); // sem poção na arena
+    }
+
+    [Fact]
+    public void Arena_quem_sai_perde_e_time_do_mesmo_lado_nao_se_acerta()
+    {
+        var (z, a, b) = Fight(); Run(z, 4.5); z.Leave(b.Id); Assert.Equal(1, a.C.ArenaW); Assert.True(b.C.Elo < 1000); Run(z, 5); Assert.Equal(0, a.Inst);
+        var (y, p) = New(); var q = Add(y, 2); var r = Add(y, 3); var s = Add(y, 4); Act(y, p, "party", "invite", "2"); Act(y, q, "party", "accept", "1"); Act(y, r, "party", "invite", "4"); Act(y, s, "party", "accept", "3");
+        Act(y, p, "arena", "queue"); Act(y, r, "arena", "queue"); Assert.True(p.Inst != 0 && p.Inst == s.Inst); Run(y, 4.5); q.InvulnT = 0; p.X = q.X + 2; p.Z = q.Z; y.Handle(p, new CastCmd("basic_sword", 0)); y.Handle(p, new HitCmd([BodyOf(y, q).Id])); Assert.Equal(q.C.MaxHp, q.Hp);
+    }
+
+    private static (Zone, Player, Player, Run) Deep(bool duo = true)
+    {
+        var (z, a) = New(); var b = duo ? Add(z, 2) : a; a.C.Level = b.C.Level = 10; if (duo) { Act(z, a, "party", "invite", "2"); Act(z, b, "party", "accept", "1"); } Act(z, a, "crypt", "enter", "fornalha"); Assert.True(a.Inst != 0);
+        return (z, a, b, z.RunOf(a)!);
+    }
+    [Fact]
+    public void Fornalha_selos_gemeos_escudo_e_premio()
+    {
+        var (z, a, b, r) = Deep(); a.Budget = 99; z.Handle(a, new MoveCmd(a.X - 14, Data.CryptZ + 60, 0)); Assert.True(a.Z < r.GateZ); // grade fechada
+        void Stand(Player p, int i) { p.X = r.Plates[i].X; p.Z = r.Plates[i].Z; p.InvulnT = 9; }
+        Stand(a, 0); Run(z, 1); Assert.Equal(0, r.Stage); Assert.Equal(2, r.Plates.Count); Stand(a, 0); Stand(b, 1); z.Tick(.1); Assert.Equal(1, r.Stage); // um selo só não abre
+        var t0 = r.Twins[0]; a.InvulnT = b.InvulnT = 999; t0.Hp = 1; Kill(z, a, t0); Assert.Equal(1, r.Stage); Run(z, 7.5); Assert.True(r.Twins.All(t => t.Alive)); // demorou: o irmão se levanta
+        foreach (var t in r.Twins.ToArray()) { t.Hp = 1; Kill(z, a, t); } Assert.Equal(2, r.Stage); var boss = r.Core!;
+        boss.Hp = boss.MaxHp * .5; boss.Threat[a.Id] = 1; for (int i = 0; i < 40 && !r.Shield; i++) { a.X = boss.X + 2; a.Z = boss.Z; z.Handle(a, new CastCmd("basic_sword", 0)); z.Handle(a, new HitCmd([boss.Id])); z.Tick(.1); } Assert.True(r.Shield);
+        var hp = boss.Hp; for (int i = 0; i < 10; i++) { a.X = boss.X + 2; a.Z = boss.Z; z.Handle(a, new CastCmd("basic_sword", 0)); z.Handle(a, new HitCmd([boss.Id])); z.Tick(.1); } Assert.Equal(hp, boss.Hp); // escudo segura
+        Stand(a, 0); Stand(b, 1); z.Tick(.1); Assert.False(r.Shield); boss.Hp = 1; boss.Phase = 3; Kill(z, a, boss); Assert.True(r.Done); Assert.True(b.C.Bag.Count > 0); Assert.Equal(2, b.C.Mats["pedra"]);
+    }
+
+    [Fact]
+    public void Fornalha_golpe_dividido_e_da_para_ir_sozinho()
+    {
+        var (z, a, b, r) = Deep(); r.Plates = []; r.GateZ = 1e9; r.Core = z.Mobs.First(m => m.Inst == a.Inst); r.Core.Threat[a.Id] = 1; r.Core.MaxHp = r.Core.Hp = 1e9; foreach (var m in z.Mobs.Where(m => m.Inst == a.Inst)) m.StunT = 999;
+        void Blow(double bx) { a.Hp = a.C.MaxHp; b.Hp = b.C.MaxHp; a.InvulnT = b.InvulnT = 0; a.X = b.X = Data.CryptX - 14; a.Z = b.Z = Data.CryptZ; b.X += bx; r.ShareX = a.X; r.ShareZ = a.Z; r.ShareT = .05; z.Tick(.1); }
+        Blow(0); Assert.True(a.Hp > a.C.MaxHp * .5 && b.Hp < b.C.MaxHp * .6); Blow(12); Assert.True(a.Hp < a.C.MaxHp * .1); Assert.Equal(b.C.MaxHp, b.Hp);
+        var (y, s, _, q) = Deep(false); s.InvulnT = 99; s.X = q.Plates[0].X; s.Z = q.Plates[0].Z; y.Tick(.1); s.X = q.Plates[1].X; Run(y, 6); Assert.Equal(1, q.Stage); // sozinho: o primeiro selo espera
+    }
+
+    [Fact]
+    public void Golpe_nao_atravessa_casa_mas_meteoro_cai_por_cima()
+    {
+        Assert.True(Walls.Thick(-70, -262, -20, -262)); Assert.False(Walls.Thick(0, 98, 6, 98)); var (z, p) = New(); var m = z.Mobs.First(o => o.S.Id == "orc" && !o.Boss); m.StunT = 999; m.X = m.HomeX = -36; m.Z = m.HomeZ = -262;
+        p.C.Cls = "archer"; p.X = -52; p.Z = -262; z.Handle(p, new CastCmd("basic_arrow", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.Equal(m.MaxHp, m.Hp); z.Handle(p, new CastCmd("arrow_rain", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.True(m.Hp < m.MaxHp);
+    }
 }

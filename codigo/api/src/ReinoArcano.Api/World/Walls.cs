@@ -20,6 +20,12 @@ public static partial class Walls
         for (int k = 1; k <= n; k++) { var t = (double)k / n; var b = Blocked(ax + (bx - ax) * t, az + (bz - az) * t); if (!b) stuck = false; else if (!stuck) return false; }
         return true;
     }
+    // parede de verdade no meio (mais de 2,2 m dela): raspar numa quina não conta
+    public static bool Thick(double ax, double az, double bx, double bz)
+    {
+        var d = Math.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)); var n = (int)(d / .5); var run = 0;
+        for (int k = 1; k < n; k++) { var t = (double)k / n; run = Blocked(ax + (bx - ax) * t, az + (bz - az) * t) ? run + 1 : 0; if (run >= 5) return true; } return false;
+    }
     // o quadrado livre mais perto (o alvo pode estar encostado na parede)
     private static (int, int)? Open(int i, int j)
     {

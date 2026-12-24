@@ -30,7 +30,7 @@ test('nível da técnica acompanha a tabela do servidor', async () => {
 });
 test('os comandos que os painéis mandam existem no servidor', () => {
   const ui = read('../src/online/realm.js') + read('../src/online/craft.js'), dir = new URL('../api/src/ReinoArcano.Api/World/', import.meta.url);
-  const cs = ['Zone.Growth.cs', 'Zone.Social.cs', 'Zone.Events.cs', 'Zone.Craft.cs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const cs = ['Zone.Growth.cs', 'Zone.Social.cs', 'Zone.Events.cs', 'Zone.Craft.cs', 'Zone.Arena.cs'].map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const used = new Set([...ui.matchAll(/(?<!\.)act\('(\w+)'/g)].map(m => m[1])); assert.ok(used.size >= 9);
   for (const c of used) assert.match(cs, new RegExp(`case "${c}"`), `falta "${c}" no servidor`);
 });
@@ -50,3 +50,5 @@ test('mapa de paredes: caixa girada, coluna, tronco ignorado e o tamanho que o s
   assert.equal(at(b, 0, 9), 1); assert.equal(at(b, 9, 0), 0); assert.equal(at(b, 50, 0), 0); assert.equal(at(b, -50, 4), 1); assert.equal(at(b, 90, 0), 0);
   const cs = read('../api/src/ReinoArcano.Api/World/Walls.cs'); assert.match(cs, new RegExp(`N = ${WALL_N}; .*Cell = ${WALL_CELL};`));
 });
+
+test('renascer: a foto do servidor tira a tela de morte', () => { const w = read('../src/online/world.js'); assert.match(w.slice(w.indexOf('function snapshot'), w.indexOf('function addMob')), /online\.dead && !d\.dead\) online\.dead = false/); });

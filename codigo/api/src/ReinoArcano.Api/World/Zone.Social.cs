@@ -6,7 +6,7 @@ public class Party { public List<Player> Members = []; }
 public class Trade { public required Player A, B; public List<string> ItemsA = [], ItemsB = []; public long GoldA, GoldB; public bool OkA, OkB; }
 public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } }
 public class Clan { public int Id { get; set; } public string Tag { get; set; } = ""; public string Name { get; set; } = ""; public string Color { get; set; } = "#c89b3c"; public int Owner { get; set; } public Dictionary<int, string> Members { get; set; } = []; public long Score { get; set; } }
-public class RankRow { public int Acc { get; set; } public string Name { get; set; } = ""; public string Cls { get; set; } = ""; public int Lv { get; set; } public int Bosses { get; set; } }
+public class RankRow { public int Acc { get; set; } public string Name { get; set; } = ""; public string Cls { get; set; } = ""; public int Lv { get; set; } public int Bosses { get; set; } public int Elo { get; set; } = 1000; public int W { get; set; } public int L { get; set; } public int Season { get; set; } }
 public class MailBox { public long Gold { get; set; } public List<BagItem> Items { get; set; } = []; }
 // O que é do reino, e não de um jogador só. Vai para o banco junto com os personagens, na mesma transação.
 public class WorldDocs
@@ -114,7 +114,7 @@ public partial class Zone
     private void ClanScore(Player p, int n) { if (ClanOf(p.Account) is { } c) c.Score += n; }
     private void RankUp(Player p)
     {
-        var r = Docs.Ranks.FirstOrDefault(x => x.Acc == p.Account && x.Cls == p.C.Cls); if (r is null) Docs.Ranks.Add(r = new RankRow { Acc = p.Account, Cls = p.C.Cls }); r.Name = p.Name; r.Lv = p.C.Level; r.Bosses = p.C.Bosses;
+        var r = Docs.Ranks.FirstOrDefault(x => x.Acc == p.Account && x.Cls == p.C.Cls); if (r is null) Docs.Ranks.Add(r = new RankRow { Acc = p.Account, Cls = p.C.Cls }); r.Name = p.Name; r.Lv = p.C.Level; r.Bosses = p.C.Bosses; Elo(p); r.Elo = p.C.Elo; r.W = p.C.ArenaW; r.L = p.C.ArenaL; r.Season = Season;
         if (Docs.Ranks.Count > 200) Docs.Ranks = Docs.Ranks.OrderByDescending(x => x.Lv).ThenByDescending(x => x.Bosses).Take(120).ToList();
     }
     private void ClanAct(Player p, string what, string a, string b, string color)

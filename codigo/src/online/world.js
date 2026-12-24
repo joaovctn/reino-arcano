@@ -86,7 +86,8 @@ online.say = m => banner(`🌐 ${m}`, 2.4);
 function snapshot(d) {
   if (!online.on) { early?.push(d); return; } const now = performance.now();
   if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, Object.values(d.me.eq).map(e => [e[1], e[2]]), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || old.stance !== d.me.stance) gearLook(); renderOnlineUi(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(); else dismountMmoMount(); } mission.marker = questSpot(); }
-  online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.inv = d.inv; online.titan = d.titan; online.nd = d.nd;
+  if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
+  online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.inv = d.inv; online.titan = d.titan; online.nd = d.nd; online.arena = d.arena;
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
   const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
   for (const ev of d.ev) try { event(ev); } catch (e) { console.warn('[online]', ev[0], e); }
@@ -94,10 +95,11 @@ function snapshot(d) {
   const ps = new Set(); for (const [id, x, z, r, hp, st] of d.p) { const o = others.get(id); ps.add(id); if (o) { pushSample(o.buf, { t: now, x, z, r, st }); o.hp = hp; } }
   for (const [id, o] of others) if (!ps.has(id)) { dropOther(o); others.delete(id); }
 }
-function addMob([id, sp, name, lv, scale, passive]) {
-  if (mobs.has(id)) return; online.spawning = true; let e; try { e = spawnEnemy(sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
+function addMob([id, sp, name, lv, scale, passive, pid]) {
+  if (mobs.has(id)) return; online.spawning = true; let e; try { e = spawnEnemy(pid ? 'bandit' : sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
   if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5, buf: [], hp: 100, maxHp: 100, elite: null });
   if (scale > 1) { e.g.scale.multiplyScalar(scale); e.height *= scale; e.radius *= scale; e.huge = true; }
+  if (pid) { e.rival = pid; e.g.scale.setScalar(.0001); e.height = 1.9; } // arena: o corpo que se mira é invisível; quem aparece é o herói do outro jogador
   e.g.visible = false; mobs.set(id, e);
 }
 function killMob(e) { // a queda é só do navegador: recompensa, contagem e missão vêm do servidor
@@ -108,7 +110,7 @@ function event(ev) {
   const [k, a, b, c, by] = ev, e = mobs.get(a);
   if (k === 'dmg' && e) {
     if (c === 2 || c === 3) { if (distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.7), e.height + .1, 0)), String(b), c === 2 ? '#fb923c' : '#a3d65a'); e.flash = Math.max(e.flash, .35); return; } // fogo e veneno: número pequeno, sem travar a tela
-    if (b <= 0) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'recuando', '#94a3b8'); return; }
+    if (b <= 0) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), c === 9 ? 'esquivou' : c === 8 ? 'escudo' : 'recuando', '#94a3b8'); return; }
     e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) S.hitStop = Math.max(S.hitStop || 0, c ? .045 : .022);
     if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
   } else if (k === 'die' && e) killMob(e);
@@ -120,10 +122,10 @@ function event(ev) {
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.win(); } }
   else if (k === 'cast') remoteCast(others.get(a), b, c, by);
   else if (k === 'fall') { const o = others.get(a); if (o) feed(`${o.name} caiu em combate`); }
-  else if (k === 'fix') { player.x = a; player.z = b; player.mx = player.mz = 0; lastSent = null; }
+  else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }
   else if (k === 'no') { if (b === 'mp') S.noMana = .4; }
   else if (k === 'tele') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#e0452a'); later(by, () => { decal('crack', p, c, 3, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.2, .5, .3); dust(p, 18, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, .9); }); }
-  else if (k === 'dead') { online.dead = true; player.mx = player.mz = 0; clearClassEntities(); showOnlineDeath(a); sound.die(); }
+  else if (k === 'dead') { online.dead = true; player.mx = player.mz = 0; clearClassEntities(); if (b) banner(`💀 ${a} derrubou você nesta rodada`, 3); else showOnlineDeath(a); sound.die(); }
   else if (k === 'quest') questEvent(a, b);
   else if (k === 'chat') { feed(c, b); const o = others.get(a); if (o) { o.talk = c.slice(0, 60); o.talkT = 6; } }
   else if (k === 'sys' || k === 'msg') { feed(a); if (k === 'msg') banner(a, 2.2); }
@@ -132,10 +134,15 @@ function event(ev) {
   else if (k === 'forge') { const n = itemName(b); if (a) { banner(`⚒️ ${n} agora é +${c}`, 2.6); sound.shieldWall(); decal('rune', V(player.x, 0, player.z), 2.4, 1.2, '#ff8a3a'); } else { banner(`⚒️ A forja falhou. ${n} continua +${c}`, 2.6); sound.crumble(); } }
   else if (k === 'phase') { if (e) { sound.roar(e.pos); dome(e.pos, 14, .8, b === 3 ? '#e0452a' : '#8a35e0', { burst: true }); S.shake = Math.max(S.shake, 1.2); } if (c !== 'krag') impact.darkT = Math.max(impact.darkT, b === 2 ? 14 : 5); banner(b === 3 ? '🔥 O chefe entrou em fúria!' : c === 'krag' ? '📯 Krag chama seus guerreiros!' : '🌑 As luzes se apagam… os mortos se erguem!', 3.4); }
   else if (k === 'inv') { banner({ start: '🥁 Tambores ao norte! Defendam o portão de Valdória!', next: `⚔️ Onda ${b} a caminho do portão!`, win: '🏰 Valdória resistiu! Os defensores foram recompensados.', lose: '🔥 O portão caiu… Reagrupem-se para a próxima.' }[a], 4.2); (a === 'win' ? sound.win : a === 'lose' ? sound.collapse : sound.warCry)(); }
+  else if (k === 'arena') { if (a === 'round') { banner(`⚔️ Rodada ${b}`, 2.4); sound.warCry(); clearClassEntities(); } else if (a === 'go') { banner('⚔️ LUTEM!', 1.4); sound.shieldWall(); } else { banner(a === 'end' ? b ? '🏆 Vitória na arena!' : 'Derrota na arena' : b ? '✅ Rodada vencida' : '❌ Rodada perdida', 3); (b ? sound.win : sound.crumble)(); } }
+  else if (k === 'stun') { player.rooted = Math.max(player.rooted || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'atordoado', '#fde68a'); S.shake = Math.max(S.shake, .6); }
+  else if (k === 'seal') { const p = V(a, 0, b); decal('rune', p, 3.4, 1.4, '#4ade80'); sound.perk(); }
+  else if (k === 'share') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#ffb020'); dome(p, c, by, '#ffb020'); banner(ev[5] ? '☄️ Golpe pesado! Saia do círculo ou role!' : '☄️ Golpe dividido! Juntem-se no círculo!', by); sound.warCry(); later(by, () => { decal('crack', p, c, 4, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.4, .6, .3); dust(p, 20, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, 1.2); }); }
+  else if (k === 'furnace') { banner({ open: '🔓 A grade se abriu!', hurry: `⏳ ${b} s para derrubar o irmão!`, twin: '🔥 O irmão se levantou! Derrubem os dois juntos.', shield: '🪨 Vulkar se cobriu de rocha! Pisem nos dois selos!', unshield: '💥 O escudo rachou! Ataquem!' }[a], 3.4); (a === 'open' || a === 'unshield' ? sound.collapse : sound.warCry)(); }
   else if (k === 'gather') onGather(a, b, c); else if (k === 'craft') onCraft(a);
   else if (k === 'titan') { banner({ start: '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!', win: '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.', gone: 'O Titã de Ferro foi embora sem ser vencido.' }[a], 4.6); (a === 'win' ? sound.win : a === 'start' ? sound.warCry : sound.crumble)(); }
-  else if (k === 'crypt') { if (a === 'in') { sound.abyss(); banner('🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Cripta vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
-  else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b); else if (k === 'who') onWho(a);
+  else if (k === 'crypt') { if (a === 'in') { sound.abyss(); banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
+  else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a);
   else if (k === 'full') banner('🎒 Mochila cheia! Venda algo na praça.', 2.6);
 }
 function questEvent(what, id) {
@@ -188,7 +195,7 @@ export function questSpot() {
 export function updateOnline(dt) {
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
   if (!online.on) return;
-  if (online.dead) player.rooted = .2; if (online.me?.inst) impact.darkT = Math.max(impact.darkT, .6); for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);
+  if (online.dead) player.rooted = .2; if (online.me?.inst && online.me.place !== 'arena') { impact.darkT = Math.max(impact.darkT, .6); const r = online.run, off = r?.seals?.find(x => !x[2]); mission.marker = off ? { x: off[0], z: off[1] } : null; } for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);
   if ((sendT -= dt) <= 0 && !online.dead) { sendT = .1; const m = [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(2)]; if (!lastSent || m.some((v, i) => Math.abs(v - lastSent[i]) > .02)) { lastSent = m; call('Move', ...m); } }
   if (hitT > 0 && (hitT -= dt) <= 0 && hits.size) { call('Hit', [...hits].slice(0, 24)); hits.clear(); }
   const now = performance.now(), labels = (nameT -= dt) <= 0; if (labels) nameT = .5;
@@ -198,7 +205,7 @@ export function updateOnline(dt) {
     let spin = 0; if (o.move) { o.move.t += dt; const u = o.move.t / o.move.d; if (u >= 1) o.move = null; else { o.st.move = o.move.name; o.st.u = u; spin = o.move.spin * 6.283 * u; } } if (!o.move) o.st.move = null;
     g.rotation.y = s.r + Math.PI + spin; g.rotation.x = s.st === 2 ? -1.5 : 0; g.__glbAnim?.play(o.horse ? 'idle' : o.st.speed > 11 ? 'run' : o.st.speed > .8 ? 'walk' : 'idle'); g.__armRig?.update(dt, o.st);
     o.talkT -= dt; if (labels || o.talkT > 5.9) { const l = `${o.clan ? `[${o.clan}] ` : ''}${o.name} · Nv ${o.lv}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
-    const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45; o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
+    const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !(online.arena && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null;
   tickOnlineUi(dt);

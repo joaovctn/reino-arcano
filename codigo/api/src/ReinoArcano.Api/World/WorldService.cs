@@ -129,7 +129,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                 {
                     for (int i = 0; i < 3000 && inbox.Reader.TryRead(out var a); i++) try { a(); } catch (Exception e) { log.LogError(e, "Pedido de jogador falhou"); }
                     foreach (var s in byConn.Values) ApplyMove(s);
-                    var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays;
+                    var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays; zone.Season = utc.Year * 100 + utc.Month;
                     if (utc.Minute is 0 or 30 && utc.Hour * 60 + utc.Minute != lastInv) { lastInv = utc.Hour * 60 + utc.Minute; zone.StartInvasion(); }
                     if (utc.Minute is 15 or 45 && utc.Hour * 60 + utc.Minute != lastTitan) { lastTitan = utc.Hour * 60 + utc.Minute; zone.StartTitan(); } // e, no meio do caminho, o chefe do reino // a cada meia hora, os tambores
                     zone.Tick(dt);

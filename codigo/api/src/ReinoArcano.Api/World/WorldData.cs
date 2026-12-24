@@ -110,6 +110,10 @@ public static class Data
         new("peitoral_ossos", "Peitoral de Ossos", "🦴", Slot.Armor, 4, 4, 10, 0, 34, 95, 1500, "#57534a", "#a39b86", "#c89b3c", "thorns", "Devolve 30% do golpe recebido"),
         new("garras_cripta", "Garras da Cripta", "🩻", Slot.Gloves, 3, 4, 10, 9, 13, 30, 1300, "#3b2f4a", "#6b5a86", "#c89b3c", "haste", "Técnicas recarregam 8% mais rápido"),
         new("veu_cripta", "Véu dos Esquecidos", "🌫️", Slot.Cloak, 4, 4, 11, 12, 14, 70, 1700, "#241a33", "#241a33", "#c084fc", "king", "+8% de crítico"),
+        // só na Fornalha Profunda
+        new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
+        new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
+        new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
     }.ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
@@ -130,6 +134,7 @@ public static class Data
         new("malakor", "O Senhor da Cripta", "Malakor acordou além da cripta. Só um grupo volta vivo.", "boss:malakor", 1, 2500, 1500),
     ];
     public static readonly string[] CryptLoot = ["peitoral_ossos", "garras_cripta", "veu_cripta"];
+    public static readonly string[] FurnaceLoot = ["martelo_vulkar", "couraca_ignea", "manto_brasa"];
     // usos com acerto para cada nível da técnica; no nível 2 abre a escolha de caminho
     public static readonly int[] RankAt = [30, 120, 320, 700];
     public static int Rank(int uses) => RankAt.Count(n => uses >= n) + 1;
@@ -163,7 +168,9 @@ public static class Data
         new("ice", "a", "Zero Absoluto", "+35% de dano", 1.35), new("ice", "b", "Sopro Vital", "Cura 15% do dano causado", Leech: .15),
         new("roots", "a", "Espinhos", "+60% de dano", 1.6), new("roots", "b", "Raiz Antiga", "Prende por mais 1,5 s", Stun: 1.5),
     }.GroupBy(p => p.Skill).ToDictionary(g => g.Key, g => g.ToArray());
-    public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, BountiesPerDay = 6;
+    // caem de cima ou nascem do chão: parede não protege
+    public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam"];
+    public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;
     public const double CryptX = -486, CryptZ = 210, GateX = 0, GateZ = -74;
     public const int HpPotionPrice = 18, MpPotionPrice = 14;
     public static int XpNeed(int lv) => (int)(60 * Math.Pow(lv, 1.55));
