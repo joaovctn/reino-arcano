@@ -25,7 +25,7 @@ public partial class Zone
     private void Mark(Player p, Mob m, string fx, double k = 1)
     {
         var dot = fx switch { "burn" => .30, "poison" => .24, "bleed" => .22, _ => 0 } * k;
-        m.Fx[fx] = (Now + (fx switch { "burn" or "poison" or "expose" => 5, "curse" or "weak" => 6, _ => 4 }), p.Id, p.C.Cls, p.C.Atk * dot, Now + 1); if (fx == "chill") m.SlowT = Math.Max(m.SlowT, 3);
+        m.Fx[fx] = (Now + (fx switch { "burn" or "poison" or "expose" => 5, "curse" or "weak" => 6, _ => 4 }), p.Id, p.C.Cls, p.C.Atk * dot, Now + 1); if (fx == "chill") { m.SlowT = Math.Max(m.SlowT, 3); if (m.Body is not null) Hobble(m, 3); }
     }
     private void Afflict(Mob m)
     {
@@ -60,6 +60,9 @@ public partial class Zone
             case "title": Title(p, A(0)); break;
             case "gest": Gesture(p, N(0)); break;
             case "find": FindAct(p, A(0), A(1)); break;
+            case "abyss": AbyssAct(p, A(0), A(1)); break;
+            case "stable": StableAct(p, A(0), A(1)); break;
+            case "charge": Charge(p); break;
             case "fac": FacAct(p, A(0), A(1)); break;
             case "bank": BankAct(p, A(0), A(1)); break;
             case "ping": Ping(p, N(0), D(1), D(2), N(3)); break;

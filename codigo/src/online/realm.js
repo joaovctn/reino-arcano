@@ -13,6 +13,8 @@ import { toast } from '../meta/achievements.js';
 import { openSecrets } from '../world/secrets.js';
 import { drawPlans, openTitles, travelButton } from './frost.js';
 import { openBank, openFactions, openFinder } from './social2.js';
+import { abyssLine, openAbyss, openAchs, openStable, riftLine } from './deeds.js';
+import { startGuide } from './guide.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -23,8 +25,8 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); const tv = travelButton(); if (tv) g.append(tv);
-    add(me.mount ? '🐎 Desmontar' : `🐎 Montar${me.lv < online.cat.mountLv ? ` (Nv ${online.cat.mountLv})` : ''}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }); add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
+    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
+    add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
 
@@ -117,12 +119,13 @@ export function openCrypt() {
     b.append(el0('Só o seu grupo entra: de 1 a 4 heróis, todos na praça. O líder abre a porta, e os inimigos acompanham o nível do time.'));
     b.append(line('🕯️ Cripta dos Esquecidos', `Nível ${online.cat.cryptLv} · três câmaras e o Guardião. Boa para começar.`, enter('cripta', online.cat.cryptLv, 'on-main')));
     b.append(line('🌋 Fornalha Profunda', `Nível ${online.cat.furnaceLv || 9} · pede combinação: dois selos ao mesmo tempo, gêmeos que se levantam e um golpe para dividir. Prêmio maior.`, enter('fornalha', online.cat.furnaceLv || 9, 'on-main')));
+    b.append(line('🕳️ Abismo', `Nível ${online.cat.abyssLv || 10} · sem fundo, com placar da semana e bênçãos para escolher.`, mkBtn('Ver', openAbyss)));
     b.append(mkEl('p', 'on-empty', 'Prêmio garantido: ouro, experiência e um equipamento, com chance de peça lendária.'));
   });
 }
 export function openArena() {
   if (!online.me) return; act('who'); openPanel('🏟️ Arena', b => {
-    const me = online.me; b.append(el0(`🏆 ${me.elo ?? 1000} pontos · ${me.arena?.[0] || 0} vitórias · ${me.arena?.[1] || 0} derrotas neste mês`), mkEl('p', '', 'Melhor de três. A arena nivela os heróis: vale habilidade, não nível. Poções não funcionam, e rolar na hora certa evita o golpe.'));
+    const me = online.me; b.append(el0(`🏆 ${me.elo ?? 1000} pontos · ${me.arena?.[0] || 0} vitórias · ${me.arena?.[1] || 0} derrotas neste mês`), mkEl('p', '', 'Melhor de três. No duelo as quatro classes têm todas as técnicas abertas, e nível e equipamento quase não contam. Poções não funcionam, e rolar na hora certa evita o golpe.'));
     b.append(mkBtn(me.queued ? '⏳ Na fila · sair' : '⚔️ Entrar na fila', () => act('arena', 'queue'), 'on-main'), mkEl('p', 'on-empty', 'Sozinho ou com grupo de até 3. A fila junta times do mesmo tamanho.'), mkEl('h4', '', 'Desafiar alguém'));
     if (!whoRows.length) b.append(mkEl('p', 'on-empty', 'Ninguém mais por aqui. Chame um amigo!')); for (const w of whoRows) b.append(line(`${clsIcon(w[2])} ${w[1]}`, `Nível ${w[3]}`, mkBtn('Desafiar', () => { act('arena', 'ask', w[0]); closePanel(); })));
   });
@@ -136,12 +139,12 @@ export function tickRealm(dt) {
   if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('oncard')?.remove(); const box = document.getElementById('onparty'), evb = document.getElementById('onevent'); if (!box) return;
   const m = mission.marker, far = document.getElementById('onfar'); if (far) { const t = m ? `➤ ${Math.round(Math.hypot(m.x - player.x, m.z - player.z))} m` : ''; if (far.textContent !== t) far.textContent = t; }
   const ar = online.arena; if (ar) { const ev = `🏟️ Rodada ${ar.round} · Você ${ar.me} × ${ar.foe} Rival · ${ar.s === 1 ? ar.t + ' s' : ar.s === 0 ? 'começa em ' + ar.t : '…'}`; if (evb.textContent !== ev) { evb.textContent = ev; evb.hidden = false; } }
-  const v = online.inv, r = online.run, w = !r && online.titan, h = !r && !w && !v && online.hunt, ev = h ? `🐾 ${h.name} · Nv ${h.lv} · ${h.r ? 'procure na região' : h.hp + '%'} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m` : w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.done ? '🏆 Masmorra vencida' : `${r.kind === 'fornalha' ? '🌋 Fornalha' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
+  const v = online.inv, r = online.run, w = !r && online.titan, rf = !r && !w && !v && online.rift, h = !r && !w && !v && !rf && online.hunt, ev = rf ? riftLine() : h ? `🐾 ${h.name} · Nv ${h.lv} · ${h.r ? 'procure na região' : h.hp + '%'} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m` : w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.kind === 'abismo' ? r.done ? '⌛ Voltando à praça' : abyssLine(r) : r.done ? '🏆 Masmorra vencida' : `${r.kind === 'fornalha' ? '🌋 Fornalha' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
   const sig = JSON.stringify(online.party); if (sig === seen) return; if ((online.party || []).length !== box.childElementCount) redrawPanel(); seen = sig; box.replaceChildren(); for (const p of online.party || []) { const d = mkEl('div', 'on-mate' + (p[7] ? '' : ' away')); d.append(mkEl('span', '', `${p[8] ? '👑' : ''}${clsIcon(p[2])} ${p[1]} ${p[3]}`)); const bar = mkEl('i'), fill = mkEl('i'); fill.style.width = p[4] * 100 + '%'; bar.append(fill); d.append(bar); box.append(d); }
 }
 
 // ---------- amigos ----------
-const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena' };
+const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena', abismo: 'no Abismo' };
 export function onFriends(rows) { pals = rows || []; redrawPanel(); }
 export function onTell(acc, name, text, mine) { feed(text, mine ? `💌 para ${name}` : `💌 ${name}`); if (!mine) { toast(`💌 ${name}`, text.slice(0, 90)); sound.banner(); } }
 export function openFriends() {

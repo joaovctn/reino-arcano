@@ -33,6 +33,7 @@ public class Character
     public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
     public Dictionary<string, int> Combos { get; set; } = []; public int Hunts { get; set; } public int Trial { get; set; } public int TrialN { get; set; } public List<string> Secrets { get; set; } = []; public Dictionary<string, int> Deeds { get; set; } = []; public string Title { get; set; } = "";   // combos já feitos em grupo e caçadas vencidas
     public string Fac { get; set; } = ""; public Dictionary<string, int> Rep { get; set; } = []; public string FacMob { get; set; } = ""; public int FacN { get; set; } public int FacDay { get; set; } public int FacDone { get; set; } // facção jurada, respeito em cada uma e tarefa do dia
+    public List<string> Mounts { get; set; } = []; public string Mount { get; set; } = ""; public List<string> Ach { get; set; } = []; public int Abyss { get; set; } // montarias compradas, a escolhida, conquistas e o andar mais fundo
     public int BountyDay { get; set; } public int BountyDone { get; set; }
 
     public string ToJson() => JsonSerializer.Serialize(this);
@@ -54,6 +55,7 @@ public class Character
         c.Combos = (c.Combos ?? []).Where(u => Zone.Combos.Any(x => x.Id == u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 100_000)); c.Hunts = Math.Max(0, c.Hunts);
         c.Trial = Math.Clamp(c.Trial, 0, 4); c.TrialN = Math.Clamp(c.TrialN, 0, 1000); c.Secrets = (c.Secrets ?? []).Where(s => Data.Secrets.Any(x => x.Id == s)).Distinct().ToList(); c.Deeds = (c.Deeds ?? []).Take(40).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 1_000_000)); c.Title = Data.Titles.Any(t => t.Id == c.Title) ? c.Title : "";
         c.Fac = Data.Fac(c.Fac)?.Id ?? ""; c.Rep = (c.Rep ?? []).Where(u => Data.Fac(u.Key) is not null).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 20_000)); if (Data.Fac(c.Fac)?.Foes.Contains(c.FacMob ?? "") != true) c.FacMob = ""; c.FacN = Math.Clamp(c.FacN, 0, Data.FacNeed);
+        c.Mounts = (c.Mounts ?? []).Where(m => Data.Mounts.Any(x => x.Id == m)).Distinct().ToList(); c.Mount ??= ""; c.Ach = (c.Ach ?? []).Where(a => Data.Achs.Any(x => x.Id == a)).Distinct().ToList(); c.Abyss = Math.Clamp(c.Abyss, 0, 999);
         c.Elo = Math.Clamp(c.Elo, 100, 5000);
         c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
         c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
@@ -66,8 +68,10 @@ public class Character
     private IEnumerable<(Item I, double K, int P)> Worn => Eq.Values.Select(b => (Data.Items[b.Id], 1 + b.Plus * .08, b.Plus)); // forja: +8% por nível
     public bool Has(string perk) => Eq.Values.Any(b => Data.Items[b.Id].Perk == perk);
     public ClassDef Def => Data.Classes[Cls];
-    public double MaxHp => Math.Round(((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K))) * (1 + Enchants.Sum(Eq.Values, "vigor")));
-    public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul * (1 + Enchants.Sum(Eq.Values, "forca"));
-    public double Armor => Def.Def + ((Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K)) * (1 + Enchants.Sum(Eq.Values, "muralha"));
+    public double MaxHp => Math.Round(((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K))) * (1 + Enchants.Sum(Eq.Values, "vigor") + SetB("hp")));
+    public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul * (1 + Enchants.Sum(Eq.Values, "forca") + SetB("atk"));
+    public double Armor => Def.Def + ((Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K)) * (1 + Enchants.Sum(Eq.Values, "muralha") + SetB("def"));
+    public int SetCount(SetDef s) => Eq.Values.Count(b => s.Items.Contains(b.Id));
+    public double SetB(string key) { double t = 0; if (Eq.Count > 1) foreach (var s in Data.Sets) { var n = SetCount(s); if (n > 1) foreach (var q in s.Tiers) if (q.Key == key && n >= q.N) t += q.V; } return t; }
     public double TakenMul => 60 / (60 + Armor); // 60 de defesa = metade do dano; nunca chega a zero
 }

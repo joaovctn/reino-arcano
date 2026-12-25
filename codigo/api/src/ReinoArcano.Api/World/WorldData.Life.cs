@@ -9,7 +9,7 @@ public static partial class Data
 {
     public static readonly FindDef[] Finds =
     [
-        new("cripta", "🕯️", "Cripta dos Esquecidos", CryptLv, "O líder abre a porta na praça"), new("fornalha", "🌋", "Fornalha Profunda", FurnaceLv, "O líder abre a porta na praça"), new("glacius", "❄️", "Glacius, nos Picos", 16, "Encontro no Posto da Geada"),
+        new("cripta", "🕯️", "Cripta dos Esquecidos", CryptLv, "O líder abre a porta na praça"), new("fornalha", "🌋", "Fornalha Profunda", FurnaceLv, "O líder abre a porta na praça"), new("abismo", "🕳️", "Abismo", AbyssLv, "O líder abre a porta na praça"), new("glacius", "❄️", "Glacius, nos Picos", 16, "Encontro no Posto da Geada"),
         new("mundial", "👹", "Chefe do reino", 8, "Siga a estrela no mapa quando ele aparecer"), new("caca", "🐾", "Caçada de elite", 8, "A região da presa aparece no mapa"), new("mundo", "⚔️", "Caçar juntos", 1, "Combinem o lugar pelo grupo"),
     ];
     public const int FindGap = 6; // diferença máxima de nível num grupo montado pelo quadro

@@ -14,6 +14,7 @@ public class WorldDocs
     public int FacWeek { get; set; } public Dictionary<string, long> FacPts { get; set; } = []; public string FacWin { get; set; } = "";
     public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = [];
     public Dictionary<string, Ballot> City { get; set; } = []; public Dictionary<int, Dictionary<int, string>> Friends { get; set; } = []; public Dictionary<int, List<Letter>> Letters { get; set; } = [];
+    public int AbyssWeek { get; set; } public List<AbyssRow> Abyss { get; set; } = []; public AbyssRow? AbyssKing { get; set; }
     public string ToJson() => JsonSerializer.Serialize(this);
 }
 
@@ -82,7 +83,7 @@ public partial class Zone
     {
         foreach (var l in Docs.Market.Where(l => l.Acc == p.Account && Day - l.Day > 7).ToArray()) { Docs.Market.Remove(l); Box(p.Account).Items.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus, Enc = Enchants.Clean(Data.Items[l.Item], l.Enc) }); } // uma semana sem comprador: volta para o dono
         if (!Docs.Mail.TryGetValue(p.Account, out var m)) return; var got = m.Gold > 0;
-        if (m.Gold > 0) { p.C.Gold += m.Gold; p.Say("msg", $"Suas vendas no mercado renderam {m.Gold} de ouro."); m.Gold = 0; }
+        if (m.Gold > 0) { p.C.Gold += m.Gold; p.Say("msg", $"Seu correio trouxe {m.Gold} de ouro."); m.Gold = 0; }
         while (m.Items.Count > 0 && p.C.Bag.Count < Data.BagSize) { p.C.Bag.Add(m.Items[0]); m.Items.RemoveAt(0); got = true; }
         if (m.Items.Count == 0) Docs.Mail.Remove(p.Account); if (got) Settle(p);
     }

@@ -241,8 +241,6 @@ public static partial class Data
     };
     // quem já usava a técnica antes desta regra continua com ela
     public static bool Open(Character c, string id) => c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id);
-    // ajuste de cada classe SÓ na arena (medido com lutas simuladas; ver BalanceTests.cs)
-    public static readonly Dictionary<string, double> ArenaK = new() { ["mage"] = 1.79, ["warrior"] = .58, ["archer"] = .90, ["dark_mage"] = .73 };
     // caem de cima ou nascem do chão: parede não protege
     public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam"];
     public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;

@@ -75,3 +75,10 @@ Dados em `World/WorldData.Life.cs`, regras em `World/Zone.Life.cs`, painel em `W
 - **Facções** (`Act fac pledge|task|buy|info`): respeito vem de caçar os inimigos de cada uma (em dobro na facção jurada; monstro 7 níveis abaixo não conta). A bênção vale só na jurada e **não vale na arena**. A semana vira na segunda (UTC); a facção com mais pontos dá +10% de experiência em combate na semana seguinte.
 - **Baú da conta** (`Act bank open|put|take|gold|grow`): mora na tabela `Characters`, linha `_bau`, e vai para o banco **na mesma transação** do herói, então nada some nem se copia. Só há uma sessão por conta. JSON quebrado estoura de propósito: abrir vazio apagaria o que estava guardado.
 - **Saúde** (`GET /api/admin/health`, só com `role=admin`): um resumo por minuto das últimas 3 horas, só na memória. Dos erros guarda o lugar e o tipo, nunca a mensagem, que pode trazer endereço do banco. A rota pública `/health` continua sem números.
+
+## v71
+- **X1:** `WorldData.Duel.cs`; estudo em `docs/BALANCO-X1.md`.
+- **Conjuntos, montarias, conquistas, bênçãos:** dados em `WorldData.Deeds.cs`. Bônus de conjunto passa por `Character.SetB` e, em luta, por `Zone.SetV`, que zera na arena.
+- **Acontecimentos do mapa:** `Zone.Rift.cs`. Um por vez, 7 min depois do último, nunca junto de invasão ou do Titã. Só paga quem participou.
+- **Abismo:** `Zone.Abyss.cs`. Usa a cripta (`Run.Kind = "abismo"`). Placar em `WorldDocs.Abyss`, vira na segunda-feira (UTC). Monstros de lá rendem 35%: o prêmio está nos andares.
+- **Começo guiado:** `src/online/guide.js`, só no navegador (`reino-guia` no aparelho).

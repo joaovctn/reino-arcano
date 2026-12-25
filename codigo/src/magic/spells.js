@@ -72,6 +72,7 @@ import { applyFx } from '../enemies/status_calc.js';
 import { wornLegend } from '../meta/legends_calc.js';
 import { meta } from '../meta/talents.js';
 import { legendFx } from './class_skills.js';
+import { guideDodge } from '../online/guide.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -1192,7 +1193,7 @@ export function updateTides(dt, now) {
 // Fica invulnerável por um instante: serve para fugir do golpe que o inimigo avisou.
 export function dash(dirX = 0, dirZ = 0) {
   if (!S.playing || S.paused || !ready('dash')) return;
-  cd.dash = now0() + 1400; player.dashAt = performance.now(); tryFlurryRush(); // para a esquiva perfeita (Flurry Rush)
+  cd.dash = now0() + 1400; player.dashAt = performance.now(); guideDodge(); if (online.on) online.act('Act', 'dodge', []); /* no online, a esquiva protege do mesmo jeito que o rolamento */ tryFlurryRush(); // para a esquiva perfeita (Flurry Rush)
   let f = V(dirX, 0, dirZ); if (f.lengthSq() < .01) f = flatForward().negate(); f.normalize();
   player.pushX = f.x * 38; player.pushZ = f.z * 38; player.invuln = Math.max(player.invuln, .45);
   const p = V(player.x, groundY(player.x, player.z) + 1, player.z);

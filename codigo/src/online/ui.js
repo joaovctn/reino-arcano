@@ -8,6 +8,7 @@ import { enchantText } from '../meta/enchant_calc.js';
 import { drawTrial, travelButton, trialNow } from './frost.js';
 import { player } from '../state.js';
 import { facLine, openBank, openFinder } from './social2.js';
+import { drawSets, setLine } from './deeds.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -46,7 +47,7 @@ export function openPanel(title, draw, onClose = null) {
   panel = { el: ov, onClose, redraw: () => { const y = body.scrollTop; body.replaceChildren(); draw(body); body.scrollTop = y; } }; panel.redraw();
 }
 export const itemStat = i => [i.lv > 1 ? `Nv ${i.lv}` : '', i.atk ? `+${i.atk} ataque` : '', i.def ? `+${i.def} defesa` : '', i.hp ? `+${i.hp} vida` : ''].filter(Boolean).join(' · ');
-export function itemRow(i, plus, ...bs) { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); const n = mkEl('b', '', `${i.icon} ${i.name}${plus ? ` +${plus}` : ''}`); n.style.color = RAR[i.rar] || '#fff'; t.append(n, mkEl('small', '', `${SLOT[i.slot]} · ${itemStat(i)}`), ...(i.perk ? [mkEl('small', 'on-perk', `✦ ${i.perk}`)] : [])); r.append(t, ...bs); return r; }
+export function itemRow(i, plus, ...bs) { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); const n = mkEl('b', '', `${i.icon} ${i.name}${plus ? ` +${plus}` : ''}`); n.style.color = RAR[i.rar] || '#fff'; t.append(n, mkEl('small', '', `${SLOT[i.slot]} · ${itemStat(i)}`), ...(i.perk ? [mkEl('small', 'on-perk', `✦ ${i.perk}`)] : []), ...[setLine(i.id)].filter(Boolean)); r.append(t, ...bs); return r; }
 export const enchantDefs = () => Object.fromEntries((online.cat?.enchants || []).map(e => [e.id, e]));
 export const withEnc = (row, enc) => { if (enc?.length) row.firstChild.append(...enc.map(e => mkEl('small', 'on-enc', enchantText(e, enchantDefs())))); return row; };
 export function openOnlineBag() {
@@ -54,7 +55,7 @@ export function openOnlineBag() {
     const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `Nível ${me.lv} · ⚔️ ${me.atk} · 🛡️ ${me.def} · ❤️ ${me.hpMax} · 🪙 ${me.gold}`));
     const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 Mana ×${me.pots[1]}`, () => online.act('Potion', 'mp'))); b.append(pots);
     b.append(mkEl('h4', '', 'Vestido')); const worn = Object.values(me.eq); if (!worn.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.')); for (const [uid, id, plus, enc] of worn) b.append(withEnc(itemRow(cat.items[id], plus, mkBtn('Tirar', () => online.act('Equip', uid))), enc));
-    b.append(mkEl('h4', '', `Guardado (${me.bag.length}/${cat.bag})`)); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.'));
+    drawSets(b); b.append(mkEl('h4', '', `Guardado (${me.bag.length}/${cat.bag})`)); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.'));
     for (const [uid, id, plus, enc] of me.bag) { const i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; b.append(withEnc(itemRow(i, plus, e), enc)); }
   });
 }

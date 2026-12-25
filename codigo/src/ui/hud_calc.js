@@ -5,7 +5,7 @@ export const HUD_PADS = ['atk', 'sk0', 'sk1', 'sk2', 'sk3', 'sk4'];
 export const HUD_ITEMS = [ // id, nome, seletor, redondo
   ['atk', 'Ataque', '#l2atkbtn', 1], ...[0, 1, 2, 3, 4].map(i => ['sk' + i, `Técnica ${i + 1}`, `#l2cluster .l2-sk-${i}`, 1]),
   ['jump', 'Pular', '#jumpbtn', 1], ['dash', 'Esquivar', '#dashbtn', 1], ['mount', 'Montaria', '#mountbtn', 1], ['air', 'Sopro e golpe aéreo', '#breathbtn|#plungebtn', 1],
-  ['bar', 'Barra tática', '#classskillbar'], ['spells', 'Barra de magias', '#spells'], ['bars', 'Vida e energia', 'body.class-bar-active #bars'], ['barsm', 'Vida e mana', 'body:not(.class-bar-active) #bars'],
+  ['charge', 'Investida', '#chargebtn', 1], ['bar', 'Barra tática', '#classskillbar'], ['spells', 'Barra de magias', '#spells'], ['bars', 'Vida e energia', 'body.class-bar-active #bars'], ['barsm', 'Vida e mana', 'body:not(.class-bar-active) #bars'],
   ['potion', 'Poções', '#potionbar'], ['map', 'Mapa', '#map', 1], ['pause', 'Pausar', '#pausebtn', 1], ['photo', 'Foto', '#photobtn', 1], ['clip', 'Gravar clipe', '#clipbtn'], ['act', 'Interagir', '#npcprompt'], ['col', 'Coletar', '#gatherbtn']
 ].map(([id, name, sel, round]) => ({ id, name, sel: sel.split('|'), round: !!round }));
 const IDS = new Set(HUD_ITEMS.map(i => i.id)), num = (v, a, b, d) => typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d;
@@ -34,4 +34,4 @@ export function touching(a, b, slack = 1) {
 }
 export function clashes(list) { const bad = new Set(); list.forEach((a, i) => { for (let j = 0; j < i; j++) if (touching(a, list[j]) && !(a.fixed && list[j].fixed)) { bad.add(a.id); bad.add(list[j].id); } }); return bad; }
 // modelo canhoto: espelha o que fica na metade de baixo; o topo (mapa, poções, menu) não muda
-export const mirrored = (list, W, H) => Object.fromEntries(list.filter(b => !b.fixed && (b.y > H / 2 || HUD_PADS.includes(b.id) || ['jump', 'dash', 'mount', 'air'].includes(b.id))).map(b => [b.id, { x: 1 - b.x / W, y: b.y / H, s: b.s, o: b.o, w: b.bw, h: b.bh }]));
+export const mirrored = (list, W, H) => Object.fromEntries(list.filter(b => !b.fixed && (b.y > H / 2 || HUD_PADS.includes(b.id) || ['jump', 'dash', 'mount', 'air', 'charge'].includes(b.id))).map(b => [b.id, { x: 1 - b.x / W, y: b.y / H, s: b.s, o: b.o, w: b.bw, h: b.bh }]));

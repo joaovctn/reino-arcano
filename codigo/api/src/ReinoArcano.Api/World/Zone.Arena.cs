@@ -60,7 +60,7 @@ public partial class Zone
         m.State = 0; m.T = 4;
         for (int t = 0; t < 2; t++) for (int i = 0; i < m.Teams[t].Count; i++)
         {
-            var p = m.Teams[t][i]; p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.X = ArenaX + (i - (m.Teams[t].Count - 1) / 2.0) * 5; p.Z = ArenaZ + (t == 0 ? -13 : 13); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = 0; p.StunT = 0;
+            var p = m.Teams[t][i]; p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.X = ArenaX + (i - (m.Teams[t].Count - 1) / 2.0) * 5; p.Z = ArenaZ + (t == 0 ? -13 : 13); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = 0; p.StunT = p.SlowT = p.SlowImm = p.StunImm = 0; p.SoulsT = 0;
             p.Ready.Clear(); p.Buffs.Clear(); p.Windows.Clear(); var b = m.Body[p]; b.Hp = b.MaxHp; b.Fx.Clear(); b.X = p.X; b.Z = p.Z; p.Say("fix", p.X, p.Z, p.Yaw); p.Say("arena", "round", m.Round); SendMe(p);
         }
     }
@@ -86,7 +86,7 @@ public partial class Zone
         double ew = m.TeamElo[win], el = m.TeamElo[1 - win]; var gain = Math.Max(1, (int)Math.Round(32 * (1 - 1 / (1 + Math.Pow(10, (el - ew) / 400))))); // vencer alguém mais forte vale mais (mesmo se o rival desistir)
         foreach (var p in w)
         {
-            Elo(p); p.C.Elo += gain; p.C.ArenaW++; if (p.C.ArenaDay != Day) { p.C.ArenaDay = Day; p.C.ArenaPaid = 0; }
+            Elo(p); p.C.Elo += gain; p.C.ArenaW++; Deed(p, "arena"); if (p.C.ArenaDay != Day) { p.C.ArenaDay = Day; p.C.ArenaPaid = 0; }
             if (p.C.ArenaPaid++ < 5) { var g = 40 + p.C.Level * 8; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .05)); ClanScore(p, 2); } // só as 5 primeiras do dia pagam: combinar vitórias não vira fazenda
             p.Say("msg", $"+{gain} de pontuação na arena. Total: {p.C.Elo}.");
         }
@@ -101,17 +101,21 @@ public partial class Zone
         m.Teams[t].Remove(p); m.Body[p].Hp = 0; if (m.Teams[t].Count > 0 || m.Paid) return; m.Wins[1 - t] = 2; m.State = 2; m.T = 4; foreach (var o in m.Teams[1 - t]) o.Say("arena", "end", 1); Pay(m, 1 - t);
     }
     // quanto da vida do rival um golpe tira. Nível e equipamento quase não contam: no máximo 20% a mais
-    private double Share(Player p, double raw) { var bare = (13 + (p.C.Level - 1) * 4) * p.C.Def.DmgMul; return raw / p.C.Atk * .022 * Data.ArenaK[p.C.Cls] * Math.Clamp(p.C.Atk / bare, 1, 1.2); }
+    private const double DuelCap = .28; // nenhum golpe sozinho tira mais que isso da vida: dá tempo de reagir
+    private double Share(Player p, double raw, string by) { var bare = (13 + (p.C.Level - 1) * 4) * p.C.Def.DmgMul; return raw / p.C.Atk * .022 * Data.DuelMul(p.C.Cls, p.C.Level, by) * Math.Clamp(p.C.Atk / bare, 1, 1.2); }
     private void Duel(Player p, Mob m, double raw, int kind, string by)
     {
         if (m.Body is not { } t || MatchOf(p) is not { State: 1 } mt || t.Dead || mt.Teams.Any(x => x.Contains(p) && x.Contains(t))) return;
         if (t.InvulnT > 0) { Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, 0, 9, p.Id)); return; } // rolou na hora certa
-        var stance = t.C.Cls == "warrior" && t.C.Stance == "sword_shield" ? .85 : 1; var dmg = Math.Max(1, Math.Round(t.C.MaxHp * Share(p, raw) * stance * (t.Buffs.GetValueOrDefault("wall") > Now ? .4 : 1)));
+        var stance = t.C.Cls == "warrior" && t.C.Stance == "sword_shield" ? .85 : 1; var dmg = Math.Max(1, Math.Round(t.C.MaxHp * Math.Min(DuelCap, Share(p, raw, by) * Data.DuelAgainst(p.C.Cls, t.C.Cls) * stance * Dulled(mt.Body[p])) * (t.Buffs.GetValueOrDefault("wall") > Now ? .4 : 1)));
         t.Hp -= dmg; t.HurtT = 0; if (t.C.Cls == "warrior") t.Mp = Math.Min(100, t.Mp + 8); t.Say("hurt", dmg, mt.Body[p].Id); Dealt(p, by, dmg); Suffered(t, p.Name, by, dmg); Near(m.X, m.Z, m.Inst, o => { if (o != t) o.Say("dmg", m.Id, dmg, kind, p.Id); });
         if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.StunT = 0; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); t.Say("dead", p.Name, 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
     }
     // atordoar jogador: curto e com imunidade depois, para ninguém ficar preso até morrer
     private void Daze(Mob m, double s) { if (m.Body is not { } t || s <= 0 || t.Dead || t.InvulnT > 0 || Now < t.StunImm) return; t.StunT = Math.Min(.9, s * .5); t.StunImm = Now + 5; t.Budget = 0; t.Say("stun", Math.Round(t.StunT, 2)); }
+    // lentidão em jogador: 1,5 s no máximo, e 3 s livres depois. Antes ela só valia em monstro, e Arqueiro e Mago pagavam por um efeito que não existia
+    private void Hobble(Mob m, double s) { if (m.Body is not { } t || t.Dead || t.InvulnT > 0 || Now < t.SlowImm) return; t.SlowT = Math.Min(1.5, s * .5); t.SlowImm = Now + t.SlowT + 3; t.Say("slow", Math.Round(t.SlowT, 2)); }
+    private static double Dulled(Mob me) => me.Fx.Count == 0 ? 1 : (me.Fx.ContainsKey("weak") ? .85 : 1) * (me.Fx.ContainsKey("curse") ? .93 : 1); // fraqueza e maldição em quem ataca: metade do que fazem num monstro
     private object? ArenaRow(Player p)
     {
         if (MatchOf(p) is not { } m) return null; var t = m.Teams[0].Contains(p) ? 0 : 1; return new { s = m.State, t = Math.Ceiling(Math.Max(0, m.T)), round = m.Round, me = m.Wins[t], foe = m.Wins[1 - t], size = m.Body.Count / 2 };

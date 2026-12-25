@@ -63,7 +63,7 @@ public class WorldV68Tests
     [Fact]
     public void Segredo_paga_uma_vez_so_e_todos_ficam_em_lugar_livre()
     {
-        var (z, p) = New(); Assert.Equal(12, Data.Secrets.Select(s => s.Id).Distinct().Count()); foreach (var s in Data.Secrets) { Assert.False(Walls.Blocked(s.X, s.Z), s.Id); Assert.True(s.X * s.X + s.Z * s.Z > 100 * 100); }
+        var (z, p) = New(); p.C.Ach.AddRange(Data.Achs.Select(a => a.Id)); Assert.Equal(12, Data.Secrets.Select(s => s.Id).Distinct().Count()); foreach (var s in Data.Secrets) { Assert.False(Walls.Blocked(s.X, s.Z), s.Id); Assert.True(s.X * s.X + s.Z * s.Z > 100 * 100); }
         var g = p.C.Gold; foreach (var s in Data.Secrets) { p.X = s.X + 2; p.Z = s.Z; p.InvulnT = 9; Run(z, .6); Run(z, .6); } Assert.Equal(12, p.C.Secrets.Count); Assert.Equal(12, Count(p, "secret")); Assert.Equal(g + 12 * 460, p.C.Gold); Assert.Equal(12 * 3 + 25, p.C.Mats["essencia"]); Assert.Equal(12, Character.FromJson(p.C.ToJson(), "warrior").Secrets.Count);
     }
     [Fact]

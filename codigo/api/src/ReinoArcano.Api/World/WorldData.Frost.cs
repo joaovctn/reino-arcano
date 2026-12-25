@@ -83,6 +83,8 @@ public static partial class Data
         new("gladiador", "Gladiador", "Vença 20 lutas na arena", c => c.ArenaW >= 20), new("andarilho", "Andarilho", "Encontre 6 segredos", c => c.Secrets.Count >= 6), new("memoria", "Memória do Reino", "Encontre os 12 segredos", c => c.Secrets.Count >= 12),
         new("veterano", "Veterano", "Chegue ao nível 20", c => c.Level >= 20), new("matador", "Matador de Reis", "Derrote 25 chefes", c => c.Bosses >= 25),
         new("escudo_valdoria", "Escudo de Valdória", "Chegue ao último posto da Vigília", c => FacRank(c.Rep.GetValueOrDefault("vigilia")) >= 4), new("voz_cinza", "Voz da Cinza", "Chegue ao último posto da Ordem da Cinza", c => FacRank(c.Rep.GetValueOrDefault("cinza")) >= 4), new("senhor_trilha", "Senhor da Trilha", "Chegue ao último posto dos Irmãos da Trilha", c => FacRank(c.Rep.GetValueOrDefault("trilha")) >= 4),
+        new("colecionador", "Colecionador de Feitos", "Complete 10 conquistas", c => c.Ach.Count >= 10), new("inteiro", "o Completo", "Complete 25 conquistas", c => c.Ach.Count >= 25),
+        new("fundo", "Quem Voltou do Fundo", "Chegue ao andar 15 do Abismo", c => c.Abyss >= 15), new("rei_abismo", "Rei do Abismo", "Termine uma semana em 1º no Abismo", c => c.Deeds.GetValueOrDefault("rei_abismo") >= 1), new("prestativo", "Mão Amiga", "Ajude em 10 eventos do mapa", c => c.Deeds.GetValueOrDefault("evento") >= 10),
     ];
     public const int Gestures = 8;
 }

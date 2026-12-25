@@ -26,6 +26,7 @@ import { VAELGOR_RAID } from './raid_boss_calc.js';
 import { COUNTER_WINDOW, DODGE_CFG, GROUP_SUPPORT_CFG, REGION_GLB_PRELOAD, TAUNT_CFG, buildRaidRecruitMessage, canDodgeRoll, computeGuideTarget, eclipseSetBonus, formatRespawnTimer, musicMoodForPosition, nextUnownedEclipsePiece, raidBonusReward, rankedRaidBoard, recordRaidContribution, stepStamina } from './raid_systems_calc.js';
 import { enterEclipseCrypt, startValdoriaInvasion } from './endgame_systems.js';
 import { online } from '../online/state.js';
+import { guideDodge } from '../online/guide.js';
 // @imports-end
 
 export const raidSys = {
@@ -177,7 +178,7 @@ export function triggerDodgeRoll() {
   if (!canDodgeRoll({ stamina: raidSys.stamina, cd: raidSys.dodgeCd })) {
     return false;
   }
-  raidSys.stamina = Math.max(0, raidSys.stamina - DODGE_CFG.staminaCost);
+  guideDodge(); raidSys.stamina = Math.max(0, raidSys.stamina - DODGE_CFG.staminaCost);
   raidSys.dodgeCd = DODGE_CFG.cdS;
   player.invuln = Math.max(player.invuln || 0, DODGE_CFG.iframeS);
   const f = flatForward();
