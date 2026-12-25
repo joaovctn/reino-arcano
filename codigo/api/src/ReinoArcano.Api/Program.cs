@@ -38,6 +38,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).Wit
 builder.Services.AddSignalR();
 // mundo online: laço da simulação e gravação dos personagens, cada um no seu serviço
 builder.Services.AddSingleton<ICharacterStore, EfCharacterStore>();
+builder.Services.AddSingleton<Health>();
 builder.Services.AddSingleton<CharacterSaver>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CharacterSaver>());
 builder.Services.AddSingleton<WorldService>();
@@ -278,6 +279,14 @@ adm.MapPost("/bans", async (BanInput input, ScoresDb db) =>
     var old = await db.Scores.Where(s => s.Name.ToLower() == name).ToListAsync(); db.Scores.RemoveRange(old);
     await db.SaveChangesAsync(); return Results.Ok(new { removed = old.Count });
 });
+
+// saúde do servidor: só números, sem nome nem endereço de ninguém
+adm.MapGet("/health", async (Health health, WorldService world, ScoresDb db) =>
+{
+    var sw = System.Diagnostics.Stopwatch.StartNew(); bool dbOk; try { dbOk = await db.Database.CanConnectAsync(); } catch (Exception) { dbOk = false; } var dbMs = Math.Round(sw.Elapsed.TotalMilliseconds);
+    using var me = System.Diagnostics.Process.GetCurrentProcess();
+    return Results.Ok(new { world = world.Facts(), db = new { ok = dbOk, ms = dbMs }, memMB = me.WorkingSet64 / 1048576, cpuSec = Math.Round(me.TotalProcessorTime.TotalSeconds), pulse = health.Snapshot() });
+}).RequireRateLimiting("stats");
 
 // ---------- mapa de calor: restrito a admin (v59.7 segurança) ----------
 app.MapGet("/api/stats/heatmap", async (ScoresDb db) =>

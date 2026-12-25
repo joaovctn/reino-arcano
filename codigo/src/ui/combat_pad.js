@@ -1,0 +1,46 @@
+// Conjunto de ataque: tamanho, toque folgado, segurar para bater e aperto adiantado.
+// @imports-begin
+import { MOBILE } from '../config.js';
+import { S, stats } from '../state.js';
+import { castBasicClassAttack, castClassSkill, classState, getActiveHeroClass, refreshClassSkillBar } from '../magic/class_skills.js';
+import { BUFFER_MS, magePad, nearestButton, padScale } from './combat_pad_calc.js';
+import { clampTouchScale, settings } from '../core/settings.js';
+import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
+import { online } from '../online/state.js';
+import { SPELL, SPELLS, cdFrac, costOf, forced } from '../magic/spells.js';
+import { meta } from '../meta/talents.js';
+import { isLocked } from '../meta/grimoire.js';
+// @imports-end
+// O desenho é de class_skills.js (refreshClassSkillBar); aqui fica o que faz o botão ser fácil de acertar.
+let hold = null, wait = null, mageDown = null; const flash = {};
+export const mageHasPad = () => MOBILE && S.playing && getActiveHeroClass().id === 'mage' && !S.landmarker;
+export function applyPad() { const r = document.documentElement.style, sp = document.getElementById('spells'); r.setProperty('--ck', padScale(innerWidth, innerHeight, clampTouchScale(settings.touchScale))); r.setProperty('--sb', `${sp && sp.style.display !== 'none' ? sp.offsetHeight : 0}px`); }
+export const pressed = id => (flash[id] || 0) > performance.now();
+const mark = id => { flash[id] = performance.now() + 140; };
+function run(b, e) {
+  const d = b.dataset; if (d.msp) { mark(d.msp); mageDown = { id: d.msp, pid: e.pointerId }; document.getElementById('sp-' + d.msp)?.onpointerdown(e); return; }
+  if (d.cbasic) { mark('atk'); const lock = classUsesTargetLock(getActiveHeroClass().id); castBasicClassAttack(lock); if (!lock) hold = { pid: e.pointerId }; return; }
+  const cls = getActiveHeroClass(), sk = d.csk !== undefined ? cls.skills[+d.csk] : cls.buyableSkills?.find(s => s.id === d.cskId); if (!sk) return; mark(sk.id); const left = (classState.cooldowns[sk.id] || 0) - performance.now();
+  if (left > 0 && left <= BUFFER_MS || classState.cast) wait = { id: sk.id, until: performance.now() + BUFFER_MS + 250 }; else castClassSkill(sk.id);
+}
+export function padDown(e) { e.preventDefault(); e.stopPropagation(); run(e.currentTarget, e); refreshClassSkillBar(); }
+function up(e) { if (hold?.pid === e.pointerId) hold = null; if (mageDown?.pid === e.pointerId) { const m = mageDown; mageDown = null; document.getElementById('sp-' + m.id)?.onpointerup(e); } }
+export function tickPad() {
+  if (!S.playing || S.paused || online.dead) { hold = wait = null; if (mageDown) { document.getElementById('sp-' + mageDown.id)?.onpointerleave(); mageDown = null; } return; }
+  const now = performance.now(), cls = getActiveHeroClass(); if (hold && cls.id !== 'mage' && !classState.cast && now >= (classState.cooldowns[cls.basicAttack.id] || 0)) castBasicClassAttack(false); // segurar = continuar batendo
+  if (wait) { if (now > wait.until) wait = null; else if (!classState.cast && now >= (classState.cooldowns[wait.id] || 0)) { const id = wait.id; wait = null; castClassSkill(id); } }
+}
+export function initPad() {
+  applyPad(); addEventListener('resize', applyPad); setInterval(applyPad, 1000); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); addEventListener('blur', () => { hold = null; });
+  // toque que caiu ao lado do botão: antes virava giro de câmera e o golpe não saía
+  addEventListener('pointerdown', e => {
+    if (!S.playing || S.paused || e.pointerType === 'mouse' || e.target?.id !== 'world') return; const bs = [...document.querySelectorAll('#l2cluster button')]; if (!bs.length) return;
+    const i = nearestButton(e.clientX, e.clientY, bs.map(b => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width ? r.width / 2 : -1e6 }; })); if (i < 0) return; e.preventDefault(); e.stopPropagation(); run(bs[i], e); refreshClassSkillBar();
+  }, true);
+}
+// arco do mago: os mesmos botões da barra dele, grandes e no polegar. Cada toque é repassado ao botão original
+export function magePadHtml() {
+  const now = performance.now(), btn = (id, at) => { const s = SPELL[id], b = at < 0, f = cdFrac(id, now), low = stats.mp < costOf(id), cd = f > .02 ? `<span class="l2-cd" style="inset:auto 0 0 0;height:${Math.round(f * 100)}%;border-radius:0"></span>` : ''; return `<button ${b ? 'id="l2atkbtn"' : ''} class="${b ? 'l2-atk' : `l2-sk l2-sk-${at}`} ${low ? 'low' : ''} ${forced[id] ? 'on' : ''} ${pressed(id) ? 'press' : ''}" data-msp="${id}" title="${s.name}"><span class="l2-ico">${s.icon}</span>${b ? '<span class="l2-lab">ATK</span>' : `<span class="l2-k">${Math.round(costOf(id))}</span>`}${cd}</button>`; };
+  return btn('storm', -1) + magePad(meta.hotbar, id => !isLocked(id)).map((id, i) => btn(id, i)).join('');
+}
+export function syncMageBar(on) { document.body.classList.toggle('mage-pad', on); const mine = on ? ['storm', ...magePad(meta.hotbar, id => !isLocked(id))] : []; for (const s of SPELLS) document.getElementById('sp-' + s.id)?.classList.toggle('inpad', mine.includes(s.id)); }

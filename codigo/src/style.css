@@ -250,7 +250,7 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
 @media (max-height:500px){#hud{max-width:30vw}} /* paisagem: as linhas de status não entram embaixo do cartão do Livro */
 @media (max-width:600px){
   #hud{max-width:52vw}
-  body:has(#rotatemsg:not(.off)) #hud{top:84px} /* retrato com o aviso "gire o celular" no topo: o status desce */
+  body:has(#rotatemsg:not(.off)) #hud{top:92px} /* retrato com o aviso "gire o celular" no topo: o status desce */
   #dashbtn,#jumpbtn,#breathbtn,#plungebtn{bottom:196px!important} /* retrato: os botões ficam acima das barras de vida/mana/XP */
 }
 
@@ -366,7 +366,7 @@ body.class-bar-active #mountbtn{right:122px!important;bottom:164px!important;top
 @media (max-width:560px){
   #classskillbar{left:10px;transform:none;bottom:12px;gap:4px;padding:4px 5px}
   #classskillbar button{width:36px;height:36px;font-size:15px}
-  body.class-bar-active #bars{left:10px;transform:none;width:176px;bottom:64px}
+  body.class-bar-active #bars{left:10px;transform:none;width:176px;bottom:calc(34px + 48px * var(--touchscale,1))}
   body.class-bar-active #l2castbar{left:10px;transform:none;width:176px;bottom:114px}
   body.class-bar-active #gatherbtn{left:10px;transform:none;bottom:142px;padding:6px 11px;font-size:11.5px;max-width:190px}
 }
@@ -467,3 +467,42 @@ body.hastarget #banner{top:142px}body.hastarget #bookcard{visibility:hidden}body
 .trialcard{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px;margin:10px 0;border-radius:12px;background:#1a1410;border:1px solid #c89b3c88}.trialcard>div{flex:1 1 260px}.trialcard ol{list-style:none;margin:6px 0;padding:0;font-size:13px;opacity:.75}.trialcard li.now{color:#ffd36b;opacity:1}.trialcard li.ok{color:#86efac}.trialcard button{min-height:44px}
 .on-body>button+button{margin-left:8px}.on-trial{display:grid;gap:3px;margin:6px 0;font-size:13px}.on-trial span{opacity:.65}.on-trial .now{color:#ffd36b;opacity:1}.on-trial .ok{color:#86efac;opacity:1}
 .tplrow{grid-column:1/-1;width:100%;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;margin:6px 0 12px}.tplrow button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin:0;padding:10px 12px;text-align:left;white-space:normal}.tplrow small{white-space:normal;opacity:.85}
+
+/* v69: conversa com moradores, facções e painel de saúde */
+#talk{position:fixed;left:50%;bottom:calc(178px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:58;box-sizing:border-box;width:min(440px,calc(100vw - 24px));padding:12px 14px;border-radius:12px;background:#0d0e16f2;border:1px solid #c89b3c88;color:#ece3d0;font:15px/1.45 system-ui;text-align:left}#talk b{color:#e5b94c}#talk p{margin:4px 0 8px}.talkrow{display:flex;gap:6px;flex-wrap:wrap}.talkrow button{margin:0;min-height:44px;padding:6px 14px;font-size:14px}
+@media (orientation:portrait){#talk{bottom:calc(250px + env(safe-area-inset-bottom))}}
+@media (orientation:landscape) and (max-height:500px){#talk{bottom:auto;top:96px;width:min(380px,46vw);font-size:14px}}
+.on-fac{display:flex;flex-direction:column;gap:4px;padding:11px 12px;margin:8px 0;border-radius:11px;background:#0b0c13;border:1px solid #2c2f3f;border-left:4px solid var(--fac)}.on-fac.on{border-color:var(--fac);background:#12131d}.on-fac>i{opacity:.8;font-size:13px}.on-fac small{opacity:.88}.on-facbar{height:7px;border-radius:4px;background:#23263a;overflow:hidden}.on-facbar span{display:block;height:100%;background:var(--fac)}
+#healthov{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:#05030fd9}#healthov *{box-sizing:border-box}.hp-box{width:min(680px,95vw)}.hp-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:8px 0 12px}.hp-tile{display:flex;flex-direction:column;gap:2px;padding:9px 11px;border-radius:9px;background:#0b0c13;border:1px solid #2c2f3f}.hp-tile small{opacity:.75}.hp-tile b{font-size:19px;color:#f3ead6;font-variant-numeric:tabular-nums}.hp-tile span{font-size:12px}.hp-tile.ok span{color:#4cc38a}.hp-tile.warn span{color:#fab219}.hp-tile.bad span{color:#ff7b72}.hp-tile.bad{border-color:#d03b3b}
+.hp-chart{padding:9px 11px;margin:8px 0;border-radius:9px;background:#0b0c13;border:1px solid #2c2f3f}.hp-head,.hp-axis{display:flex;justify-content:space-between;gap:8px}.hp-head span{opacity:.85;font-variant-numeric:tabular-nums}.hp-axis{font-size:11px;opacity:.65}.hp-chart svg{display:block;width:100%;height:84px;touch-action:pan-y}.hp-grid{stroke:#fff;stroke-opacity:.09;vector-effect:non-scaling-stroke}.hp-line{fill:none;stroke:#3987e5;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}.hp-cur{stroke:#c3c2b7;stroke-width:1;vector-effect:non-scaling-stroke}.hp-table{width:100%;font-size:12px;border-collapse:collapse;font-variant-numeric:tabular-nums}.hp-table td,.hp-table th{padding:4px 6px;text-align:right;border-bottom:1px solid #23263a}
+
+/* o convite de conversa ficava por cima da barra de vida em telas baixas */
+@media (min-height:501px) and (max-height:620px){#npcprompt{bottom:178px!important}}
+
+/* v69: conjunto de ataque maior. --ck vem de ui/combat_pad.js (o que cabe na tela × a escolha do jogador); --sb é a altura da barra do mago */
+body{--cb:22px}
+#l2cluster{right:8px;bottom:calc(var(--cb) + env(safe-area-inset-bottom));width:calc(213px * var(--ck,1));height:calc(213px * var(--ck,1))}
+#l2cluster .l2-atk{right:0;bottom:0;width:calc(88px * var(--ck,1));height:calc(88px * var(--ck,1));border-width:3px}#l2cluster .l2-atk .l2-ico{font-size:calc(36px * var(--ck,1))}#l2cluster .l2-atk .l2-lab{font-size:11px}
+#l2cluster .l2-sk{width:calc(60px * var(--ck,1));height:calc(60px * var(--ck,1));font-size:calc(26px * var(--ck,1));border-width:2px;overflow:hidden}#l2cluster .l2-sk.on{overflow:visible}#l2cluster .l2-sk .l2-k{font-size:10px}#l2cluster .l2-cd{font-size:16px}#l2cluster .l2-lv{font-size:12px!important}
+#l2cluster .l2-sk-0{right:calc(100px * var(--ck,1));bottom:calc(14px * var(--ck,1))}#l2cluster .l2-sk-1{right:calc(75px * var(--ck,1));bottom:calc(75px * var(--ck,1))}#l2cluster .l2-sk-2{right:calc(14px * var(--ck,1));bottom:calc(100px * var(--ck,1))}#l2cluster .l2-sk-3{right:calc(153px * var(--ck,1));bottom:calc(71px * var(--ck,1))}#l2cluster .l2-sk-4{right:calc(71px * var(--ck,1));bottom:calc(153px * var(--ck,1))}
+#l2cluster button,#classskillbar button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#l2cluster .press,#l2cluster button:active,#classskillbar .press,#classskillbar button:active{transform:scale(.9);filter:brightness(1.5)}
+#classskillbar button{width:calc(48px * var(--touchscale,1));height:calc(48px * var(--touchscale,1));font-size:calc(20px * var(--touchscale,1))}
+@media (min-width:1100px) and (min-height:600px){.sp{width:calc(50px * var(--touchscale,1));height:calc(50px * var(--touchscale,1));font-size:calc(24px * var(--touchscale,1))}body:not(.class-bar-active) #bars{bottom:calc(84px * var(--touchscale,1))}}
+/* esquiva, pulo e montaria sobem pela borda direita, acima do arco */
+body.class-bar-active #dashbtn,body.mage-pad #dashbtn{right:14px!important;bottom:calc(var(--cb) + 170px * var(--ck,1))!important;width:48px!important;height:48px!important}body.class-bar-active #jumpbtn,body.mage-pad #jumpbtn{right:14px!important;bottom:calc(var(--cb) + 170px * var(--ck,1) + 56px)!important;width:48px!important;height:48px!important}body.class-bar-active #mountbtn,body.mage-pad #mountbtn{right:14px!important;top:auto!important;bottom:calc(var(--cb) + 170px * var(--ck,1) + 112px)!important}
+.sp.inpad,body.mage-pad .sp.locked{display:none!important}
+@media (max-width:560px){
+  #classskillbar{max-width:118px;flex-wrap:wrap-reverse;justify-content:flex-start;gap:5px;padding:5px 6px}#classskillbar button{width:48px;height:48px;font-size:20px}
+  body.class-bar-active #bars{bottom:186px}body.class-bar-active #l2castbar{bottom:238px}body.class-bar-active #gatherbtn{bottom:308px}body.class-bar-active #npcprompt,body.mage-pad #npcprompt{bottom:264px}
+  body.mage-pad{--cb:calc(var(--sb,0px) + 30px)}body.mage-pad .sp{width:42px;height:42px;font-size:20px}body.mage-pad #spells{bottom:20px;gap:5px}body.mage-pad #bars{left:10px;transform:none;width:130px;bottom:calc(var(--sb,0px) + 32px)}body.mage-pad #npcprompt{bottom:calc(var(--cb) + 226px * var(--ck,1))}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #pausebtn{top:100px}#potionbar{top:103px}#photobtn{top:100px;right:172px}#clipbtn{top:100px;right:220px}
+  #classskillbar{left:calc(50% - 32px);gap:4px}#classskillbar button{width:44px;height:44px;font-size:18px}body.class-bar-active #bars{left:calc(50% - 32px);bottom:70px}body.class-bar-active #l2castbar{left:calc(50% - 32px);bottom:118px}body.class-bar-active #gatherbtn{left:calc(50% - 32px);bottom:182px}#npcprompt{left:calc(50% - 32px);bottom:140px}
+  body.class-bar-active #jumpbtn,body.mage-pad #jumpbtn{right:calc(20px + 213px * var(--ck,1))!important;bottom:10px!important}body.class-bar-active #mountbtn,body.mage-pad #mountbtn{right:calc(20px + 213px * var(--ck,1))!important;bottom:66px!important}
+  body.mage-pad .sp{width:42px;height:42px;font-size:20px}body.mage-pad #spells{left:10px;transform:none;bottom:18px;justify-content:flex-start;gap:5px;max-width:calc(100vw - 213px * var(--ck,1) - 96px)}body.mage-pad #bars{left:10px;transform:none;width:240px;bottom:calc(var(--sb,0px) + 26px)}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:760px){#classskillbar,body.class-bar-active #bars,body.class-bar-active #l2castbar,body.class-bar-active #gatherbtn,#npcprompt{left:calc(50% - 82px)}#classskillbar button{width:40px;height:40px}body.class-bar-active #bars{width:200px}}
+/* conversando com um morador: o cartão ocupa o lugar destes, que ali não fazem falta */
+body:has(#talk:not([hidden])) :is(#npcprompt,#clipbtn){visibility:hidden}@media (orientation:portrait){body:has(#talk:not([hidden])) #jumpbtn{visibility:hidden}}
+@media (orientation:portrait) and (max-width:720px){#onlineui{top:95px}body:has(#onlineui:not([hidden])) #hud{visibility:hidden}} /* no retrato a barra do topo desce até 89 px; o nome da classe já está no cartão */

@@ -24,6 +24,7 @@ import { startCastleSiege } from '../world/guild_siege.js';
 import { openKarmaModal } from '../world/royal_guards.js';
 import { openPartyChatModal } from '../net/coop_social.js';
 import { openAssetStudioModal } from '../core/assets3d.js';
+import { openHealth } from './health_panel.js';
 // @imports-end
 // Permite testar progressão, combates, níveis, recursos e teleporte sem atrapalhar a conta de jogador comum.
 
@@ -95,6 +96,7 @@ function renderGm() {
       <span class="gold">Nv ${lvl.level} · 🪙 ${gold} · 💎 ${meta.crystals}</span>
     </div>
     <p class="small" style="margin-bottom:10px">Ferramentas exclusivas de teste da conta ADM. O placar online fica bloqueado neste modo.</p>
+    <button id="gmhealth" style="width:100%;margin-bottom:10px">🩺 Saúde do servidor</button>
     <h3 class="mmo-sec">⭐ Nível do Personagem</h3>
     <div class="row" style="justify-content:flex-start;margin-bottom:10px">
       <button class="alt" data-lv="1">Nv 1</button>
@@ -151,6 +153,7 @@ function renderGm() {
     </div>
   </div>`;
 
+  el.querySelector('#gmhealth').onclick = () => openHealth();
   for (const b of el.querySelectorAll('[data-lv]')) b.onclick = () => { setPlayerLevel(+b.dataset.lv); renderGm(); };
   for (const b of el.querySelectorAll('[data-dlv]')) b.onclick = () => { setPlayerLevel((lvl.level || 1) + +b.dataset.dlv); renderGm(); };
   for (const b of el.querySelectorAll('[data-sp]')) b.onclick = () => { if (S.playing) spawnFront(b.dataset.sp); else toast('🛡️ ADM', 'Entre no mundo primeiro'); };

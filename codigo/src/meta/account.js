@@ -67,6 +67,7 @@ async function call(path, method = 'GET', body) {
   if (!r.ok) throw new Error(data?.error || data?.title || `Erro ${r.status}`);
   return data;
 }
+export const healthApi = () => call('/api/admin/health');
 export async function login(user, pass, register = false) {
   const d = await call(register ? '/api/auth/register' : '/api/auth/login', 'POST', { username: user, password: pass });
   saveCurrentSlot();

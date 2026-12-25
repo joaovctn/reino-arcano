@@ -16,15 +16,16 @@ public interface ICharacterStore
 // ---------- gravação separada do laço ----------
 // O laço do mundo NUNCA espera o banco: ele deixa aqui uma foto do personagem e segue. Um banco lento atrasa
 // a gravação, não a luta. Só a foto mais nova de cada personagem importa, então a fila nunca cresce sem limite.
-public class CharacterSaver(ICharacterStore store, ILogger<CharacterSaver> log) : BackgroundService
+public class CharacterSaver(ICharacterStore store, ILogger<CharacterSaver> log, Health health) : BackgroundService
 {
+    public const string VaultKey = "_bau"; // baú da conta, na mesma tabela e na mesma transação do herói
     public const string DocKey = "_reino"; // conta 0: mercado, clãs e ranking
     private readonly object gate = new(); private readonly SemaphoreSlim writing = new(1, 1);
     private readonly Dictionary<(int, string), SaveRow> pending = [];
     // tudo que mudou no mesmo instante entra na fila de uma vez; a gravação nunca enxerga metade de uma troca
     public void Queue(IEnumerable<Player> ps, WorldDocs? docs)
     {
-        var rows = new List<SaveRow>(); foreach (var p in ps) { Zone.StorePos(p); p.Dirty = false; rows.Add(new SaveRow(p.Account, p.C.Cls, p.C.ToJson(), p.C.Level, p.C.Gold)); }
+        var rows = new List<SaveRow>(); foreach (var p in ps) { Zone.StorePos(p); p.Dirty = false; rows.Add(new SaveRow(p.Account, p.C.Cls, p.C.ToJson(), p.C.Level, p.C.Gold)); if (p.Vault.Used) rows.Add(new SaveRow(p.Account, VaultKey, p.Vault.ToJson(), 0, p.Vault.Gold)); }
         if (docs is not null) rows.Add(new SaveRow(0, DocKey, docs.ToJson(), 0, 0));
         lock (gate) foreach (var r in rows) pending[(r.Account, r.Cls)] = r;
     }
@@ -33,14 +34,14 @@ public class CharacterSaver(ICharacterStore store, ILogger<CharacterSaver> log) 
 
     public async Task FlushAsync()
     {
-        await writing.WaitAsync();
+        await writing.WaitAsync(); var sw = Stopwatch.StartNew(); var wrote = false;
         try
         {
-            SaveRow[] rows; lock (gate) rows = [.. pending.Values]; if (rows.Length == 0) return;
-            await store.SaveAsync(rows);
+            SaveRow[] rows; lock (gate) rows = [.. pending.Values]; if (rows.Length == 0) return; wrote = true;
+            await store.SaveAsync(rows); health.Save(sw.Elapsed.TotalMilliseconds, true);
             lock (gate) foreach (var r in rows) if (pending.TryGetValue((r.Account, r.Cls), out var now) && ReferenceEquals(now, r)) pending.Remove((r.Account, r.Cls)); // chegou uma mais nova enquanto gravava? fica para o próximo ciclo
         }
-        catch (Exception e) { log.LogError(e, "Não gravou o mundo; tenta de novo no próximo ciclo"); }
+        catch (Exception e) { log.LogError(e, "Não gravou o mundo; tenta de novo no próximo ciclo"); if (wrote) health.Save(sw.Elapsed.TotalMilliseconds, false); health.Error("gravação", e); }
         finally { writing.Release(); }
     }
     protected override async Task ExecuteAsync(CancellationToken stop)
@@ -57,7 +58,7 @@ public class Session(Player p, HubCallerContext ctx)
     public bool Allow() { var s = Environment.TickCount64 / 1000; if (s != sec) { sec = s; n = 0; } return ++n <= 45; } // o jogo manda ~10 posições + ~12 ações por segundo
 }
 
-public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogger<WorldService> log) : BackgroundService
+public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogger<WorldService> log, Health health) : BackgroundService
 {
     private readonly Zone zone = new();
     private readonly ConcurrentDictionary<string, Session> byConn = new();
@@ -67,6 +68,8 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     private readonly Channel<Action> inbox = Channel.CreateBounded<Action>(new BoundedChannelOptions(4096) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
     private volatile bool ready; private int nextId; private readonly SemaphoreSlim awake = new(0, 1);
     public int Online => byConn.Count;
+    // números do mundo para o painel: leitura solta, sem parar o laço; um valor velho de um passo não faz mal
+    public object Facts() => new { online = byConn.Count, max = Data.MaxPlayers, ready, mobs = zone.Mobs.Count, market = zone.Docs.Market.Count, clans = zone.Docs.Clans.Count };
 
     private Task<bool> RunAsync(Action a) // executa dentro do laço e avisa quando terminou
     {
@@ -87,7 +90,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
             // guardada — é isto que impede duplicar item abrindo o jogo em duas abas.
             if (byAccount.TryGetValue(account, out var old) && byConn.TryGetValue(old, out var os)) { await hub.Clients.Client(old).SendAsync("kicked"); await LeaveAsync(old); os.Ctx.Abort(); }
             if (byConn.Count >= Data.MaxPlayers) return new { error = "O reino está cheio. Tente de novo em instantes." };
-            var c = Character.FromJson(await saver.LoadAsync(account, cls), cls); var p = new Player(Interlocked.Increment(ref nextId), account, name, c); var s = new Session(p, ctx);
+            var c = Character.FromJson(await saver.LoadAsync(account, cls), cls); var p = new Player(Interlocked.Increment(ref nextId), account, name, c) { Vault = Vault.FromJson(await saver.LoadAsync(account, CharacterSaver.VaultKey)) }; var s = new Session(p, ctx);
             if (ctx.ConnectionAborted.IsCancellationRequested) return null;
             byConn[ctx.ConnectionId] = s; byAccount[account] = ctx.ConnectionId;
             if (!await RunAsync(() => zone.Join(p))) { byConn.TryRemove(ctx.ConnectionId, out _); byAccount.TryRemove(account, out _); return new { error = "Servidor ocupado." }; }
@@ -104,9 +107,9 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     }
     public void Send(string conn, Cmd cmd)
     {
-        if (!byConn.TryGetValue(conn, out var s) || !s.Allow()) return;
+        if (!byConn.TryGetValue(conn, out var s)) return; if (!s.Allow()) { health.Cmd(false); return; }
         if (cmd is MoveCmd m) { Volatile.Write(ref s.Move, m); return; } // posição: só a última interessa, não ocupa fila
-        inbox.Writer.TryWrite(() => { if (zone.Players.ContainsKey(s.P.Id)) { ApplyMove(s); zone.Handle(s.P, cmd); } });
+        health.Cmd(inbox.Writer.TryWrite(() => { if (zone.Players.ContainsKey(s.P.Id)) { ApplyMove(s); zone.Handle(s.P, cmd); } }));
     }
     private void ApplyMove(Session s) { if (Interlocked.Exchange(ref s.Move, null) is { } m) zone.Handle(s.P, m); }
 
@@ -125,9 +128,10 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                 if (byConn.IsEmpty && inbox.Reader.Count == 0) { await awake.WaitAsync(TimeSpan.FromSeconds(30), stop); last = clock.Elapsed.TotalSeconds; } // reino vazio: zero de processador
                 await timer.WaitForNextTickAsync(stop);
                 var now = clock.Elapsed.TotalSeconds; var dt = Math.Clamp(now - last, .001, .25); last = now;
+                var began = clock.Elapsed.TotalMilliseconds; int kills = zone.Kills, deaths = zone.Deaths, waiting = inbox.Reader.Count;
                 try
                 {
-                    for (int i = 0; i < 3000 && inbox.Reader.TryRead(out var a); i++) try { a(); } catch (Exception e) { log.LogError(e, "Pedido de jogador falhou"); }
+                    for (int i = 0; i < 3000 && inbox.Reader.TryRead(out var a); i++) try { a(); } catch (Exception e) { log.LogError(e, "Pedido de jogador falhou"); health.Error("pedido", e); }
                     foreach (var s in byConn.Values) ApplyMove(s);
                     var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays; zone.Season = utc.Year * 100 + utc.Month;
                     if (utc.Minute is 0 or 30 && utc.Hour * 60 + utc.Minute != lastInv) { lastInv = utc.Hour * 60 + utc.Minute; zone.StartInvasion(); }
@@ -136,7 +140,8 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                     if ((saveT += dt) > 20) { saveT = 0; saver.Queue(zone.Players.Values, zone.Docs); }
                     n++; foreach (var (conn, s) in byConn) Push(conn, s, n);
                 }
-                catch (Exception e) { log.LogError(e, "Passo do mundo falhou; o laço continua"); }
+                catch (Exception e) { log.LogError(e, "Passo do mundo falhou; o laço continua"); health.Error("passo do mundo", e); }
+                health.Tick(clock.Elapsed.TotalMilliseconds - began, byConn.Count, waiting, zone.Kills - kills, zone.Deaths - deaths);
             }
         }
         catch (OperationCanceledException) { }
@@ -149,7 +154,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     private void Push(string conn, Session s, int n)
     {
         if (!zone.Players.ContainsKey(s.P.Id)) return;
-        if (!s.Sending.IsCompleted) { if (++s.Lag > 100) s.Ctx.Abort(); return; }
+        if (!s.Sending.IsCompleted) { if (++s.Lag > 100) { s.Ctx.Abort(); health.Drop(); } return; }
         s.Lag = 0; if (n % 2 != 0 && s.P.Ev.Count == 0 && !s.P.MeChanged) return; // foto a cada 200 ms; golpe e recompensa saem na hora
         s.Sending = SendSafeAsync(conn, zone.View(s.P));
     }

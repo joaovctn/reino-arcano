@@ -82,6 +82,7 @@ public static partial class Data
         new("maestro", "Maestro", "Descubra os 15 combos", c => c.Combos.Count >= 15), new("elo", "Elo de Ferro", "Solte 10 golpes finais em grupo", c => c.Deeds.GetValueOrDefault("final") >= 10),
         new("gladiador", "Gladiador", "Vença 20 lutas na arena", c => c.ArenaW >= 20), new("andarilho", "Andarilho", "Encontre 6 segredos", c => c.Secrets.Count >= 6), new("memoria", "Memória do Reino", "Encontre os 12 segredos", c => c.Secrets.Count >= 12),
         new("veterano", "Veterano", "Chegue ao nível 20", c => c.Level >= 20), new("matador", "Matador de Reis", "Derrote 25 chefes", c => c.Bosses >= 25),
+        new("escudo_valdoria", "Escudo de Valdória", "Chegue ao último posto da Vigília", c => FacRank(c.Rep.GetValueOrDefault("vigilia")) >= 4), new("voz_cinza", "Voz da Cinza", "Chegue ao último posto da Ordem da Cinza", c => FacRank(c.Rep.GetValueOrDefault("cinza")) >= 4), new("senhor_trilha", "Senhor da Trilha", "Chegue ao último posto dos Irmãos da Trilha", c => FacRank(c.Rep.GetValueOrDefault("trilha")) >= 4),
     ];
     public const int Gestures = 8;
 }

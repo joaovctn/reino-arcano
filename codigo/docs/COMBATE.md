@@ -127,3 +127,9 @@ Monstro solto do nível 4 em diante tem de 25% a 41% mais vida e bate de 40% a 8
 - **Modelos de árvore** (`templates_calc.js` + `templates.js`): lista de compras em ordem. Aplicar compra o que dá e guarda o modelo; cada nível compra o próximo item. Mexeu na mão, o modelo se desliga. Se falta só ponto para o próximo item já aberto, ele espera, para a forma mestre não perder a vez.
 - **Segredos** (`src/world/secrets_calc.js`): doze lugares sem marcador; descobre a 5 m. A lista do servidor é igual e um teste confere.
 - **Gestos** (`src/ui/gestures.js`): oito poses em `armrig.js` (`g_*`). Não mexem no combate; atacar corta o gesto.
+
+## v69: conjunto de ataque para o polegar
+- `src/ui/combat_pad_calc.js` guarda as medidas (ATK 88 px, técnicas 60 px) e a escala: a preferência "tamanho dos botões" manda até o que cabe na tela.
+- `src/ui/combat_pad.js`: toque até 16 px fora da borda vale o botão mais perto; segurar o ATK continua batendo; apertar até 650 ms antes de a recarga acabar deixa a técnica na fila.
+- O Mago ganhou o mesmo arco no celular: ele repassa o toque aos botões da barra dele, então carga, mana e recarga seguem uma regra só.
+- `refreshClassSkillBar` só refaz os botões quando algo mudou; antes trocava o elemento embaixo do dedo 5 vezes por segundo.

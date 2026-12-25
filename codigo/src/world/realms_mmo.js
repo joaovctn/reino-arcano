@@ -77,7 +77,7 @@ export function buildRealmGatekeeper() {
   const coreM = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 1.1, 3.2), transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
   const core = new THREE.Mesh(new THREE.CircleGeometry(1.48, 24), coreM);
   core.position.set(0, 2.45, 0);
-  arch.add(core);
+  arch.add(core); portalRing.userData.core = core;
   scene.add(arch);
   buildRaidBoardNpc();
   buildEndgameTownNpcs();
@@ -86,6 +86,8 @@ export function buildRealmGatekeeper() {
 
 export function updateRealmPortal(dt, now) {
   if (portalRing) {
+    const k = .28 + .72 * (day.k ?? 1); // de noite a câmera abre mais a luz: sem isto o portal cegava quem passava perto
+    portalRing.material.color.setRGB(.5 * k, 2.2 * k, 4.8 * k); portalRing.userData.core?.material.color.setRGB(.3 * k, 1.1 * k, 3.2 * k);
     portalRing.rotation.z = now * 0.0018;
     portalRing.scale.setScalar(0.96 + Math.sin(now * 0.003) * 0.04);
   }

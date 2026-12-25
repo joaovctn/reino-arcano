@@ -32,6 +32,7 @@ import { FX, applyFx } from '../enemies/status_calc.js';
 import { igniteArea } from '../world/extras.js';
 import { sweepDist } from './targeting.js';
 import { parry, parryPress } from './parry.js';
+import { mageHasPad, magePadHtml, padDown, pressed, syncMageBar } from '../ui/combat_pad.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -748,8 +749,8 @@ function syncMageSpellBarVisibility(isNonMageActive) {
 // o que o botão mostra: trancada (nível em que abre), reforço ativo (segundos em dourado), recarga ou falta de recurso
 function skillState(cls, sk, now) {
   const lv = lockedAt(cls.id, sk.id); if (lv) return { cls: 'lock', over: `<span class="l2-cd l2-lv">Nv ${lv}</span>` };
-  const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000), on = buffLeft(sk.id), low = stats.mp < skillCost(sk);
-  return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : ''), over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
+  const hit = pressed(sk.id) ? ' press' : '', rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000), on = buffLeft(sk.id), low = stats.mp < skillCost(sk);
+  return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : '') + hit, over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
 }
 export function refreshClassSkillBar() {
   const el = ensureClassSkillBar();
@@ -757,11 +758,11 @@ export function refreshClassSkillBar() {
   const useClassBar = Boolean(S.playing && cls.id !== 'mage');
   syncMageSpellBarVisibility(useClassBar);
   if (!useClassBar) {
-    el.style.display = 'none';
-    if (clusterEl) clusterEl.style.display = 'none';
+    el.style.display = 'none'; const mp = mageHasPad(); syncMageBar(mp); if (clusterEl) clusterEl.style.display = mp ? 'block' : 'none';
+    if (mp) { const html = magePadHtml(); if (clusterEl.__h !== html) { clusterEl.innerHTML = clusterEl.__h = html; for (const b of clusterEl.children) b.addEventListener('pointerdown', padDown); } }
     return;
   }
-  el.style.display = 'flex';
+  syncMageBar(false); el.style.display = 'flex';
   if (clusterEl) clusterEl.style.display = 'block';
   const now = performance.now();
   const atk = cls.basicAttack;
@@ -808,10 +809,10 @@ export function refreshClassSkillBar() {
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">APARAR</span>
   </button>`;
 
-  el.innerHTML = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots;
+  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots;
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
-  const autoCls = usesLock && classState.autoAttack ? 'l2-atk active' : 'l2-atk';
+  const autoCls = usesLock && classState.autoAttack ? 'l2-atk active' : `l2-atk${pressed('atk') ? ' press' : ''}`;
   const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1" title="${atk.name}: ${atk.desc}">
     <span class="l2-ico">${atk.icon}</span>
     <span class="l2-lab">${usesLock && classState.autoAttack ? 'AUTO' : 'ATK'}</span>
@@ -827,7 +828,8 @@ export function refreshClassSkillBar() {
     </button>`;
   }).join('');
 
-  clusterEl.innerHTML = bigAtk + arcBtns;
+  const padHtml = bigAtk + arcBtns; if (el.__h === barHtml && clusterEl.__h === padHtml) return; // nada mudou: não troca o botão embaixo do dedo
+  el.innerHTML = el.__h = barHtml; clusterEl.innerHTML = clusterEl.__h = padHtml;
 
   const tBtn = el.querySelector('[data-ctgt]');
   if (tBtn) tBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleTarget(); refreshClassSkillBar(); });
@@ -837,16 +839,16 @@ export function refreshClassSkillBar() {
   if (dgBtn) dgBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); triggerDodgeRoll(); });
   el.querySelector('[data-cparry]')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); parryPress(); });
   el.querySelectorAll('button[data-csk-id]').forEach(b => {
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(b.dataset.cskId); });
+    b.addEventListener('pointerdown', e => { padDown(e); });
   });
   el.querySelectorAll('button[data-cslot-empty]').forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openClassShopModal(Number(b.dataset.cslotEmpty)); });
   });
 
   const bBtn = clusterEl.querySelector('[data-cbasic]');
-  if (bBtn) bBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castBasicClassAttack(usesLock); });
+  if (bBtn) bBtn.addEventListener('pointerdown', e => { padDown(e); });
   clusterEl.querySelectorAll('button[data-csk]').forEach(b => {
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(Number(b.dataset.csk)); });
+    b.addEventListener('pointerdown', e => { padDown(e); });
   });
 }
 

@@ -13,6 +13,7 @@ import { aimPoint, assist } from '../aim.js';
 import { togglePause } from './hud.js';
 import { tryAwaken } from '../magic/power.js';
 import { toggleBigMap } from './bigmap.js';
+import { applyPad } from './combat_pad.js';
 // @imports-end
 //  • Filtro para daltonismo: corrige as cores no passe final (matriz "daltonize": move a informação
 //    de cor que a pessoa não distingue para canais que ela distingue).
@@ -33,7 +34,7 @@ export function applyAccess() {
   document.body.classList.toggle('hicontrast', !!settings.highContrast); // tema de alto contraste (item 26)
   // escala da interface e dos botões de toque (item 14): variáveis lidas pelo style.css
   document.documentElement.style.setProperty('--uiscale', clampUiScale(settings.uiScale));
-  document.documentElement.style.setProperty('--touchscale', clampTouchScale(settings.touchScale));
+  document.documentElement.style.setProperty('--touchscale', clampTouchScale(settings.touchScale)); applyPad();
 }
 // legendas: embrulha as funções de som que vêm com posição
 const CAPTIONS = { roar: '👑 Chefe chegando', thunder: '⚡ Trovão', boom: '💥 Explosão', crumble: '🧱 Desabamento', perk: '✨ Recompensa', heal: '💚 Cura recebida', die: null, freeze: null };

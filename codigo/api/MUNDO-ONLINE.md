@@ -66,3 +66,12 @@ Dados em `World/WorldData.Frost.cs`, regras em `World/Zone.Frost.cs`.
 - **Capítulo 4** entra no fim de `Data.Quests`: quem já tinha terminado a história recebe a missão nova sozinho.
 - **Lendários** (`Data.Legends`): lidos do equipamento em `LegendFor`; o eco é um golpe a mais na janela, com a fração `Echo`. Na arena não valem.
 - **Missão de classe** (`Data.Trials`, `Character.Trial/TrialN`), **segredos** (`Character.Secrets`, conferidos a cada meio segundo pela posição do servidor), **títulos** (`Data.Titles`: cada um é uma pergunta sobre o personagem, conferida ao usar e ao mostrar) e **gestos** (`Act gest n`, um a cada 1,5 s, só para quem está perto).
+
+## v69 · Procurar grupo, facções, baú e saúde
+
+Dados em `World/WorldData.Life.cs`, regras em `World/Zone.Life.cs`, painel em `World/Health.cs`.
+
+- **Procurar grupo** (`Act find join|enter|leave|list`): quem procura já aceitou, então dois que querem a mesma coisa viram grupo na hora. Prefere quem traz classe que falta; diferença máxima de 6 níveis; só o líder procura; grupos inteiros se juntam se couberem em 4. O pedido some se a pessoa sai, entra em masmorra, enche o grupo ou passa de 30 minutos.
+- **Facções** (`Act fac pledge|task|buy|info`): respeito vem de caçar os inimigos de cada uma (em dobro na facção jurada; monstro 7 níveis abaixo não conta). A bênção vale só na jurada e **não vale na arena**. A semana vira na segunda (UTC); a facção com mais pontos dá +10% de experiência em combate na semana seguinte.
+- **Baú da conta** (`Act bank open|put|take|gold|grow`): mora na tabela `Characters`, linha `_bau`, e vai para o banco **na mesma transação** do herói, então nada some nem se copia. Só há uma sessão por conta. JSON quebrado estoura de propósito: abrir vazio apagaria o que estava guardado.
+- **Saúde** (`GET /api/admin/health`, só com `role=admin`): um resumo por minuto das últimas 3 horas, só na memória. Dos erros guarda o lugar e o tipo, nunca a mensagem, que pode trazer endereço do banco. A rota pública `/health` continua sem números.

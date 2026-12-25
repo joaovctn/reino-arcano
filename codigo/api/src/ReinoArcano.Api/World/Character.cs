@@ -32,6 +32,7 @@ public class Character
     public int ArenaDay { get; set; } public int ArenaPaid { get; set; }
     public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
     public Dictionary<string, int> Combos { get; set; } = []; public int Hunts { get; set; } public int Trial { get; set; } public int TrialN { get; set; } public List<string> Secrets { get; set; } = []; public Dictionary<string, int> Deeds { get; set; } = []; public string Title { get; set; } = "";   // combos já feitos em grupo e caçadas vencidas
+    public string Fac { get; set; } = ""; public Dictionary<string, int> Rep { get; set; } = []; public string FacMob { get; set; } = ""; public int FacN { get; set; } public int FacDay { get; set; } public int FacDone { get; set; } // facção jurada, respeito em cada uma e tarefa do dia
     public int BountyDay { get; set; } public int BountyDone { get; set; }
 
     public string ToJson() => JsonSerializer.Serialize(this);
@@ -52,6 +53,7 @@ public class Character
         c.Path = (c.Path ?? []).Where(u => Data.Paths.ContainsKey(u.Key) && u.Value is "a" or "b").ToDictionary(u => u.Key, u => u.Value);
         c.Combos = (c.Combos ?? []).Where(u => Zone.Combos.Any(x => x.Id == u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 100_000)); c.Hunts = Math.Max(0, c.Hunts);
         c.Trial = Math.Clamp(c.Trial, 0, 4); c.TrialN = Math.Clamp(c.TrialN, 0, 1000); c.Secrets = (c.Secrets ?? []).Where(s => Data.Secrets.Any(x => x.Id == s)).Distinct().ToList(); c.Deeds = (c.Deeds ?? []).Take(40).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 1_000_000)); c.Title = Data.Titles.Any(t => t.Id == c.Title) ? c.Title : "";
+        c.Fac = Data.Fac(c.Fac)?.Id ?? ""; c.Rep = (c.Rep ?? []).Where(u => Data.Fac(u.Key) is not null).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 20_000)); if (Data.Fac(c.Fac)?.Foes.Contains(c.FacMob ?? "") != true) c.FacMob = ""; c.FacN = Math.Clamp(c.FacN, 0, Data.FacNeed);
         c.Elo = Math.Clamp(c.Elo, 100, 5000);
         c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
         c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));

@@ -27,6 +27,7 @@ import { elemMul, react } from '../magic/elements.js';
 import { animateRig, ball, humanoid, lathe, skinRig } from '../enemies/rig.js';
 import { mergeStatic } from '../core/merge.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
+import { residentsOn } from './residents.js';
 // @imports-end
 // marcas no chão (queimado e brasa) e vaga-lumes e estrelas cadentes à noite.
 import { level as tLevel } from '../meta/talents.js';
@@ -153,7 +154,9 @@ function buildPeople() {
   }
 }
 function updatePeople(dt) {
+  const few = residentsOn(); let at = 0;
   for (const p of people) {
+    if (few && p.home.x === 0 && at++ >= 5) { p.g.visible = false; continue; } // com os moradores de nome na praça, sobram cinco sem nome: o mesmo custo de antes
     const far = distXZ(p.pos, player);
     p.g.visible = !p.inside && far < (MOBILE ? 70 : 110); // cada aldeão são ~30 peças (chamadas de desenho): de longe, some
     if (far > 220) continue; // longe: nem calcula

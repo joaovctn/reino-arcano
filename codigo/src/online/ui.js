@@ -7,6 +7,7 @@ import { closeFightCard, fightCard } from '../ui/fight_card.js';
 import { enchantText } from '../meta/enchant_calc.js';
 import { drawTrial, travelButton, trialNow } from './frost.js';
 import { player } from '../state.js';
+import { facLine, openBank, openFinder } from './social2.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -34,7 +35,7 @@ export function tickOnlineUi(dt) { if (logT > 0 && (logT -= dt) <= 0) document.g
 export function renderOnlineUi() {
   ensure(); root.hidden = false; const me = online.me, q = document.getElementById('onquest'); q.replaceChildren();
   if (me.quest) { const d = online.cat.quests[me.quest.id]; q.append(mkEl('b', '', `📜 ${d.name}`), mkEl('span', '', me.quest.n < 0 ? 'Fale com o Capitão Varek, na praça' : me.quest.n >= me.quest.count ? '✅ Volte ao Capitão Varek' : `${me.quest.n} / ${me.quest.count}`)); } else q.append(mkEl('b', '', '🏆 Todas as missões cumpridas'));
-  if (me.bounty.mob) q.append(mkEl('span', '', `🎯 ${online.cat.mobs.find(m => m.id === me.bounty.mob)?.name}: ${me.bounty.n >= me.bounty.count ? '✅' : `${me.bounty.n} / ${me.bounty.count}`}`)); const tn = trialNow(); if (tn) q.append(mkEl('span', '', tn)); const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far);
+  if (me.bounty.mob) q.append(mkEl('span', '', `🎯 ${online.cat.mobs.find(m => m.id === me.bounty.mob)?.name}: ${me.bounty.n >= me.bounty.count ? '✅' : `${me.bounty.n} / ${me.bounty.count}`}`)); const fl = facLine(); if (fl) q.append(mkEl('span', '', fl)); const tn = trialNow(); if (tn) q.append(mkEl('span', '', tn)); const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far);
   redrawPanel();
 }
 
@@ -77,7 +78,7 @@ export function openOnlineQuest() {
   });
 }
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa
-export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
+export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else if (id === 'account_vault') openBank(); else if (id === 'raid_board') openFinder(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
 export function showOnlineDeath(by) {
   closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), ...(online.lastFight ? [fightCard(online.lastFight)] : []), mkBtn(online.me?.inst ? 'Renascer na entrada' : online.cat?.post && online.me?.lv >= online.cat.frostLv && player.x < -300 && player.z < -440 ? 'Renascer no Posto da Geada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main')); o.append(b); online.lastFight = null; document.body.append(o);
 }

@@ -11,6 +11,7 @@ public class MailBox { public long Gold { get; set; } public List<BagItem> Items
 // O que é do reino, e não de um jogador só. Vai para o banco junto com os personagens, na mesma transação.
 public class WorldDocs
 {
+    public int FacWeek { get; set; } public Dictionary<string, long> FacPts { get; set; } = []; public string FacWin { get; set; } = "";
     public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = [];
     public Dictionary<string, Ballot> City { get; set; } = []; public Dictionary<int, Dictionary<int, string>> Friends { get; set; } = []; public Dictionary<int, List<Letter>> Letters { get; set; } = [];
     public string ToJson() => JsonSerializer.Serialize(this);

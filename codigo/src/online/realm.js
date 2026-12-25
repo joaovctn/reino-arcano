@@ -12,6 +12,7 @@ import { openWorkshop } from './craft.js';
 import { toast } from '../meta/achievements.js';
 import { openSecrets } from '../world/secrets.js';
 import { drawPlans, openTitles, travelButton } from './frost.js';
+import { openBank, openFactions, openFinder } from './social2.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -22,7 +23,7 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); const tv = travelButton(); if (tv) g.append(tv);
+    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); const tv = travelButton(); if (tv) g.append(tv);
     add(me.mount ? '🐎 Desmontar' : `🐎 Montar${me.lv < online.cat.mountLv ? ` (Nv ${online.cat.mountLv})` : ''}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }); add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
@@ -64,7 +65,7 @@ export function openCombos() {
 export function openParty() {
   if (!online.me) return; act('who'); openPanel('👥 Grupo', b => {
     const pt = online.party || []; b.append(el0('Até 4 heróis. Perto uns dos outros, todos ganham a recompensa inteira, com 10% a mais por amigo.')); if (pt.length) { b.append(mkEl('h4', '', 'Seu grupo')); for (const m of pt) b.append(line(`${m[8] ? '👑 ' : ''}${clsIcon(m[2])} ${m[1]}`, `Nível ${m[3]}`, ...(pt.some(x => x[8]) ? [] : [mkBtn('Remover', () => act('party', 'kick', m[0]))]))); b.append(mkBtn('Sair do grupo', () => act('party', 'leave'))); }
-    b.append(mkEl('h4', '', 'No reino agora')); const rest = whoRows.filter(w => !pt.some(m => m[0] === w[0])); if (!rest.length) b.append(mkEl('p', 'on-empty', 'Ninguém mais por aqui. Chame um amigo!'));
+    b.append(mkBtn('🔎 Procurar grupo', openFinder, 'on-main')); b.append(mkEl('h4', '', 'No reino agora')); const rest = whoRows.filter(w => !pt.some(m => m[0] === w[0])); if (!rest.length) b.append(mkEl('p', 'on-empty', 'Ninguém mais por aqui. Chame um amigo!'));
     for (const w of rest) { const bs = mkEl('div', 'on-two'); const i = mkBtn(w[4] ? 'Em grupo' : 'Convidar', () => act('party', 'invite', w[0])); i.disabled = !!w[4]; if (!pals.some(f => f[2] === w[0])) bs.append(mkBtn('💌', () => act('friend', 'ask', w[0]))); bs.append(i, mkBtn('⚔️ Duelo', () => { act('arena', 'ask', w[0]); closePanel(); }), mkBtn('Trocar', () => { act('trade', 'ask', w[0]); closePanel(); })); if (clan?.owner && !w[5]) bs.append(mkBtn('Clã', () => act('clan', 'invite', w[0]))); b.append(line(`${w[5] ? `[${w[5]}] ` : ''}${clsIcon(w[2])} ${w[1]}`, `Nível ${w[3]}`, bs)); }
   });
 }

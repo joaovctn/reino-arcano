@@ -2,6 +2,7 @@
 // @imports-begin
 import { fogSun, zeldaStyle } from './engine.js';
 import { settings } from './settings.js';
+import { online } from '../online/state.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
@@ -33,6 +34,7 @@ scene.add(stars);
 
 export function updateDayNight(dt) {
   if (day.force != null) day.t = day.force; // abertura cinematográfica fixa a hora (ui/intro.js)
+  else if (S.dayCycle && online.on) day.t = Date.now() / 1000 % DAY_SECONDS / DAY_SECONDS; // no mundo online todos veem a mesma hora
   else if (S.dayCycle) day.t = (day.t + dt / DAY_SECONDS) % 1; else day.t = .36;
   const elev = Math.sin((day.t - .25) * Math.PI * 2);           // -1 meia-noite, 1 meio-dia
   const angle = elev * THREE.MathUtils.degToRad(64);

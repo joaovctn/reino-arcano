@@ -59,6 +59,9 @@ public partial class Zone
             case "trial": TrialAct(p); break;
             case "title": Title(p, A(0)); break;
             case "gest": Gesture(p, N(0)); break;
+            case "find": FindAct(p, A(0), A(1)); break;
+            case "fac": FacAct(p, A(0), A(1)); break;
+            case "bank": BankAct(p, A(0), A(1)); break;
             case "ping": Ping(p, N(0), D(1), D(2), N(3)); break;
             case "arena": ArenaAct(p, A(0), N(1)); break;
             case "choose": Choose2(p, A(0), A(1)); break;

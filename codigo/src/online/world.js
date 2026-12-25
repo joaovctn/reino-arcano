@@ -45,6 +45,7 @@ import { GESTURES } from '../ui/gestures.js';
 import { secretFound } from '../world/secrets.js';
 import { TRIALS } from '../meta/trials_calc.js';
 import { tr } from '../ui/i18n.js';
+import { onBank, onFac, onFacUp, onFinds, onFound } from './social2.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -171,6 +172,9 @@ function event(ev) {
   else if (k === 'forge') { const n = itemName(b); if (a) { banner(`⚒️ ${n} agora é +${c}`, 2.6); sound.shieldWall(); decal('rune', V(player.x, 0, player.z), 2.4, 1.2, '#ff8a3a'); } else { banner(`⚒️ A forja falhou. ${n} continua +${c}`, 2.6); sound.crumble(); } }
   else if (k === 'gest') { const G = GESTURES[b], o = others.get(a); if (G && o) { o.move = { name: G.move, t: 0, d: G.dur, spin: 0 }; o.gest = G.icon; o.gestT = G.dur; } }
   else if (k === 'secret') secretFound(a);
+  else if (k === 'finds') onFinds(a); else if (k === 'found') onFound(a, b, c);
+  else if (k === 'fac') onFac(a, b, c); else if (k === 'facup') onFacUp(a, b);
+  else if (k === 'bank') onBank(a, b, c, by);
   else if (k === 'travel') { sound.gust?.(); banner(a === 'picos' ? '❄️ Posto da Geada · Picos Gelados' : '🏰 Valdória', 3); }
   else if (k === 'trial') { const t = TRIALS[online.me?.cls]; if (a === 'done') { sound.win(); banner(`⚜️ ${b}: o juramento está cumprido`, 4); } else { sound.perk(); banner(`⚜️ ${t?.name || ''}: ${a === 'ready' ? 'volte ao Capitão Varek' : a === 'step' ? b : t?.steps[0][0]}`, 3.6); } }
   else if (k === 'phase') { if (e) { sound.roar(e.pos); dome(e.pos, 14, .8, b === 3 ? '#e0452a' : '#8a35e0', { burst: true }); S.shake = Math.max(S.shake, 1.2); } if (c !== 'krag') impact.darkT = Math.max(impact.darkT, b === 2 ? 14 : 5); banner(b === 3 ? '🔥 O chefe entrou em fúria!' : c === 'krag' ? '📯 Krag chama seus guerreiros!' : '🌑 As luzes se apagam… os mortos se erguem!', 3.4); }
