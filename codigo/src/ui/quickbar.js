@@ -37,6 +37,8 @@ import { online, techRank } from '../online/state.js';
 import { openOnlineBag, openOnlineChat, openOnlineQuest } from '../online/ui.js';
 import { openClan, openMarket, openOnlineForge, openParty, openSkills } from '../online/realm.js';
 import { curClass, treePoints } from '../meta/tree_state.js';
+import { parryPress } from '../magic/parry.js';
+import { toggleMarkMenu } from './marks.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -70,6 +72,8 @@ const EXTRA_BTNS = [
   { id: 'market', icon: '🛒', key: 'M', show: () => true, go: () => online.on ? openMarket() : openRelicMarketModal() },
   { id: 'raidboard', icon: '☠️', key: 'R', show: () => true, go: () => openRaidBoardModal(getBossRespawnMap()) },
   { id: 'totem', icon: '🌿', key: 'G', show: () => true, go: () => castHealingTotem() },
+  { id: 'parry', icon: '🤺', key: 'G', show: () => S.mode === 'mmorpg', go: () => parryPress() },
+  { id: 'mark', icon: '📍', key: 'Y', show: () => true, go: () => toggleMarkMenu() },
   { id: 'dodge', icon: '💨', key: 'Shift', show: () => true, go: () => triggerDodgeRoll() },
   { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => online.on ? toggleMmoMount() : openStablesModal() },
   { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },

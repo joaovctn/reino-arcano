@@ -446,3 +446,14 @@ body.hasboss #bookcard{visibility:hidden}body.hasboss #raiddps{top:232px!importa
 @media (max-width:640px) and (orientation:portrait){body.hasboss #bossbar{top:230px;width:86vw}body.hasboss #banner{top:272px}body.hasboss #combo{top:372px}body.hasboss #raiddps{top:308px!important}}
 @media (max-height:480px) and (orientation:landscape){body.hasboss #bossbar{top:52px;width:44vw}body.hasboss #banner{top:90px}body.hasboss #raiddps{top:124px!important;right:176px!important}}
 #ondeath .on-main{position:sticky;bottom:0;box-shadow:0 -10px 16px #0b0d18}
+/* menu de marcação (ui/marks.js) */
+#markmenu{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:60;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:14px;background:#0b0d18ee;border:1.5px solid #c89b3c99}#markmenu button{margin:0;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid #c89b3c77;background:#23263a;color:#f5ecd8;font:600 14px system-ui;white-space:nowrap}
+.on-enc{color:#c4b5fd!important}.on-forge{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}.on-combo.off b{color:#9aa0b5}.on-combo.on b{color:#fde68a}
+.on-item.on-wide{flex-wrap:wrap}.on-item.on-wide .on-it{flex:1 1 100%}
+/* quadro do alvo (arqueiro): o aviso desce em vez de ficar por baixo dele */
+body.hastarget #banner{top:142px}body.hastarget #bookcard{visibility:hidden}body.hasboss.hastarget #tgtframe{top:146px!important}body.hasboss.hastarget #banner{top:104px}
+@media (max-width:640px) and (orientation:portrait){#tgtframe{top:182px!important;left:10px!important;transform:none!important;max-width:62vw!important}body.hastarget #banner{top:262px}body.hasboss.hastarget #tgtframe{top:312px!important}body.hasboss.hastarget #raiddps{top:388px!important}body.hasboss.hastarget #banner{top:272px}
+  /* a barra ganhou o botão de aparar: em pé, ela quebra em duas linhas e o resto sobe */
+  #classskillbar{flex-wrap:wrap-reverse;justify-content:flex-start;max-width:172px}body.class-bar-active #bars{bottom:104px}body.class-bar-active #l2castbar{bottom:154px}body.class-bar-active #gatherbtn{bottom:182px}}
+@media (max-height:480px) and (orientation:landscape){body.hastarget #banner{top:134px}body.hasboss.hastarget #tgtframe{top:124px!important;left:26%!important}body.hasboss.hastarget #banner{top:90px}}
+@media (max-width:640px) and (orientation:portrait){#banner{top:232px}#combo{top:276px}}

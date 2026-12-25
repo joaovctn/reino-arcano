@@ -78,6 +78,8 @@ import { fxIcons } from '../enemies/status_calc.js';
 import { closeFightCard, fightCard } from './fight_card.js';
 import { mechShield } from '../enemies/boss_mechanics.js';
 import { JOBS } from '../enemies/tactics_calc.js';
+import { isMarked, mapMarks } from './marks.js';
+import { huntView } from '../world/hunts.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -471,6 +473,10 @@ function drawMap(dt) {
     if (l > R) { ax *= R / l; az *= R / l; }
     g.fillStyle = a.color; g.font = 'bold 16px system-ui'; g.textAlign = 'center'; g.fillText('◆', W / 2 + ax, W / 2 + az + 6);
   }
+  for (const q of mapMarks()) { // marcações do grupo, destino e caçada
+    let ax = (q.x - player.x) * k, az = (q.z - player.z) * k; const l = Math.hypot(ax, az), R = W / 2 - 10; if (q.r && l < R + q.r * k) { g.fillStyle = 'rgba(249,115,22,.22)'; g.strokeStyle = '#f97316'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2 + ax, W / 2 + az, q.r * k, 0, 7); g.fill(); g.stroke(); }
+    if (l > R) { ax *= R / l; az *= R / l; } g.fillStyle = q.color; g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.fillText(q.icon, W / 2 + ax, W / 2 + az + 5);
+  }
   if (mission.marker) { // alvo da missão no minimapa (preso na borda se estiver longe)
     let mx = (mission.marker.x - player.x) * k, mz = (mission.marker.z - player.z) * k; const l = Math.hypot(mx, mz), R = W / 2 - 10;
     if (l > R) { mx *= R / l; mz *= R / l; }
@@ -493,6 +499,7 @@ export function updateHud(dt, now) {
   if (mmoMode) {
     lines.push(`${curHeroCls.icon} ${curHeroCls.name}${meta.activeTitle ? ` · ${meta.activeTitle}` : ''}`);
     if (buff.id) lines.push(`${BUFFS[buff.id].icon} ${BUFFS[buff.id].name} ${Math.ceil(buff.t)}s`);
+    if (!online.on) { const h = huntView(); if (h) lines.push(`🐾 ${h.name} · Nv ${h.lv} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m`); }
     if (S.playing && awaken.t > 0) lines.push(`✨ DESPERTAR ${Math.ceil(awaken.t)}s`);
     else if (S.playing && awaken.meter >= 100) lines.push('⚡ Despertar pronto!');
     if (S.playing && match.hitStreak >= 5) lines.push(streakLabel(match.hitStreak));
@@ -572,6 +579,7 @@ export function updateHud(dt, now) {
     if (S.playing) {
       const targets = [];
       if (mission.marker) targets.push({ x: mission.marker.x, z: mission.marker.z, icon: '★', cls: 'obj' });
+      for (const k of mapMarks()) targets.push({ x: k.x, z: k.z, icon: k.icon, cls: 'pal' });
       if (battle.boss?.alive) targets.push({ x: battle.boss.pos.x, z: battle.boss.pos.z, icon: '👑', cls: 'boss' });
       if (online.on) for (const c of craftSpots()) if (c.free && c.g.visible && distXZ(c, player) < 70) targets.push({ x: c.x, z: c.z, icon: online.cat.mats[c.kind].icon, cls: 'pal' });
       if (online.on && online.titan) targets.push({ x: online.titan.x, z: online.titan.z, icon: '👹', cls: 'pal' });
@@ -713,7 +721,7 @@ function drawOverlay(dt) {
         const diff = targetDifficulty(mLv, myLv);
         const label = e.mmoName || e.eliteName || e.nemesisName || e.label || e.type;
         const prefix = e.raidGroupBoss ? '☠️ [RAIDE] ' : (e.raidGroupMob ? '⚔️ [GRUPO] ' : (e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '')));
-        const jobI = JOBS[e.job], tag = `${prefix}${jobI ? (e.shieldBroken ? '💔' : jobI.icon) + ' ' : ''}[Nv ${mLv}] ${label}`;
+        const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : jobI.icon) + ' ' : ''}[Nv ${mLv}] ${label}`;
         g2d.font = (e.worldBoss || e.raidGroupBoss) ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
         const tw = Math.min(220, g2d.measureText(tag).width + 10);
         g2d.fillStyle = e.raidGroupBoss ? 'rgba(40,6,14,0.82)' : 'rgba(10,12,18,0.68)';

@@ -41,25 +41,10 @@ public partial class Zone
     private static double Taken(Mob m) { if (m.Fx.Count == 0) return 1; var k = m.Body is null ? 1 : .5; return (m.Fx.ContainsKey("curse") ? 1 + .15 * k : 1) * (m.Fx.ContainsKey("expose") ? 1 + .20 * k : 1); }
     private static double Dealt(Mob m) => m.Fx.Count == 0 ? 1 : (m.Fx.ContainsKey("curse") ? .85 : 1) * (m.Fx.ContainsKey("weak") ? .7 : 1);
 
-    private static readonly (string Fx, string Cls, string Name)[] Combos = [("chill", "warrior", "ESTILHAÇO"), ("poison", "dark_mage", "PRAGA"), ("curse", "archer", "SENTENÇA"), ("burn", "mage", "INCÊNDIO"), ("root", "archer", "ALVO FÁCIL"), ("curse", "mage", "RUPTURA"), ("burn", "warrior", "FORJA VIVA")];
-    private double Combo(Player p, Mob m, Skill s, double dmg)
-    {
-        if (m.Fx.Count == 0 || Now < m.ComboT || s.Id.StartsWith("basic_")) return dmg; // golpe básico não gasta o combo sem querer
-        foreach (var (fx, cls, name) in Combos)
-        {
-            if (cls != p.C.Cls || !m.Fx.TryGetValue(fx, out var f) || f.By == p.Id || f.Cls == cls) continue;
-            m.Fx.Remove(fx); m.ComboT = Now + 1.5; Near(m.X, m.Z, m.Inst, o => o.Say("combo", m.Id, name, fx));
-            if (fx is "poison" or "burn") // espalha: metade do golpe em quem estiver a 7 m, e o fogo passa adiante
-                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1, "combo"); }
-            return dmg * (fx is "chill" or "curse" ? 1.75 : 1.45);
-        }
-        return dmg;
-    }
-
     // ---------- pedidos ----------
     private void Act(Player p, string what, string[] a)
     {
-        string A(int i) => i < a.Length ? a[i] ?? "" : ""; int N(int i) => int.TryParse(A(i), out var n) ? n : 0;
+        string A(int i) => i < a.Length ? a[i] ?? "" : ""; int N(int i) => int.TryParse(A(i), out var n) ? n : 0; double D(int i) => double.TryParse(A(i), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
         switch (what)
         {
             case "dodge": if (!p.Dead && p.StunT <= 0 && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); } break;
@@ -67,6 +52,10 @@ public partial class Zone
             case "path": Choose(p, A(0), A(1)); break;
             case "forge": Forge(p, A(0), A(1) == "1"); break;
             case "bounty": Bounty(p); break;
+            case "parry": Parry(p); break;
+            case "enchant": Enchant(p, A(0), N(1)); break;
+            case "recycle": Recycle(p, A(0)); break;
+            case "ping": Ping(p, N(0), D(1), D(2), N(3)); break;
             case "arena": ArenaAct(p, A(0), N(1)); break;
             case "choose": Choose2(p, A(0), A(1)); break;
             case "friend": FriendAct(p, A(0), N(1)); break;

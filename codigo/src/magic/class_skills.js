@@ -31,6 +31,7 @@ import { awaken, countCast } from './power.js';
 import { FX, applyFx } from '../enemies/status_calc.js';
 import { igniteArea } from '../world/extras.js';
 import { sweepDist } from './targeting.js';
+import { parry, parryPress } from './parry.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -182,6 +183,7 @@ function facePoint(x, z) {
 }
 
 // Toca um golpe no esqueleto do herói (fx/armrig.js): nome do movimento, duração e quantas voltas o corpo dá
+export const heroMove = (name, dur) => playMove(name, dur); // aparar usa a mesma pose da Muralha (magic/parry.js)
 function playMove(name, dur = .42, spin = 0) {
   player.attackMove = name; player.attackDur = dur; player.attackAnimT = dur; player.attackSpin = spin;
   player.attackNonce = (player.attackNonce || 0) + 1;
@@ -795,7 +797,12 @@ export function refreshClassSkillBar() {
     <span style="font-size:8px;color:#7dd3fc;margin-top:-2px">ROLAR</span>
   </button>`;
 
-  el.innerHTML = tgtBtn + stanceBtn + dodgeBtn + extraSlots;
+  const parryBtn = `<button data-cparry="1" class="${parry.riposte > 0 ? 'ready' : ''}" title="Aparar no tempo certo (G)" style="border:1.5px solid ${parry.riposte > 0 ? '#facc15' : '#e5b94caa'};background:linear-gradient(160deg,#3a2a0e,#120d08);opacity:${parry.cd > 0 && !(parry.riposte > 0) ? .5 : 1}">
+    <span>🤺</span>
+    <span style="font-size:8px;color:#fde68a;margin-top:-2px">APARAR</span>
+  </button>`;
+
+  el.innerHTML = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots;
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
   const autoCls = usesLock && classState.autoAttack ? 'l2-atk active' : 'l2-atk';
@@ -822,6 +829,7 @@ export function refreshClassSkillBar() {
   if (stBtn) stBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleWarriorStance(); });
   const dgBtn = el.querySelector('[data-cdodge]');
   if (dgBtn) dgBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); triggerDodgeRoll(); });
+  el.querySelector('[data-cparry]')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); parryPress(); });
   el.querySelectorAll('button[data-csk-id]').forEach(b => {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); castClassSkill(b.dataset.cskId); });
   });

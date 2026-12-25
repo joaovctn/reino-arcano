@@ -7,7 +7,7 @@ import { FIGHT_TIPS, HOW_NAME, fightReport, whoIs } from '../meta/fight_log.js';
 import { S } from '../state.js';
 // @imports-end
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
-const EXTRA = { poison: 'Veneno', burn: 'Queimadura', bleed: 'Sangramento', curse: 'Maldição', combo: 'Combo', espinhos: 'Espinhos', shadow: 'Sombra', storm: 'Tempestade', arrow: 'Flecha' };
+const EXTRA = { poison: 'Veneno', burn: 'Queimadura', bleed: 'Sangramento', curse: 'Maldição', combo: 'Combo', espinhos: 'Espinhos', aparo: 'Tiro devolvido', corrente: 'Golpe final do grupo', shadow: 'Sombra', storm: 'Tempestade', arrow: 'Flecha' };
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1e4 ? Math.round(n / 1e3) + ' mil' : String(Math.round(n));
 export function hitName(id) {
   for (const c of HERO_CLASSES) { const s = [c.basicAttack, ...c.skills, ...(c.buyableSkills || [])].find(k => k?.id === id); if (s) return s.name; }

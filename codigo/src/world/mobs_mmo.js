@@ -22,6 +22,7 @@ import { online } from '../online/state.js';
 import { clearBossMech } from '../enemies/boss_mechanics.js';
 import { nextJob } from '../enemies/tactics_calc.js';
 import { giveJob } from '../enemies/tactics.js';
+import { resetHunt } from './hunts.js';
 // @imports-end
 // - Territórios fixos por reino com streaming por distância (135 m spawn / 185 m despawn)
 // - Respawn automático (18–30 s) após cada abate
@@ -120,7 +121,7 @@ export function resetMobsMmo(realmId = currentRealm) {
   vaelgorState.entity = null;
   vaelgorState.announced = false;
   vaelgorState.phase = 1;
-  clearObsidianAltar(); clearBossMech();
+  clearObsidianAltar(); clearBossMech(); resetHunt();
   if (battle.boss?.worldBoss) battle.boss = null;
 }
 

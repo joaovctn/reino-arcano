@@ -67,11 +67,15 @@ public static class Data
         new("cursed_knight", "Cavaleiro Amaldiçoado", 15, 850, 33, 5.2, 150, 62, false, 28, 68, .8),
     ];
     public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
+    // Monstro solto no mundo, do nível 4 em diante: mais vida e golpe mais pesado. Chefes, cripta e invasão têm a conta deles.
+    // Antes, três do seu nível tiravam uns 10% da vida de quem nem desviava.
+    public static double WildHp(int lv) => lv < 4 ? 1 : 1.25 + .015 * (lv - 4);
+    public static double WildDmg(int lv) => lv < 4 ? 1.15 : Math.Min(1.85, 1.4 + .06 * (lv - 4));
     public static readonly (double X, double Z)[] TitanSpots = [(120, -70), (-125, 95), (60, 175)];
 
     // coleta e fabricação
     public const int MatMax = 999;
-    public static readonly Dictionary<string, (string Name, string Icon)> Mats = new() { ["ferro"] = ("minério", "🪨"), ["erva"] = ("ervas", "🌿"), ["madeira"] = ("madeira", "🪵"), ["pedra"] = ("pedra de forja", "🔶") };
+    public static readonly Dictionary<string, (string Name, string Icon)> Mats = new() { ["ferro"] = ("minério", "🪨"), ["erva"] = ("ervas", "🌿"), ["madeira"] = ("madeira", "🪵"), ["pedra"] = ("pedra de forja", "🔶"), ["essencia"] = ("essência", "✨") };
     public static readonly Node[] Nodes =
     [
         new(68, 38, "ferro"), new(-74, 48, "erva"), new(84, -42, "ferro"), new(-68, -66, "erva"), new(42, 95, "erva"), new(-48, 108, "ferro"), new(74, 74, "madeira"), new(-88, -20, "madeira"), new(-30, 82, "madeira"), new(56, -78, "madeira"),

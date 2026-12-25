@@ -2,9 +2,9 @@ using System.Text.Json;
 
 namespace ReinoArcano.Api.World;
 
-public class Party { public List<Player> Members = []; }
+public class Party { public List<Player> Members = []; public int ChainN; public double ChainT; }
 public class Trade { public required Player A, B; public List<string> ItemsA = [], ItemsB = []; public long GoldA, GoldB; public bool OkA, OkB; }
-public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } }
+public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public List<string>? Enc { get; set; } public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } }
 public class Clan { public int Id { get; set; } public string Tag { get; set; } = ""; public string Name { get; set; } = ""; public string Color { get; set; } = "#c89b3c"; public int Owner { get; set; } public Dictionary<int, string> Members { get; set; } = []; public long Score { get; set; } }
 public class RankRow { public int Acc { get; set; } public string Name { get; set; } = ""; public string Cls { get; set; } = ""; public int Lv { get; set; } public int Bosses { get; set; } public int Elo { get; set; } = 1000; public int W { get; set; } public int L { get; set; } public int Season { get; set; } }
 public class MailBox { public long Gold { get; set; } public List<BagItem> Items { get; set; } = []; }
@@ -69,7 +69,7 @@ public partial class Zone
     private static List<BagItem> Pick(Player p, List<string> ids) => p.C.Bag.Where(b => ids.Contains(b.Uid)).ToList();
     private static void TradeShow(Trade t)
     {
-        object[] rows(Player p, List<string> ids) => Pick(p, ids).Select(b => new object[] { b.Uid, b.Id, b.Plus }).ToArray();
+        object[] rows(Player p, List<string> ids) => Pick(p, ids).Select(b => new object[] { b.Uid, b.Id, b.Plus, b.Enc ?? [] }).ToArray();
         t.A.Say("trade", "show", new { with = t.B.Name, mine = rows(t.A, t.ItemsA), theirs = rows(t.B, t.ItemsB), myGold = t.GoldA, theirGold = t.GoldB, myOk = t.OkA, theirOk = t.OkB });
         t.B.Say("trade", "show", new { with = t.A.Name, mine = rows(t.B, t.ItemsB), theirs = rows(t.A, t.ItemsA), myGold = t.GoldB, theirGold = t.GoldA, myOk = t.OkB, theirOk = t.OkA });
     }
@@ -79,7 +79,7 @@ public partial class Zone
     private MailBox Box(int acc) => Docs.Mail.TryGetValue(acc, out var b) ? b : Docs.Mail[acc] = new MailBox();
     private void ClaimMail(Player p)
     {
-        foreach (var l in Docs.Market.Where(l => l.Acc == p.Account && Day - l.Day > 7).ToArray()) { Docs.Market.Remove(l); Box(p.Account).Items.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus }); } // uma semana sem comprador: volta para o dono
+        foreach (var l in Docs.Market.Where(l => l.Acc == p.Account && Day - l.Day > 7).ToArray()) { Docs.Market.Remove(l); Box(p.Account).Items.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus, Enc = Enchants.Clean(Data.Items[l.Item], l.Enc) }); } // uma semana sem comprador: volta para o dono
         if (!Docs.Mail.TryGetValue(p.Account, out var m)) return; var got = m.Gold > 0;
         if (m.Gold > 0) { p.C.Gold += m.Gold; p.Say("msg", $"Suas vendas no mercado renderam {m.Gold} de ouro."); m.Gold = 0; }
         while (m.Items.Count > 0 && p.C.Bag.Count < Data.BagSize) { p.C.Bag.Add(m.Items[0]); m.Items.RemoveAt(0); got = true; }
@@ -92,13 +92,13 @@ public partial class Zone
         if (what == "sell")
         {
             var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
-            p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Price = price, Day = Day }); Settle(p);
+            p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, Price = price, Day = Day }); Settle(p);
         }
         else if (what is "buy" or "cancel")
         {
             var l = Docs.Market.FirstOrDefault(x => x.Id == id); if (l is null) { p.Say("msg", "Este item já saiu do mercado."); MarketList(p); return; } if (p.C.Bag.Count >= Data.BagSize) { p.Say("full"); return; }
             if (what == "cancel" ? l.Acc != p.Account : l.Acc == p.Account) return; if (what == "buy" && p.C.Gold < l.Price) { p.Say("msg", "Ouro insuficiente."); return; }
-            Docs.Market.Remove(l); p.C.Bag.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus });
+            Docs.Market.Remove(l); p.C.Bag.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus, Enc = Enchants.Clean(Data.Items[l.Item], l.Enc) });
             if (what == "cancel") Settle(p);
             else
             {
@@ -108,7 +108,7 @@ public partial class Zone
         }
         MarketList(p);
     }
-    private void MarketList(Player p) => p.Say("market", Docs.Market.OrderByDescending(l => l.Id).Take(80).Select(l => new object[] { l.Id, l.Name, l.Item, l.Plus, l.Price, l.Acc == p.Account ? 1 : 0 }).ToArray());
+    private void MarketList(Player p) => p.Say("market", Docs.Market.OrderByDescending(l => l.Id).Take(80).Select(l => new object[] { l.Id, l.Name, l.Item, l.Plus, l.Price, l.Acc == p.Account ? 1 : 0, l.Enc ?? [] }).ToArray());
 
     // ---------- clã e ranking ----------
     public Clan? ClanOf(int acc) => Docs.Clans.FirstOrDefault(c => c.Members.ContainsKey(acc));

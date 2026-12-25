@@ -3,7 +3,7 @@ namespace ReinoArcano.Api.World;
 public class LeapRun { public double T, X0, Z0, X, Z, R; public required LeapDef D; }
 public class MechRun { public required string Kind; public double T, Shield, Max, Told = 1; public List<MechCircle> Zones = []; }
 public class MechCircle { public required MechZone D; public double X, Z; public bool On, Done; }
-public class EnemyShot { public required Mob M; public double X, Z, T, Dmg; public int Inst; }
+public class EnemyShot { public required Mob M; public double X, Z, T, Dmg, R = Tactics.ShotR; public int Inst; public bool All; public string How = "tiro"; }
 
 // Táticas: quem só corre não escapa, o bando tem funções e cada chefe tem a sua mecânica.
 public partial class Zone
@@ -70,7 +70,7 @@ public partial class Zone
         for (int i = shots.Count - 1; i >= 0; i--)
         {
             var s = shots[i]; if ((s.T -= dt) > 0) continue; shots.RemoveAt(i);
-            foreach (var p in Players.Values.ToArray()) if (p.Inst == s.Inst && Dist(p.X, p.Z, s.X, s.Z) < Tactics.ShotR) { Hurt(p, s.M, s.Dmg, "tiro"); break; }
+            foreach (var p in Players.Values.ToArray()) if (p.Inst == s.Inst && Dist(p.X, p.Z, s.X, s.Z) < s.R) { Hurt(p, s.M, s.Dmg, s.How); if (!s.All) break; }
         }
     }
     // o escudo apara de frente; pelas costas dói mais. O que ele aparou vai rachando o escudo

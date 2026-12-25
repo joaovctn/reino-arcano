@@ -13,6 +13,7 @@ import { groundY } from '../world/buildings.js';
 import { BEASTS } from '../meta/bestiary.js';
 import { targetDifficulty } from '../meta/mmo_core.js';
 import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
+import { battle } from '../enemies/battle.js';
 // @imports-end
 //
 // COMO TRAVAR (exclusivo do Arqueiro)
@@ -76,8 +77,8 @@ function ensureUI() {
 }
 export function updateTarget(dt, now) {
   ensureUI();
-  const e = S.playing ? lockedTarget() : null;
-  ring.visible = !!e; frame.style.display = e ? 'block' : 'none';
+  const e = S.playing ? lockedTarget() : null, showF = !!e && e !== battle.boss && !document.querySelector('.overlay:not([hidden])'); document.body.classList.toggle('hastarget', showF); // o chefe já tem a barra dele
+  ring.visible = !!e; frame.style.display = showF ? 'block' : 'none';
   frame.style.top = document.getElementById('duelhud')?.hidden === false ? '98px' : '62px'; // no duelo, o placar ocupa o topo
   if (!e) return;
   const r = Math.max(1, (e.radius || 1) * 1.3);

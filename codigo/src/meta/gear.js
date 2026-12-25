@@ -15,6 +15,7 @@ import { isAdmin } from './account.js';
 import { spawnLootFromEnemy } from '../world/loot3d.js';
 import { refreshGearPreview } from '../ui/gearpreview3d.js';
 import { MMO_GEMS, MMO_GEM_KEYS, MMO_RARITY, MMO_SLOTS, MMO_SLOT_KEYS, WEAPON_STYLES, activeMmoSetBonuses, canEquipItem, describeMmoItem, enchantAuraSpec, itemDisplayName, merchantCatalog, mmoGearTotals, socketGem, socketsForRarity, tryUpgradeItem, upgradeCost } from './gear_mmo.js';
+import { ENCHANTS, enchantCost, enchantItem, enchantRoom, enchantText, recycleYield } from './enchant_calc.js';
 // @imports-end
 // prévia 3D giratória em tempo real, Ferreiro +1..+15 com Jóias da Bênção/Alma e Loja de Equipamentos por Nível.
 import { RARITY, RINGS, SLOT, describe, rollItem as rollItemCalc } from './gearcalc.js';
@@ -65,8 +66,8 @@ export function applyGear() {
   const e = meta.eq;
   const tot = mmoGearTotals(e);
   mods.dmg *= tot.dmgMul;
-  stats.maxHp += tot.hpFlat;
-  stats.hp = Math.min(stats.maxHp, stats.hp + tot.hpFlat);
+  const hpUp = tot.hpFlat + Math.round((stats.maxHp + tot.hpFlat) * tot.hpPct); stats.maxHp += hpUp;
+  stats.hp = Math.min(stats.maxHp, stats.hp + hpUp);
   mods.armor = (mods.armor || 1) * tot.armorMul;
   mods.manaRegen *= tot.manaRegenMul;
   mods.cost *= tot.costMul;
@@ -206,6 +207,20 @@ function renderForge() {
   }
 }
 
+// ---------- encantar: a essência vem de reciclar itens e das caçadas ----------
+function renderEnchant() {
+  const box = $('gearenchant'); if (!box) return; const list = MMO_SLOT_KEYS.map(k => meta.eq[k]).filter(it => it?.mmo), have = meta.essence || 0;
+  box.innerHTML = `<p class="small" style="grid-column:1/-1">Você tem ✨ <b>${have}</b> de essência. Recicle itens da mochila ou vença caçadas para conseguir mais.</p>` + (list.map(it => {
+    const c = enchantCost(it), enc = it.enc || [], full = enc.length >= enchantRoom(it), ok = have >= c.essence && (meta.gold || 0) >= c.gold, price = `${c.essence} ✨ + ${c.gold} 🪙`;
+    return `<div class="ginv"><button class="gear r${it.rar}" disabled><big>${slotIcon(it.slot)}</big><b>${itemDisplayName(it)}</b><small>${enc.length ? enc.map(e => enchantText(e)).join(' · ') : 'sem encantamento'} (${enc.length}/${enchantRoom(it)})</small></button>${full ? enc.map((e, i) => `<button class="alt ench" data-slot="${it.slot}" data-at="${i}" ${ok ? '' : 'disabled'}>Refazer ${ENCHANTS[e.split(':')[0]]?.icon || ''} · ${price}</button>`).join('') : `<button class="alt ench" data-slot="${it.slot}" data-at="-1" ${ok ? '' : 'disabled'}>✨ Encantar · ${price}</button>`}</div>`;
+  }).join('') || '<p class="small">Equipe um item para encantar.</p>');
+  for (const b of box.querySelectorAll('.ench')) b.onclick = () => { const it = meta.eq[b.dataset.slot]; if (!it) return; const r = enchantItem(it, +b.dataset.at, { essence: meta.essence, gold: meta.gold }); if (!r.ok) return; meta.essence -= r.cost.essence; meta.gold -= r.cost.gold; saveMeta(); if (S.playing) liveStatsRefresher?.(); sound.perk?.(); toast('✨ Encantado', `${itemDisplayName(it)}: ${enchantText(r.got)}`); renderGear(); };
+}
+function recycleItem(id, btn) {
+  const i = meta.inv.findIndex(x => x.id === id), it = meta.inv[i]; if (!it) return; if ((it.rar || 0) >= 3 && !btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = 'Confirmar?'; return; } // épico para cima: pede confirmação
+  const n = recycleYield(it); meta.inv.splice(i, 1); meta.essence = (meta.essence || 0) + n; saveMeta(); sound.crumble?.(); toast('♻️ Reciclado', `${itemDisplayName(it)} virou ${n} ✨`); renderGear();
+}
+
 function renderMmoShop() {
   const box = $('gearmmoshop');
   if (!box) return;
@@ -305,7 +320,7 @@ export function renderGear() {
     return `<button class="gear r${it.rar}${locked ? ' locked' : ''}" data-act="${act}" data-id="${it.id}">
       <big>${icon}</big>
       <b>${title}</b>
-      <small>${rarName} · ${itemDesc(it)}${locked ? ` · 🔒 Nv ${it.reqLv}` : ''}</small>
+      <small>${rarName} · ${itemDesc(it)}${(it.enc || []).map(e => ' · ' + enchantText(e)).join('')}${locked ? ` · 🔒 Nv ${it.reqLv}` : ''}</small>
     </button>`;
   };
   const sets = activeSetBonuses(e);
@@ -321,7 +336,7 @@ export function renderGear() {
   $('gearslots').innerHTML = MMO_SLOT_KEYS.map(s => e[s] ? cell(e[s], 'off') : `<div class="gear empty"><big>${MMO_SLOTS[s].icon}</big><b>${MMO_SLOTS[s].label}</b><small>vazio</small></div>`).join('') + mmoSetHtml + setHtml + fuseHtml;
   $('gearinv').innerHTML = meta.inv.length ? meta.inv.map(it => {
     const sv = itemSellValue(it);
-    return `<div class="ginv">${cell(it, 'on')}${compareItem(it)}<button class="alt sell" data-id="${it.id}">vender ${sv.amount} ${sv.unit}</button></div>`;
+    return `<div class="ginv">${cell(it, 'on')}${compareItem(it)}<button class="alt sell" data-id="${it.id}">vender ${sv.amount} ${sv.unit}</button><button class="alt recy" data-id="${it.id}">reciclar +${recycleYield(it)} ✨</button></div>`;
   }).join('') : '<p class="small">Derrote monstros no mundo aberto para coletar equipamentos 3D no chão (ou compre na Loja de Ouro abaixo).</p>';
 
   for (const b of document.querySelectorAll('#gearov [data-act]')) b.onclick = () => {
@@ -378,7 +393,7 @@ export function renderGear() {
     saveMeta(); renderGear(); updateCrystals();
   };
   renderSummary();
-  renderForge();
+  renderForge(); renderEnchant(); for (const b of document.querySelectorAll('#gearinv .recy')) b.onclick = () => recycleItem(b.dataset.id, b);
   renderGems();
   renderMmoShop();
   renderShop();

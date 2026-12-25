@@ -69,6 +69,8 @@ import { gatherNearest } from './online/craft.js';
 import { cameraReach } from './world/things.js';
 import { dealtMul } from './enemies/status_calc.js';
 import { fightTaken } from './meta/fight_log.js';
+import { parryPress, parrySolo } from './magic/parry.js';
+import { placeMark } from './ui/marks.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -167,10 +169,10 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') openPotions(); // poções (world/village2.js)
   if (e.code === 'KeyL') togglePet(); // Faísca, o pet (meta/pet.js)
   if (e.code === 'KeyZ') castForged(0); if (e.code === 'KeyH') castForged(1); if (e.code === 'KeyJ') castForged(2); // magias da Forja
-  if (e.code === 'KeyC') castRune('circle'); if (e.code === 'KeyV') castRune('triangle'); if (e.code === 'KeyB') castRune('zigzag'); if (e.code === 'KeyN') castRune('square'); if (e.code === 'KeyG') castRune('golem');
+  if (e.code === 'KeyC') castRune('circle'); if (e.code === 'KeyV') castRune('triangle'); if (e.code === 'KeyB') castRune('zigzag'); if (e.code === 'KeyN') castRune('square'); if (e.code === 'KeyG') { if (S.mode === 'mmorpg') parryPress(); else castRune('golem'); }
   if (e.code === 'KeyQ') { const y = player.yaw, f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0); dash(-Math.sin(y) * f + Math.cos(y) * s, -Math.cos(y) * f - Math.sin(y) * s); }
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDodgeRoll(); // Rolamento com i-frames e Stamina
-  if (e.code === 'KeyY') sendPing(); // coop: marca "aqui!" no mundo
+  if (e.code === 'KeyY') placeMark(); // marca o chão ou o inimigo mirado (ui/marks.js)
 });
 addEventListener('keyup', e => { keys[e.code] = false; const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code); if (dn && spellCharge.state.id === dn) releaseCharge(dn, center()); }); // soltar a tecla lança a magia (carregada, se segurou)
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; cancelCharge(); });
@@ -476,6 +478,7 @@ export function damagePlayer(n, src, how = '') {
   if (gmState.god) return;
   if (S.mode === 'mmorpg' && inSafeZone(player.x, player.z, dungeon.on)) return; // Zona Segura de Valdória protege contra dano
   if (isSymphonyInvincible()) return;
+  if (parrySolo(n, src, how)) return; // aparou no tempo certo (magic/parry.js)
   if (player.invuln > 0) { perfectDodge(src); triggerCounterWindow(); return; } // golpe no começo do dash/rolamento = esquiva perfeita + Contra-Ataque!
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); recordRaidTank(n); return;

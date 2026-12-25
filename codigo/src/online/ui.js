@@ -4,6 +4,7 @@ import { online } from './state.js';
 import { banner } from '../ui/hud.js';
 import { drawBounty, openOnlineForge, openRealmMenu, openSkills, tickRealm } from './realm.js';
 import { closeFightCard, fightCard } from '../ui/fight_card.js';
+import { enchantText } from '../meta/enchant_calc.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -43,20 +44,22 @@ export function openPanel(title, draw, onClose = null) {
 }
 export const itemStat = i => [i.lv > 1 ? `Nv ${i.lv}` : '', i.atk ? `+${i.atk} ataque` : '', i.def ? `+${i.def} defesa` : '', i.hp ? `+${i.hp} vida` : ''].filter(Boolean).join(' · ');
 export function itemRow(i, plus, ...bs) { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); const n = mkEl('b', '', `${i.icon} ${i.name}${plus ? ` +${plus}` : ''}`); n.style.color = RAR[i.rar] || '#fff'; t.append(n, mkEl('small', '', `${SLOT[i.slot]} · ${itemStat(i)}`), ...(i.perk ? [mkEl('small', 'on-perk', `✦ ${i.perk}`)] : [])); r.append(t, ...bs); return r; }
+export const enchantDefs = () => Object.fromEntries((online.cat?.enchants || []).map(e => [e.id, e]));
+export const withEnc = (row, enc) => { if (enc?.length) row.firstChild.append(...enc.map(e => mkEl('small', 'on-enc', enchantText(e, enchantDefs())))); return row; };
 export function openOnlineBag() {
   if (!online.me) return; openPanel('🎒 Mochila', b => {
     const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `Nível ${me.lv} · ⚔️ ${me.atk} · 🛡️ ${me.def} · ❤️ ${me.hpMax} · 🪙 ${me.gold}`));
     const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 Mana ×${me.pots[1]}`, () => online.act('Potion', 'mp'))); b.append(pots);
-    b.append(mkEl('h4', '', 'Vestido')); const worn = Object.values(me.eq); if (!worn.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.')); for (const [uid, id, plus] of worn) b.append(itemRow(cat.items[id], plus, mkBtn('Tirar', () => online.act('Equip', uid))));
+    b.append(mkEl('h4', '', 'Vestido')); const worn = Object.values(me.eq); if (!worn.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.')); for (const [uid, id, plus, enc] of worn) b.append(withEnc(itemRow(cat.items[id], plus, mkBtn('Tirar', () => online.act('Equip', uid))), enc));
     b.append(mkEl('h4', '', `Guardado (${me.bag.length}/${cat.bag})`)); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.'));
-    for (const [uid, id, plus] of me.bag) { const i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; b.append(itemRow(i, plus, e)); }
+    for (const [uid, id, plus, enc] of me.bag) { const i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; b.append(withEnc(itemRow(i, plus, e), enc)); }
   });
 }
 export function openOnlineShop() {
   if (!online.me) return; openPanel('⚒️ Mercado de Valdória', b => {
     const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `🪙 ${me.gold} de ouro`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida · ${cat.potions[0]} 🪙 (${me.pots[0]})`, () => online.act('Buy', 'hp')), mkBtn(`💧 Mana · ${cat.potions[1]} 🪙 (${me.pots[1]})`, () => online.act('Buy', 'mp'))); b.append(pots);
     b.append(mkEl('h4', '', 'Comprar')); for (const i of Object.values(cat.items)) if (i.rar <= 2) { const e = mkBtn(`${i.price * 2} 🪙`, () => online.act('Buy', i.id)); e.disabled = me.gold < i.price * 2; b.append(itemRow(i, 0, e)); }
-    b.append(mkEl('h4', '', 'Vender')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.')); for (const [uid, id, plus] of me.bag) { const i = cat.items[id]; b.append(itemRow(i, plus, mkBtn(`Vender · ${Math.floor(i.price / 2)} 🪙`, () => online.act('Sell', uid)))); }
+    b.append(mkEl('h4', '', 'Vender')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.')); for (const [uid, id, plus, enc] of me.bag) { const i = cat.items[id]; b.append(withEnc(itemRow(i, plus, mkBtn(`Vender · ${Math.floor(i.price / 2)} 🪙`, () => online.act('Sell', uid))), enc)); }
   });
 }
 export function openOnlineQuest() {

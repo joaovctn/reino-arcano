@@ -15,6 +15,7 @@ import { fogGrid, fogPercent, portalOn, portals, seen, tryTravelAt } from '../wo
 import { tracked } from './questlog.js';
 import { tr } from './i18n.js';
 import { VAELGOR_RAID } from '../world/raid_boss_calc.js';
+import { mapMarks, markSpot } from './marks.js';
 // @imports-end
 // Reaproveita a mesma imagem do minimapa (getMapBase: o terreno inteiro desenhado uma vez, 256 px)
 // esticada; os marcadores são desenhados por cima a cada abertura. Abre com M, voz "mapa" ou tocando
@@ -27,13 +28,13 @@ export function toggleBigMap() {
   if (!el) {
     el = document.createElement('div'); el.id = 'bigmap'; document.body.appendChild(el);
     el.style.cssText = 'position:fixed;inset:0;z-index:72;display:grid;place-items:center;background:#05030fd9';
-    el.innerHTML = '<div style="display:block;text-align:center;max-width:94vw"><canvas width="720" height="720" style="display:block;margin:0 auto;width:min(82vmin,720px);height:min(82vmin,720px);border-radius:16px;box-shadow:0 0 40px #000;border:2px solid #6d5bd0"></canvas><div style="color:#ddd;font:13px system-ui;margin-top:8px;max-width:min(82vmin,720px);margin-left:auto;margin-right:auto">🔵 você · ◆ Santuário Antigo · 🏰 acampamento (vermelho: inimigo, azul: seu) · 👑 chefe da região · ⚔ bando · ★ objetivo — M ou toque para fechar</div></div>';
+    el.innerHTML = '<div style="display:block;text-align:center;max-width:94vw"><canvas width="720" height="720" style="display:block;margin:0 auto;width:min(82vmin,720px);height:min(82vmin,720px);border-radius:16px;box-shadow:0 0 40px #000;border:2px solid #6d5bd0"></canvas><div style="color:#ddd;font:13px system-ui;margin-top:8px;max-width:min(82vmin,720px);margin-left:auto;margin-right:auto">🔵 você · ◆ Santuário Antigo · 🏰 acampamento (vermelho: inimigo, azul: seu) · 👑 chefe da região · ⚔ bando · ★ objetivo · 🐾 caçada · 🚩 seu destino. Toque no mapa para marcar; toque fora dele ou M para fechar</div></div>';
     // toque no mapa: se caiu perto de um portal liberado, viaja; senão fecha o mapa (como antes)
     el.onclick = e => {
       const cv = el.querySelector('canvas'), r = cv.getBoundingClientRect();
       if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
         const x = (e.clientX - r.left) / r.width * SIZE - HALF, z = (e.clientY - r.top) / r.height * SIZE - HALF;
-        if (tryTravelAt(x, z)) { el.hidden = true; return; }
+        if (tryTravelAt(x, z)) { el.hidden = true; return; } markSpot(x, z); draw(); return; // tocar no mapa marca o destino; tocar de novo nele apaga
       }
       el.hidden = true;
     };
@@ -65,6 +66,7 @@ function draw() {
     g.font = 'bold 11px system-ui'; g.fillStyle = '#fca5a5';
     g.strokeText(VAELGOR_RAID.shortName, vx, vy + 22); g.fillText(VAELGOR_RAID.shortName, vx, vy + 22);
   }
+  for (const q of mapMarks()) { if (q.r) { const [qx, qy] = P(q.x, q.z, N); g.fillStyle = 'rgba(249,115,22,.25)'; g.strokeStyle = '#f97316'; g.lineWidth = 2; g.beginPath(); g.arc(qx, qy, q.r / SIZE * N, 0, 7); g.fill(); g.stroke(); } icon(q.x, q.z, q.icon, 22, q.color); }
   const tk = tracked(); if (tk) { const [tx, ty] = P(tk.x, tk.z, N); g.strokeStyle = '#fde047'; g.lineWidth = 3; g.beginPath(); g.arc(tx, ty, 20 + 4 * Math.sin(performance.now() / 200), 0, 7); g.stroke(); }
   g.font = 'bold 14px system-ui'; g.fillStyle = '#fff'; g.lineWidth = 4; g.strokeStyle = '#000a'; const tip = tr(`Explorado: ${fogPercent()}% · toque num 🌀 liberado para viajar`); g.strokeText(tip, N / 2, N - 16); g.fillText(tip, N / 2, N - 16);
   // você: ponto azul com a direção do olhar

@@ -1,6 +1,7 @@
 // Loot 3D visível no chão com feixes de luz coloridos por raridade (estilo MU Online / Diablo).
 // @imports-begin
 import { MMO_GEMS, MMO_GEM_KEYS } from '../meta/gear_mmo.js';
+import { enchantSum } from '../meta/enchant_calc.js';
 // @imports-end
 // Ao derrotar inimigos, caem moedas de Ouro, Jóias (Bênção/Alma), Equipamentos ou Livros de Magia
 // que você coleta passando perto!
@@ -61,7 +62,7 @@ export function spawnLootFromEnemy(e) {
   const px = e.pos.x, pz = e.pos.z;
 
   // 1. Sempre cai Ouro (escalado pelo nível do monstro!)
-  const goldAmt = Math.round((12 + mobLv * 7) * (boss ? 4.5 : 1) * (0.85 + Math.random() * 0.35));
+  const goldAmt = Math.round((12 + mobLv * 7) * (boss ? 4.5 : 1) * (0.85 + Math.random() * 0.35) * (1 + enchantSum(meta.eq, 'ouro')));
   spawnBeamDrop({
     x: px + (Math.random() - 0.5) * 1.6,
     z: pz + (Math.random() - 0.5) * 1.6,

@@ -28,6 +28,7 @@ export const FIGHT_TIPS = {
   salto: 'O círculo laranja no chão avisa onde ele vai cair. Mude de direção ou role.', investida: 'Ele mira onde você vai estar. Mude de direção assim que o círculo aparecer.',
   tiro: 'O atirador mira na sua frente. Quebre a linha reta ou derrube-o primeiro.', 'golpe pesado': 'Saia da área vermelha antes que ela encha.', grito: 'Concentre o dano no escudo do chefe: se ele quebrar, não há grito.',
   fuga: 'Corra para fora do círculo assim que ele aparecer.', abrigo: 'O lugar seguro é colado no chefe, dentro do azul.', cruz: 'Ande no mesmo sentido em que os feixes giram, ou pule.', chuva: 'Não pare: as crateras caem onde você está.',
+  'explosão': 'A presa explosiva estoura ao cair. Afaste-se assim que ela morrer.', espinhos: 'Cada golpe seu volta em parte. Bata menos vezes, com mais força.',
   ondas: 'Entre no anel que acabou de bater: ele já está livre.', '': 'Dê um passo para trás quando ele armar o golpe, ou role.'
 };
-export const HOW_NAME = { salto: 'salto', investida: 'investida', tiro: 'tiro', 'golpe pesado': 'golpe pesado', grito: 'grito de guerra', fuga: 'explosão sombria', abrigo: 'tempestade', cruz: 'feixe', chuva: 'cratera', ondas: 'onda de choque' };
+export const HOW_NAME = { salto: 'salto', investida: 'investida', tiro: 'tiro', 'golpe pesado': 'golpe pesado', grito: 'grito de guerra', fuga: 'explosão sombria', abrigo: 'tempestade', cruz: 'feixe', chuva: 'cratera', ondas: 'onda de choque', 'explosão': 'explosão', espinhos: 'espinhos' };

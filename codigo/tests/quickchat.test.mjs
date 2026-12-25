@@ -45,7 +45,7 @@ for (const [nome, trecho] of [
   ['barra só aparece no coop', "$('coopbar').hidden = h;"]
 ]) test(`coop.js: ${nome}`, () => assert.ok(coop.includes(trecho), 'falta: ' + trecho));
 const player = readFileSync(new URL('../src/player.js', import.meta.url), 'utf8');
-test('player.js: tecla Y marca o ping', () => assert.ok(player.includes("KeyY') sendPing()"), 'falta KeyY → sendPing'));
+test('player.js: tecla Y marca o ping', () => { assert.ok(player.includes("KeyY') placeMark()"), 'falta KeyY → placeMark'); assert.ok(readFileSync(new URL('../src/ui/marks.js', import.meta.url), 'utf8').includes('sendPing()'), 'no cooperativo a marcação segue pelo ping'); });
 const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
 test('index.html tem a barra de ping/emotes', () => {
   for (const id of ['coopbar', 'pingbtn', 'emotes']) assert.ok(html.includes(`id="${id}"`), 'falta #' + id);

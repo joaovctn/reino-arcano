@@ -75,6 +75,8 @@ import { healerTick, leapStep, resetTactics, shieldMul, shieldWear, tactic, tick
 import { bossMech, clearBossMech, mechAbsorb } from './boss_mechanics.js';
 import { fightDealt } from '../meta/fight_log.js';
 import { bossFightCard } from '../ui/fight_card.js';
+import { preyArmor, preyDeath, preyHit, preyStruck } from '../world/hunts.js';
+import { riposteMul, strikeCue } from '../magic/parry.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -135,7 +137,7 @@ function chooseTarget(e) {
 }
 function hitTarget(e, dmg, how = '') {
   if (e.blindT > 0 && Math.random() < .7) { popAt(e, e.height + .4, 'errou', '#cbd5e1'); return; } // cego na névoa
-  const t = e.tg || player; if (t === player) { damagePlayer(dmg, e, how); if (e.type === 'eice') player.slowT = 2; if (e.elite === 'vampira') e.hp = Math.min(e.maxHp, e.hp + dmg * .3); } else t.hit(dmg, e);
+  const t = e.tg || player; if (t === player) { { const was = stats.hp; damagePlayer(dmg, e, how); if (e.affix && stats.hp < was) preyHit(e, was - stats.hp); } if (e.type === 'eice') player.slowT = 2; if (e.elite === 'vampira') e.hp = Math.min(e.maxHp, e.hp + dmg * .3); } else t.hit(dmg, e);
 }
 export const sphereG = new THREE.SphereGeometry(1, 20, 14);
 // pedra arredondada do golem: esfera bem subdividida + "ruído" suave nos vértices + normais recalculadas.
@@ -447,6 +449,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false, dot = false) 
     const toSrc = Math.atan2(from.x - e.pos.x, from.z - e.pos.z), diff = Math.abs(((toSrc - e.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (diff < 1) { dmg *= e.state === 'guard' ? .2 : .4; e.blockT = .5; sparks(e.pos.clone().add(V(0, 1.4, 0)), 6, [5, 4, 2], 4); } // levanta o escudo
   }
+  if (!dot && dmg > 0) { dmg *= riposteMul(e); if (e.affix) dmg *= preyArmor(e); }
   const guardK = e.job === 'escudeiro' && !dot ? shieldMul(e, from, area || hitKind.wide) : 1; if (guardK !== 1) dmg *= guardK;
   if (e.ward > 0) {
     if (hitKind.k === 'bolt') { e.ward = 0; e.g.userData.bubble.visible = false; sparks(e.pos.clone().add(V(0, 1.2, 0)), 30, [1, 3, 8], 9); shockRing(e.pos, [1, 3, 7], 1, 6, .4, .5); popAt(e, e.height + .6, 'BOLHA QUEBRADA', '#7dd3fc'); sound.freeze(e.pos); }
@@ -469,7 +472,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false, dot = false) 
   if (bossMech.shield && (dmg = mechAbsorb(e, dmg)) <= 0) { e.flash = .6; if (e.mmoHome) e.aggroed = true; return; } // bateu no escudo do chefe
   if (e.mmoHome) { e.aggroed = true; e.leashing = false; }
   const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; lastHit.applied = applied; lastHit.crit = isCrit; if (guardK < 1) shieldWear(e, dmg / guardK - dmg); if (!dot) { e.flash = 1; hitFeel(e, dmg); } else e.flash = Math.max(e.flash, .35); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
-  recordRaidDmg(applied, e); fightDealt(hitKind.name || hitKind.k, applied, e);
+  if (e.affix) preyStruck(e, applied, dot); recordRaidDmg(applied, e); fightDealt(hitKind.name || hitKind.k, applied, e);
   mDmg(hitKind.k, applied); mHit(); // item 21: dano por magia e sequência de acertos
   if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena
   if (dmg >= .5) popAt(e, e.height + .3, isCrit ? `⚡ ${dmgNum(dmg)}!` : dmgNum(dmg), isCrit ? '#facc15' : dot ? FX[hitKind.k]?.color || '#ff9a4a' : e.frozen > 0 ? '#9be7ff' : '#ffd36b');
@@ -489,6 +492,7 @@ export function killEnemy(e, from, force, silentBody = false) {
   if (e.contactShadow) e.contactShadow.visible = false;
   if (e.mmoSpecies) recordSpeciesKill(e.mmoSpecies);
   if (e.elite || e.worldBoss || e.raidGroupBoss) dropRandomGem(blood.on ? 0.55 : 0.28);
+  if (e.prey) preyDeath(e);
   if (e.worldBoss || e.raidGroupBoss) { finalizeRaidBoard(e.mmoName || e.bossLabel); bossFightCard(e); }
   if (e.dummy) { tokens.delete(e); const f = from || e.pos, dir = V(e.pos.x - f.x, 0, e.pos.z - f.z).normalize(); corpses.push({ e, v: dir.multiplyScalar(force * .3).add(V(0, force * .5, 0)), spin: V(rv(4), rv(2), rv(4)), life: 4 }); return; } // alvo de treino: cai, mas não dá ponto, XP nem prêmio
   const combo = S.comboT > 0 ? S.combo + 1 : 1; S.combo = combo; S.comboT = 3; match.kills++; match.maxCombo = Math.max(match.maxCombo, combo);
@@ -904,7 +908,7 @@ export function updateEnemies(dt, now) {
         else if (d < e.reach + .8) hitTarget(e, e.dmg);
       }
     } else if (e.cdT <= 0 && e.stun <= 0 && !leaping) {
-      if ((e.state === 'attack' || e.role === 'boss') && d < e.reach) { e.struck = true; sound.mobSwing(e, e.pos); e.cdT = e.cd; e.swingT = e.type === 'boss' ? 1.1 : .45; e.swing = e.swingT; e.hit = false; if (!e.huge) shockRing(V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), [3, .3, .2], e.reach + 1.5, .6, e.swingT * .8, .2); e.flash = Math.max(e.flash, .6); if (e.type === 'boss') e.slamAt = V(player.x, 0, player.z); }
+      if ((e.state === 'attack' || e.role === 'boss') && d < e.reach) { e.struck = true; sound.mobSwing(e, e.pos); e.cdT = e.cd; e.swingT = e.type === 'boss' ? 1.1 : e.mmoHome ? .78 : .45; if (e.mmoHome) strikeCue(e); e.swing = e.swingT; e.hit = false; if (!e.huge) shockRing(V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), [3, .3, .2], e.reach + 1.5, .6, e.swingT * .8, .2); e.flash = Math.max(e.flash, .6); if (e.type === 'boss') e.slamAt = V(player.x, 0, player.z); }
       else if (e.state === 'shoot') { e.cdT = e.cd + rand(0, .8); shoot(e, e.type === 'efire' ? 'fire' : e.type === 'estorm' ? 'spark' : 'arrow'); e.arms[1] && (e.arms[1].rotation.x = -1.5); }
       else if (e.state === 'cast') {
         e.cdT = e.cd + rand(0, 1);

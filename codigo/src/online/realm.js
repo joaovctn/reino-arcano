@@ -1,7 +1,7 @@
 // Painéis do reino: grupo, técnicas, forja, mercado, clã, ranking, troca, cripta e contratos.
 // @imports-begin
 import { online, techRank } from './state.js';
-import { closePanel, feed, itemRow, mkBtn, mkEl, openOnlineBag, openOnlineQuest, openPanel, redrawPanel } from './ui.js';
+import { closePanel, enchantDefs, feed, itemRow, mkBtn, mkEl, openOnlineBag, openOnlineQuest, openPanel, redrawPanel, withEnc } from './ui.js';
 import { HERO_CLASSES } from '../meta/classes_calc.js';
 import { skillName } from './world.js';
 import { sound } from '../core/audio.js';
@@ -20,7 +20,7 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest);
+    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest);
     add(me.mount ? '🐎 Desmontar' : `🐎 Montar${me.lv < online.cat.mountLv ? ` (Nv ${online.cat.mountLv})` : ''}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }); add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
@@ -41,8 +41,20 @@ const el0 = t => mkEl('p', 'on-sum', t);
 // ---------- forja ----------
 export function openOnlineForge() {
   if (!online.me) return; openPanel('⚒️ Forja', b => {
-    const me = online.me, all = [...Object.values(me.eq), ...me.bag]; b.append(el0(`🪙 ${me.gold} · Cada nível soma 8% aos atributos. Se falhar, você perde só o ouro.`)); const gems = me.mats.pedra || 0; if (!gems) useStone = false; const sw = mkBtn(`${useStone ? '✅' : '⬜'} Usar pedra de forja (+20%) · 🔶 ${gems}`, () => { useStone = !useStone; redrawPanel(); }); sw.disabled = !gems; b.append(sw); if (!all.length) b.append(mkEl('p', 'on-empty', 'Você ainda não tem equipamento.'));
-    for (const [uid, id, plus] of all) { const i = item(id), base = online.cat.forge[plus], odds = base === undefined ? base : Math.min(1, base + (useStone ? .2 : 0)), cost = Math.ceil((30 + Math.floor(i.price / 6)) * (plus + 1) * (online.city?.[1] === 'a' ? .8 : 1)), x = mkBtn(odds === undefined ? 'Máximo' : `+${plus + 1} · ${Math.round(odds * 100)}% · ${cost} 🪙`, () => act('forge', uid, useStone && base < 1 ? 1 : 0)); x.disabled = odds === undefined || me.gold < cost; b.append(itemRow(i, plus, x)); }
+    const me = online.me, all = [...Object.values(me.eq), ...me.bag]; b.append(el0(`🪙 ${me.gold} · Cada nível soma 8% aos atributos. Se falhar, você perde só o ouro.`), el0(`✨ ${me.mats.essencia || 0} de essência. Ela vem de reciclar itens e das caçadas, e serve para encantar.`)); const gems = me.mats.pedra || 0; if (!gems) useStone = false; const sw = mkBtn(`${useStone ? '✅' : '⬜'} Usar pedra de forja (+20%) · 🔶 ${gems}`, () => { useStone = !useStone; redrawPanel(); }); sw.disabled = !gems; b.append(sw); if (!all.length) b.append(mkEl('p', 'on-empty', 'Você ainda não tem equipamento.'));
+    for (const [uid, id, plus, enc] of all) { const i = item(id), base = online.cat.forge[plus], odds = base === undefined ? base : Math.min(1, base + (useStone ? .2 : 0)), cost = Math.ceil((30 + Math.floor(i.price / 6)) * (plus + 1) * (online.city?.[1] === 'a' ? .8 : 1)), x = mkBtn(odds === undefined ? 'Máximo' : `+${plus + 1} · ${Math.round(odds * 100)}% · ${cost} 🪙`, () => act('forge', uid, useStone && base < 1 ? 1 : 0)); x.disabled = odds === undefined || me.gold < cost; const r = withEnc(itemRow(i, plus), enc), w = mkEl('div', 'on-forge'), room = i.rar >= 4 ? 3 : i.rar >= 2 ? 2 : 1, has = enc?.length || 0, ess = 3 + i.rar * 2 + has * 2, eg = 60 * (i.rar + 1), poor = (me.mats.essencia || 0) < ess || me.gold < eg; w.append(x);
+      if (has < room) { const n = mkBtn(`✨ Encantar · ${ess} ✨ ${eg} 🪙`, () => act('enchant', uid, -1)); n.disabled = poor; w.append(n); } else enc.forEach((e, at) => { const n = mkBtn(`Refazer ${enchantDefs()[e.split(':')[0]]?.icon || ''} · ${ess} ✨ ${eg} 🪙`, () => act('enchant', uid, at)); n.disabled = poor; w.append(n); });
+      if (me.bag.some(q => q[0] === uid)) { const n = mkBtn(`♻️ Reciclar +${i.rar + 1 + Math.floor(plus / 2) + has} ✨`, () => { if (i.rar >= 3 && !n.dataset.sure) { n.dataset.sure = 1; n.textContent = 'Confirmar?'; return; } act('recycle', uid); }); w.append(n); }
+      r.append(w); r.classList.add('on-wide'); b.append(r); }
+  });
+}
+
+// ---------- livro de combos ----------
+const CLS_NAME = { warrior: 'Guerreiro', archer: 'Arqueiro', mage: 'Mago', dark_mage: 'Necromante' }, FX_NAME = { chill: '❄️ gelo', poison: '☠️ veneno', curse: '🔮 maldição', burn: '🔥 fogo', root: '🌿 raízes', bleed: '🩸 sangramento' };
+export function openCombos() {
+  if (!online.me) return; openPanel('💥 Combos em grupo', b => {
+    const done = online.me.combos || {}, list = online.cat.combos || [], me = online.me; b.append(el0(`${Object.keys(done).length} de ${list.length} descobertos. Um herói deixa o efeito, outro de classe diferente acerta uma técnica.`), el0('Três combos do seu grupo em 12 segundos soltam o golpe final, que fere todos em volta e cura o grupo.'));
+    for (const c of [...list].sort((x, y) => (y.cls === me.cls) - (x.cls === me.cls))) { const n = done[c.id] || 0, r = line(n ? c.name : '???', `${FX_NAME[c.fx]} + ${clsIcon(c.cls)} ${CLS_NAME[c.cls]}${n ? ` · ${c.text} · feito ${n}×` : ' · descubra: +60 🪙'}`); r.classList.add('on-combo', n ? 'on' : 'off'); b.append(r); }
   });
 }
 
@@ -67,8 +79,8 @@ export function onTrade(what, d) { if (what === 'show') { const first = !trade; 
 function openTrade() {
   openPanel('🤝 Troca', b => {
     if (!trade) return; const me = online.me, mine = new Set(trade.mine.map(m => m[0])), gold = input('number', '0'); gold.value = trade.myGold || ''; const offer = () => act('trade', 'offer', Math.max(0, Math.floor(+gold.value || 0)), ...mine); gold.onchange = offer;
-    b.append(mkEl('h4', '', `${trade.with} oferece ${trade.theirOk ? '✅' : ''}`), el0(`🪙 ${trade.theirGold}`)); for (const [, id, plus] of trade.theirs) b.append(itemRow(item(id), plus)); b.append(mkEl('h4', '', `Você oferece ${trade.myOk ? '✅' : ''}`), gold);
-    for (const [uid, id, plus] of me.bag) { const on = mine.has(uid); b.append(itemRow(item(id), plus, mkBtn(on ? '✔ Na oferta' : 'Colocar', () => { if (on) mine.delete(uid); else mine.add(uid); offer(); }))); }
+    b.append(mkEl('h4', '', `${trade.with} oferece ${trade.theirOk ? '✅' : ''}`), el0(`🪙 ${trade.theirGold}`)); for (const [, id, plus, enc] of trade.theirs) b.append(withEnc(itemRow(item(id), plus), enc)); b.append(mkEl('h4', '', `Você oferece ${trade.myOk ? '✅' : ''}`), gold);
+    for (const [uid, id, plus, enc] of me.bag) { const on = mine.has(uid); b.append(withEnc(itemRow(item(id), plus, mkBtn(on ? '✔ Na oferta' : 'Colocar', () => { if (on) mine.delete(uid); else mine.add(uid); offer(); })), enc)); }
     const r = mkEl('div', 'on-two'); const okb = mkBtn(trade.myOk ? 'Esperando…' : 'Confirmar', () => act('trade', 'ok'), 'on-main'); okb.disabled = trade.myOk; r.append(okb, mkBtn('Cancelar', () => act('trade', 'cancel'))); b.append(r);
   }, () => { if (trade) { trade = null; act('trade', 'cancel'); } });
 }
@@ -78,9 +90,9 @@ export function onMarket(rows) { market = rows || []; redrawPanel(); }
 export function openMarket() {
   if (!online.me) return; act('market', 'list'); openPanel('🏷️ Mercado dos jogadores', b => {
     const me = online.me; b.append(el0(`🪙 ${me.gold} · O reino fica com ${online.city?.[0] === 'a' ? 2 : 5}% de cada venda.`), mkEl('h4', '', 'À venda')); if (!market.length) b.append(mkEl('p', 'on-empty', 'Nenhum anúncio ainda. Seja o primeiro.'));
-    for (const [id, who, it, plus, price, own] of market) { const x = mkBtn(own ? 'Retirar' : `${price} 🪙`, () => act('market', own ? 'cancel' : 'buy', id)); x.disabled = !own && me.gold < price; const r = itemRow(item(it), plus, x); r.firstChild.append(mkEl('small', '', `Vendedor: ${who}`)); b.append(r); }
+    for (const [id, who, it, plus, price, own, enc] of market) { const x = mkBtn(own ? 'Retirar' : `${price} 🪙`, () => act('market', own ? 'cancel' : 'buy', id)); x.disabled = !own && me.gold < price; const r = withEnc(itemRow(item(it), plus, x), enc); r.firstChild.append(mkEl('small', '', `Vendedor: ${who}`)); b.append(r); }
     b.append(mkEl('h4', '', 'Anunciar')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.'));
-    for (const [uid, id, plus] of me.bag) { const p = input('number', 'Preço', 7); p.classList.add('on-price'); p.value = Math.max(1, Math.round(item(id).price * (1 + plus * .3))); const w = mkEl('div', 'on-two'); w.append(p, mkBtn('Anunciar', () => { const v = Math.floor(+p.value); if (v > 0) act('market', 'sell', uid, v); })); b.append(itemRow(item(id), plus, w)); }
+    for (const [uid, id, plus, enc] of me.bag) { const p = input('number', 'Preço', 7); p.classList.add('on-price'); p.value = Math.max(1, Math.round(item(id).price * (1 + plus * .3))); const w = mkEl('div', 'on-two'); w.append(p, mkBtn('Anunciar', () => { const v = Math.floor(+p.value); if (v > 0) act('market', 'sell', uid, v); })); b.append(withEnc(itemRow(item(id), plus, w), enc)); }
   });
 }
 
@@ -121,7 +133,7 @@ export function tickRealm(dt) {
   if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('oncard')?.remove(); const box = document.getElementById('onparty'), evb = document.getElementById('onevent'); if (!box) return;
   const m = mission.marker, far = document.getElementById('onfar'); if (far) { const t = m ? `➤ ${Math.round(Math.hypot(m.x - player.x, m.z - player.z))} m` : ''; if (far.textContent !== t) far.textContent = t; }
   const ar = online.arena; if (ar) { const ev = `🏟️ Rodada ${ar.round} · Você ${ar.me} × ${ar.foe} Rival · ${ar.s === 1 ? ar.t + ' s' : ar.s === 0 ? 'começa em ' + ar.t : '…'}`; if (evb.textContent !== ev) { evb.textContent = ev; evb.hidden = false; } }
-  const v = online.inv, r = online.run, w = !r && online.titan, ev = w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.done ? '🏆 Masmorra vencida' : `${r.kind === 'fornalha' ? '🌋 Fornalha' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
+  const v = online.inv, r = online.run, w = !r && online.titan, h = !r && !w && !v && online.hunt, ev = h ? `🐾 ${h.name} · Nv ${h.lv} · ${h.r ? 'procure na região' : h.hp + '%'} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m` : w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.done ? '🏆 Masmorra vencida' : `${r.kind === 'fornalha' ? '🌋 Fornalha' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
   const sig = JSON.stringify(online.party); if (sig === seen) return; if ((online.party || []).length !== box.childElementCount) redrawPanel(); seen = sig; box.replaceChildren(); for (const p of online.party || []) { const d = mkEl('div', 'on-mate' + (p[7] ? '' : ' away')); d.append(mkEl('span', '', `${p[8] ? '👑' : ''}${clsIcon(p[2])} ${p[1]} ${p[3]}`)); const bar = mkEl('i'), fill = mkEl('i'); fill.style.width = p[4] * 100 + '%'; bar.append(fill); d.append(bar); box.append(d); }
 }
 

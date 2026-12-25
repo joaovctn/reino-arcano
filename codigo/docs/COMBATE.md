@@ -94,3 +94,27 @@ Os bônus somados passam por uma curva: dano e mana `1 + ln(1 + x)`; dano sofrid
 
 ## Resumo da luta (v66)
 `src/meta/fight_log.js` conta no solo; no online quem conta é o servidor (`Zone.Fight.cs`) e ele manda só para o próprio jogador. Aparece ao cair, ao derrotar um chefe e no fim da arena. Nove segundos sem trocar golpes começam uma conta nova.
+
+## Aparar (v67)
+Tecla G, botão APARAR ou, no mago solo, levantar o Escudo na hora do golpe. O clarão na arma do monstro é a deixa.
+- Janela: 0,38 s no solo e 0,5 s no online (inclui a viagem da mensagem). Recarga: 1,2 s e 1,3 s. Não dá para ficar aparando sem parar.
+- Vale para golpe comum, salto, investida e tiro (o tiro volta). Golpe pesado e mecânica de chefe não se aparam. Na arena, não funciona.
+- Acertou: nenhum dano, monstro atordoado 1,4 s (chefe só fica mais lento) e contragolpe de 60% a mais por 3 s.
+
+## Combos em grupo (v67, só online)
+Quinze pares em `Zone.Parry.cs`: um herói deixa o efeito, outro de classe diferente acerta uma técnica. Cada descoberta rende 60 de ouro e entra no livro (Reino → Combos). Três combos do mesmo grupo em 12 s soltam o golpe final da classe que fechou: dano em 10 m e 20% de cura para o grupo.
+
+## Caçada de elite (v67)
+Uma presa com nome e um ou dois poderes: veloz, vampira, espinhosa, explosiva, blindada. O mapa mostra a região (55 m) até alguém chegar a 42 m. No online é uma para o reino todo, 4 minutos depois da anterior, e paga quem causou 3% do dano. Deixa 4 a 6 de essência e um item já encantado.
+
+## Encantar e reciclar (v67)
+Reciclar transforma item em essência; encantar gasta essência e ouro. Espaços por raridade: 1, 2 ou 3. Graus I, II e III saem 60%, 30% e 10% das vezes. Cheio, dá para refazer um de cada vez. Solo: `src/meta/enchant_calc.js`. Online: `Enchants.cs`; crítico, roubo de vida e recarga de encantamento não valem na arena.
+
+## Dificuldade do mundo online (v67)
+Monstro solto do nível 4 em diante tem de 25% a 41% mais vida e bate de 40% a 85% mais forte (`Data.WildHp` e `WildDmg`). Chefes, cripta e invasão não mudaram. Robô que erra 35% dos golpes e nunca desvia, contra três do próprio nível:
+
+| Nível | Vida perdida antes | Depois | Tempo antes | Depois |
+|---|---|---|---|---|
+| 4 (goblin) | 7 a 19% | 11 a 35% | 5 a 6 s | 6 a 9 s |
+| 8 (esqueleto) | 8 a 14% | 18 a 44% | 4 a 9 s | 7 a 13 s |
+| 15 (cavaleiro) | 10 a 18% | 30 a 54% | 7 a 12 s | 13 a 18 s |

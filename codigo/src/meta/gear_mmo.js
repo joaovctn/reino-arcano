@@ -1,6 +1,7 @@
 // Sistema de Equipamentos MMORPG v47.0 (puro, testável em Node sem WebGL):
 // @imports-begin
 import { softArmor, softBonus } from '../enemies/tactics_calc.js';
+import { enchantSum } from './enchant_calc.js';
 // @imports-end
 // - 7 slots (6 visíveis em 3D: Arma [Cajado / Espada+Escudo / Grimório+Orbe], Túnica, Luvas, Elmo, Botas, Capa [SEM ASAS] + Anel)
 // - 6 tiers por nível (Nv 1..42) + 6 raridades (Comum até Mítico)
@@ -241,6 +242,8 @@ export function mmoGearTotals(eq = {}) {
       if (g.vamp) vamp += g.vamp;
     }
   }
+  // Encantamentos (meta/enchant_calc.js)
+  dmgPct += enchantSum(eq, 'forca'); armorRed += enchantSum(eq, 'muralha'); critPct += enchantSum(eq, 'precisao'); manaRegenPct += enchantSum(eq, 'fluxo'); speedPct += enchantSum(eq, 'agilidade'); vamp += enchantSum(eq, 'sede');
   // Bônus de Conjuntos (2 / 4 / 6 peças do mesmo tier)
   const sets = activeMmoSetBonuses(eq);
   for (const s of sets) {
@@ -259,6 +262,8 @@ export function mmoGearTotals(eq = {}) {
     speedMul: Math.min(1.55, 1 + speedPct),
     critChance: Math.min(0.65, critPct),
     vamp,
+    hpPct: enchantSum(eq, 'vigor'),
+    goldPct: enchantSum(eq, 'ouro'),
     fullSet
   };
 }
