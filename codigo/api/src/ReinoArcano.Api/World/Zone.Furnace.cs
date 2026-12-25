@@ -14,7 +14,7 @@ public partial class Zone
     }
     private void Squad(Run r, double x, double z, params string[] who) { for (int i = 0; i < who.Length; i++) { var a = i * Math.Tau / who.Length; Spawn(who[i], x + Math.Cos(a) * 3.5, z + Math.Sin(a) * 3.5, r.Lv, r.Inst, Scale(r.Lv, who[i]) * 1.4 * r.HpK, Scale(r.Lv, who[i]) * 1.1, camp: "fornalha" + z); } }
     private static void Seals(Run r, double z) => r.Plates = [new Plate { X = Data.CryptX - 24, Z = z }, new Plate { X = Data.CryptX - 4, Z = z }];
-    private void Tell(Run r, params object[] ev) { foreach (var p in Players.Values) if (p.Inst == r.Inst) p.Say((string)ev[0], ev[1..]); }
+    private void Tell(Run r, params object[] ev) { foreach (var p in Players.Values) if (p.Inst == r.Inst) p.Say(ev); } // p.Say(ev[0], ev[1..]) mandava uma lista dentro da outra: o círculo do golpe pesado não aparecia na tela
 
     private void TickFurnace(Run r, double dt)
     {
@@ -51,7 +51,8 @@ public partial class Zone
     private Mob Twin(Run r, double dx, string name) => Spawn("cursed_knight", Data.CryptX - 14 + dx, Data.CryptZ + 72, r.Lv, r.Inst, Scale(r.Lv, "cursed_knight") * 5 * r.HpK, Scale(r.Lv, "cursed_knight") * .95, 1.35, name, "gemeo");
     private void FurnaceFallen(Run r, Mob m)
     {
-        if (r.Twins.Contains(m)) { if (r.Twins.Any(t => t.Alive)) { r.TwinT = Players.Values.Count(p => p.Inst == r.Inst) < 2 ? 14 : 7; Tell(r, "furnace", "hurry", r.TwinT); } else { r.TwinT = 0; r.Twins = []; Open(r); } }
+        if (r.Twins.Contains(m)) { if (r.Twins.Any(t => t.Alive)) { r.TwinT = (Players.Values.Count(p => p.Inst == r.Inst) < 2 ? 14 : 7) * (r.Hero ? 1.8 : 1); // no heroico eles têm mais vida: o prazo cresce junto
+            Tell(r, "furnace", "hurry", Math.Round(r.TwinT)); } else { r.TwinT = 0; r.Twins = []; Open(r); } }
         if (m == r.Core) { r.Stage = 3; Reward(r); }
     }
     // na troca de fase, Vulkar se cobre de rocha: só os dois selos quebram o escudo

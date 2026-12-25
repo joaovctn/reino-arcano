@@ -85,6 +85,9 @@ public static partial class Data
         new("escudo_valdoria", "Escudo de Valdória", "Chegue ao último posto da Vigília", c => FacRank(c.Rep.GetValueOrDefault("vigilia")) >= 4), new("voz_cinza", "Voz da Cinza", "Chegue ao último posto da Ordem da Cinza", c => FacRank(c.Rep.GetValueOrDefault("cinza")) >= 4), new("senhor_trilha", "Senhor da Trilha", "Chegue ao último posto dos Irmãos da Trilha", c => FacRank(c.Rep.GetValueOrDefault("trilha")) >= 4),
         new("colecionador", "Colecionador de Feitos", "Complete 10 conquistas", c => c.Ach.Count >= 10), new("inteiro", "o Completo", "Complete 25 conquistas", c => c.Ach.Count >= 25),
         new("fundo", "Quem Voltou do Fundo", "Chegue ao andar 15 do Abismo", c => c.Abyss >= 15), new("rei_abismo", "Rei do Abismo", "Termine uma semana em 1º no Abismo", c => c.Deeds.GetValueOrDefault("rei_abismo") >= 1), new("prestativo", "Mão Amiga", "Ajude em 10 eventos do mapa", c => c.Deeds.GetValueOrDefault("evento") >= 10),
+        new("campeao", "Campeão da Arena", "Termine uma temporada da arena em 1º", c => c.Deeds.GetValueOrDefault("campeao") >= 1), new("podio", "Sangue no Pódio", "Termine uma temporada da arena em 2º ou 3º", c => c.Deeds.GetValueOrDefault("podio") >= 1),
+        new("heroico", "o Heroico", "Vença 10 masmorras heroicas", c => c.Deeds.GetValueOrDefault("heroi") >= 10), new("sineiro", "Quem Calou o Sino", "Vença a Catedral no modo heroico", c => c.Deeds.GetValueOrDefault("hero_catedral") >= 1),
+        .. TaleTitles,
     ];
     public const int Gestures = 8;
 }

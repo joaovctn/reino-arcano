@@ -5,8 +5,8 @@ const cs = f => fs.readFileSync(new URL('../api/src/ReinoArcano.Api/World/' + f,
 const quests = [...wd.matchAll(/new\("(\w+)", "[^"]+", "[^"]+", "([\w:]+)", (\d+), \d+, \d+([^\n]*?)\),?\n/g)].map(m => ({ id: m[1], mob: m[2], count: +m[3], minLv: +(m[4].match(/MinLv: (\d+)/)?.[1] || m[4].match(/, \d+, (\d+)$/)?.[1] || 1) }));
 const camps = [...(wd + fr).matchAll(/new\("(\w+)", (-?\d+), (-?\d+), \d+, "(\w+)", \d+, \d+(, "[^"]+")?/g)].map(m => ({ id: m[1], x: +m[2], z: +m[3], mob: m[4], boss: m[5] || null })), mobs = [...(wd + fr).matchAll(/new\("(\w+)", "[^"]+", (\d+), \d+, \d+, [\d.]+, \d+, \d+, (?:true|false)/g)].map(m => ({ id: m[1], lv: +m[2] }));
 const nodes = [...wd.matchAll(/new\((-?\d+), (-?\d+), "(\w+)"\)/g)].map(m => [+m[1], +m[2], m[3]]), cat = { camps, mobs, nodes, quests: Object.fromEntries(quests.map(q => [q.id, q])) }, ctx = o => ({ me: { x: 0, z: 14 }, lv: 20, titan: null, free: () => true, minute: 3, bossUp: () => true, ...o });
-test('online: as 19 missões têm lugar e frase em todas as etapas', () => {
-  assert.equal(quests.length, 19); assert.ok(camps.length >= 15 && nodes.length >= 26);
+test('online: as 21 missões têm lugar e frase em todas as etapas', () => {
+  assert.equal(quests.length, 21); assert.ok(camps.length >= 15 && nodes.length >= 26);
   for (const q of quests) for (const n of [-1, 0, q.count]) for (const lv of [1, 20]) for (const me of [{ x: 0, z: 14 }, { x: 300, z: 300 }, { x: -521, z: -407 }]) { const g = onlineGoal({ id: q.id, mob: q.mob, n, count: q.count }, cat, ctx({ lv, me })); assert.ok(g && Number.isFinite(g.x) && Number.isFinite(g.z) && g.text, `${q.id} ${n} ${lv}`); }
 });
 test('online: masmorra mostra a porta, minério mostra o minério e nunca o Capitão', () => {

@@ -131,7 +131,7 @@ public static partial class Data
         new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
         new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
         new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
-    }.Concat(FrostItems).Concat(FacItems).ToDictionary(i => i.Id);
+    }.Concat(FrostItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
     public static readonly (string Mob, string Item, double P)[] Drops =
@@ -166,8 +166,11 @@ public static partial class Data
         new("pontes", "Quem come as pontes", "Os trolls derrubam as pontes para ninguém subir. Ou para nada descer. Derrube 10.", "troll", 10, 9500, 2600, "couraca_troll", 4, 15),
         new("vigias", "Vigias de pedra", "As gárgulas olham todas para o mesmo lado. Quebre 10 e veja para onde.", "gargoyle", 10, 11000, 3000, Chapter: 4, MinLv: 16),
         new("glacius", "O Titã de Borealis", "Glacius não ataca Valdória. Ele foge de alguma coisa. Pare-o antes que chegue ao rio.", "boss:glacius", 1, 14000, 5000, "arma_gelo", 4, 17),
+        // capítulo 5 · O Sino Sem Badalo (no fim da lista: o progresso salvo é a posição)
+        new("sino", "O sino sem badalo", "No alto dos Picos há um sino que toca sozinho quando alguém morre. O badalo dele está na Catedral Submersa, na mão de quem nunca parou de tocar.", "run:catedral", 1, 16000, 5500, "badalo_partido", 5, 17),
+        new("heroi", "De novo, e pior", "Quem volta de uma masmorra fala mais baixo. Entre em qualquer uma no modo heroico e volte falando alto.", "run:heroica", 1, 18000, 6500, Chapter: 5, MinLv: 17),
     ];
-    public static readonly string[] Chapters = ["Tambores ao Norte", "Ferro e Cinza", "O Titã de Ferro", "O Inverno que Anda"];
+    public static readonly string[] Chapters = ["Tambores ao Norte", "Ferro e Cinza", "O Titã de Ferro", "O Inverno que Anda", "O Sino Sem Badalo"];
     public static readonly Dictionary<string, Choice> Choices = new()
     {
         ["refugiados"] = new("Abrir os portões", "As famílias acampam na cidade e o comércio cresce: a taxa do mercado cai de 5% para 2%.", "Reforçar a muralha", "As famílias seguem para o sul e o muro sobe: o portão aguenta 40% mais nas invasões."),

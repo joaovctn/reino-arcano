@@ -16,6 +16,7 @@ public static partial class Data
         new("artesao", "⚒️", "Mãos do Artesão", ["arma_artesao", "couraca_artesao", "manto_folhas"], [new(2, "gold", .10, "+10% de ouro de monstros"), new(3, "hp", .08, "+8% de vida")]),
         new("esquecidos", "🦴", "Os Esquecidos", ["peitoral_ossos", "garras_cripta", "veu_cripta"], [new(2, "hp", .06, "+6% de vida"), new(3, "killheal", .05, "Derrubar um inimigo cura 5% da vida")]),
         new("vulkar", "🌋", "Coração de Vulkar", ["martelo_vulkar", "couraca_ignea", "manto_brasa"], [new(2, "atk", .06, "+6% de ataque"), new(3, "burn", .15, "+15% de dano em quem está queimando")]),
+        new("sineiro", "🔔", "Quem Calou o Sino", ["badalo_partido", "batina_encharcada", "luvas_cera", "veu_afogado"], [new(2, "hp", .07, "+7% de vida"), new(3, "atk", .06, "+6% de ataque"), new(4, "cd", .06, "Técnicas recarregam 6% mais rápido")]),
         new("geada", "🧊", "Inverno que Anda", ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"], [new(2, "def", .10, "+10% de defesa"), new(3, "crit", .05, "+5% de crítico"), new(4, "cd", .08, "Técnicas recarregam 8% mais rápido")]),
         new("vigilia", "🛡️", "Farda da Vigília", ["fac_manto_vigilia", "fac_bastiao"], [new(2, "def", .15, "+15% de defesa")]),
         new("cinza", "🌑", "Luto da Cinza", ["fac_luvas_cinza", "fac_sudario"], [new(2, "atk", .07, "+7% de ataque")]),

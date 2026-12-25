@@ -56,7 +56,7 @@ public partial class Zone
             case "enchant": Enchant(p, A(0), N(1)); break;
             case "recycle": Recycle(p, A(0)); break;
             case "travel": Travel(p, A(0)); break;
-            case "trial": TrialAct(p); break;
+            case "trial": TrialAct(p); break; case "tale": TaleAct(p, A(0)); break;
             case "title": Title(p, A(0)); break;
             case "gest": Gesture(p, N(0)); break;
             case "find": FindAct(p, A(0), A(1)); break;
@@ -77,7 +77,7 @@ public partial class Zone
             case "clan": ClanAct(p, A(0), A(1), A(2), A(3)); break;
             case "crypt": CryptAct(p, A(0), A(1)); break;
             case "who": p.Say("who", Players.Values.Where(o => o != p).Take(60).Select(o => new object[] { o.Id, o.Name, o.C.Cls, o.C.Level, o.Party is null ? 0 : 1, ClanOf(o.Account)?.Tag ?? "" }).ToArray()); break;
-            case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).Select(r => new { r.Name, r.Cls, r.Lv, r.Bosses }).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray(), Docs.Ranks.Where(r => r.Season == Season && r.W + r.L > 0).OrderByDescending(r => r.Elo).Take(20).Select(r => new { r.Name, r.Cls, r.Elo, r.W, r.L }).ToArray()); break;
+            case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).Select(r => new { r.Name, r.Cls, r.Lv, r.Bosses }).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray(), Docs.Ranks.Where(r => r.Season == Season && r.W + r.L > 0).OrderByDescending(r => r.Elo).Take(20).Select(r => new { r.Name, r.Cls, r.Elo, r.W, r.L }).ToArray(), Docs.Podium.Select(r => new object[] { r.Place, r.Name, r.Cls, r.Elo }).ToArray()); break;
         }
     }
     private void Mount(Player p, bool on)

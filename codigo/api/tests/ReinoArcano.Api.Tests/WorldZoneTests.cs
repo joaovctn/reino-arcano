@@ -126,7 +126,7 @@ public class WorldZoneTests
     [Fact]
     public void Toda_missao_e_todo_saque_apontam_para_algo_que_existe()
     {
-        foreach (var q in Data.Quests) { Assert.True(q.Item is null || Data.Items.ContainsKey(q.Item)); var goal = q.Mob.Split(':'); Assert.True(goal[0] == "mat" ? Data.Mats.ContainsKey(goal[1]) : goal[0] == "run" ? goal[1] is "cripta" or "fornalha" : goal[0] == "choice" ? Data.Choices.ContainsKey(goal[1]) : q.Mob == "boss:mundial" || q.Mob.StartsWith("boss:") ? q.Mob == "boss:mundial" || Data.Camps.Any(c => c.Id == q.Mob[5..] && c.BossName is not null) : Data.Camps.Any(c => c.Mob == q.Mob)); }
+        foreach (var q in Data.Quests) { Assert.True(q.Item is null || Data.Items.ContainsKey(q.Item)); var goal = q.Mob.Split(':'); Assert.True(goal[0] == "mat" ? Data.Mats.ContainsKey(goal[1]) : goal[0] == "run" ? goal[1] is "cripta" or "fornalha" or "catedral" or "heroica" : goal[0] == "choice" ? Data.Choices.ContainsKey(goal[1]) : q.Mob == "boss:mundial" || q.Mob.StartsWith("boss:") ? q.Mob == "boss:mundial" || Data.Camps.Any(c => c.Id == q.Mob[5..] && c.BossName is not null) : Data.Camps.Any(c => c.Mob == q.Mob)); }
         foreach (var (mob, item, _) in Data.Drops) { Assert.True(Data.MobById.ContainsKey(mob)); Assert.True(Data.Items.ContainsKey(item)); }
         foreach (var c in Data.Camps) Assert.True(Math.Sqrt(c.X * c.X + c.Z * c.Z) - c.R > Data.SafeR); // nenhum acampamento dentro da cidade
     }

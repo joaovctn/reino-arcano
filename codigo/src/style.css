@@ -538,3 +538,9 @@ body.mage-pad :is(#spells,#spells2){display:none!important}
 @media (orientation:landscape) and (max-height:500px){#magepg{right:calc(20px + 213px * var(--ck,1));bottom:114px}}
 body:has(#onlineui:not([hidden])) #hud{visibility:hidden} /* a classe já está no cartão; o título comprido passava por cima da faixa do online */
 @media (orientation:landscape) and (max-height:500px){body.mage-pad :is(#breathbtn,#plungebtn){bottom:166px!important}body.mage-pad #chargebtn{right:calc(76px + 213px * var(--ck,1))!important;bottom:62px!important}}
+
+/* v73: entrada de chefe, fim de história e botão do heroico */
+#bossin{position:fixed;inset:0;z-index:64;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;animation:bossin .35s ease-out;transition:opacity .55s}#bossin.off{opacity:0}#bossin i{display:block;height:9vh;background:#000}
+#bossin div{align-self:center;margin-top:auto;margin-bottom:24vh;text-align:center;padding:10px 34px;background:linear-gradient(90deg,transparent,#000b 22%,#000b 78%,transparent)}#bossin b{display:block;color:#f6e6c8;font:700 clamp(22px,5vw,46px)/1.1 Georgia,serif;letter-spacing:.08em;text-shadow:0 0 22px var(--bc)}#bossin span{display:block;margin-top:4px;color:#d9cbb0;font:italic clamp(13px,2vw,17px) Georgia,serif}
+@keyframes bossin{from{opacity:0;transform:scale(1.04)}}@media (max-height:480px){#bossin i{height:6vh}#bossin div{margin-bottom:34vh}}
+.on-tale{text-align:center;max-width:440px}.on-tale h2{font-family:Georgia,serif;color:#f0d9a8;margin:6px 0 10px}.on-tale p{font:italic 17px/1.5 Georgia,serif;color:#e7dcc6;margin:0 0 14px}.on-end{font-style:italic;color:#d9cbb0}.on-hero{border-color:#8f2c2c!important;color:#ffb4a8!important}

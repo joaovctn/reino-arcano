@@ -35,6 +35,11 @@ export function dangerRing(x, z, r0, r1, fuse, { safe = false, color = '#e0452a'
   h.end = () => { const p = V(x, groundY(x, z), z); shockRing(p, [4, 1.4, .5], 1, r1 * 1.05, .5, .35); for (let k = 0; k < Math.min(18, r1 * 1.4); k++) { const a = Math.random() * 6.283, r = r0 + (r1 - r0) * Math.sqrt(Math.random()), px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r; dust(V(px, groundY(px, pz), pz), 2, 2, 3); } sound.groundSlam(p); if (distXZ(player, p) < 45) S.shake = Math.max(S.shake, .8); };
   return h;
 }
+// golpe com hora marcada: o contorno é onde bate, o miolo enche e o golpe sai quando os dois se encontram
+export function fillRing(x, z, r, fuse, color = '#e0452a', quiet = false) {
+  const g = new THREE.Group(); g.position.set(x, groundY(x, z), z); const line = new THREE.Mesh(ringGeo(x, z, Math.max(0, r - .26), r, 48), mat(color, .9)), area = new THREE.Mesh(ringGeo(x, z, 0, r, 48), mat(color, .1)), fill = new THREE.Mesh(ringGeo(x, z, 0, r, 48), mat(color, .34)); fill.position.y = .04; g.add(area, fill, line); for (const m of g.children) m.renderOrder = 3;
+  return put(g, fuse, u => { fill.scale.set(Math.max(.02, u), 1, Math.max(.02, u)); fill.material.opacity = .24 + u * .3; line.material.opacity = quiet ? .55 : .7 + Math.sin(u * 30) * .2; });
+}
 // feixes que giram a partir do chefe
 export function dangerCross(x, z, ang0, { warn, dur, arms, len, half, spin }, color = '#f0a63a') {
   const g = new THREE.Group(), y = groundY(x, z), beams = []; g.position.set(x, y, z);

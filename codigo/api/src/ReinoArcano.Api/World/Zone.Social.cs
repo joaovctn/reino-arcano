@@ -14,7 +14,7 @@ public class WorldDocs
     public int FacWeek { get; set; } public Dictionary<string, long> FacPts { get; set; } = []; public string FacWin { get; set; } = "";
     public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = [];
     public Dictionary<string, Ballot> City { get; set; } = []; public Dictionary<int, Dictionary<int, string>> Friends { get; set; } = []; public Dictionary<int, List<Letter>> Letters { get; set; } = [];
-    public int AbyssWeek { get; set; } public List<AbyssRow> Abyss { get; set; } = []; public AbyssRow? AbyssKing { get; set; }
+    public int ArenaSeason { get; set; } public List<PodiumRow> Podium { get; set; } = []; public int AbyssWeek { get; set; } public List<AbyssRow> Abyss { get; set; } = []; public AbyssRow? AbyssKing { get; set; }
     public string ToJson() => JsonSerializer.Serialize(this);
 }
 
@@ -117,6 +117,7 @@ public partial class Zone
     private void ClanScore(Player p, int n) { if (ClanOf(p.Account) is { } c) c.Score += n; }
     private void RankUp(Player p)
     {
+        TurnSeason(); // fecha a temporada velha antes de carimbar o mês novo nesta linha
         var r = Docs.Ranks.FirstOrDefault(x => x.Acc == p.Account && x.Cls == p.C.Cls); if (r is null) Docs.Ranks.Add(r = new RankRow { Acc = p.Account, Cls = p.C.Cls }); r.Name = p.Name; r.Lv = p.C.Level; r.Bosses = p.C.Bosses; Elo(p); r.Elo = p.C.Elo; r.W = p.C.ArenaW; r.L = p.C.ArenaL; r.Season = Season;
         if (Docs.Ranks.Count > 200) Docs.Ranks = Docs.Ranks.OrderByDescending(x => x.Lv).ThenByDescending(x => x.Bosses).Take(120).ToList();
     }

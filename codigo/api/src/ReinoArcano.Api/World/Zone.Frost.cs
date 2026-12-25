@@ -30,6 +30,7 @@ public partial class Zone
     }
     private void Trial(Player p, string goal, int n = 1)
     {
+        Tale(p, goal, n);
         if (p.C.Trial is < 1 or > 3 || !Data.Trials.TryGetValue(p.C.Cls, out var t)) return; var s = t.Steps[p.C.Trial - 1]; if (s.Goal != goal || p.C.TrialN >= s.Count) return;
         p.C.TrialN = Math.Min(s.Count, p.C.TrialN + n); p.Dirty = true; if (p.C.TrialN >= s.Count) { if (p.C.Trial < 3) { p.C.Trial++; p.C.TrialN = 0; p.Say("trial", "step", t.Steps[p.C.Trial - 1].Text); } else p.Say("trial", "ready", t.Name); } SendMe(p);
     }

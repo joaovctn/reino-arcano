@@ -67,7 +67,7 @@ public partial class Zone
     private double achT; private double SetV(Player p, string key) => MatchOf(p) is null ? p.C.SetB(key) : 0; // na arena os conjuntos não contam
     private void TickDeeds(double dt)
     {
-        if ((achT -= dt) > 0) return; achT = 1; TurnAbyss();
+        if ((achT -= dt) > 0) return; achT = 1; TurnAbyss(); TurnSeason();
         foreach (var p in Players.Values)
         {
             var got = Data.Achs.Where(a => !p.C.Ach.Contains(a.Id) && a.Count(p.C) >= a.Goal).ToArray(); if (got.Length == 0) continue; // quem já tinha feito recebe tudo de uma vez, num aviso só

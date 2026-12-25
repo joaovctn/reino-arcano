@@ -15,6 +15,8 @@ import { drawPlans, openTitles, travelButton } from './frost.js';
 import { openBank, openFactions, openFinder } from './social2.js';
 import { abyssLine, openAbyss, openAchs, openStable, riftLine } from './deeds.js';
 import { startGuide } from './guide.js';
+import { leagueOf, seasonLeft } from './season_calc.js';
+import { tr } from '../ui/i18n.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -109,24 +111,27 @@ export function openClan() {
     const tag = input('text', 'Sigla (2 a 4)', 4), name = input('text', 'Nome do clã', 24), col = input('color', ''); col.value = '#c89b3c'; b.append(el0(`Fundar custa ${online.cat.clanPrice} 🪙. Chefes, cripta e invasões dão pontos ao clã.`), tag, name, col, mkBtn('Fundar clã', () => { act('clan', 'create', tag.value, name.value, col.value); setTimeout(() => act('clan', 'info'), 400); }, 'on-main'));
   });
 }
-export function onRanks(p, c, a) { ranks = { p, c, a: a || [] }; redrawPanel(); }
-export function openRanks() { if (!online.me) return; act('rank'); openPanel('🏆 Ranking do reino', b => { if (!ranks) return; b.append(mkEl('h4', '', 'Heróis')); ranks.p.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `Nível ${r.lv} · ${r.bosses} chefes`))); b.append(mkEl('h4', '', '🏟️ Arena do mês')); if (!ranks.a.length) b.append(mkEl('p', 'on-empty', 'Ninguém lutou neste mês ainda.')); ranks.a.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `${r.elo} pontos · ${r.w} vitórias · ${r.l} derrotas`))); b.append(mkEl('h4', '', 'Clãs')); if (!ranks.c.length) b.append(mkEl('p', 'on-empty', 'Nenhum clã fundado ainda.')); ranks.c.forEach((r, i) => b.append(line(`${i + 1}º [${r.tag}] ${r.name}`, `${r.score} pontos · ${r.n} membros`))); }); }
+export function onRanks(p, c, a, pod) { ranks = { p, c, a: a || [], pod: pod || [] }; redrawPanel(); }
+export function openRanks() { if (!online.me) return; act('rank'); openPanel('🏆 Ranking do reino', b => { if (!ranks) return; b.append(mkEl('h4', '', 'Heróis')); ranks.p.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `Nível ${r.lv} · ${r.bosses} chefes`))); b.append(mkEl('h4', '', '🏟️ Arena do mês'), mkEl('p', 'on-empty', `A temporada acaba em ${seasonLeft(new Date())} dia(s).`)); if (ranks.pod.length) b.append(el0(`👑 ${tr('Pódio da última temporada')}: ${ranks.pod.map(q => `${['🥇', '🥈', '🥉'][q[0] - 1]} ${q[1]}`).join('  ')}`)); if (!ranks.a.length) b.append(mkEl('p', 'on-empty', 'Ninguém lutou neste mês ainda.')); ranks.a.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `${leagueOf(r.elo).icon} ${tr(leagueOf(r.elo).name)} · ${r.elo} pontos · ${r.w} vitórias · ${r.l} derrotas`))); b.append(mkEl('h4', '', 'Clãs')); if (!ranks.c.length) b.append(mkEl('p', 'on-empty', 'Nenhum clã fundado ainda.')); ranks.c.forEach((r, i) => b.append(line(`${i + 1}º [${r.tag}] ${r.name}`, `${r.score} pontos · ${r.n} membros`))); }); }
 
 // ---------- cripta e contratos ----------
+const AFFIX = { veloz: 'veloz', vampira: 'vampiro', espinhosa: 'espinhoso', blindada: 'blindado' };
 export function openCrypt(only = '') {
   if (!online.me) return; openPanel('🕯️ Masmorras', b => {
-    const me = online.me, enter = (kind, lv) => { const x = mkBtn(me.lv < lv ? `Nv ${lv}` : 'Entrar', () => { act('crypt', 'enter', kind); closePanel(); }, 'on-main'); x.disabled = me.lv < lv || !!me.inst; return x; };
-    const show = (id, node) => { if (!only || only === id) b.append(node); };
-    show('cripta', line('🕯️ Cripta dos Esquecidos', `Nível ${online.cat.cryptLv} · três câmaras e o Guardião. Boa para começar.`, enter('cripta', online.cat.cryptLv)));
-    show('fornalha', line('🌋 Fornalha Profunda', `Nível ${online.cat.furnaceLv || 9} · pede combinação: dois selos ao mesmo tempo, gêmeos que se levantam e um golpe para dividir. Prêmio maior.`, enter('fornalha', online.cat.furnaceLv || 9)));
-    show('abismo', line('🕳️ Abismo', `Nível ${online.cat.abyssLv || 10} · sem fundo, com placar da semana e bênçãos para escolher.`, mkBtn('Ver', openAbyss)));
+    const me = online.me, cat = online.cat, up = cat.heroUp || 0, go = (kind, lv, label, main) => { const x = mkBtn(me.lv < lv ? `Nv ${lv}` : label, () => { act('crypt', 'enter', kind); closePanel(); }, main); x.disabled = me.lv < lv || !!me.inst; return x; };
+    const show = (id, name, lv, text) => { if (only && only !== id) return; const bs = mkEl('div', 'on-two'); bs.append(go(id, lv, 'Entrar', 'on-main')); if (up) bs.append(go(id + ':h', lv + up, (me.heroDone || []).includes(id) ? '💀 Heroico ✔' : '💀 Heroico', 'on-hero')); b.append(line(name, `Nível ${lv} · ${tr(text)}`, bs)); };
+    show('cripta', '🕯️ Cripta dos Esquecidos', cat.cryptLv, 'três câmaras e o Guardião. Boa para começar.');
+    show('fornalha', '🌋 Fornalha Profunda', cat.furnaceLv || 9, 'pede combinação: dois selos ao mesmo tempo, gêmeos que se levantam e um golpe para dividir.');
+    if (cat.cathedralLv) show('catedral', '🔔 Catedral Submersa', cat.cathedralLv, 'acenda três círios no escuro e fique na luz quando o sino tocar.');
+    if (!only || only === 'abismo') b.append(line('🕳️ Abismo', `Nível ${cat.abyssLv || 10} · sem fundo, com placar da semana e bênçãos para escolher.`, mkBtn('Ver', openAbyss)));
+    if (up && only !== 'abismo') b.append(el0(`💀 ${tr('Heroico')}: ${tr('inimigos muito mais fortes, todos com o traço da semana')} (${tr(AFFIX[me.affix] || '')}). ${tr('Paga o dobro de ouro, 5 de essência e, na primeira vitória do dia em cada masmorra, uma peça encantada.')}`));
     b.append(el0('Dá para entrar sozinho ou com o grupo, até 4 heróis, todos na praça. Quem abre é o líder, e os inimigos acompanham o nível do time.'), mkEl('p', 'on-empty', 'Se você cair, volta na entrada, e o chefe só recupera metade da vida que perdeu.'));
     if (only) b.append(mkBtn('Ver todas as masmorras', () => openCrypt())); else b.append(mkEl('p', 'on-empty', 'Prêmio garantido: ouro, experiência e um equipamento, com chance de peça lendária.'));
   });
 }
 export function openArena() {
   if (!online.me) return; act('who'); openPanel('🏟️ Arena', b => {
-    const me = online.me; b.append(el0(`🏆 ${me.elo ?? 1000} pontos · ${me.arena?.[0] || 0} vitórias · ${me.arena?.[1] || 0} derrotas neste mês`), mkEl('p', '', 'Melhor de três. No duelo as quatro classes têm todas as técnicas abertas, e nível e equipamento quase não contam. Poções não funcionam, e rolar na hora certa evita o golpe.'));
+    const me = online.me, L = leagueOf(me.elo ?? 1000), P = online.cat.seasonPrize; b.append(el0(`${L.icon} ${tr('Liga')} ${tr(L.name)}${L.next ? ` · ${tr('faltam')} ${L.next - (me.elo ?? 1000)} ${tr('para')} ${tr(L.up)}` : ''}`)); if (P) b.append(mkEl('p', 'on-empty', `A temporada acaba em ${seasonLeft(new Date())} dia(s). O pódio leva ${P.join(', ')} de ouro e um título. É preciso lutar ao menos ${online.cat.seasonMin} vezes.`)); b.append(el0(`🏆 ${me.elo ?? 1000} pontos · ${me.arena?.[0] || 0} vitórias · ${me.arena?.[1] || 0} derrotas neste mês`), mkEl('p', '', 'Melhor de três. No duelo as quatro classes têm todas as técnicas abertas, e nível e equipamento quase não contam. Poções não funcionam, e rolar na hora certa evita o golpe.'));
     b.append(mkBtn(me.queued ? '⏳ Na fila · sair' : '⚔️ Entrar na fila', () => act('arena', 'queue'), 'on-main'), mkEl('p', 'on-empty', 'Sozinho ou com grupo de até 3. A fila junta times do mesmo tamanho.'), mkEl('h4', '', 'Desafiar alguém'));
     if (!whoRows.length) b.append(mkEl('p', 'on-empty', 'Ninguém mais por aqui. Chame um amigo!')); for (const w of whoRows) b.append(line(`${clsIcon(w[2])} ${w[1]}`, `Nível ${w[3]}`, mkBtn('Desafiar', () => { act('arena', 'ask', w[0]); closePanel(); })));
   });
@@ -140,12 +145,12 @@ export function tickRealm(dt) {
   if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('oncard')?.remove(); const box = document.getElementById('onparty'), evb = document.getElementById('onevent'); if (!box) return;
   const m = mission.marker, far = document.getElementById('onfar'); if (far) { const t = m ? `➤ ${Math.round(Math.hypot(m.x - player.x, m.z - player.z))} m` : ''; if (far.textContent !== t) far.textContent = t; }
   const ar = online.arena; if (ar) { const ev = `🏟️ Rodada ${ar.round} · Você ${ar.me} × ${ar.foe} Rival · ${ar.s === 1 ? ar.t + ' s' : ar.s === 0 ? 'começa em ' + ar.t : '…'}`; if (evb.textContent !== ev) { evb.textContent = ev; evb.hidden = false; } }
-  const v = online.inv, r = online.run, w = !r && online.titan, rf = !r && !w && !v && online.rift, h = !r && !w && !v && !rf && online.hunt, ev = rf ? riftLine() : h ? `🐾 ${h.name} · Nv ${h.lv} · ${h.r ? 'procure na região' : h.hp + '%'} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m` : w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.kind === 'abismo' ? r.done ? '⌛ Voltando à praça' : abyssLine(r) : r.done ? '🏆 Masmorra vencida' : `${r.kind === 'fornalha' ? '🌋 Fornalha' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
+  const v = online.inv, r = online.run, w = !r && online.titan, rf = !r && !w && !v && online.rift, h = !r && !w && !v && !rf && online.hunt, ev = rf ? riftLine() : h ? `🐾 ${h.name} · Nv ${h.lv} · ${h.r ? 'procure na região' : h.hp + '%'} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m` : w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.kind === 'abismo' ? r.done ? '⌛ Voltando à praça' : abyssLine(r) : r.done ? '🏆 Masmorra vencida' : `${r.hero ? '💀 ' : ''}${r.kind === 'fornalha' ? '🌋 Fornalha' : r.kind === 'catedral' ? '🔔 Catedral' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
   const sig = JSON.stringify(online.party); if (sig === seen) return; if ((online.party || []).length !== box.childElementCount) redrawPanel(); seen = sig; box.replaceChildren(); for (const p of online.party || []) { const d = mkEl('div', 'on-mate' + (p[7] ? '' : ' away')); d.append(mkEl('span', '', `${p[8] ? '👑' : ''}${clsIcon(p[2])} ${p[1]} ${p[3]}`)); const bar = mkEl('i'), fill = mkEl('i'); fill.style.width = p[4] * 100 + '%'; bar.append(fill); d.append(bar); box.append(d); }
 }
 
 // ---------- amigos ----------
-const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena', abismo: 'no Abismo' };
+const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena', abismo: 'no Abismo', catedral: 'na Catedral' };
 export function onFriends(rows) { pals = rows || []; redrawPanel(); }
 export function onTell(acc, name, text, mine) { feed(text, mine ? `💌 para ${name}` : `💌 ${name}`); if (!mine) { toast(`💌 ${name}`, text.slice(0, 90)); sound.banner(); } }
 export function openFriends() {
