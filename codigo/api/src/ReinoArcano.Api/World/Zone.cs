@@ -135,7 +135,7 @@ public partial class Zone
         if (s.Id == "basic_arrow" && Active(p, "eagle") && MasterOf(p, "eagle_eye") is not null) s = s with { Targets = 6 }; // Tiro Certeiro
         var speed = (s.Id == "basic_sword" && p.C.Stance == "dual_sword" ? .82 : 1) * (p.C.Has("haste") ? .92 : 1) * (s.Id == "basic_arrow" && Active(p, "gust") ? .7 : 1);
         p.Ready[s.Id] = Math.Max(Now, p.Ready.GetValueOrDefault(s.Id)) + s.Cd * speed * (1 - Enc(p, "agilidade") - SetV(p, "cd")) * (1 - Math.Min(.36, BlessV(p, "pressa"))); // soma a partir da hora certa: adiantar-se não acumula
-        p.Mp = Math.Clamp(p.Mp - s.Cost + s.Gain + (s.Id == "storm" && MatchOf(p) is not null ? 6 : 0), 0, 100); // na arena, o golpe básico do Mago também devolve energia, como o das outras classes
+        p.Mp = Math.Clamp(p.Mp - s.Cost + s.Gain + (s.Id == "storm" ? 6 : 0), 0, 100); // o golpe básico do Mago também devolve energia, como o das outras classes
         p.Yaw = double.IsFinite(c.Yaw) ? Math.IEEERemainder(c.Yaw, Math.Tau) : p.Yaw;
         if (s.Buff is not null) p.Buffs[s.Buff] = Now + s.BuffT;
         if (s.Id == "shield_wall") foreach (var o in Mobs) if (o.Alive && o.Body is null && o.Inst == p.Inst && o.State != 4 && Dist(o.X, o.Z, p.X, p.Z) < TauntR) { o.TauntBy = p.Id; o.TauntT = Now + 6; o.Threat.TryAdd(p.Id, 1); }
