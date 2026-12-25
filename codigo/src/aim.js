@@ -8,7 +8,7 @@ import { groundY } from './world/buildings.js';
 import { heightAt } from './world/terrain.js';
 import { enemies } from './enemies/enemies.js';
 import { lastAim } from './magic/combat2.js';
-import { pickAssistTarget } from './magic/targeting.js';
+import { pickAssistTarget, pickConeTarget } from './magic/targeting.js';
 import { settings } from './core/settings.js';
 import { S, player } from './state.js';
 import { gestureAimPoint } from './core/aimsettings.js';
@@ -34,8 +34,10 @@ export function groundHit(r, max = 300) {
 }
 export function aimPoint(s) { Object.assign(lastAim, { x: s.x, y: s.y, t: performance.now() }); const r = rayAt(s.x, s.y), hit = groundHit(r); if (hit) return hit; const p = r.at(120, V()); return p.setY(heightAt(p.x, p.z)); }
 // mira assistida: se tem inimigo perto do ponto, o poder vai nele
+let coneLast = null; const coneDir = V();
+const coneTarget = () => { if (!MOBILE || S.hand || !settings.aimHelp) return null; camera.getWorldDirection(coneDir); return coneLast = pickConeTarget(player, coneDir, enemies, coneLast); };
 export function assist(p, r = 14) {
-  const t = lockedTarget() || pickAssistTarget(p, enemies, r); // alvo travado (Tab/direito) tem prioridade
+  const t = lockedTarget() || pickAssistTarget(p, enemies, r) || coneTarget(); // alvo travado (Tab/direito) tem prioridade
   return t ? V(t.pos.x, groundY(t.pos.x, t.pos.z), t.pos.z) : p;
 }
 export const reticle = new THREE.Group();
@@ -72,7 +74,7 @@ export function updateAim() {
   const r = rayAt(s.x, s.y);
   let gp = groundHit(r);
   if (!gp) { const p = r.at(120, tmpAt); gp = p.setY(heightAt(p.x, p.z)); }
-  const target = pickAssistTarget(gp, enemies);
+  const target = pickAssistTarget(gp, enemies) || coneTarget();
   const final = target ? tmpFinal.set(target.pos.x, groundY(target.pos.x, target.pos.z), target.pos.z) : gp;
   if (!reticle.visible && (target || !MOBILE)) { // no celular, sem alvo não há anel no chão: a cruz do meio basta. o feitiço não está mostrando ela neste quadro
     reticle.visible = true; reticle.position.copy(final).add(tmpUp);

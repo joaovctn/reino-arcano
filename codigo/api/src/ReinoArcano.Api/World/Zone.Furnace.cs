@@ -28,7 +28,7 @@ public partial class Zone
         {
             var old = r.Twins.First(t => t != alive); var back = Spawn(old.S.Id, alive.X + 2, alive.Z, old.Lv, r.Inst, old.MaxHp / old.S.Hp, old.Dmg / old.S.Dmg, old.Scale, old.Camp.BossName, "gemeo"); back.Hp = back.MaxHp * .5; back.Poor = true; foreach (var k in alive.Threat) back.Threat[k.Key] = k.Value; r.Twins = [alive, back]; Tell(r, "furnace", "twin");
         }
-        if (r.Core is not { Alive: true } boss) return; if (!boss.Threat.Any() && boss.Hp >= boss.MaxHp) return;
+        if (r.Core is not { Alive: true } boss) return; if (!boss.Threat.Any()) return;
         if (r.ShareT > 0)
         {
             if ((r.ShareT -= dt) > 0) return; var hit = Players.Values.Where(p => p.Inst == r.Inst && !p.Dead && Dist(p.X, p.Z, r.ShareX, r.ShareZ) < 7).ToArray();

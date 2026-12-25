@@ -106,7 +106,7 @@ online.say = m => banner(`🌐 ${m}`, 2.4);
 // ---------- a foto que chega do servidor ----------
 function snapshot(d) {
   if (!online.on) { early?.push(d); return; } const now = performance.now();
-  if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, Object.values(d.me.eq).map(e => [e[1], e[2]]), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || old.stance !== d.me.stance) gearLook(); renderOnlineUi(); if (d.me.mount && mmoMount.on && mmoMount.id !== (d.me.ride || 'warhorse')) dismountMmoMount(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(d.me.ride); else dismountMmoMount(); } mission.marker = questSpot(); }
+  if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, Object.values(d.me.eq).map(e => [e[1], e[2]]), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || old.stance !== d.me.stance) gearLook(); renderOnlineUi(); if (d.me.mount && mmoMount.on && mmoMount.id !== (d.me.ride || 'warhorse')) dismountMmoMount(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(d.me.ride); else dismountMmoMount(); } if (!d.me.inst) mission.marker = questSpot(); }
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
   online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.rift = d.rift; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
@@ -141,6 +141,7 @@ function event(ev) {
   } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); killMob(e); }
   else if (k === 'hurt') { stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
   else if (k === 'heal') popNumber(V(player.x, groundY(player.x, player.z) + 2.5, player.z), `+${a}`, '#4ade80');
+  else if (k === 'healed') { feed(`💚 ${a} curou você`); shockRing(V(player.x, groundY(player.x, player.z), player.z), [.6, 2.2, .6], 1, 5, .6, .25); sound.heal(); }
   else if (k === 'gold') { popNumber(V(player.x, groundY(player.x, player.z) + 2.8, player.z), `+${a} 🪙`, '#fde047'); sound.pickup(); }
   else if (k === 'xp') feed(`+${a} XP`);
   else if (k === 'loot') { toast('🎁 Você encontrou', itemName(a)); feed(`Você obteve ${itemName(a)}`); sound.perk(); }
@@ -234,7 +235,7 @@ function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento
     if (id === 'arrow_rain') { const c = p.clone().addScaledVector(f, 16); arrowRain(c, 12, 36, .85); decal('mark', c, 13, 1.4, '#a9c45a'); return; } if (id === 'eagle_eye' || id === 'evasive_leap' || id === 'raise_dead' || id === 'dk_abyss_chains') { decal(id === 'evasive_leap' ? 'ice' : 'rune', p, 4, 2, id === 'evasive_leap' ? '#4f94ba' : '#8b3fd6'); return; }
     if (id === 'abyss_pit') { decal('vortex', p.clone().addScaledVector(f, 14), 9, 6, '#8a35e0'); return; }
     ghostShot(p.add(up).addScaledVector(f, .8), f, o.cls === 'archer', id); sound[o.cls === 'archer' ? 'bowRelease' : 'darkCast'](p);
-  } else { flashLight(p.clone().add(V(0, 2.4, 0)), '#8fc6ff', 160, .3); glow.add(p.x, p.y + 2, p.z, 0, 1, 0, .4, .9, .1, [1.6, 2.4, 4], [.2, .4, 1], 1, 0, 0); sound.cast(p); if (id === 'wave') shockRing(p, [1.6, 2.6, 4], 1, 18, .6, .4); }
+  } else { flashLight(p.clone().add(V(0, 2.4, 0)), '#8fc6ff', 160, .3); glow.add(p.x, p.y + 2, p.z, 0, 1, 0, .4, .9, .1, [1.6, 2.4, 4], [.2, .4, 1], 1, 0, 0); sound.cast(p); if (id === 'wave') shockRing(p, [1.6, 2.6, 4], 1, 18, .6, .4); if (id === 'heal') { shockRing(p, [.6, 2.2, .6], 2, 18, .8, .3); decal('rune', p, 4, 1.4, '#4ade80'); } if (id === 'shield') dome(p, 2.6, 3.4, '#7dd3fc'); }
 }
 
 // ---------- a cada quadro ----------
@@ -264,7 +265,7 @@ export function updateOnline(dt) {
   tickFoeShots(dt);
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
   if (!online.on) return;
-  if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) { mission.marker = questSpot(); drawGoal(); } } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha
+  if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) mission.marker = questSpot(); else { online.goal = online.run && !online.run.done && online.run.kind !== 'abismo' ? { text: 'Avance até o fim e derrote o chefe' } : null; mission.marker = null; } drawGoal(); } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha
   if (online.dead) player.rooted = .2; if (online.me?.inst && online.me.place !== 'arena') { impact.darkT = Math.max(impact.darkT, .6); const r = online.run, off = r?.seals?.find(x => !x[2]); mission.marker = off ? { x: off[0], z: off[1] } : null; } for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);
   if ((sendT -= dt) <= 0 && !online.dead) { sendT = .1; const m = [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(2)]; if (!lastSent || m.some((v, i) => Math.abs(v - lastSent[i]) > .02)) { lastSent = m; call('Move', ...m); } }
   if (hitT > 0 && (hitT -= dt) <= 0 && hits.size) { call('Hit', [...hits].slice(0, 24)); hits.clear(); }

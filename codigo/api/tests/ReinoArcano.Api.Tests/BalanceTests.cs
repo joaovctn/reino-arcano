@@ -20,7 +20,7 @@ public class BalanceTests
         ["warrior"] = (["heroic_charge", "shield_wall", "war_war_cry", "seismic_slam", "war_flame_blade", "whirlwind", "heavy_cleave", "basic_sword"], 3, 0),
         ["archer"] = (["eagle_eye", "evasive_leap", "arc_poison_arrow", "arrow_rain", "piercing_arrow", "arc_wind_step", "rapid_shot", "basic_arrow"], 16, 11),
         ["dark_mage"] = (["dk_abyss_chains", "shadow_nova", "soul_drain", "abyss_pit", "raise_dead", "dk_necro_pact", "shadow_lance", "basic_shadow"], 12, 8),
-        ["mage"] = (["roots", "meteor", "quake", "wave", "tornado", "slash", "ice", "storm"], 15, 10) };
+        ["mage"] = (["heal", "shield", "roots", "meteor", "quake", "wave", "tornado", "slash", "ice", "storm"], 15, 10) };
     public static double Aim; // pontaria a mais ou a menos dos dois lados: iniciante e veterano
     static readonly HashSet<string> Trail = ["abyss_pit", "raise_dead", "dk_necro_pact", "tornado", "arrow_rain", "quake", "roots"]; // ficam no chão ou andam sozinhas: dá para sair de cima
     public record Result(List<string> Lines, Dictionary<string, double> Mean, Dictionary<string, double> Pair, Dictionary<string, double> By, double Secs);
@@ -58,7 +58,7 @@ public class BalanceTests
                 {
                     var sk = Data.Skills[s]; if (save && sk.Cost > 5) continue; if (sk.Cost > 15 && z.Now >= p.Ready.GetValueOrDefault(s) && p.Mp < sk.Cost && d <= sk.Range && r.NextDouble() < .6) save = true; // guarda energia para a técnica grande
                     if (z.Now < p.Ready.GetValueOrDefault(s) || p.Mp < sk.Cost || sk.Mult > 0 && d > sk.Range || p.StunT > 0) continue;
-                    if (s == "dk_necro_pact" && p.Hp > p.C.MaxHp * .6 || s == "shield_wall" && d > 9 || s == "evasive_leap" && d > 10 || s == "ice" && (d > 18 || o.SlowT > 0) || s == "arc_wind_step" && d < 8) continue; z.Handle(p, new CastCmd(s, 0)); var win = p.Windows.LastOrDefault()?.S; var ticks = win is not null && win.Id == s ? win.Ticks : sk.Ticks;
+                    if (s == "dk_necro_pact" && p.Hp > p.C.MaxHp * .6 || s == "heal" && p.Hp > p.C.MaxHp * .65 || s == "shield" && (d > 18 || p.Hp > p.C.MaxHp * .85) || s == "shield_wall" && d > 9 || s == "evasive_leap" && d > 10 || s == "ice" && (d > 18 || o.SlowT > 0) || s == "arc_wind_step" && d < 8) continue; z.Handle(p, new CastCmd(s, 0)); var win = p.Windows.LastOrDefault()?.S; var ticks = win is not null && win.Id == s ? win.Ticks : sk.Ticks;
                     if (s == "heroic_charge") { var far = Math.Max(0, d - 2.5) / Math.Max(d, .1); Go(p.X + (o.X - p.X) * far, p.Z + (o.Z - p.Z) * far); } if (s == "evasive_leap") Go(p.X - (o.X - p.X) / Math.Max(d, .1) * 9, p.Z - (o.Z - p.Z) / Math.Max(d, .1) * 9);
                     if (sk.Mult > 0) // quanto acerta: perto acerta mais, alvo preso ou lento acerta mais, técnica de chão perde quem anda
                     {

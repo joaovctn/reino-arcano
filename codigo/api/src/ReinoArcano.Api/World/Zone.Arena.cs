@@ -107,7 +107,7 @@ public partial class Zone
     {
         if (m.Body is not { } t || MatchOf(p) is not { State: 1 } mt || t.Dead || mt.Teams.Any(x => x.Contains(p) && x.Contains(t))) return;
         if (t.InvulnT > 0) { Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, 0, 9, p.Id)); return; } // rolou na hora certa
-        var stance = t.C.Cls == "warrior" && t.C.Stance == "sword_shield" ? .85 : 1; var dmg = Math.Max(1, Math.Round(t.C.MaxHp * Math.Min(DuelCap, Share(p, raw, by) * Data.DuelAgainst(p.C.Cls, t.C.Cls) * stance * Dulled(mt.Body[p])) * (t.Buffs.GetValueOrDefault("wall") > Now ? .4 : 1)));
+        var stance = t.C.Cls == "warrior" && t.C.Stance == "sword_shield" ? .85 : 1; var dmg = Math.Max(1, Math.Round(t.C.MaxHp * Math.Min(DuelCap, Share(p, raw, by) * Data.DuelAgainst(p.C.Cls, t.C.Cls) * stance * Dulled(mt.Body[p])) * (t.Buffs.GetValueOrDefault("wall") > Now ? .4 : t.Buffs.GetValueOrDefault("ward") > Now ? .55 : 1)));
         t.Hp -= dmg; t.HurtT = 0; if (t.C.Cls == "warrior") t.Mp = Math.Min(100, t.Mp + 8); t.Say("hurt", dmg, mt.Body[p].Id); Dealt(p, by, dmg); Suffered(t, p.Name, by, dmg); Near(m.X, m.Z, m.Inst, o => { if (o != t) o.Say("dmg", m.Id, dmg, kind, p.Id); });
         if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.StunT = 0; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); t.Say("dead", p.Name, 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
     }

@@ -56,6 +56,7 @@ public static partial class Data
         new("slash", "mage", 1.7, .6, 6, 0, 60, 6), new("meteor", "mage", 2.8, 2.6, 26, 0, 90, 12, 1, 4), new("wave", "mage", 1.6, 1.8, 16, 0, 32, 14, 1, 2),
         new("storm", "mage", .55, .30, 3, 0, 90, 4, 1, 1), new("quake", "mage", 2.0, 5, 24, 0, 45, 14, 2, 4, Stun: 1), new("tornado", "mage", .45, 6, 24, 0, 70, 10, 6, 7),
         new("ice", "mage", .35, .30, 2, 0, 40, 8, 2, 1.2, Slow: 2), new("roots", "mage", .8, 6, 18, 0, 60, 10, 2, 5, Stun: 2.5), new("arcane", "mage", 1.0, .9, 8, 0, 70, 10, 3, 5),
+        new("heal", "mage", 0, 14, 30, 0, 0, 0, Heal: .28), new("shield", "mage", 0, 11, 20, 0, 0, 0, Buff: "ward", BuffT: 3.5), // cura alcança o grupo; escudo corta o dano à metade
     }.ToDictionary(s => s.Id);
 
     public static readonly Species[] Mobs =
@@ -213,6 +214,8 @@ public static partial class Data
         new("tornado", "a", "Olho do Furacão", "+35% de dano", 1.35), new("tornado", "b", "Vento de Fogo", "Incendeia quem for pego", Fx: "burn"),
         new("ice", "a", "Zero Absoluto", "+35% de dano", 1.35), new("ice", "b", "Sopro Vital", "Cura 15% do dano causado", Leech: .15),
         new("roots", "a", "Espinhos", "+60% de dano", 1.6), new("roots", "b", "Raiz Antiga", "Prende por mais 1,5 s", Stun: 1.5),
+        new("heal", "a", "Fonte Profunda", "Cura mais 10% da vida", Heal: .1), new("heal", "b", "Reza Curta", "Recarrega 35% mais rápido", Cd: .65),
+        new("shield", "a", "Casca Densa", "Dura mais 1,5 s", BuffT: 1.5), new("shield", "b", "Refluxo", "Custa 60% menos energia", Cost: .4),
     }.GroupBy(p => p.Skill).ToDictionary(g => g.Key, g => g.ToArray());
     public const int MasterRank = 4;
     public static readonly Dictionary<string, MasterDef> Masters = new MasterDef[]
@@ -232,12 +235,13 @@ public static partial class Data
         new("wave", "Abalo", "Quem é atingido causa 30% menos dano por 6 s", Fx: "weak"), new("storm", "Céu Aberto", "+25% de dano", 1.25),
         new("quake", "Chão Partido", "Quem é atingido leva +20% de dano por 5 s", Fx: "expose"), new("tornado", "Fúria do Vento", "Acerta até 3 vezes a mais", Ticks: 3),
         new("ice", "Fragilidade", "Quem esfria leva +20% de dano por 5 s", Fx: "expose"), new("roots", "Seiva Negra", "As raízes envenenam", Fx: "poison"),
+        new("heal", "Purificar", "Tira a lentidão e protege por 2 s"), new("shield", "Rebote", "Cada golpe no escudo volta como contra-ataque"),
     }.ToDictionary(m => m.Skill);
     // nível do herói que abre cada técnica (as mesmas do modo solo: meta/skill_tree.js e meta/grimoire.js)
     public static readonly Dictionary<string, int> OpenLv = new()
     {
         ["heroic_charge"] = 2, ["shield_wall"] = 4, ["whirlwind"] = 6, ["seismic_slam"] = 9, ["evasive_leap"] = 2, ["piercing_arrow"] = 4, ["eagle_eye"] = 6, ["arrow_rain"] = 9,
-        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9,
+        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["shield"] = 2, ["heal"] = 3, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9,
     };
     // quem já usava a técnica antes desta regra continua com ela
     public static bool Open(Character c, string id) => c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id);

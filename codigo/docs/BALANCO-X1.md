@@ -42,3 +42,10 @@
 
 ## Como refazer
 `BalanceTests.Report(nível, lutas)` devolve a tabela. Os testes falham se uma classe sair de 40% a 60% de média ou um confronto passar de 30% a 70%.
+
+## v72: cura e escudo do Mago
+
+O Mago ganhou duas técnicas no online: cura (28% da vida, 14 s de recarga, metade disso na arena, como toda cura) e escudo (corta 45% do dano na arena por 3,5 s, 11 s de recarga).
+Para o conjunto não passar das outras classes, o fator dele no duelo caiu de 1,64 para 1,58 no nível 10 e de 1,65 para 1,46 no nível 20.
+Medido com robôs, 120 duelos por par, pontaria média: Mago 49%, 48% e 49% de vitórias nos níveis 5, 10 e 20; as outras classes ficaram entre 46% e 54%.
+Com pontaria ruim o Mago cai para 30% a 38%, e com pontaria ótima sobe para 57% a 59%: continua sendo a classe que mais depende de acertar.

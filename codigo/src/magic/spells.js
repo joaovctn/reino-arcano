@@ -396,7 +396,10 @@ function nova(p) {
 }
 export const cd = {}, forced = {}, dangers = [], quakes = [], tornados = [], thrown = [];
 export const now0 = () => performance.now();
-export const ready = id => now0() >= (cd[id] || 0) - (SPELL[id] ? SPELL[id].cd * (1 - masteryCd(id)) : 0); // maestria/Despertar encurtam a recarga
+// no online, quem manda na recarga é o servidor: cura e escudo do Mago têm a mesma duração lá e aqui
+export const ONLINE_CD = { heal: 14000, shield: 11000 }, WARD_MS = 3500;
+const onlineCd = id => online.on && ONLINE_CD[id] ? ONLINE_CD[id] * (online.tech?.(id)?.cd || 1) : 0; let wardUntil = 0;
+export const ready = id => onlineCd(id) ? now0() >= (cd[id] || 0) : now0() >= (cd[id] || 0) - (SPELL[id] ? SPELL[id].cd * (1 - masteryCd(id)) : 0); // maestria/Despertar encurtam a recarga
 // ===== memória curta de gesto =====
 // Gesto feito nos últimos 0,7 s da recarga não se perde: fica na fila e a magia sai sozinha
 // quando a recarga acaba (até 0,9 s depois). Jogos de luta chamam isso de "input buffer" —
@@ -487,7 +490,7 @@ export function applyCharge(center, baseR, baseDmg, kind) {
   popNumber(center.clone().add(V(0, 3, 0)), `CARREGADA ×${k.toFixed(1)}!`, '#fde047');
   return true;
 }
-export function cdFrac(id, now) { const s = SPELL[id]; return s.cd ? clamp(((cd[id] || 0) - now) / s.cd, 0, 1) : 0; }
+export function cdFrac(id, now) { const c = onlineCd(id) || SPELL[id].cd; return c ? clamp(((cd[id] || 0) - now) / c, 0, 1) : 0; }
 export const costOf = (id, amount) => (amount ?? SPELL[id].cost) * mods.cost * masteryCost(id) * classCost(id); // maestria e Despertar (magic/power.js)
 export function spend(id, amount) {
   if (isLocked(id)) { // magia ainda não conquistada no grimório
@@ -947,7 +950,11 @@ export function updateSpells(dt, now) {
   }
   // ---- escudo ----
   stats.shield = false;
-  const shieldActive = shieldOn && spend('shield', SPELL.shield.cost * dt);
+  if (online.on) { // no online o escudo é um toque: dura alguns segundos e o servidor corta o dano
+    if (shieldOn && !holding.tap && ready('shield') && spend('shield', 20 * (online.tech?.('shield')?.cost || 1))) { cd.shield = now + onlineCd('shield'); wardUntil = now + WARD_MS + (online.tech?.('shield')?.buffT || 0) * 1000; }
+    holding.tap = shieldOn; if (online.dead) wardUntil = 0;
+  }
+  const shieldActive = online.on ? now < wardUntil : shieldOn && spend('shield', SPELL.shield.cost * dt);
   if (shieldActive && !holding.shield) { notifyCast('shield'); markShieldRaised(); sound.shield(); }
   holding.shield = shieldActive;
   if (shieldActive) {
@@ -1004,15 +1011,15 @@ export function castRoots(target) {
 }
 export function castHeal() { // Cura em área: cura você (e, no coop, avisa os parceiros próximos)
   if (!ready('heal') || !spend('heal')) return;
-  cd.heal = now0() + SPELL.heal.cd; notifyCast('heal');
+  cd.heal = now0() + (onlineCd('heal') || SPELL.heal.cd); notifyCast('heal');
   const amount = Math.round(healFor(stats.maxHp) * chargeCtx.k); // carregada: cura mais
-  stats.hp = healAfter(stats.hp, stats.maxHp, amount);
+  if (!online.on) stats.hp = healAfter(stats.hp, stats.maxHp, amount); // no online, a vida e o número vêm do servidor
   const p = V(player.x, groundY(player.x, player.z), player.z);
   shockRing(p, [0.6, 2.2, 0.6], 2, 18, .8, .3); // verde
   shockRing(p, [2.4, 1.8, .6], 3, 22, .9, .3); // dourado
   embers(p, 40, 6);
   sound.heal();
-  popNumber(V(player.x, 3, player.z), `+${amount} ❤️`, '#4ade80');
+  if (!online.on) popNumber(V(player.x, 3, player.z), `+${amount} ❤️`, '#4ade80');
   if (coop.on) coopSend({ heal: 1, t: [player.x, 0, player.z] }); // os parceiros recebem a cura
 }
 export function healFromAlly(p, amount = healFor(stats.maxHp)) { // cura vinda do amigo: só entra se ele estiver perto

@@ -10,7 +10,7 @@ export function padScale(w, h, want = 1) {
 export function nearestButton(x, y, list, slack = 16) { let best = -1, bd = slack; list.forEach((b, i) => { const d = Math.hypot(x - b.x, y - b.y) - b.r; if (d < bd) { bd = d; best = i; } }); return best; }
 // Mago no celular: todas as magias em páginas de 5 no arco, sem barra embaixo. A ordem é a que ele montou, ou esta
 const FIRST = ['meteor', 'ice', 'wave', 'tornado', 'slash', 'quake', 'roots', 'blink', 'heal', 'shield', 'pillar', 'spikes', 'rockfall', 'horizon', 'grab'];
-export const ONLINE_PAD = ['meteor', 'ice', 'wave', 'tornado', 'slash', 'quake', 'roots', 'blink', 'horizon']; // no online, só as que o servidor reconhece: cura, escudo e telecinese não faziam nada lá
+export const ONLINE_PAD = ['meteor', 'ice', 'wave', 'tornado', 'slash', 'quake', 'heal', 'shield', 'roots', 'blink', 'horizon']; // no online, só as que o servidor reconhece
 export function magePages(saved, open, on = false, extras = []) {
   const base = [...new Set([...(saved?.length ? saved : []), ...(saved?.length ? [] : FIRST)])].filter(id => FIRST.includes(id) && open(id) && (!on || ONLINE_PAD.includes(id))), all = [...base, ...(on ? [] : extras.map(id => 'ex:' + id))], out = [];
   for (let i = 0; i < all.length; i += 5) out.push(all.slice(i, i + 5)); return out.length ? out : [[]];

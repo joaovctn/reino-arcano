@@ -21,7 +21,7 @@ export function eqFor3d(cls, stance, ids, items) {
   return out;
 }
 // qual magia do servidor corresponde ao que o Mago Arcano acabou de fazer
-const MAGE = new Set(['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots']);
+const MAGE = new Set(['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots', 'heal', 'shield']);
 const SAME = { embers: 'meteor', avalanche: 'meteor', prison: 'roots', totem: 'storm', tempest: 'storm', icewall: 'ice', blackhole: 'quake', pillars: 'quake', pillar: 'quake', tidal: 'wave', clap: 'wave' };
 // nível da técnica pelos usos com acerto (mesma tabela do servidor, que chega no catálogo)
 export const techRank = (uses, at) => 1 + (at || []).filter(n => (uses || 0) >= n).length;

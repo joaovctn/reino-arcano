@@ -34,7 +34,7 @@ export function openRealmMenu() {
 export function openSkills() {
   if (!online.me) return; openPanel('✨ Técnicas', b => {
     const me = online.me, at = online.cat.rankAt; b.append(el0(`Use a técnica para treinar. No nível 2 ela abre dois caminhos; no nível ${online.cat.masterRank || 4}, com um caminho escolhido, vira forma mestre.`)); drawPlans(b);
-    const mine = me.cls === 'mage' ? ['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots'] : (c => [...c.skills, ...c.buyableSkills])(HERO_CLASSES.find(c => c.id === me.cls)).map(s => s.id);
+    const mine = me.cls === 'mage' ? ['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots', 'heal', 'shield'] : (c => [...c.skills, ...c.buyableSkills])(HERO_CLASSES.find(c => c.id === me.cls)).map(s => s.id);
     for (const id of mine) {
       const uses = me.uses[id] || 0, r = techRank(uses, at), next = at[r - 1], paths = online.cat.paths[id], box = mkEl('div', 'on-skill'), lock = online.locked?.(id), M = online.cat.masters?.[id], mOn = !!online.tech?.(id)?.master; if (lock) { box.append(line(skillName(id), `🔒 abre no nível ${lock}`)); b.append(box); continue; } box.append(line(skillName(id), `Nível ${r}${next ? ` · ${uses} / ${next}` : ' · máximo'} · +${(r - 1) * 5}% de dano`));
       if (paths) { const row = mkEl('div', 'on-paths'); for (const p of paths) { const on = me.path[id] === p.key, x = mkBtn('', () => act('path', id, p.key), 'on-path' + (on ? ' on' : '')); x.append(mkEl('b', '', (on ? '✔ ' : '') + p.name), mkEl('small', '', p.text)); x.disabled = r < 2 || on; if (me.path[id] && !on) x.append(mkEl('small', '', `Trocar: ${online.cat.swap} 🪙`)); row.append(x); } box.append(row); } if (M) { const x = mkEl('div', 'on-master' + (mOn ? ' on' : '')); x.append(mkEl('b', '', `${mOn ? '👑' : '♛'} ${M.name}`), mkEl('small', '', M.text)); box.append(x); } b.append(box);
@@ -113,14 +113,15 @@ export function onRanks(p, c, a) { ranks = { p, c, a: a || [] }; redrawPanel(); 
 export function openRanks() { if (!online.me) return; act('rank'); openPanel('🏆 Ranking do reino', b => { if (!ranks) return; b.append(mkEl('h4', '', 'Heróis')); ranks.p.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `Nível ${r.lv} · ${r.bosses} chefes`))); b.append(mkEl('h4', '', '🏟️ Arena do mês')); if (!ranks.a.length) b.append(mkEl('p', 'on-empty', 'Ninguém lutou neste mês ainda.')); ranks.a.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `${r.elo} pontos · ${r.w} vitórias · ${r.l} derrotas`))); b.append(mkEl('h4', '', 'Clãs')); if (!ranks.c.length) b.append(mkEl('p', 'on-empty', 'Nenhum clã fundado ainda.')); ranks.c.forEach((r, i) => b.append(line(`${i + 1}º [${r.tag}] ${r.name}`, `${r.score} pontos · ${r.n} membros`))); }); }
 
 // ---------- cripta e contratos ----------
-export function openCrypt() {
-  openPanel('🕯️ Masmorras', b => {
-    const me = online.me, enter = (kind, lv, main) => { const x = mkBtn('Entrar', () => { act('crypt', 'enter', kind); closePanel(); }, main); x.disabled = me.lv < lv; return x; };
-    b.append(el0('Só o seu grupo entra: de 1 a 4 heróis, todos na praça. O líder abre a porta, e os inimigos acompanham o nível do time.'));
-    b.append(line('🕯️ Cripta dos Esquecidos', `Nível ${online.cat.cryptLv} · três câmaras e o Guardião. Boa para começar.`, enter('cripta', online.cat.cryptLv, 'on-main')));
-    b.append(line('🌋 Fornalha Profunda', `Nível ${online.cat.furnaceLv || 9} · pede combinação: dois selos ao mesmo tempo, gêmeos que se levantam e um golpe para dividir. Prêmio maior.`, enter('fornalha', online.cat.furnaceLv || 9, 'on-main')));
-    b.append(line('🕳️ Abismo', `Nível ${online.cat.abyssLv || 10} · sem fundo, com placar da semana e bênçãos para escolher.`, mkBtn('Ver', openAbyss)));
-    b.append(mkEl('p', 'on-empty', 'Prêmio garantido: ouro, experiência e um equipamento, com chance de peça lendária.'));
+export function openCrypt(only = '') {
+  if (!online.me) return; openPanel('🕯️ Masmorras', b => {
+    const me = online.me, enter = (kind, lv) => { const x = mkBtn(me.lv < lv ? `Nv ${lv}` : 'Entrar', () => { act('crypt', 'enter', kind); closePanel(); }, 'on-main'); x.disabled = me.lv < lv || !!me.inst; return x; };
+    const show = (id, node) => { if (!only || only === id) b.append(node); };
+    show('cripta', line('🕯️ Cripta dos Esquecidos', `Nível ${online.cat.cryptLv} · três câmaras e o Guardião. Boa para começar.`, enter('cripta', online.cat.cryptLv)));
+    show('fornalha', line('🌋 Fornalha Profunda', `Nível ${online.cat.furnaceLv || 9} · pede combinação: dois selos ao mesmo tempo, gêmeos que se levantam e um golpe para dividir. Prêmio maior.`, enter('fornalha', online.cat.furnaceLv || 9)));
+    show('abismo', line('🕳️ Abismo', `Nível ${online.cat.abyssLv || 10} · sem fundo, com placar da semana e bênçãos para escolher.`, mkBtn('Ver', openAbyss)));
+    b.append(el0('Dá para entrar sozinho ou com o grupo, até 4 heróis, todos na praça. Quem abre é o líder, e os inimigos acompanham o nível do time.'), mkEl('p', 'on-empty', 'Se você cair, volta na entrada, e o chefe só recupera metade da vida que perdeu.'));
+    if (only) b.append(mkBtn('Ver todas as masmorras', () => openCrypt())); else b.append(mkEl('p', 'on-empty', 'Prêmio garantido: ouro, experiência e um equipamento, com chance de peça lendária.'));
   });
 }
 export function openArena() {

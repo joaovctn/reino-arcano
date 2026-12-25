@@ -21,6 +21,7 @@ import { ignite, mark } from '../world/extras.js';
 import { createFury } from './fury.js';
 import { shockRing } from '../fx/spellfx.js';
 import { trialGoal } from '../meta/trials.js';
+import { online } from '../online/state.js';
 // @imports-end
 // DESPERTAR — a barra enche com os golpes que você acerta, pela FORÇA do golpe e não pelo número na tela: no nível 40 leva
 //   o mesmo tempo que no 1 (antes era 1 ponto por 1 de dano, e um golpe do nível 20 já enchia tudo). Cheia:
@@ -76,7 +77,7 @@ export function updatePower(dt) {
     if (awaken.t <= 0) banner('O despertar passou', 1.5);
   }
   awaken.k += ((awaken.t > 0 ? 1 : 0) - awaken.k) * Math.min(1, dt * 4);
-  const fe = fury.update(stats.hp / (stats.maxHp || 100), performance.now()); // Fúria Arcana: vida baixa → +50% de dano
+  const fe = online.on ? null : fury.update(stats.hp / (stats.maxHp || 100), performance.now()); // no online o servidor não dá este bônus: não prometer. // Fúria Arcana: vida baixa → +50% de dano
   if (fe === 'activated') { banner('🔥 FÚRIA ARCANA! +50% de dano por 10 s', 3); rumble(1, 400); }
   if (fury.on && Math.random() < .8) { const f = flatForward(), s = camRight(); for (let i = 0; i < 2; i++) { const a = rand(0, 7); glow.add(camera.position.x + f.x * 3 + s.x * Math.cos(a) * 2.2, camera.position.y - 1 + Math.sin(a) * 1.5, camera.position.z + f.z * 3 + s.z * Math.cos(a) * 2.2, 0, 2, 0, .5, .3, .06, [2.4, .8, .2], [.6, .1, 0], 1, 0, 0); } } // aura vermelha/laranja enquanto a fúria dura
   updateElementHand(dt);

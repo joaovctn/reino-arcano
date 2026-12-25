@@ -24,7 +24,7 @@ export const templateOf = (cls, id) => (TEMPLATES[cls] || []).find(t => t.id ===
 // o caminho (a ou b) que o modelo quer para cada técnica: é o que o mundo online usa
 export const templatePaths = t => Object.fromEntries((t?.order || []).filter(o => o.startsWith('p:')).map(o => o.split(':').slice(1)));
 // mundo online: o mago também tem caminhos lá
-export const ONLINE_MAGE = { brasas: { slash: 'a', meteor: 'b', wave: 'b', storm: 'a', quake: 'a', tornado: 'b', ice: 'a', roots: 'a' }, tempestade: { slash: 'b', meteor: 'a', wave: 'a', storm: 'b', quake: 'b', tornado: 'a', ice: 'b', roots: 'b' } };
+export const ONLINE_MAGE = { brasas: { slash: 'a', meteor: 'b', wave: 'b', storm: 'a', quake: 'a', tornado: 'b', ice: 'a', roots: 'a', heal: 'b', shield: 'b' }, tempestade: { slash: 'b', meteor: 'a', wave: 'a', storm: 'b', quake: 'b', tornado: 'a', ice: 'b', roots: 'b', heal: 'a', shield: 'a' } };
 // Percorre a lista e compra o que der. Se falta só ponto para o próximo item já aberto, para: assim a forma mestre não perde
 // a vez para uma passiva mais barata. `buy(op)` devolve 'ok', 'wait' (aberto, falta ponto), 'skip' (nível, ou não dá agora).
 export function runTemplate(t, buy) { let n = 0; const seen = {}; for (const op of t.order) { seen[op] = (seen[op] || 0) + 1; const r = buy(op, seen[op]); if (r === 'ok') n++; else if (r === 'wait') break; } return n; }

@@ -2595,5 +2595,15 @@ export const EN2 = {
   '🕯️ Entrar na Cripta': '🕯️ Enter the Crypt',
   'Trocar magias': 'Swap spells',
   'Trocar magias (segure para arrumar)': 'Swap spells (hold to arrange)',
-  '🪄 Arrumar magias': '🪄 Arrange spells'
+  '🪄 Arrumar magias': '🪄 Arrange spells',
+  // v72: portais, cura e escudo, ajuda de mira
+  'Siga a estrela até o portal, ou entre pelo botão. Dá para ir sozinho': 'Follow the star to the portal, or use the button. You can go alone',
+  'O portal da masmorra fica na praça: siga a estrela': 'The dungeon portal is in the square: follow the star',
+  'Dá para entrar sozinho ou com o grupo, até 4 heróis, todos na praça. Quem abre é o líder, e os inimigos acompanham o nível do time.': 'You can enter alone or with your party, up to 4 heroes, all in the square. The leader opens it, and enemies match the team level.',
+  'Se você cair, volta na entrada, e o chefe só recupera metade da vida que perdeu.': 'If you fall, you return at the entrance, and the boss only recovers half of the health it lost.',
+  'Ver todas as masmorras': 'See all dungeons',
+  '💚 ${a} curou você': '💚 ${a} healed you',
+  '🎯 Ajuda de mira no celular (só contra monstros)': '🎯 Aim help on phones (monsters only)',
+  // v72.0
+  'Avance até o fim e derrote o chefe': 'Push to the end and defeat the boss',
 };

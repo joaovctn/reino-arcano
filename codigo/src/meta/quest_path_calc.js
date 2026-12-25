@@ -1,4 +1,5 @@
 // Para onde ir em CADA etapa das missões principais, no online e no solo. Puro, testado no Node: nenhuma etapa pode ficar sem direção.
+import { gateOf } from '../online/gates_calc.js';
 // Devolve { x, z, text, go }: o lugar da estrela, a frase do quadro e, quando é um menu que resolve, qual botão mostrar.
 export const VAREK = { x: 10, z: -8 }, SELENE = { x: 0, z: -13 };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near = (list, me) => list.slice().sort((a, b) => far(a, me) - far(b, me))[0], at = (p, text, go) => ({ x: p.x, z: p.z, text, ...(go ? { go } : {}) });
@@ -13,7 +14,7 @@ export function onlineGoal(q, cat, c) { // c = { me, lv, titan, free(i), minute,
   if (q.n >= q.count) return at(VAREK, '✅ Volte ao Capitão Varek');
   const [kind, id] = q.mob.includes(':') ? q.mob.split(':') : ['mob', q.mob];
   if (kind === 'choice') return at(VAREK, 'Fale com o Capitão Varek e escolha um lado');
-  if (kind === 'run') return at(VAREK, safe(c.me) ? 'Entre na masmorra pelo botão abaixo. Dá para ir sozinho' : 'Volte à praça: a masmorra se abre de lá', safe(c.me) ? 'run:' + id : '');
+  if (kind === 'run') return at(gateOf(id), safe(c.me) ? 'Siga a estrela até o portal, ou entre pelo botão. Dá para ir sozinho' : 'O portal da masmorra fica na praça: siga a estrela', safe(c.me) ? 'run:' + id : '');
   if (kind === 'mat') { const all = cat.nodes.map(([x, z, k], i) => ({ x, z, k, i })).filter(n => n.k === id), up = all.filter(n => c.free(n.i)); return at(near(up.length ? up : all, c.me), 'Chegue perto da pedra e toque em Colher'); }
   if (id === 'mundial') return c.titan ? at(c.titan, 'O Titã está no reino! Siga a estrela') : at(VAREK, `O Titã aparece de meia em meia hora. Próximo em ${titanWait(c.minute)} min`);
   const camp = kind === 'boss' ? cat.camps.find(k => k.id === id) : near(camps.filter(k => k.mob === id), c.me); if (!camp) return at(VAREK, 'Fale com o Capitão Varek, na praça');
