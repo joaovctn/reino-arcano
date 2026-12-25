@@ -11,7 +11,7 @@ public record TitleDef(string Id, string Name, string Text, Func<Character, bool
 // Conteúdo da v68: Picos Gelados, lendários, missões de classe, segredos, títulos e gestos.
 public static partial class Data
 {
-    public const double PostX = -490, PostZ = -424, PostR = 16; public const int FrostLv = 14, TrialLv = 10;
+    public const double PostX = -521, PostZ = -407, PostR = 16; public const int FrostLv = 14, TrialLv = 10;
     public static bool InPost(double x, double z) => (x - PostX) * (x - PostX) + (z - PostZ) * (z - PostZ) < PostR * PostR;
 
     private static Species[] FrostMobs => // propriedade: a ordem de criação entre arquivos não é garantida

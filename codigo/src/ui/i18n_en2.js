@@ -2159,5 +2159,7 @@ export const EN2 = {
   'Não dá para viajar no meio da luta.': 'You cannot travel in the middle of a fight.',
   'Os Picos Gelados pedem nível 14.': 'The Frozen Peaks require level 14.',
   'A missão de classe começa no nível 10.': 'The class quest begins at level 10.',
-  'Você encontrou todos os segredos do reino: +25 de essência.': 'You found every secret of the realm: +25 essence.'
+  'Você encontrou todos os segredos do reino: +25 de essência.': 'You found every secret of the realm: +25 essence.',
+  '🛡️ Posto da Geada': '🛡️ Frost Outpost',
+  '❄️ Picos Gelados': '❄️ Frozen Peaks'
 };

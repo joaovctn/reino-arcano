@@ -118,3 +118,12 @@ Monstro solto do nível 4 em diante tem de 25% a 41% mais vida e bate de 40% a 8
 | 4 (goblin) | 7 a 19% | 11 a 35% | 5 a 6 s | 6 a 9 s |
 | 8 (esqueleto) | 8 a 14% | 18 a 44% | 4 a 9 s | 7 a 13 s |
 | 15 (cavaleiro) | 10 a 18% | 30 a 54% | 7 a 12 s | 13 a 18 s |
+
+## v68 · Lendários, missão de classe e modelos
+
+- **Lendários que mudam a técnica** (`src/meta/legends_calc.js`): duas peças por classe, cada uma ligada a UMA técnica. O campo `echo` repete o golpe com uma fração da força; `cdMul`, `dmgMul` e `radiusMul` multiplicam; `fx` acrescenta um efeito. Solo: `tech()` (tree_state.js) já devolve a técnica com o lendário por cima. Meteoro e relâmpago passam por `mageLegend()` (spells.js).
+- **Como se consegue**: a primeira peça vem da missão de classe; a segunda, de chefes e presas de nível 8 ou mais (12%).
+- **Missão de classe** (`trials_calc.js` + `trials.js`): nível 10, três passos, no Capitão Varek. Quem conta é `trialGoal(objetivo)`: `parry`, `job:x`, espécie, `boss`, `skill:x`, `hunt`, `mat:erva`.
+- **Modelos de árvore** (`templates_calc.js` + `templates.js`): lista de compras em ordem. Aplicar compra o que dá e guarda o modelo; cada nível compra o próximo item. Mexeu na mão, o modelo se desliga. Se falta só ponto para o próximo item já aberto, ele espera, para a forma mestre não perder a vez.
+- **Segredos** (`src/world/secrets_calc.js`): doze lugares sem marcador; descobre a 5 m. A lista do servidor é igual e um teste confere.
+- **Gestos** (`src/ui/gestures.js`): oito poses em `armrig.js` (`g_*`). Não mexem no combate; atacar corta o gesto.

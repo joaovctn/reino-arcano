@@ -81,6 +81,7 @@ import { JOBS } from '../enemies/tactics_calc.js';
 import { isMarked, mapMarks } from './marks.js';
 import { huntView } from '../world/hunts.js';
 import { trialLine } from '../meta/trials.js';
+import { frostZone } from '../online/frost.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -558,7 +559,7 @@ export function updateHud(dt, now) {
     }
     if ($('ufzone')) {
       const rlm = getActiveRealm();
-      $('ufzone').textContent = S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
+      const fz = frostZone(); $('ufzone').textContent = fz ? fz : S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
     }
     if ($('ufgold')) $('ufgold').textContent = `🪙 ${om ? om.gold : meta.gold || 0}`;
     if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;

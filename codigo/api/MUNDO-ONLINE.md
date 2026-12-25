@@ -56,3 +56,13 @@ Regras em `docs/COMBATE.md`. Pedidos novos (`Act`): `parry`, `ping tipo x z mons
 - O alvo de cada golpe é proposto pelo cliente. Dá para mentir a mira, mas não o dano, o ritmo nem o alcance.
 - No plano grátis do Render o serviço dorme sem jogadores; o primeiro a entrar espera cerca de 1 minuto.
 - Medido na bancada: 40 robôs lutando = 16% de um núcleo, 7 KB/s por jogador (v65 na mesma máquina e no mesmo dia: 17% ou mais).
+
+## v68 · Picos Gelados (níveis 16 a 20)
+
+Dados em `World/WorldData.Frost.cs`, regras em `World/Zone.Frost.cs`.
+
+- **Posto da Geada** (−521, −407), dentro do castelo em ruínas: segunda área segura (raio 16). `Act travel picos|cidade` só funciona de um lugar seguro, no nível 14 ou mais, fora de luta. Quem cai nos Picos renasce no posto.
+- **Acampamentos**: necromantes (16), trolls (18), gárgulas (19) e **Glacius** (20), que usa a mecânica do abrigo. As espécies e peças novas entram nas tabelas de sempre; por isso são **propriedades** (`=>`) e não campos: a ordem de criação entre arquivos de uma classe parcial não é garantida.
+- **Capítulo 4** entra no fim de `Data.Quests`: quem já tinha terminado a história recebe a missão nova sozinho.
+- **Lendários** (`Data.Legends`): lidos do equipamento em `LegendFor`; o eco é um golpe a mais na janela, com a fração `Echo`. Na arena não valem.
+- **Missão de classe** (`Data.Trials`, `Character.Trial/TrialN`), **segredos** (`Character.Secrets`, conferidos a cada meio segundo pela posição do servidor), **títulos** (`Data.Titles`: cada um é uma pergunta sobre o personagem, conferida ao usar e ao mostrar) e **gestos** (`Act gest n`, um a cada 1,5 s, só para quem está perto).

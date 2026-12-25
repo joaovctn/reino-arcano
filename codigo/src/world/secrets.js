@@ -22,7 +22,7 @@ import { addXp, lvl } from '../meta/progress.js';
 const props = new Map(); let hint = '', T = 0;
 export const foundSecrets = () => online.on ? online.me?.secrets || [] : (meta.found ||= []);
 function prop(s) {
-  const g = new THREE.Group(), k = new Kit(); k.add(new THREE.CylinderGeometry(1, 1.25, .28, 9), M.stone, 0, .1, 0); k.add(new THREE.BoxGeometry(.8, 1.25, .2), M.stone, .05, .8, 0, .06, .1, -.09); k.add(new THREE.BoxGeometry(.5, .42, .2), M.stone, -.72, .3, .5, .5, .7, 1.2); k.add(new THREE.CylinderGeometry(.09, .13, .2, 7), M.dark, .55, .34, .62); g.add(k.build());
+  const g = new THREE.Group(), k = new Kit(); k.add(new THREE.CylinderGeometry(1, 1.25, .28, 9), M.rock, 0, .1, 0); k.add(new THREE.BoxGeometry(.8, 1.25, .2), M.rock, .05, .8, 0, .06, .1, -.09); k.add(new THREE.BoxGeometry(.5, .42, .2), M.rock, -.72, .3, .5, .5, .7, 1.2); k.add(new THREE.CylinderGeometry(.09, .13, .2, 7), M.dark, .55, .34, .62); g.add(k.build());
   const rune = new THREE.Mesh(new THREE.RingGeometry(.15, .21, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.15, .4), transparent: true, side: THREE.DoubleSide })); rune.position.set(.07, .95, .13); rune.rotation.x = -.06; g.add(rune); g.userData.rune = rune;
   g.position.set(s.x, groundY(s.x, s.z), s.z); g.rotation.y = s.x * .7 % 6.28; scene.add(g); return g;
 }

@@ -15,11 +15,12 @@ import { ONLINE_MAGE, TEMPLATES, templateOf, templatePaths } from '../meta/templ
 const act = (what, ...a) => online.act('Act', what, a.map(String)); let post = null; const fires = [];
 const put = (k, x, z, r = 0) => { const g = k.build(); g.position.set(x, groundY(x, z), z); g.rotation.y = r; post.add(g); };
 export const inPost = () => { const c = online.cat?.post; return !!c && !online.me?.inst && Math.hypot(player.x - c[0], player.z - c[1]) < c[2]; };
+export const frostZone = () => !online.on || online.me?.inst || !online.cat?.post ? '' : inPost() ? '🛡️ Posto da Geada' : player.x < -300 && player.z < -440 ? '❄️ Picos Gelados' : '';
 const inTown = () => !online.me?.inst && player.x * player.x + player.z * player.z < 78 * 78;
 function tent(w) { const k = new Kit(); k.add(new THREE.ConeGeometry(w, 2.6, 4, 1), M.bark, 0, 1.3, 0, 0, Math.PI / 4, 0); k.add(new THREE.CylinderGeometry(.06, .06, 3.2, 5), M.dark, 0, 1.6, 0); k.add(new THREE.BoxGeometry(.8, 1.2, .1), M.dark, 0, .6, w * .66, -.42, 0, 0); return k; }
-function stone(h) { const k = new Kit(); k.add(new THREE.CylinderGeometry(.42, .6, h, 5), M.stone, 0, h / 2 - .2, 0, .04, h, .05); k.add(new THREE.ConeGeometry(.42, .7, 5), M.stone, .02, h + .1, 0, 0, h, .05); return k; }
+function stone(h, i) { const k = new Kit(), g = new THREE.DodecahedronGeometry(.62, 0).scale(.72, h / 1.15, .5); k.add(g, M.rock, 0, h / 2 - .1, 0, .05, i * 1.3, (i % 2 ? 1 : -1) * .07); k.add(new THREE.DodecahedronGeometry(.4, 0).scale(1.2, .5, 1), M.rock, .4, .05, .3, 0, i, 0); return k; } // menir bruto
 function build(x, z) { // tudo dentro da área segura: círculo de pedras (viagem) no centro, barracas e braseiros em volta
-  post = new THREE.Group(); fires.length = 0; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .5; put(stone(1.9 + (i % 3) * .5), x + Math.cos(a) * 4.6, z + Math.sin(a) * 4.6, a); }
+  post = new THREE.Group(); fires.length = 0; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + .5; put(stone(2.2 + (i % 3) * .55, i), x + Math.cos(a) * 4.6, z + Math.sin(a) * 4.6, a); }
   for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + .9; put(tent(1.9 + (i % 2) * .3), x + Math.cos(a) * 11, z + Math.sin(a) * 11, -a - Math.PI / 2); }
   for (let i = 0; i < 3; i++) { const a = i / 3 * 6.283 + .15, X = x + Math.cos(a) * 8, Z = z + Math.sin(a) * 8, k = new Kit(); k.add(new THREE.CylinderGeometry(.5, .3, .45, 8), M.dark, 0, .9, 0); k.add(new THREE.CylinderGeometry(.07, .12, .9, 6), M.dark, 0, .4, 0); put(k, X, Z); fires.push([X, groundY(X, Z) + 1.2, Z]); }
   const k = new Kit(); k.add(new THREE.CylinderGeometry(.09, .12, 6.4, 6), M.dark, 0, 3.2, 0); k.add(new THREE.BoxGeometry(1.4, 2.4, .06), M.roof, .72, 4.8, 0); put(k, x + 6.4, z - 4.2, .5);
