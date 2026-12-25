@@ -7,7 +7,7 @@ import { aimRuneFor, stepFov } from './cinema34calc.js';
 import { S, player } from '../state.js';
 import { mount } from '../world/mount.js';
 import { aimPoint } from '../aim.js';
-import { center, selected } from '../magic/spells.js';
+import { center, selected, spellCharge } from '../magic/spells.js';
 import { glow, smk } from './particles.js';
 import { rand, rv } from '../core/math.js';
 import { prune } from '../core/util.js';
@@ -106,7 +106,7 @@ export function updateCinema34(dt) {
 
   // #6 Círculo Rúnico na Mira (estritamente apenas no Mago Arcano)
   const clsId = meta.heroClass || 'mage';
-  const showRune = S.playing && !S.paused && !S.dungeon && !S.ar && !mount.on && !S.intro && clsId === 'mage';
+  const showRune = S.playing && !S.paused && !S.dungeon && !S.ar && !mount.on && !S.intro && clsId === 'mage' && !!spellCharge.state.id; // só enquanto carrega uma magia: aceso o tempo todo, virava enfeite no meio da luta
   if (showRune) {
     const pt = aimPoint(center());
     if (pt && Math.hypot(pt.x - player.x, pt.z - player.z) < 95) {
@@ -114,8 +114,8 @@ export function updateCinema34(dt) {
       aimRune.visible = true;
       aimRune.position.set(pt.x, groundY(pt.x, pt.z) + 0.12, pt.z);
       aimRune.scale.setScalar(style.radius * 0.55);
-      rOut.rotation.z += dt * 0.9;
-      rIn.rotation.z -= dt * 1.5;
+      rOut.rotation.y += dt * 0.9; // a geometria já está deitada: girar no eixo z punha o círculo em pé, como um arco gigante
+      rIn.rotation.y -= dt * 1.5;
       runeOuterMat.color.setRGB(...style.color);
       runeInnerMat.color.setRGB(style.color[0] * 1.1, style.color[1] * 1.1, style.color[2] * 1.1);
     } else {

@@ -3,13 +3,18 @@
 import { MOBILE } from '../config.js';
 import { S, stats } from '../state.js';
 import { castBasicClassAttack, castClassSkill, classState, getActiveHeroClass, refreshClassSkillBar } from '../magic/class_skills.js';
-import { BUFFER_MS, magePad, nearestButton, padScale } from './combat_pad_calc.js';
+import { BUFFER_MS, magePages, nearestButton, padScale } from './combat_pad_calc.js';
 import { clampTouchScale, settings } from '../core/settings.js';
 import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
 import { online } from '../online/state.js';
 import { SPELL, SPELLS, cdFrac, costOf, forced } from '../magic/spells.js';
 import { meta } from '../meta/talents.js';
 import { isLocked } from '../meta/grimoire.js';
+import { sound } from '../core/audio.js';
+import { openHotbarEditor } from './hotbar.js';
+import { castExtraSpell, getExtraHotbarIds } from '../world/chaos39.js';
+import { EXTRA_SPELLS } from '../world/chaos39calc.js';
+import { mount } from '../world/mount.js';
 // @imports-end
 // O desenho é de class_skills.js (refreshClassSkillBar); aqui fica o que faz o botão ser fácil de acertar.
 let hold = null, wait = null, mageDown = null; const flash = {};
@@ -18,13 +23,14 @@ export function applyPad() { const r = document.documentElement.style, sp = docu
 export const pressed = id => (flash[id] || 0) > performance.now();
 const mark = id => { flash[id] = performance.now() + 140; };
 function run(b, e) {
-  const d = b.dataset; if (d.msp) { mark(d.msp); mageDown = { id: d.msp, pid: e.pointerId }; document.getElementById('sp-' + d.msp)?.onpointerdown(e); return; }
+  const d = b.dataset; if (d.mpage) { page++; sound.pickup?.(); holdT = setTimeout(openHotbarEditor, 600); return; } if (d.mex) { mark(d.mex); castExtraSpell(d.mex.slice(3)); return; } if (d.msp) { mark(d.msp); mageDown = { id: d.msp, pid: e.pointerId }; document.getElementById('sp-' + d.msp)?.onpointerdown(e); return; }
   if (d.cbasic) { mark('atk'); const lock = classUsesTargetLock(getActiveHeroClass().id); castBasicClassAttack(lock); if (!lock) hold = { pid: e.pointerId }; return; }
   const cls = getActiveHeroClass(), sk = d.csk !== undefined ? cls.skills[+d.csk] : cls.buyableSkills?.find(s => s.id === d.cskId); if (!sk) return; mark(sk.id); const left = (classState.cooldowns[sk.id] || 0) - performance.now();
   if (left > 0 && left <= BUFFER_MS || classState.cast) wait = { id: sk.id, until: performance.now() + BUFFER_MS + 250 }; else castClassSkill(sk.id);
 }
 export function padDown(e) { e.preventDefault(); e.stopPropagation(); run(e.currentTarget, e); refreshClassSkillBar(); }
-function up(e) { if (hold?.pid === e.pointerId) hold = null; if (mageDown?.pid === e.pointerId) { const m = mageDown; mageDown = null; document.getElementById('sp-' + m.id)?.onpointerup(e); } }
+let page = 0, holdT = 0; const pages = () => magePages(meta.hotbar, id => !isLocked(id), online.on, online.on ? [] : getExtraHotbarIds());
+function up(e) { clearTimeout(holdT); if (hold?.pid === e.pointerId) hold = null; if (mageDown?.pid === e.pointerId) { const m = mageDown; mageDown = null; document.getElementById('sp-' + m.id)?.onpointerup(e); } }
 export function tickPad() {
   if (!S.playing || S.paused || online.dead) { hold = wait = null; if (mageDown) { document.getElementById('sp-' + mageDown.id)?.onpointerleave(); mageDown = null; } return; }
   const now = performance.now(), cls = getActiveHeroClass(); if (hold && cls.id !== 'mage' && !classState.cast && now >= (classState.cooldowns[cls.basicAttack.id] || 0)) castBasicClassAttack(false); // segurar = continuar batendo
@@ -41,6 +47,7 @@ export function initPad() {
 // arco do mago: os mesmos botões da barra dele, grandes e no polegar. Cada toque é repassado ao botão original
 export function magePadHtml() {
   const now = performance.now(), btn = (id, at) => { const s = SPELL[id], b = at < 0, f = cdFrac(id, now), low = stats.mp < costOf(id), cd = f > .02 ? `<span class="l2-cd" style="inset:auto 0 0 0;height:${Math.round(f * 100)}%;border-radius:0"></span>` : ''; return `<button ${b ? 'id="l2atkbtn"' : ''} class="${b ? 'l2-atk' : `l2-sk l2-sk-${at}`} ${low ? 'low' : ''} ${forced[id] ? 'on' : ''} ${pressed(id) ? 'press' : ''}" data-msp="${id}" title="${s.name}"><span class="l2-ico">${s.icon}</span>${b ? '<span class="l2-lab">ATK</span>' : `<span class="l2-k">${Math.round(costOf(id))}</span>`}${cd}</button>`; };
-  return btn('storm', -1) + magePad(meta.hotbar, id => !isLocked(id)).map((id, i) => btn(id, i)).join('');
+  const all = pages(), now5 = all[page %= all.length], ex = (id, at) => { const e = EXTRA_SPELLS.find(q => q.id === id.slice(3)); return e ? `<button class="l2-sk l2-sk-${at} ${pressed(id) ? 'press' : ''}" data-mex="${id}" title="${e.name}"><span class="l2-ico">${e.icon}</span></button>` : ''; };
+  return btn('storm', -1) + now5.map((id, i) => id.startsWith('ex:') ? ex(id, i) : btn(id, i)).join('') + (all.length > 1 && !mount.on ? `<button id="magepg" data-mpage="1" title="Trocar magias (segure para arrumar)">🔄<small>${page + 1}/${all.length}</small></button>` : '');
 }
-export function syncMageBar(on) { document.body.classList.toggle('mage-pad', on); const mine = on ? ['storm', ...magePad(meta.hotbar, id => !isLocked(id))] : []; for (const s of SPELLS) document.getElementById('sp-' + s.id)?.classList.toggle('inpad', mine.includes(s.id)); }
+export function syncMageBar(on) { document.body.classList.toggle('mage-pad', on); const mine = on ? SPELLS.map(q => q.id) : []; for (const s of SPELLS) document.getElementById('sp-' + s.id)?.classList.toggle('inpad', mine.includes(s.id)); }

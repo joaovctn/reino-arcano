@@ -14,6 +14,7 @@ import { S, player } from './state.js';
 import { gestureAimPoint } from './core/aimsettings.js';
 import { lockedTarget } from './ui/target.js';
 import { meta } from './meta/talents.js';
+import { MOBILE } from './config.js';
 // @imports-end
 // mira por gesto (item 27): a posição da mão na tela vira o ponto mirado, com sensibilidade
 // própria (gestureSens) e inversão do eixo Y (invertY)
@@ -73,7 +74,7 @@ export function updateAim() {
   if (!gp) { const p = r.at(120, tmpAt); gp = p.setY(heightAt(p.x, p.z)); }
   const target = pickAssistTarget(gp, enemies);
   const final = target ? tmpFinal.set(target.pos.x, groundY(target.pos.x, target.pos.z), target.pos.z) : gp;
-  if (!reticle.visible) { // o feitiço não está mostrando ela neste quadro
+  if (!reticle.visible && (target || !MOBILE)) { // no celular, sem alvo não há anel no chão: a cruz do meio basta. o feitiço não está mostrando ela neste quadro
     reticle.visible = true; reticle.position.copy(final).add(tmpUp);
     reticle.scale.setScalar(target ? Math.max(3, (target.radius || 1) * 2.4) : 8);
     for (const m of reticle.children) m.material.color.setRGB(target ? 1.3 : 1.8, target ? .95 : .3, target ? .2 : .1); // dourada quando puxou para um alvo
@@ -85,8 +86,8 @@ export function updateAim() {
     targetRing.scale.setScalar(target.height * .75 * (1 + Math.sin(performance.now() / 160) * .06));
   } else targetRing.visible = false;
   const tp = thirdPerson();
-  aimLine.visible = tp;
-  if (tp) {
+  aimLine.visible = tp && (!!target || !MOBILE);
+  if (aimLine.visible) {
     const a = lineGeo.attributes.position.array, gy = groundY(player.x, player.z);
     a[0] = player.x; a[1] = gy + 1.6 + (player.jump || 0) + (player.fly || 0); a[2] = player.z;
     a[3] = final.x; a[4] = final.y + .3; a[5] = final.z;

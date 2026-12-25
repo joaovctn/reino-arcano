@@ -2592,5 +2592,8 @@ export const EN2 = {
   'Fale com Selene, no portal, e viaje para ${s.realmName(to.realm)}': 'Talk to Selene at the portal and travel to ${s.realmName(to.realm)}',
   'Missão nova com o Capitão Varek, na praça': 'New quest from Captain Varek in the square',
   '🌋 Entrar na Fornalha': '🌋 Enter the Furnace',
-  '🕯️ Entrar na Cripta': '🕯️ Enter the Crypt'
+  '🕯️ Entrar na Cripta': '🕯️ Enter the Crypt',
+  'Trocar magias': 'Swap spells',
+  'Trocar magias (segure para arrumar)': 'Swap spells (hold to arrange)',
+  '🪄 Arrumar magias': '🪄 Arrange spells'
 };

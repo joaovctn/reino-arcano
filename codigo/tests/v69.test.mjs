@@ -1,7 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
 import { ALL_LINES, LINE_ACTS, LINE_FLAGS, PLACES, RESIDENTS, residentAt, talkFlags, talkLines } from '../src/world/residents_calc.js'; import { ROUTES } from '../src/world/residents_routes.js'; import { blockedAt, clearLine, routes } from '../tools/rotas.mjs';
 import { FAC_AT, FAC_RANKS, facBar, facRank, healthLine, healthSeries, healthState, niceTop } from '../src/online/factions_calc.js';
-import { PAD, SKILL, SPOTS, magePad, nearestButton, padScale } from '../src/ui/combat_pad_calc.js';
+import { PAD, SKILL, SPOTS, magePages, nearestButton, padScale } from '../src/ui/combat_pad_calc.js';
 const cs = f => fs.readFileSync(new URL('../api/src/ReinoArcano.Api/' + f, import.meta.url), 'utf8'), life = cs('World/WorldData.Life.cs');
 
 test('moradores: caminhos gerados estão em dia e nunca atravessam parede', () => {
@@ -32,6 +32,7 @@ test('conjunto de ataque: nenhum botão encosta no outro e todos passam de 40 px
 test('toque ao lado vale o botão mais perto, e longe não vale nenhum', () => {
   const l = [{ x: 0, y: 0, r: 30 }, { x: 80, y: 0, r: 30 }]; assert.equal(nearestButton(38, 0, l), 0); assert.equal(nearestButton(43, 0, l), 1); assert.equal(nearestButton(0, 45, l), 0); assert.equal(nearestButton(0, 47, l), -1); assert.equal(nearestButton(5, 5, l), 0);
 });
-test('arco do mago: respeita a barra montada e nunca mostra magia trancada', () => {
-  assert.deepEqual(magePad(null, () => true), ['meteor', 'ice', 'wave', 'tornado', 'heal']); assert.deepEqual(magePad(['storm', 'roots', 'slash', 'ice'], () => true), ['roots', 'ice']); assert.deepEqual(magePad([], id => id === 'heal'), ['heal']);
+test('arco do mago: páginas de 5, sem repetir, sem trancada, e no online só o que funciona lá', () => {
+  const a = magePages(null, () => true); assert.ok(a.every(p => p.length <= 5)); assert.equal(new Set(a.flat()).size, a.flat().length); assert.deepEqual(a[0], ['meteor', 'ice', 'wave', 'tornado', 'slash']); assert.deepEqual(magePages(['storm', 'roots', 'ice'], () => true), [['roots', 'ice']]);
+  const on = magePages(null, () => true, true, ['bow']); assert.equal(on.length, 2); for (const id of ['heal', 'shield', 'grab', 'ex:bow']) assert.ok(!on.flat().includes(id), id); assert.ok(magePages(null, () => true, false, ['bow']).flat().includes('ex:bow')); assert.deepEqual(magePages([], () => false), [[]]);
 });

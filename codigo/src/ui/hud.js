@@ -54,7 +54,7 @@ import { MAX_MUTATORS, MUTATORS } from '../enemies/mutators.js';
 import { gestureVisible } from './gesture.js';
 import { hideQuickbar } from './quickbar.js';
 import { streakLabel } from '../magic/streak.js';
-import { applyHotbar } from './hotbar.js';
+import { applyHotbar, openHotbarEditor } from './hotbar.js';
 import { CLASSES, openWizard } from '../meta/wizard.js';
 import { armTouchSlash, slashTouch } from './touch.js';
 import { triggerPlunge } from '../magic/combat29.js';
@@ -155,7 +155,7 @@ export function initMenus(actions) {
   $('endmenu').onclick = () => { leaveLandscape(); $('endov').hidden = true; showMenu('Reino Arcano'); };
   updateCrystals();
   $('closebook').onclick = () => $('grimoire').hidden = true;
-  $('pausebtn').onclick = togglePause; $('hudeditbtn').onclick = openHudEdit;
+  $('pausebtn').onclick = togglePause; $('hudeditbtn').onclick = openHudEdit; $('spellbarbtn').onclick = openHotbarEditor;
   $('sethud').onclick = () => { if (askHudEdit()) $('setov').hidden = true; else $('sethud').textContent = '✅ Vai abrir quando você entrar no jogo'; };
   $('photobtn').onclick = e => { e.stopPropagation(); enterPhotoMode(); }; // modo foto (item 22): a foto limpa sai de dentro dele
   $('phototake').onclick = e => { e.stopPropagation(); requestPhoto(); };
@@ -691,10 +691,10 @@ function drawOverlay(dt) {
   if (S.fistTime > 0 && S.hand) { const p = S.hand.pts[9]; g2d.lineWidth = 5; g2d.strokeStyle = '#fb923c'; g2d.beginPath(); g2d.arc(p.x, p.y, 60, -Math.PI / 2, -Math.PI / 2 + Math.min(1, S.fistTime / .7) * Math.PI * 2); g2d.stroke(); }
   if (spellCharge.state.id) { // magia carregando: anel dourado no centro + texto
     const k = spellCharge.k(performance.now());
-    g2d.save(); g2d.lineWidth = 6; g2d.strokeStyle = k >= 2 ? '#fde047' : '#fbbf24'; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 12;
-    g2d.beginPath(); g2d.arc(innerWidth / 2, innerHeight / 2, 70, -Math.PI / 2, -Math.PI / 2 + Math.min(1, k - 1) * Math.PI * 2); g2d.stroke(); g2d.restore();
+    g2d.save(); g2d.lineWidth = MOBILE ? 4 : 6; g2d.strokeStyle = k >= 2 ? '#fde047' : '#fbbf24'; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 12;
+    g2d.beginPath(); g2d.arc(innerWidth / 2, innerHeight / 2, MOBILE ? 34 : 70, -Math.PI / 2, -Math.PI / 2 + Math.min(1, k - 1) * Math.PI * 2); g2d.stroke(); g2d.restore();
     g2d.fillStyle = '#fde68a'; g2d.font = 'bold 16px system-ui'; g2d.textAlign = 'center';
-    g2d.fillText(k >= 2 ? '⚡ CARGA MÁXIMA!' : 'Carregando…', innerWidth / 2, innerHeight / 2 - 84);
+    g2d.fillText(k >= 2 ? '⚡ CARGA MÁXIMA!' : 'Carregando…', innerWidth / 2, innerHeight / 2 - (MOBILE ? 48 : 84));
   }
   const move = touch.move;
   if (move) {
@@ -788,7 +788,7 @@ function drawOverlay(dt) {
       g2d.beginPath(); g2d.arc(aimState.sx, aimState.sy, 11, 0, 7); g2d.stroke();
       g2d.beginPath(); g2d.arc(aimState.sx, aimState.sy, 2.5, 0, 7); g2d.fill();
       if (aimState.locked && Math.hypot(aimState.tx - aimState.sx, aimState.ty - aimState.sy) > 30) { // a mira puxou: mostra para onde, com uma linha até o alvo
-        g2d.setLineDash([5, 5]); g2d.beginPath(); g2d.moveTo(aimState.sx, aimState.sy); g2d.lineTo(aimState.tx, aimState.ty); g2d.stroke(); g2d.setLineDash([]);
+        if (!MOBILE) { g2d.setLineDash([5, 5]); g2d.beginPath(); g2d.moveTo(aimState.sx, aimState.sy); g2d.lineTo(aimState.tx, aimState.ty); g2d.stroke(); g2d.setLineDash([]); } // no celular os colchetes no alvo já dizem quem vai levar a magia
       }
       g2d.restore();
     }
@@ -799,7 +799,8 @@ function drawOverlay(dt) {
       g2d.restore();
     }
   }
-  g2d.textAlign = 'center';
+  g2d.textAlign = 'center'; // setas: só quem oferece perigo, e no máximo as três mais próximas
+  const foes = new Set(enemies.filter(e => e.alive && !e.cloak && (e.huge || !(e.passive && !e.aggroed)) && distXZ(e.pos, player) < (e.huge ? 90 : 40)).sort((a, b) => distXZ(a.pos, player) - distXZ(b.pos, player)).slice(0, 3));
   for (const e of enemies) {
     if (!e.alive || e.cloak) continue; // assassino invisível não aparece nem na seta
     const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + .4));
@@ -808,8 +809,8 @@ function drawOverlay(dt) {
         g2d.fillStyle = '#000a'; g2d.fillRect(s.x - 20, s.y, 40, 5); g2d.fillStyle = e.frozen > 0 ? '#7dd3fc' : '#ef4444'; g2d.fillRect(s.x - 20, s.y, 40 * Math.max(0, e.hp) / e.maxHp, 5); }
     } else {
       // fora da tela: seta na borda. Mais forte quando perto; pisca quando vai atacar você
-      const dist = distXZ(e.pos, player); if (dist > 90) continue;
-      const a = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), rx = innerWidth * .42, ry = innerHeight * .34; // elipse: não cobre a barra de magias
+      const dist = distXZ(e.pos, player); if (!foes.has(e)) continue;
+      const a = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), rx = innerWidth * (MOBILE ? .2 : .42), ry = innerHeight * (MOBILE ? .27 : .34); // no celular fica fora dos botões · elipse: não cobre a barra de magias
       const danger = dist < (e.reach || 2) + 5 || (e.role === 'ranged' && e.cdT < .7 && dist < 60) || e.breath > 0;
       g2d.save(); g2d.translate(innerWidth / 2 + Math.sin(a) * rx, innerHeight * .46 - Math.cos(a) * ry);
       g2d.globalAlpha = danger ? .65 + .35 * Math.sin(performance.now() / 70) : Math.max(.3, 1 - dist / 90);
@@ -823,7 +824,7 @@ function drawOverlay(dt) {
   // aviso antecipado: inimigo perto e FORA da tela vira uma seta na borda (vermelha se está no golpe)
   for (const e of enemies) {
     if (!e.alive || e.cloak) continue;
-    const d = distXZ(e.pos, player); if (d > 16) continue;
+    const d = distXZ(e.pos, player); if (d > 16 || foes.has(e)) continue; // a seta de cima já avisa
     const s = toScreen(e.pos.clone().setY(e.pos.y + 1)); if (s.front && s.x > 0 && s.x < innerWidth && s.y > 0 && s.y < innerHeight) continue;
     const ang = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), atk = e.swing > 0, R2 = Math.min(innerWidth, innerHeight) * .42;
     g2d.save(); g2d.translate(innerWidth / 2, innerHeight / 2); g2d.rotate(ang); g2d.translate(0, -R2);

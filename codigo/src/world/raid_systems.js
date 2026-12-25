@@ -358,12 +358,13 @@ export function updateRaidSystems(dt) {
     tracked: tracked?.() || null,
     playerPos: player
   });
-  if (goal && !S.dungeon) {
-    arrow.g.visible = true;
+  if (goal && !S.dungeon && Math.hypot(goal.x - player.x, goal.z - player.z) > 14) { // perto do destino a seta não ajuda
+    const f = flatForward(), ahead = (Math.sin(Math.atan2(goal.x - player.x, goal.z - player.z)) * f.x + Math.cos(Math.atan2(goal.x - player.x, goal.z - player.z)) * f.z + 1) / 2, reach = 1 + ahead * 1.6; // atrás de você ela ficava colada na câmera e enchia a tela
+    arrow.g.visible = true; arrow.g.scale.setScalar(.5 + ahead * .35); arrow.mat.opacity = .6;
     arrow.mat.color.set(goal.color);
     const ang = Math.atan2(goal.x - player.x, goal.z - player.z);
-    const ax = player.x + Math.sin(ang) * 2.2;
-    const az = player.z + Math.cos(ang) * 2.2;
+    const ax = player.x + Math.sin(ang) * reach;
+    const az = player.z + Math.cos(ang) * reach;
     arrow.g.position.set(ax, groundY(ax, az) + 0.22, az);
     arrow.g.rotation.y = ang;
   } else {
