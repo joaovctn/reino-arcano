@@ -27,7 +27,7 @@ import { EMOTES, PING_MS, isValidEmote, validPing } from './quickchat.js';
 import { validMutators } from '../enemies/mutators.js';
 import { aimPoint } from '../aim.js';
 import { settings } from '../core/settings.js';
-import { MOUNT_DARKSTEED, MOUNT_DRAGON, MOUNT_FENRIR, MOUNT_NONE, MOUNT_WARHORSE, MOUNT_WOLF, applyMountCode, bankFor, mountCodeOf } from './mountsync.js';
+import { MOUNT_DRAGON, MOUNT_NONE, MOUNT_WOLF, applyMountCode, bankFor, mountCodeOf } from './mountsync.js';
 import { buildWolf, mount, wolf } from '../world/mount.js';
 import { applySeatedPose } from '../enemies/pose.js';
 import { createRemoteTarget } from './remotetarget.js';

@@ -19,6 +19,7 @@ import { fire, glow } from '../fx/particles.js';
 import { V } from '../core/util.js';
 import { BLOOD_CASTLE, bloodCastleReward, clampBloodCastlePos, createBloodCastleState, insideBloodCastleBridge, stepBloodCastleState } from './blood_castle_calc.js';
 import { onlineBlocks } from '../online/state.js';
+import { levelPower } from '../meta/skill_tree.js';
 // @imports-end
 // Ponte de pedra suspensa sobre abismo vulcânico, cronômetro de 3 min, ondas densas,
 // Portão de Obsidiana destrutível e Estátua de Cristal Arcano com Fonte de Loot 3D!
@@ -270,7 +271,7 @@ function spawnBridgeMob(z) {
   const x = (Math.random() - 0.5) * 10.5;
   const e = spawnEnemy(sp, { x, z });
   if (!e) return null;
-  e.hp = e.maxHp = Math.round((45 + lv * 10) * 0.9);
+  e.hp = e.maxHp = Math.round((45 + lv * 14) * levelPower(lv));
   e.dmg = Math.round(7 + lv * 0.8);
   e.mobLevel = lv;
   e.bcDefender = true;

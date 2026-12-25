@@ -22,6 +22,7 @@ import { clamp } from '../core/math.js';
 import { TREASURE_GOBLIN_CFG, goblinFleeDir, treasureGoblinReward } from './treasure_goblin_calc.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
 import { online } from '../online/state.js';
+import { levelPower } from '../meta/skill_tree.js';
 // @imports-end
 // Monstro raro que carrega um saco gigante de ouro, foge derrubando moedas e abre portal de fuga em 22 s.
 // Abatê-lo dispara uma Fonte de Loot 3D repleta de Ouro, Jóias, Gemas e Equipamentos!
@@ -77,7 +78,7 @@ export function spawnTreasureGoblin(at = null) {
   const e = spawnEnemy('goblin', { x, z });
   if (!e) return null;
   const lv = lvl.level || 1;
-  e.hp = e.maxHp = Math.round(70 + lv * 14);
+  e.hp = e.maxHp = Math.round((70 + lv * 14) * levelPower(lv));
   e.dmg = 0;
   e.speed = TREASURE_GOBLIN_CFG.fleeSpeed;
   e.mobLevel = lv;

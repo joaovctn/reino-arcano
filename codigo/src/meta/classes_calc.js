@@ -24,11 +24,12 @@ export const HERO_CLASSES = [
     bonuses: { dmgMul: 1.15, hpMul: 1.0, armorMul: 1.0, speedMul: 1.0, critBonus: 0.05, manaRegenMul: 1.2, lifeSteal: 0 },
     basicAttack: { id: 'basic_arcane', name: 'Raio de Cajado', icon: '🪄', cd: 450, desc: 'Disparo arcano básico.' },
     skills: [
-      { id: 'arcane_bolt', name: 'Rajada Arcana', icon: '✨', cd: 1200, cost: 8, key: '1', desc: 'Dispara 3 mísseis arcanos teleguiados.' },
-      { id: 'meteor', name: 'Meteoro', icon: '☄️', cd: 2800, cost: 28, key: '2', desc: 'Invoca um meteoro flamejante em área.' },
-      { id: 'frost_nova', name: 'Nova Glacial', icon: '❄️', cd: 5500, cost: 24, key: '3', desc: 'Congela todos os inimigos ao redor.' },
-      { id: 'chain_lightning', name: 'Relâmpago', icon: '⚡', cd: 4000, cost: 22, key: '4', desc: 'Raio em cadeia que salta entre inimigos.' },
-      { id: 'arcane_shield', name: 'Barreira Arcana', icon: '🔮', cd: 9000, cost: 20, key: '5', desc: 'Escudo mágico que absorve impactos.' }
+      // as magias de verdade da barra do mago (o texto daqui aparece na escolha de classe; antes citava magias que não existem)
+      { id: 'storm', name: 'Tempestade', icon: '⚡', cd: 300, cost: 5, key: '5', desc: 'Segure: raios caem onde você mira e saltam entre inimigos.' },
+      { id: 'wave', name: 'Onda de choque', icon: '💥', cd: 2200, cost: 28, key: '2', desc: 'Empurra e derruba todos em volta.' },
+      { id: 'ice', name: 'Nevasca', icon: '❄️', cd: 300, cost: 14, key: '6', desc: 'Sopro gelado: deixa lento, fere e congela.' },
+      { id: 'slash', name: 'Corte dimensional', icon: '🤏', cd: 350, cost: 12, key: 'I', desc: 'Traço que parte ao meio quem não aguenta o golpe.' },
+      { id: 'meteor', name: 'Meteoro', icon: '☄️', cd: 2200, cost: 35, key: '1', desc: 'Invoca um meteoro flamejante em área.' }
     ],
     buyableSkills: []
   },
@@ -50,12 +51,12 @@ export const HERO_CLASSES = [
       { id: 'heavy_cleave', name: 'Corte Pesado', icon: '🪓', cd: 1400, cost: 0, gain: 18, key: '1', desc: 'Golpe em arco que corta inimigos à frente e gera Fúria.' },
       { id: 'heroic_charge', name: 'Investida Heroica', icon: '🦬', cd: 4500, cost: 15, key: '2', desc: 'Avança 14 m esmagando e atordoando inimigos no caminho.' },
       { id: 'whirlwind', name: 'Redemoinho de Aço', icon: '🌪️', cd: 5500, cost: 25, key: '3', desc: 'Gira a lâmina em 360° cortando tudo em volta.' },
-      { id: 'shield_wall', name: 'Muralha do Escudo', icon: '🛡️', cd: 9000, cost: 20, key: '4', desc: 'Reduz 60% do dano por 5 s e bloqueia golpes.' },
+      { id: 'shield_wall', name: 'Muralha do Escudo', icon: '🛡️', cd: 9000, cost: 20, key: '4', desc: 'Reduz 60% do dano por 5 s e chama os inimigos em volta para você.' },
       { id: 'seismic_slam', name: 'Terremoto da Espada', icon: '🌋', cd: 8000, cost: 35, key: '5', desc: 'Crava a lâmina no chão e lança onda sísmica devastadora.' }
     ],
     buyableSkills: [
-      { id: 'war_flame_blade', name: 'Lâmina Flamejante', icon: '🔥', price: 180, cd: 5000, cost: 20, desc: 'Golpe incendiário exclusivo de Guerreiro que explode à frente.' },
-      { id: 'war_war_cry', name: 'Grito de Guerra', icon: '📣', price: 260, cd: 9500, cost: 0, gain: 35, desc: 'Gera +35 Fúria, cura 20% da vida e atordoa inimigos próximos.' }
+      { id: 'war_flame_blade', name: 'Lâmina Flamejante', icon: '🔥', price: 180, cd: 5000, cost: 20, desc: 'Explode à frente e deixa os inimigos em chamas.' },
+      { id: 'war_war_cry', name: 'Grito de Guerra', icon: '📣', price: 260, cd: 9500, cost: 0, gain: 35, desc: '+20% de dano por 8 s, +35 de Fúria, cura 20% da vida e atordoa quem está perto.' }
     ]
   },
   {
@@ -76,11 +77,11 @@ export const HERO_CLASSES = [
       { id: 'rapid_shot', name: 'Disparo Rápido', icon: '🎯', cd: 900, cost: 6, key: '1', desc: 'Rajada de 3 flechas rápidas com alto crítico.' },
       { id: 'piercing_arrow', name: 'Flecha Perfurante', icon: '🌠', cd: 3800, cost: 18, key: '2', desc: 'Flecha energética que atravessa todos em linha reta.' },
       { id: 'arrow_rain', name: 'Chuva de Flechas', icon: '🌧️', cd: 6500, cost: 28, key: '3', desc: 'Faz chover flechas numa grande área marcada.' },
-      { id: 'evasive_leap', name: 'Salto com Armadilha', icon: '🪤', cd: 5500, cost: 16, key: '4', desc: 'Salta para trás deixando uma armadilha congelante.' },
+      { id: 'evasive_leap', name: 'Salto com Armadilha', icon: '🪤', cd: 5500, cost: 16, key: '4', desc: 'Salta para trás e deixa no chão uma armadilha que congela quem pisar.' },
       { id: 'eagle_eye', name: 'Olho de Águia', icon: '🦅', cd: 12000, cost: 22, key: '5', desc: '+45% Crítico e +25% Velocidade por 7 s.' }
     ],
     buyableSkills: [
-      { id: 'arc_poison_arrow', name: 'Flecha Envenenada', icon: '🧪', price: 180, cd: 4200, cost: 14, desc: 'Flecha tóxica exclusiva de Arqueiro que reduz velocidade e causa alto dano.' },
+      { id: 'arc_poison_arrow', name: 'Flecha Envenenada', icon: '🧪', price: 180, cd: 4200, cost: 14, desc: 'Envenena: tira vida por 5 s e deixa o alvo lento.' },
       { id: 'arc_wind_step', name: 'Passo do Vento', icon: '💨', price: 260, cd: 7000, cost: 18, desc: 'Avanço ágil que restaura Foco e dispara 5 flechas em leque.' }
     ]
   },
@@ -99,7 +100,7 @@ export const HERO_CLASSES = [
     bonuses: { dmgMul: 1.18, hpMul: 1.02, armorMul: 1.0, speedMul: 1.02, critBonus: 0.10, manaRegenMul: 1.25, lifeSteal: 0.18 },
     basicAttack: { id: 'basic_shadow', name: 'Esfera Sombria', icon: '🌑', cd: 440, desc: 'Projétil básico de magia negra que restaura Mana Negra.' },
     skills: [
-      { id: 'shadow_lance', name: 'Lança Sombria', icon: '🟣', cd: 1200, cost: 10, key: '1', desc: 'Projétil de magia negra que amaldiçoa o alvo.' },
+      { id: 'shadow_lance', name: 'Lança Sombria', icon: '🟣', cd: 1200, cost: 10, key: '1', desc: 'Amaldiçoa: o alvo fica lento, leva +15% de dano e causa 15% menos.' },
       { id: 'soul_drain', name: 'Dreno de Alma', icon: '🦇', cd: 3800, cost: 18, key: '2', desc: 'Rouba energia vital dos inimigos à frente e cura você.' },
       { id: 'raise_dead', name: 'Erguer Mortos', icon: '💀', cd: 10000, cost: 30, key: '3', desc: 'Invoca até 3 Esqueletos aliados 3D para lutar por você.' },
       { id: 'abyss_pit', name: 'Poço do Abismo', icon: '🕳️', cd: 7500, cost: 26, key: '4', desc: 'Abre um vórtice sombrio que puxa e consome inimigos.' },
@@ -162,13 +163,12 @@ export function classSkillById(classId, skillId) {
     || cls.skills[0];
 }
 
-export function calcClassSkillDamage(classId, skillId, baseDmg = 10, critRoll = 0.99) {
-  const cls = heroClassById(classId);
-  const mults = {
+// força de cada técnica em relação a um golpe comum (os mesmos números do mundo online, WorldData.cs)
+const MULTS = {
     // Básicos
     basic_arcane: 0.9, basic_sword: 1.05, basic_arrow: 0.95, basic_shadow: 1.0,
-    // Mago
-    arcane_bolt: 1.2, meteor: 2.8, frost_nova: 1.5, chain_lightning: 2.0, arcane_shield: 0,
+    // Mago (online; no solo as forças ficam em SPELL_DMG, magic/spells.js)
+    meteor: 2.8, wave: 1.6, storm: .55, ice: .35, slash: 1.7,
     // Guerreiro
     heavy_cleave: 1.65, heroic_charge: 1.85, whirlwind: 2.3, shield_wall: 0, seismic_slam: 3.1,
     war_flame_blade: 2.45, war_war_cry: 0.9,
@@ -178,8 +178,11 @@ export function calcClassSkillDamage(classId, skillId, baseDmg = 10, critRoll = 
     // Mago das Trevas
     shadow_lance: 1.6, soul_drain: 1.9, raise_dead: 0.9, abyss_pit: 2.4, shadow_nova: 3.0,
     dk_abyss_chains: 1.95, dk_necro_pact: 0
-  };
-  const m = mults[skillId] ?? 1.5;
+};
+export const classSkillMul = id => MULTS[id] ?? 1.5;
+export function calcClassSkillDamage(classId, skillId, baseDmg = 10, critRoll = 0.99) {
+  const cls = heroClassById(classId);
+  const m = classSkillMul(skillId);
   const critChance = (cls.bonuses.critBonus || 0) + (skillId === 'piercing_arrow' ? 0.15 : 0);
   const isCrit = critRoll < critChance;
   const raw = baseDmg * m * (cls.bonuses.dmgMul || 1) * (isCrit ? 1.85 : 1);

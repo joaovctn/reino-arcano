@@ -2,7 +2,7 @@
 // @imports-begin
 import { meta, saveMeta } from './talents.js';
 import { S, mods, player, stats } from '../state.js';
-import { addXp, lvl } from './progress.js';
+import { addXp, lvl, renderEvolutions } from './progress.js';
 import { isAdmin } from './account.js';
 import { refreshLiveStats } from './gear.js';
 import { createMmoItem } from './gear_mmo.js';
@@ -13,10 +13,11 @@ import { sound } from '../core/audio.js';
 import { applyHotbar } from '../ui/hotbar.js';
 import { groundY } from '../world/buildings.js';
 import { V } from '../core/util.js';
-import { ATTR_INFO, ATTR_POINTS_PER_LEVEL, CLASS_EVOLUTIONS, DEFAULT_ATTRS, MMO_POTIONS, MMO_QUESTS, SPELLBOOKS, advanceQuestKill, availableEvolutions, calcPotionEffect, canBuySpellbook, canLearnSpellbook, classEvolutionBonuses, classEvolutionById, computeAttrBonuses, questStatus, randomSpellbookForLevel } from './rpg_progression.js';
+import { ATTR_INFO, ATTR_POINTS_PER_LEVEL, CLASS_EVOLUTIONS, DEFAULT_ATTRS, MMO_POTIONS, MMO_QUESTS, SPELLBOOKS, advanceQuestKill, availableEvolutions, calcPotionEffect, canBuySpellbook, canLearnSpellbook, classEvolutionBonuses, classEvolutionById, classEvolutionFor, computeAttrBonuses, questStatus, randomSpellbookForLevel } from './rpg_progression.js';
 import { shockRing } from '../fx/spellfx.js';
 import { heroClassBonuses } from './classes_calc.js';
 import { online } from '../online/state.js';
+import { curClass } from './tree_state.js';
 // @imports-end
 // - Atributos manuais (INT/SAB/VIT/AGI) + +3 pontos por nível
 // - Livraria de Magias & Evolução de Classe (Mestre Arcano Eldrin)
@@ -40,7 +41,7 @@ ensureRpgMeta();
 export function onRpgLevelUp() {
   ensureRpgMeta();
   meta.attrPts = (meta.attrPts || 0) + ATTR_POINTS_PER_LEVEL;
-  if (lvl.level === 15) toast('🎓 Evolução de Classe!', 'Visite o Mestre Arcano Eldrin em Valdória para escolher sua Classe (Nv 15)!');
+  if (lvl.level === 15) toast('🎓 Evolução de Classe!', 'Visite o Mestre Arcano Eldrin em Valdória para escolher sua especialização (Nv 15)!');
   if (lvl.level === 30) toast('👑 Classe Mestre Liberada!', 'Visite o Mestre Arcano Eldrin em Valdória para ascender à Classe Mestre (Nv 30)!');
   saveMeta();
 }
@@ -67,7 +68,7 @@ export function applyRpgProgression() {
   mods.armor = (mods.armor || 1) * ab.armorMul * cb.armorMul / Math.max(0.5, hb.armorMul || 1);
   mods.moveSpeed = (mods.moveSpeed || 1) * ab.speedMul * (hb.speedMul || 1);
   mods.crit = Math.min(0.75, (mods.crit || 0) + ab.critBonus + cb.critBonus + (hb.critBonus || 0));
-  mods.vamp = (mods.vamp || 0) + cb.vamp + (hb.lifeSteal || 0);
+  mods.vamp = (mods.vamp || 0) + cb.vamp; // hb.lifeSteal é fração do dano, não vida por abate: quem usa é magic/class_skills.js
   const hpGain = ab.hpFlat + cb.hpFlat + Math.round(stats.maxHp * ((hb.hpMul || 1) - 1));
   stats.maxHp = Math.max(80, stats.maxHp + hpGain);
   stats.hp = Math.min(stats.maxHp, stats.hp + Math.max(0, hpGain));
@@ -213,7 +214,7 @@ export function renderAttributesBlock(containerId = 'attrpanel') {
   const box = document.getElementById(containerId);
   if (!box) return;
   const pts = meta.attrPts || 0;
-  const curCls = classEvolutionById(meta.mmoClass);
+  const curCls = classEvolutionFor(meta.mmoClass, meta.heroClass);
   const ab = computeAttrBonuses(meta.attrs);
   box.innerHTML = `
     <div class="mmo-card" style="width:min(900px,96vw);margin-bottom:10px;text-align:left">
@@ -255,11 +256,11 @@ export function openMageMasterModal() {
   const el = ensureNpcModal();
   const lv = lvl.level || 1, adm = isAdmin();
   const ownedSpells = meta.lvl?.spells || [];
-  const curCls = classEvolutionById(meta.mmoClass);
-  const nextEvos = availableEvolutions(meta.mmoClass, lv, adm);
+  const curCls = classEvolutionFor(meta.mmoClass, meta.heroClass);
+  const nextEvos = availableEvolutions(meta.mmoClass, lv, adm).map(c => classEvolutionFor(c.id, meta.heroClass)), hero = curClass();
 
   // Livros já na mochila (dropados de chefes)
-  const bagBooksHtml = (meta.books || []).length
+  const bagBooksHtml = !hero && (meta.books || []).length
     ? `<h3 class="mmo-sec">📕 Livros na Mochila (Toque para Ler)</h3><div class="gearrow">${meta.books.map(bid => {
         const b = SPELLBOOKS.find(x => x.id === bid);
         if (!b) return '';
@@ -270,17 +271,18 @@ export function openMageMasterModal() {
   const evoHtml = nextEvos.length
     ? `<h3 class="mmo-sec">👑 Evolução de Classe Disponível!</h3><div class="gearrow">${nextEvos.map(c => `
         <div class="ginv"><button class="gear r4" data-evo="${c.id}"><big>${c.icon}</big><b>${c.name}</b><small>Nv ${c.reqLv} · ${c.desc}</small></button></div>`).join('')}</div>`
-    : `<p class="small">Classe atual: <b>${curCls.icon} ${curCls.name}</b> (${curCls.desc}). ${curCls.tier === 0 ? 'Próxima evolução no Nv 15.' : curCls.tier === 1 ? 'Classe Mestre libera no Nv 30.' : 'Você atingiu o topo da Ordem Arcana!'}</p>`;
+    : `<p class="small">Classe atual: <b>${curCls.icon} ${curCls.name}</b> (${curCls.desc}). ${curCls.tier === 0 ? 'Próxima evolução no Nv 15.' : curCls.tier === 1 ? 'Classe Mestre libera no Nv 30.' : 'Você chegou ao topo da sua classe!'}</p>`;
 
   el.innerHTML = `<div class="mmo-card" style="width:min(820px,95vw);max-height:88vh;overflow:auto;text-align:left">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <h2 style="margin:0">📚 Mestre Arcano Eldrin</h2>
       <span class="gold">Nv ${lv} · 🪙 ${meta.gold || 0} Ouro</span>
     </div>
-    <p class="small">"O verdadeiro mago domina o conhecimento em pergaminhos antigos. Compre Livros de Magia ou evolua sua Classe."</p>
+    <p class="small">${hero ? '"Livros de magia não servem para você. Mas eu sei reconhecer quem está pronto para subir de posto."' : '"O verdadeiro mago domina o conhecimento em pergaminhos antigos. Compre Livros de Magia ou evolua sua Classe."'}</p>
     ${evoHtml}
     ${bagBooksHtml}
-    <h3 class="mmo-sec">📖 Livraria de Magias (Compre e Aprenda na Hora)</h3>
+    <div class="row"><button id="npctree">${hero ? '🌳 Abrir a árvore de técnicas' : '📖 Abrir o Grimório'}</button></div>
+    ${hero ? '' : `<h3 class="mmo-sec">📖 Livraria de Magias (Compre e Aprenda na Hora)</h3>
     <div class="gearrow">${SPELLBOOKS.map(b => {
       const learned = ownedSpells.includes(b.spellId);
       const can = canBuySpellbook(b, { gold: meta.gold || 0, level: lv, ownedSpells, books: meta.books, isAdmin: adm });
@@ -289,7 +291,7 @@ export function openMageMasterModal() {
         <button class="gear ${learned ? 'r1' : 'r2'}" disabled><big>${b.icon}</big><b>${b.name}</b><small>Nv ${b.reqLv} · ${b.desc}</small></button>
         <button class="alt" data-buybook="${b.id}" ${can ? '' : 'disabled'}>${btnText}</button>
       </div>`;
-    }).join('')}</div>
+    }).join('')}</div>`}
     <div class="row" style="margin-top:10px"><button id="npcclose">Fechar</button></div>
   </div>`;
   el.hidden = false;
@@ -304,8 +306,8 @@ export function openMageMasterModal() {
     openMageMasterModal();
   };
   for (const b of el.querySelectorAll('[data-evo]')) b.onclick = () => {
-    const cls = CLASS_EVOLUTIONS.find(c => c.id === b.dataset.evo);
-    if (!cls) return;
+    const cls = classEvolutionFor(b.dataset.evo, meta.heroClass);
+    if (cls.id !== b.dataset.evo) return;
     meta.mmoClass = cls.id;
     saveMeta();
     refreshLiveStats();
@@ -313,6 +315,7 @@ export function openMageMasterModal() {
     banner(`👑 Evolução de Classe: ${cls.icon} ${cls.name}!`, 3.5);
     openMageMasterModal();
   };
+  const tr = el.querySelector('#npctree'); if (tr) tr.onclick = () => { el.hidden = true; renderEvolutions(); document.getElementById('evoov').hidden = false; };
   el.querySelector('#npcclose').onclick = () => { el.hidden = true; };
 }
 

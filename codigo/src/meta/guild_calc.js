@@ -1,5 +1,6 @@
 // Lógica pura de Guildas, Brasões e Cerco ao Castelo Real (v49.0 — Onda C #8).
 // Sem Three.js / DOM — 100% testável no Node.
+import { levelPower } from './skill_tree.js';
 
 export const GUILD_CRESTS = [
   { id: 'lion', name: 'Leão Dourado', icon: '🦁' },
@@ -83,8 +84,8 @@ export function createSiegeState(lv = 15) {
     stage: 'outer_gate', // 'outer_gate' | 'inner_gate' | 'crown' | 'won' | 'lost'
     timeLeft: SIEGE_CFG.duration,
     lv: L,
-    outerHp: 620 + L * 45,
-    innerHp: 740 + L * 50,
+    outerHp: Math.round((620 + L * 45) * levelPower(L)),
+    innerHp: Math.round((740 + L * 50) * levelPower(L)),
     crownProgress: 0,
     crownGoal: SIEGE_CFG.crownHoldS
   };

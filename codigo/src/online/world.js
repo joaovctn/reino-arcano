@@ -6,7 +6,7 @@ import { account } from '../meta/account.js';
 import { feed, hideOnlineUi, renderOnlineUi, setOnlineStatus, showOnlineDeath, tickOnlineUi } from './ui.js';
 import { loadSignalR } from '../net/rtc.js';
 import { API_URL } from '../config.js';
-import { eqFor3d, mageSkill, online, pushSample, sample } from './state.js';
+import { eqFor3d, mageSkill, online, pushSample, sample, techRank } from './state.js';
 import { resetMobsMmo } from '../world/mobs_mmo.js';
 import { clearEnemies, spawnEnemy } from '../enemies/enemies.js';
 import { S, player, stats } from '../state.js';
@@ -80,6 +80,9 @@ online.hit = (e, kind) => {
   hits.add(e.netId); if (hitT <= 0) hitT = .05;
 };
 online.act = (m, ...a) => call(m, ...a);
+// caminho e forma mestre desta técnica: mudam a recarga, o custo e o desenho também na tela, não só no servidor
+online.tech = id => { const me = online.me, k = me?.path?.[id]; if (!k) return null; const p = online.cat?.paths?.[id]?.find(x => x.key === k); return p ? { ...p, master: techRank(me.uses[id], online.cat.rankAt) >= (online.cat.masterRank || 99) && !!online.cat.masters?.[id] } : null; };
+online.locked = id => { const me = online.me, lv = online.cat?.open?.[id] || 1; return me && me.lv < lv && !(id in (me.uses || {})) ? lv : 0; }; // quem já usava a técnica continua com ela (mesma regra do servidor)
 online.say = m => banner(`🌐 ${m}`, 2.4);
 
 // ---------- a foto que chega do servidor ----------
@@ -123,14 +126,14 @@ function event(ev) {
   else if (k === 'cast') remoteCast(others.get(a), b, c, by);
   else if (k === 'fall') { const o = others.get(a); if (o) feed(`${o.name} caiu em combate`); }
   else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }
-  else if (k === 'no') { if (b === 'mp') S.noMana = .4; }
+  else if (k === 'no') { if (b === 'mp') S.noMana = .4; else if (b === 'lv') banner(`🔒 ${skillName(a)} abre no nível ${online.cat.open?.[a] || '?'}`, 1.8); }
   else if (k === 'tele') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#e0452a'); later(by, () => { decal('crack', p, c, 3, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.2, .5, .3); dust(p, 18, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, .9); }); }
   else if (k === 'dead') { online.dead = true; player.mx = player.mz = 0; clearClassEntities(); if (b) banner(`💀 ${a} derrubou você nesta rodada`, 3); else showOnlineDeath(a); sound.die(); }
   else if (k === 'quest') questEvent(a, b);
   else if (k === 'chat') { feed(c, b); const o = others.get(a); if (o) { o.talk = c.slice(0, 60); o.talkT = 6; } }
   else if (k === 'sys' || k === 'msg') { feed(a); if (k === 'msg') banner(a, 2.2); }
   else if (k === 'combo' && e) { const col = { chill: '#9be7ff', poison: '#a3d65a', burn: '#fb923c', curse: '#c084fc', root: '#86efac' }[c]; popNumber(e.pos.clone().add(V(0, e.height + 1.2, 0)), `${b}!`, col); dome(e.pos, 3.4, .45, col, { burst: true }); decal('crack', e.pos, 4.5, 1.6, col); shockRing(e.pos, [2.4, 2.4, 2.4], .6, 6, .4, .4); S.shake = Math.max(S.shake, .5); S.hitStop = Math.max(S.hitStop || 0, .06); sound.shockwave(); }
-  else if (k === 'rank') { banner(`✨ ${skillName(a)} chegou ao nível ${b}${b === 2 && online.cat.paths[a] ? ' · escolha um caminho em Técnicas' : ''}`, 3.6); sound.perk(); }
+  else if (k === 'rank') { banner(`✨ ${skillName(a)} chegou ao nível ${b}${b === 2 && online.cat.paths[a] ? ' · escolha um caminho em Técnicas' : b === online.cat.masterRank && online.me?.path[a] && online.cat.masters?.[a] ? ` · forma mestre: ${online.cat.masters[a].name}` : ''}`, 3.6); sound.perk(); }
   else if (k === 'forge') { const n = itemName(b); if (a) { banner(`⚒️ ${n} agora é +${c}`, 2.6); sound.shieldWall(); decal('rune', V(player.x, 0, player.z), 2.4, 1.2, '#ff8a3a'); } else { banner(`⚒️ A forja falhou. ${n} continua +${c}`, 2.6); sound.crumble(); } }
   else if (k === 'phase') { if (e) { sound.roar(e.pos); dome(e.pos, 14, .8, b === 3 ? '#e0452a' : '#8a35e0', { burst: true }); S.shake = Math.max(S.shake, 1.2); } if (c !== 'krag') impact.darkT = Math.max(impact.darkT, b === 2 ? 14 : 5); banner(b === 3 ? '🔥 O chefe entrou em fúria!' : c === 'krag' ? '📯 Krag chama seus guerreiros!' : '🌑 As luzes se apagam… os mortos se erguem!', 3.4); }
   else if (k === 'inv') { banner({ start: '🥁 Tambores ao norte! Defendam o portão de Valdória!', next: `⚔️ Onda ${b} a caminho do portão!`, win: '🏰 Valdória resistiu! Os defensores foram recompensados.', lose: '🔥 O portão caiu… Reagrupem-se para a próxima.' }[a], 4.2); (a === 'win' ? sound.win : a === 'lose' ? sound.collapse : sound.warCry)(); }
@@ -184,7 +187,8 @@ export function onlineMobTick(e, dt) {
 }
 // ---------- efeitos presos ao monstro: quem joga de outra classe precisa VER que dá para combinar ----------
 function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = e.pos.x + rv(r), z = e.pos.z + rv(r), y = e.pos.y + rand(.2, h); e.frozen = f & 1 ? .2 : 0; if (Math.random() > .5) return;
-  if (f & 1) glow.add(x, y, z, 0, .3, 0, .6, .12, .02, [1.4, 2.4, 3.2], [.2, .5, .9], 1, 0, 0); if (f & 2) glow.add(x, y, z, rv(.3), .9, rv(.3), .7, .16, .03, [.8, 1.9, .3], [.1, .3, 0], .9, 0, 0); if (f & 4) glow.add(x, y, z, rv(.4), 1.8, rv(.4), .5, .16, .02, [3.4, 1.3, .3], [.6, .1, 0], 1, 0, -1); if (f & 8) glow.add(x, y, z, 0, -.5, 0, .7, .16, .03, [1.6, .4, 2.6], [.2, 0, .4], .9, 0, 0); if (f & 16) glow.add(x, e.pos.y + .2, z, 0, .5, 0, .6, .14, .03, [.6, 1.7, .4], [.1, .3, 0], .9, 0, 0); }
+  if (f & 1) glow.add(x, y, z, 0, .3, 0, .6, .12, .02, [1.4, 2.4, 3.2], [.2, .5, .9], 1, 0, 0); if (f & 2) glow.add(x, y, z, rv(.3), .9, rv(.3), .7, .16, .03, [.8, 1.9, .3], [.1, .3, 0], .9, 0, 0); if (f & 4) glow.add(x, y, z, rv(.4), 1.8, rv(.4), .5, .16, .02, [3.4, 1.3, .3], [.6, .1, 0], 1, 0, -1); if (f & 8) glow.add(x, y, z, 0, -.5, 0, .7, .16, .03, [1.6, .4, 2.6], [.2, 0, .4], .9, 0, 0); if (f & 16) glow.add(x, e.pos.y + .2, z, 0, .5, 0, .6, .14, .03, [.6, 1.7, .4], [.1, .3, 0], .9, 0, 0);
+  if (f & 128) glow.add(x, y, z, 0, -1.4, 0, .5, .12, .03, [2.4, .25, .2], [.5, 0, 0], .95, 0, 3); if (f & 64 && Math.random() < .5) glow.add(x, e.pos.y + h, z, 0, .4, 0, .5, .14, .03, [3, 2.4, .6], [.6, .4, 0], .9, 0, 0); }
 const pathMark = (p, k) => decal('rune', p, 1.7, .7, k === 'a' ? '#ff8a3a' : '#5ab8e8'); // técnica evoluída deixa um selo: laranja (força) ou azul (controle)
 export function skillName(id) { for (const c of HERO_CLASSES) for (const s of [c.basicAttack, ...c.skills, ...(c.buyableSkills || [])]) if (s?.id === id) return `${s.icon} ${s.name}`; return { slash: '⚔️ Corte Arcano', meteor: '☄️ Meteoro', wave: '🌊 Onda de Força', storm: '⚡ Relâmpago', quake: '🌋 Terremoto', tornado: '🌪️ Tornado', ice: '❄️ Nevasca', roots: '🌿 Raízes', arcane: '✨ Magia arcana' }[id] || id; }
 // para onde a missão manda: vira a estrela da bússola e a distância no quadro da missão

@@ -74,6 +74,7 @@ import { lockedTarget } from './target.js';
 import { online } from '../online/state.js';
 import { onlineOthers } from '../online/world.js';
 import { craftSpots } from '../online/craft.js';
+import { fxIcons } from '../enemies/status_calc.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -699,6 +700,7 @@ function drawOverlay(dt) {
   for (const e of enemies) {
     const distE = distXZ(e.pos, player);
     if (!e.alive || e.cloak || distE > (e.elite || e.worldBoss ? 90 : 48)) continue;
+    let plate = null; // placa desenhada? então os ícones ficam logo acima dela, sem cobrir o nome
     // Nameplate 2D leve (zero DOM extra!) estilo Lineage II / WoW: [Nv X] Nome + mini barra de HP
     if (distE < (e.worldBoss ? 80 : 46) && !e.dummy) {
       const topS = toScreen(e.pos.clone().setY(e.pos.y + e.height + 0.55));
@@ -714,6 +716,7 @@ function drawOverlay(dt) {
         g2d.fillRect(topS.x - tw / 2, topS.y - 20, tw, 15);
         g2d.fillStyle = e.raidGroupBoss ? '#f87171' : (e.raidGroupMob ? '#fb923c' : (e.worldBoss ? '#facc15' : (e.passive && !e.aggroed ? '#e2e8f0' : diff.color)));
         g2d.fillText(tag, topS.x, topS.y - 9);
+        plate = topS;
         // Barra de vida compacta
         const bw = e.raidGroupBoss ? 96 : (e.worldBoss ? 78 : (e.raidGroupMob ? 64 : 52)), bh = (e.worldBoss || e.raidGroupBoss) ? 6 : 4;
         const pct = Math.max(0, Math.min(1, e.hp / (e.maxHp || 1)));
@@ -724,8 +727,9 @@ function drawOverlay(dt) {
         g2d.font = '16px system-ui';
       }
     }
-    const ic = (e.wet > 0 ? '💧' : '') + (e.frozen > 0 ? '❄️' : e.chill > .3 ? '🥶' : '') + (e.burnT > 0 ? '🔥' : '') + (e.shockT > 0 ? '⚡' : '');
+    const ic = fxIcons(e); // efeitos que estão valendo agora (enemies/status_calc.js)
     if (!ic) continue;
+    if (plate) { g2d.font = '13px system-ui'; g2d.fillText(ic, plate.x, plate.y - 25); g2d.font = '16px system-ui'; continue; }
     const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + 1.15)); if (s.front) g2d.fillText(ic, s.x, s.y);
   }
   g2d.restore();
@@ -783,7 +787,8 @@ function drawOverlay(dt) {
     if (!e.alive || e.cloak) continue; // assassino invisível não aparece nem na seta
     const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + .4));
     if (s.front && s.x > 0 && s.x < innerWidth && s.y > 0 && s.y < innerHeight) {
-      if (!e.huge && e.hp < e.maxHp) { g2d.fillStyle = '#000a'; g2d.fillRect(s.x - 20, s.y, 40, 5); g2d.fillStyle = e.frozen > 0 ? '#7dd3fc' : '#ef4444'; g2d.fillRect(s.x - 20, s.y, 40 * Math.max(0, e.hp) / e.maxHp, 5); }
+      if (!e.huge && e.hp < e.maxHp && (e.dummy || distXZ(e.pos, player) >= 46)) { // de perto a placa com o nome já traz a barra: eram duas, uma em cima da outra
+        g2d.fillStyle = '#000a'; g2d.fillRect(s.x - 20, s.y, 40, 5); g2d.fillStyle = e.frozen > 0 ? '#7dd3fc' : '#ef4444'; g2d.fillRect(s.x - 20, s.y, 40 * Math.max(0, e.hp) / e.maxHp, 5); }
     } else {
       // fora da tela: seta na borda. Mais forte quando perto; pisca quando vai atacar você
       const dist = distXZ(e.pos, player); if (dist > 90) continue;

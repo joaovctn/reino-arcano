@@ -18,6 +18,8 @@ import { damagePlayer } from '../player.js';
 import { shockRing } from '../fx/spellfx.js';
 import { isBeamClashActive, triggerBeamClash } from './epic36.js';
 import { checkMirrorReflect } from './epic37.js';
+import { levelPower } from '../meta/skill_tree.js';
+import { lvl } from '../meta/progress.js';
 // @imports-end
 //
 // COMO É
@@ -85,7 +87,7 @@ function placeRound() {
 }
 function spawnRival(x, z) {
   const d = DUEL_DIFFS[D.diffId], e = spawnEnemy('archer', { x, z }); if (!e) return null;
-  e.dummy = true; e.points = 0; e.duelist = true; e.maxHp = e.hp = d.hp; e.label = `${d.icon} Mago ${d.name}`; e.icon = ''; e.tip = 'Quando o orbe brilhar, saia do lugar. Ataque logo depois do escudo dele sumir.';
+  e.dummy = true; e.points = 0; e.duelist = true; e.maxHp = e.hp = Math.round(d.hp * 1.5 * levelPower(lvl.level)); e.label = `${d.icon} Mago ${d.name}`; e.icon = ''; e.tip = 'Quando o orbe brilhar, saia do lugar. Ataque logo depois do escudo dele sumir.';
   for (const c of e.g.children) c.visible = false; // esconde o arqueiro: o corpo é o boneco de mago
   const w = buildWizard(); e.g.add(w); e.wiz = w;
   try { w.userData.robe.color.set('#1f2937'); w.userData.hat.color.set('#111827'); w.userData.orb.material.color.setRGB(4, .6, 1.4); } catch { /* ok */ }

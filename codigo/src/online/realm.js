@@ -28,11 +28,11 @@ export function openRealmMenu() {
 // ---------- técnicas e caminhos ----------
 export function openSkills() {
   if (!online.me) return; openPanel('✨ Técnicas', b => {
-    const me = online.me, at = online.cat.rankAt; b.append(el0('Cada acerto treina a técnica. No nível 2 ela abre dois caminhos.'));
-    const mine = me.cls === 'mage' ? ['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots'] : HERO_CLASSES.find(c => c.id === me.cls).skills.map(s => s.id);
+    const me = online.me, at = online.cat.rankAt; b.append(el0(`Use a técnica para treinar. No nível 2 ela abre dois caminhos; no nível ${online.cat.masterRank || 4}, com um caminho escolhido, vira forma mestre.`));
+    const mine = me.cls === 'mage' ? ['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots'] : (c => [...c.skills, ...c.buyableSkills])(HERO_CLASSES.find(c => c.id === me.cls)).map(s => s.id);
     for (const id of mine) {
-      const uses = me.uses[id] || 0, r = techRank(uses, at), next = at[r - 1], paths = online.cat.paths[id], box = mkEl('div', 'on-skill'); box.append(line(skillName(id), `Nível ${r}${next ? ` · ${uses} / ${next}` : ' · máximo'} · +${(r - 1) * 5}% de dano`));
-      if (paths) { const row = mkEl('div', 'on-paths'); for (const p of paths) { const on = me.path[id] === p.key, x = mkBtn('', () => act('path', id, p.key), 'on-path' + (on ? ' on' : '')); x.append(mkEl('b', '', (on ? '✔ ' : '') + p.name), mkEl('small', '', p.text)); x.disabled = r < 2 || on; if (me.path[id] && !on) x.append(mkEl('small', '', `Trocar: ${online.cat.swap} 🪙`)); row.append(x); } box.append(row); } b.append(box);
+      const uses = me.uses[id] || 0, r = techRank(uses, at), next = at[r - 1], paths = online.cat.paths[id], box = mkEl('div', 'on-skill'), lock = online.locked?.(id), M = online.cat.masters?.[id], mOn = !!online.tech?.(id)?.master; if (lock) { box.append(line(skillName(id), `🔒 abre no nível ${lock}`)); b.append(box); continue; } box.append(line(skillName(id), `Nível ${r}${next ? ` · ${uses} / ${next}` : ' · máximo'} · +${(r - 1) * 5}% de dano`));
+      if (paths) { const row = mkEl('div', 'on-paths'); for (const p of paths) { const on = me.path[id] === p.key, x = mkBtn('', () => act('path', id, p.key), 'on-path' + (on ? ' on' : '')); x.append(mkEl('b', '', (on ? '✔ ' : '') + p.name), mkEl('small', '', p.text)); x.disabled = r < 2 || on; if (me.path[id] && !on) x.append(mkEl('small', '', `Trocar: ${online.cat.swap} 🪙`)); row.append(x); } box.append(row); } if (M) { const x = mkEl('div', 'on-master' + (mOn ? ' on' : '')); x.append(mkEl('b', '', `${mOn ? '👑' : '♛'} ${M.name}`), mkEl('small', '', M.text)); box.append(x); } b.append(box);
     }
   });
 }

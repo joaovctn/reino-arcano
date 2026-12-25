@@ -20,6 +20,7 @@ import { glow } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { GUILD_COLORS, GUILD_CRESTS, SIEGE_CFG, createGuildCalc, createSiegeState, donateGuildCalc, guildPassives, guildXpNeed, stepSiegeState } from '../meta/guild_calc.js';
 import { onlineBlocks } from '../online/state.js';
+import { levelPower } from '../meta/skill_tree.js';
 // @imports-end
 // e Cerco ao Castelo Real (v49.0 — Onda C #8).
 
@@ -308,7 +309,7 @@ export function updateCastleSiege(dt, now) {
     if (defenders < 5) {
       const z = st.stage === 'outer_gate' ? SIEGE_CFG.outerGateZ + 5 : SIEGE_CFG.crownZ + 6;
       const e = spawnEnemy('cursed_knight', { x: (Math.random() - 0.5) * 14, z });
-      if (e) { e.siegeDefender = true; e.mobLevel = st.lv; e.hp = e.maxHp = 75 + st.lv * 10; }
+      if (e) { e.siegeDefender = true; e.mobLevel = st.lv; e.hp = e.maxHp = Math.round((75 + st.lv * 14) * levelPower(st.lv) * 1.4); }
     }
   }
 

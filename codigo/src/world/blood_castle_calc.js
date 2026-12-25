@@ -1,6 +1,7 @@
 // Lógica pura da Instância Castelo de Sangue (v48.0 — Onda B #4):
 // Ponte suspensa com cronômetro de 3 min, ondas densas, Portão de Obsidiana e Estátua de Cristal.
 // Sem Three.js / DOM — 100% testável no Node.
+import { levelPower } from '../meta/skill_tree.js';
 
 export const BLOOD_CASTLE = {
   y: 140,
@@ -21,8 +22,8 @@ export function insideBloodCastleBridge(x, z) {
 
 export function createBloodCastleState(lv = 10) {
   const L = Math.max(1, Math.floor(lv || 1));
-  const gateMaxHp = 520 + L * 42;
-  const statueMaxHp = 420 + L * 36;
+  const gateMaxHp = Math.round((520 + L * 42) * levelPower(L)); // acompanha o dano do herói (meta/skill_tree.js)
+  const statueMaxHp = Math.round((420 + L * 36) * levelPower(L));
   return {
     on: true,
     stage: 'bridge', // 'bridge' | 'gate' | 'statue' | 'won' | 'lost'

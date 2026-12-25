@@ -58,7 +58,7 @@ import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
 import { attachGlbToGroup, registerHeroAvatarRef, syncHeroClassAvatar, syncHeroGlbWeapons } from './core/assets3d.js';
-import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classState, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal } from './magic/class_skills.js';
+import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classState, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal, shieldWallReturn } from './magic/class_skills.js';
 import { heroAvatarAssetForClass } from './meta/classes_calc.js';
 import { createContactShadow, updateContactShadowHeight } from './world/contact_shadows.js';
 import { day } from './core/daynight.js';
@@ -67,6 +67,7 @@ import { getActiveSubclassBonuses } from './world/endgame_systems.js';
 import { online } from './online/state.js';
 import { gatherNearest } from './online/craft.js';
 import { cameraReach } from './world/things.js';
+import { dealtMul } from './enemies/status_calc.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -478,10 +479,11 @@ export function damagePlayer(n, src) {
   if (stats.shield) { // o escudo absorve, gastando um pouco de mana
     stats.mp = Math.max(0, stats.mp - n * .4 * mods.shieldCost); stats.blockT = .3; sound.block(); recordRaidTank(n); return;
   }
+  if (src?.alive) n *= dealtMul(src); // amaldiçoado ou enfraquecido bate mais fraco (enemies/status_calc.js)
   n *= D().dmg * (mods.armor || 1) * classDamageTakenMul() * getActiveSubclassBonuses().armorMul; // armadura/capa + Muralha do Escudo + Subclasse reduzem o dano
   if (isShieldWallActive()) {
     popNumber(V(player.x, groundY(player.x, player.z) + 2.2, player.z), '🛡️ BLOQUEADO!', '#fde047');
-    sound.block?.();
+    sound.block?.(); shieldWallReturn(src);
   }
   recordRaidTank(n);
   if (getActiveHeroClass().id === 'warrior') stats.mp = Math.min(100, stats.mp + 10); // Guerreiro gera Fúria ao levar golpe

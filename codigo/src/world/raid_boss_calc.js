@@ -13,7 +13,7 @@ export const VAELGOR_RAID = {
   monolithZ: -522,
   lv: 55,
   species: 'abyss_demon',
-  hp: 42000,
+  hp: 300000,
   dmg: 145,
   speed: 4.9,
   scale: 2.85,
@@ -31,11 +31,11 @@ export const VAELGOR_RAID = {
 
 // Inimigos de elite exclusivos para combate em grupo que guardam o caminho até Vaelgor
 export const RAID_GROUP_GUARDS = [
-  { id: 'scar_colossus_1', realm: 'valdoria', name: 'Colosso da Cicatriz', lv: 53, species: 'minotaur',      x: 525, z: -495, hp: 14500, dmg: 110, speed: 4.4, scale: 1.85, aggroR: 32, leashR: 65, respawnS: 120, xp: 2400, gold: 3200 },
-  { id: 'scar_colossus_2', realm: 'valdoria', name: 'Colosso da Cicatriz', lv: 53, species: 'minotaur',      x: 545, z: -515, hp: 14500, dmg: 110, speed: 4.4, scale: 1.85, aggroR: 32, leashR: 65, respawnS: 120, xp: 2400, gold: 3200 },
-  { id: 'rift_herald_1',   realm: 'valdoria', name: 'Arauto da Fenda',     lv: 52, species: 'cursed_knight', x: 562, z: -575, hp: 11500, dmg: 95,  speed: 4.7, scale: 1.65, aggroR: 34, leashR: 72, respawnS: 105, xp: 1900, gold: 2500 },
-  { id: 'rift_herald_2',   realm: 'valdoria', name: 'Arauto da Fenda',     lv: 52, species: 'cursed_knight', x: 618, z: -540, hp: 11500, dmg: 95,  speed: 4.7, scale: 1.65, aggroR: 34, leashR: 72, respawnS: 105, xp: 1900, gold: 2500 },
-  { id: 'rift_herald_3',   realm: 'valdoria', name: 'Arauto da Fenda',     lv: 52, species: 'cursed_knight', x: 598, z: -592, hp: 11500, dmg: 95,  speed: 4.7, scale: 1.65, aggroR: 34, leashR: 72, respawnS: 105, xp: 1900, gold: 2500 }
+  { id: 'scar_colossus_1', realm: 'valdoria', name: 'Colosso da Cicatriz', lv: 53, species: 'minotaur',      x: 525, z: -495, hp: 85000, dmg: 110, speed: 4.4, scale: 1.85, aggroR: 32, leashR: 65, respawnS: 120, xp: 2400, gold: 3200 },
+  { id: 'scar_colossus_2', realm: 'valdoria', name: 'Colosso da Cicatriz', lv: 53, species: 'minotaur',      x: 545, z: -515, hp: 85000, dmg: 110, speed: 4.4, scale: 1.85, aggroR: 32, leashR: 65, respawnS: 120, xp: 2400, gold: 3200 },
+  { id: 'rift_herald_1',   realm: 'valdoria', name: 'Arauto da Fenda',     lv: 52, species: 'cursed_knight', x: 562, z: -575, hp: 65000, dmg: 95,  speed: 4.7, scale: 1.65, aggroR: 34, leashR: 72, respawnS: 105, xp: 1900, gold: 2500 },
+  { id: 'rift_herald_2',   realm: 'valdoria', name: 'Arauto da Fenda',     lv: 52, species: 'cursed_knight', x: 618, z: -540, hp: 65000, dmg: 95,  speed: 4.7, scale: 1.65, aggroR: 34, leashR: 72, respawnS: 105, xp: 1900, gold: 2500 },
+  { id: 'rift_herald_3',   realm: 'valdoria', name: 'Arauto da Fenda',     lv: 52, species: 'cursed_knight', x: 598, z: -592, hp: 65000, dmg: 95,  speed: 4.7, scale: 1.65, aggroR: 34, leashR: 72, respawnS: 105, xp: 1900, gold: 2500 }
 ];
 
 // Couraça Abissal de Raide: reduz drasticamente o dano de jogadores sozinhos,

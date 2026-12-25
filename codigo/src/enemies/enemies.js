@@ -33,7 +33,7 @@ import { weatherMul } from '../core/weatherfx.js';
 import { killedEnemy, seeEnemy } from '../meta/bestiary.js';
 import { epicMoment } from '../ui/highlights.js';
 import { bossIntro, killCam } from '../fx/cinema.js';
-import { addFury, awaken, furyOn } from '../magic/power.js';
+import { addFury, awaken, furyOn, masteryDmg } from '../magic/power.js';
 import { nemesisKilled } from '../meta/nemesis.js';
 import { chDmg, chHp } from '../meta/chapterdiff.js';
 import { combatMul, hitFeel, noteElement } from '../magic/combat2.js';
@@ -68,6 +68,9 @@ import { checkCrossClassCombo, dropRandomGem, endgameState, getActiveSubclassBon
 import { weatherCombatModifiers } from '../meta/endgame_calc.js';
 import { online, onlineHit } from '../online/state.js';
 import { onlineMobTick } from '../online/world.js';
+import { levelPower } from '../meta/skill_tree.js';
+import { FX, bossGuard, bossLike, takenMul, tickFx } from './status_calc.js';
+import { classCritExtra } from '../magic/class_skills.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -386,7 +389,7 @@ export function spawnEnemy(type, at) {
     const waveDmgK = battle.on ? 1 + Math.max(0, battle.wave - 1) * .04 : 1, waveSpdK = battle.on ? 1 + Math.max(0, battle.wave - 1) * .015 : 1;
     if (battle.on && battle.wave >= 4 && !e.huge && !BOSS_TYPES[type] && !['bat', 'slimelet', 'tentacle', 'boss', 'dragon'].includes(type) && Math.random() < .09 + ngElite()) makeElite(e);
     const lvlScale = enemyLevelScale(lvl.level); // Parte B, item 1: inimigos escalam com o nível do jogador
-    e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * lvlScale.hpMul * 10) / 10; e.speed *= dailyFx.speed * waveSpdK * mutSpeed(); e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK * lvlScale.dmgMul; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js) // lvlScale: nível do jogador (meta/levels.js)
+    e.hp = e.maxHp = Math.round(e.maxHp * D().hp * dailyFx.hp * nightK * ddaHp() * (e.hpMul || 1) * ngHp() * bloodHp() * chHp() * lvlScale.hpMul * levelPower(lvl.level) * 10) / 10; e.speed *= dailyFx.speed * waveSpdK * mutSpeed(); e.dmg *= nightK * ddaDmg() * ngDmg() * bloodDmg() * chDmg() * waveDmgK * lvlScale.dmgMul; // chHp/chDmg: dificuldade do capítulo (meta/chapterdiff.js) // ngHp/ngDmg: Nova Jornada+ (meta/ngplus.js) // ddaHp/ddaDmg: dificuldade adaptativa (director.js) // lvlScale: nível do jogador (meta/levels.js)
     e.pos = e.g.position; e.pos.set(x, groundY(x, z) + (type === 'dragon' ? 45 : 0), z);
     scene.add(e.g); trackGeometries(e.g); enemies.push(e); if (e.role === "portal") e.home = e.pos.clone();
     if (!e.fly && type !== 'dragon') {
@@ -402,16 +405,25 @@ export function spawnEnemy(type, at) {
   }
 }
 
-export function damageEnemy(e, dmg, from, knock = 0, area = false) {
+// último golpe calculado: quem bateu lê daqui o que REALMENTE saiu (roubo de vida e "CRÍTICO!" sem sortear duas vezes)
+export const lastHit = { applied: 0, crit: false };
+// corte do mago (magic/spells.js): enquanto há um plano aqui, quem morre é partido ao meio em vez de tombar
+// postura: depois de cambalear, quanto tempo o monstro aguenta golpes sem parar de novo. Sem isso, bater sem parar
+// travava qualquer bando (0,3 s a cada golpe) e ninguém chegava a perder vida. Atordoamento de técnica não passa por aqui.
+const POISE = 1.6;
+export const cutCtx = { plane: null, onCut: null };
+// dot = dano contínuo (veneno, sangramento, queimadura): não dá crítico, não gasta combo nem contra-ataque
+export function damageEnemy(e, dmg, from, knock = 0, area = false, dot = false) {
+  lastHit.applied = 0; lastHit.crit = false;
   if (e.online) { onlineHit(e, hitKind.k); return; } // o servidor decide o dano
   if (!e.alive) return;
-  if (varietyGuard(e)) return; // harpia (só raio), escavador enterrado (só terremoto)
+  if (!dot && varietyGuard(e)) return; // harpia (só raio), escavador enterrado (só terremoto)
   dmg *= weatherMul(hitKind.k) * (awaken.t > 0 ? 1.5 : 1) * (furyOn() ? 1.5 : 1); // clima (core/weatherfx.js), Despertar (+50%) e Fúria Arcana (+50%)
   if (dmg > 0) {
     const subB = getActiveSubclassBonuses();
     const wMod = weatherCombatModifiers({ weatherKind: weather.name, hitKind: hitKind.k, bloodMoon: blood.on });
-    const ccMul = checkCrossClassCombo(e, hitKind.k);
-    dmg *= consumeFlurryMult() * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * eclipseDmgMul() * raidBuffDmgMul() * getCounterDamageMul() * ((e.worldBoss || e.raidGroupBoss || e.huge) ? eclipseSetBonus(meta.eq).bossDmgMul : 1) * subB.dmgMul * speciesMasteryMul(e.mmoSpecies) * ccMul * wMod.dmgMul * (endgameState.elixirT > 0 ? 1.2 : 1) * (isBossRaidShielded(e) ? 0.35 : 1) * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1);
+    const ccMul = dot || hitKind.basic ? 1 : checkCrossClassCombo(e, hitKind.k);
+    dmg *= (dot ? 1 : consumeFlurryMult() * getCounterDamageMul()) * (cookBuff.dmg || 1) * domainDmgMul() * avatarDmgMul() * eclipseDmgMul() * raidBuffDmgMul() * ((e.worldBoss || e.raidGroupBoss || e.huge) ? eclipseSetBonus(meta.eq).bossDmgMul : 1) * subB.dmgMul * speciesMasteryMul(e.mmoSpecies) * ccMul * wMod.dmgMul * (endgameState.elixirT > 0 ? 1.2 : 1) * (isBossRaidShielded(e) ? 0.35 : 1) * (hasArcana('morte') && e.hp / (e.maxHp || 1) < 0.4 ? 1.4 : 1);
   }
   if (e.raidArmor && dmg > 0) {
     const partySize = coop.on ? connectedPeers(peers).length + 1 : 1;
@@ -420,9 +432,10 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   }
   // clima: chuva fortalece o raio, sol fortalece o fogo... (core/weatherfx.js)
   if (timeStop.t > 0 && !e.puppet) { storeHit(e, dmg, from, knock, area); return; } // aplicado quando o tempo voltar
-  dmg *= combatMul(e) * classMul(hitKind.k); noteElement(e, hitKind.k); // classMul: escola do mago (meta/wizard.js) // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
+  if (!dot) { dmg *= combatMul(e); noteElement(e, hitKind.k); } dmg *= classMul(hitKind.k) * masteryDmg(hitKind.k) * takenMul(e); // classMul: escola do mago (meta/wizard.js) // contra-ataque, ponto fraco e corrente arcana (magic/combat2.js)
   addFury(Math.min(dmg, e.hp)); // barra do Despertar (magic/power.js)
   if (e.puppet) { puppetHit(e, dmg, knock); if (dmg >= .5) popAt(e, e.height + .3, dmgNum(dmg), '#ffd36b'); return; } // dano vai para o servidor
+  dmg *= levelPower(lvl.level); // o nível do herói pesa em tudo que ele causa (meta/skill_tree.js). Vem depois do cooperativo: lá quem soma o nível é o dono da sala, uma vez só
   if (e.duelWard > 0) { if (Math.random() < .5) popAt(e, e.height + .5, 'BLOQUEOU', '#93c5fd'); sparks(from?.clone?.() || e.pos.clone(), 8, [1, 2.5, 5], 5); return; } // escudo do rival do duelo (world/duel.js)
   if (bossImmune(e)) { if (Math.random() < .25) popAt(e, e.height + .5, 'IMUNE', '#c4b5fd'); sparks(from?.clone?.() || e.pos.clone(), 6, [2, 1, 4], 4); return; }
   // cavaleiro com escudo: bloqueia parte do dano que vem de frente (menos de área)
@@ -445,22 +458,24 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false) {
   }
   if (e.frozen > 0) dmg *= 2; // congelado quebra fácil
   if (e.exposed > 0) dmg *= 2; // chefe com núcleo exposto
-  const totalCrit = (mods.crit || 0) + getActiveSubclassBonuses().critBonus;
-  const isCrit = dmg > 0 && totalCrit > 0 && Math.random() < totalCrit;
+  const totalCrit = (mods.crit || 0) + getActiveSubclassBonuses().critBonus + classCritExtra();
+  const isCrit = !dot && dmg > 0 && totalCrit > 0 && Math.random() < totalCrit;
   if (isCrit) dmg *= 1.75;
   if (e.mmoHome) { e.aggroed = true; e.leashing = false; }
-  const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; e.flash = 1; hitFeel(e, dmg); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
+  const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; lastHit.applied = applied; lastHit.crit = isCrit; if (!dot) { e.flash = 1; hitFeel(e, dmg); } else e.flash = Math.max(e.flash, .35); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
   recordRaidDmg(applied, e);
   mDmg(hitKind.k, applied); mHit(); // item 21: dano por magia e sequência de acertos
   if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena
-  if (dmg >= .5) popAt(e, e.height + .3, isCrit ? `⚡ ${dmgNum(dmg)}!` : dmgNum(dmg), isCrit ? '#facc15' : e.frozen > 0 ? '#9be7ff' : '#ffd36b');
+  if (dmg >= .5) popAt(e, e.height + .3, isCrit ? `⚡ ${dmgNum(dmg)}!` : dmgNum(dmg), isCrit ? '#facc15' : dot ? FX[hitKind.k]?.color || '#ff9a4a' : e.frozen > 0 ? '#9be7ff' : '#ffd36b');
   const dir = V(e.pos.x - from.x, 0, e.pos.z - from.z).normalize();
   const mass = e.type === 'golem' ? 3 : e.type === 'boss' ? 10 : 1;
   e.knock.addScaledVector(dir, knock / mass);
   if (knock >= 5 && !e.huge && !e.fly) e.airVy = Math.max(e.airVy || 0, knockArcVy(knock, mass)); // #2: arremesso em arco no ar
-  if (knock) e.stun = Math.max(e.stun, .3);
+  if (knock && !bossLike(e) && !(e.poiseT > 0)) { e.stun = Math.max(e.stun, .3); if (e.mmoSpecies) e.poiseT = POISE; } // o empurrão interrompe, mas o monstro do mundo aberto se firma por um instante; chefe não para a cada golpe
   e.fear += dmg / e.maxHp;
-  if (e.hp <= 0) killEnemy(e, from, knock + 6); else if (dmg >= .5) sound.mobHit(e, e.pos, knock >= 7);
+  if (e.hp <= 0) { if (cutCtx.plane && !e.huge) { killEnemy(e, from, 0, true); cutCtx.onCut?.(e); } else killEnemy(e, from, knock + 6); }
+  else if (dmg >= .5 && !dot) sound.mobHit(e, e.pos, knock >= 7);
+  lastHit.applied = applied; lastHit.crit = isCrit; // de novo: a morte acima pode ter disparado outros golpes (explosões)
 }
 export function killEnemy(e, from, force, silentBody = false) {
   if (!e.alive) return;
@@ -531,11 +546,14 @@ export function dropOrb(p, kind) {
 const arrowGeo = boxGeo(.05, .05, 1.1, 1), fireGeo = new THREE.IcosahedronGeometry(.45, 1);
 const sparkMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.5, 2.5, 8) });
 const fireMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.4, .3) });
+// altura do peito do herói: é onde os tiros miram e acertam. Antes usavam a altura da CÂMERA, que em terceira pessoa
+// fica acima da cabeça: a flecha passava por cima de você e mesmo assim feria.
+export const heroChestY = () => groundY(player.x, player.z) + (player.jump || 0) + 1.25;
 function shoot(e, kind) {
   const from = e.mouth ? e.mouth.getWorldPosition(V()) : e.pos.clone().add(V(0, e.type === 'boss' ? 8 : 1.5, 0));
   const speed = kind === 'arrow' ? 42 : kind === 'rock' ? 26 : kind === 'spark' ? 32 : 17;
   // mira com previsão: calcula onde o jogador vai estar quando o tiro chegar
-  const tg = e.tg || player, isP = tg === player, to = isP ? V(player.x, camera.position.y - .5, player.z) : V(tg.x, (tg.y || 0) + 1.2, tg.z), t = from.distanceTo(to) / speed;
+  const tg = e.tg || player, isP = tg === player, to = isP ? V(player.x, heroChestY(), player.z) : V(tg.x, (tg.y || 0) + 1.2, tg.z), t = from.distanceTo(to) / speed;
   if (kind !== 'fire' && isP) { to.x += player.vx * t * .8; to.z += player.vz * t * .8; }
   if (weather.k.fog > .3) to.add(V(rv(1), rv(.5), rv(1)).multiplyScalar(weather.k.fog * 7)); // na neblina erram mais
   const vel = to.sub(from).normalize().multiplyScalar(speed);
@@ -555,7 +573,7 @@ function updateShots(dt) {
   for (const s of shots) {
     s.life -= dt;
     if ((s.kind === 'fire' || s.kind === 'soul') && !s.friendly) { // bola de fogo e alma perseguem um pouco
-      const want = tmpWant.set(player.x, camera.position.y - .5, player.z).sub(s.mesh.position).normalize().multiplyScalar(s.vel.length());
+      const want = tmpWant.set(player.x, heroChestY(), player.z).sub(s.mesh.position).normalize().multiplyScalar(s.vel.length());
       s.vel.lerp(want, dt * .8);
       if (s.kind === 'soul') glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(.5), rv(.5), rv(.5), .5, .4, .1, [1.5, 3, 6], [.3, .6, 1.2], 1, 0, 0); else fire(s.mesh.position, 1, .2, .5, 1.2, .4);
     } else if (s.kind === 'spark') { if (Math.random() < .6) glow.add(s.mesh.position.x, s.mesh.position.y, s.mesh.position.z, rv(2), rv(2), rv(2), .25, .4, .05, [2, 2, 6], [.4, .3, 1.5], 1, 0, 0); }
@@ -567,7 +585,7 @@ function updateShots(dt) {
     const p = s.mesh.position;
     if (Math.random() < .45) emitTrail(p, s.kind === 'fire' ? 'fire' : 'wave', .14); // #9 rastro luminoso em flechas e projéteis
     if (!s.friendly) {
-      const dp = Math.hypot(p.x - player.x, p.z - player.z), dy = Math.abs(p.y - (camera.position.y - .6));
+      const dp = Math.hypot(p.x - player.x, p.z - player.z), dy = Math.abs(p.y - heroChestY());
       if (dp < 6 && dy < 3) markIncomingThreat(); // #1: avisa que há projétil perto para Flurry Rush
       if (stats.shield && dp < 3.3 && dy < 3.3) { // escudo devolve o tiro (com Parry perfeito se levantou na hora!)
         if (tryParryShot(s)) { stats.blockT = .3; sparks(p, 20, [5, 4.5, 2], 8); continue; }
@@ -650,7 +668,8 @@ function think(e) {
   }
   if (e.state === 'dodge' && (e.dodgeT -= .12) > 0) return;
   // 2) moral: muito machucado E muito assustado, foge (o limite apertou: eles lutam até mais tarde)
-  if (e.role !== 'boss' && e.role !== 'kamikaze' && e.hp / e.maxHp < .25 && e.fear > 1.1) { e.state = 'flee'; e.goal.set(e.pos.x - dx / d * 30, 0, e.pos.z - dz / d * 30); tokens.delete(e); return; }
+  if (e.role !== 'boss' && e.role !== 'kamikaze' && e.hp / e.maxHp < .25 && e.fear > 1.1 && (e.fledT = (e.fledT || 0) + .14) < 3) { // foge no máximo 3 s: depois volta para lutar (antes corria sem parar e o guerreiro nunca alcançava)
+    e.state = 'flee'; e.goal.set(e.pos.x - dx / d * 30, 0, e.pos.z - dz / d * 30); tokens.delete(e); return; }
   e.fear = Math.max(0, e.fear - .02);
   const toward = (r, ang = 0) => { const a = Math.atan2(-dx, -dz) + ang; e.goal.set(tg.x + Math.sin(a) * r, 0, tg.z + Math.cos(a) * r); };
   // cavaleiro sem vez de atacar vira GUARDA-COSTAS: fica entre você e o aliado que ataca de longe
@@ -733,7 +752,7 @@ export function updateEnemies(dt, now) {
   for (const e of enemies) {
     if (!e.alive) continue;
     if (timeStop.t > 0 && !e.puppet) continue; // tempo parado: congela no meio do movimento
-    e.flash = Math.max(0, e.flash - dt * 4); e.cdT -= dt; e.special -= dt;
+    e.flash = Math.max(0, e.flash - dt * 4); e.cdT -= dt; e.special -= dt; if (e.poiseT > 0) e.poiseT -= dt;
     if (e.ward) { const b = e.g.userData.bubble; b.rotation.y += dt * .8; b.rotation.x += dt * .3; b.material.opacity = .4 + Math.sin(now / 200) * .15; }
     if (e.g.userData.body) { const k = 1 + Math.sin(now / 150 + e.phase) * .08; e.g.userData.body.scale.set(k, .8 / k, k); } // gosma pulsando
     if (e.g.userData.wings) { const f = Math.sin(now / 45 + e.phase) * .9; e.g.userData.wings[0].rotation.z = f; e.g.userData.wings[1].rotation.z = -f; } // asas do morcego
@@ -759,6 +778,7 @@ export function updateEnemies(dt, now) {
       e.g.__glbInstance.rotation.x = (e.hitT || 0) > 0 ? -Math.min(0.32, e.hitT * 1.1) : 0;
     }
     for (const m of e.mats) m.emissive?.setRGB(e.flash * .62 + (e.frozen > 0 ? .2 : 0), e.flash * .30 + (e.frozen > 0 ? .5 : 0), e.flash * .16 + (e.frozen > 0 ? .8 : 0)); // v25: clarão branco-quente (antes vermelho, se confundia com fogo)
+    if (!e.online && !e.puppet && !(e.rise > 0)) { tickFx(e, dt, (id, n) => withKind(id, () => damageEnemy(e, n, e.pos, 0, true, true))); if (!e.alive) continue; if (bossGuard(e, dt) === 'resist') popAt(e, e.height + .6, 'RESISTIU', '#cbd5e1'); } // efeitos (enemies/status_calc.js)
     if (e.held) continue; // na telecinese: quem manda é o jogador
     if (e.dummy) continue; // alvo de treino: fica parado e não ataca — só recebe dano
     if (e.staticTarget || e.treasureGoblin) continue; // estrutura destrutível / goblin do tesouro
@@ -787,7 +807,7 @@ export function updateEnemies(dt, now) {
     }
     if (e.frozen > 0) { e.frozen -= dt; if (e.frozen <= 0 && e.shell) { e.g.remove(e.shell); e.shell = null; } e.pos.y = gy; continue; }
     if ((e.think -= dt) <= 0) { e.think = .12 + rand(0, .04); think(e); }
-    e.stun -= dt; e.tauntT = Math.max(0, (e.tauntT || 0) - dt); e.poisonT = Math.max(0, (e.poisonT || 0) - dt); e.mudT = Math.max(0, (e.mudT || 0) - dt); e.slowT = Math.max(0, (e.slowT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
+    e.stun -= dt; e.tauntT = Math.max(0, (e.tauntT || 0) - dt); e.mudT = Math.max(0, (e.mudT || 0) - dt); e.slowT = Math.max(0, (e.slowT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
     const tg = e.tg || player, dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
     let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1) * (e.mudT > 0 ? .45 : 1) * (e.slowT > 0 ? .55 : 1); // neve atrasa todo mundo; névoa cegante também; lama e maldição sombria atrasam mais ainda
     if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7; else if (e.state === 'wander') speed *= e.leashing ? 1.35 : .42;
@@ -908,7 +928,7 @@ export function updateEnemies(dt, now) {
   prune(enemies, e => e.alive || !e.gone);
   for (const o of orbs) {
     o.life -= dt; o.t += dt;
-    const me = V(player.x, camera.position.y - .8, player.z), d = o.m.position.distanceTo(me);
+    const me = V(player.x, heroChestY() - .2, player.z), d = o.m.position.distanceTo(me);
     if (d < 10) o.m.position.lerp(me, Math.min(1, dt * (12 - d) * .6));
     else o.m.position.y = groundY(o.m.position.x, o.m.position.z) + 1 + Math.sin(o.t * 3) * .2;
     // feixe: fica no chão embaixo do orbe; nos últimos 6 s pisca cada vez mais rápido (vai sumir!)
@@ -1077,7 +1097,7 @@ function updateDragon(e, dt, now) {
     e.breath -= dt;
     const m = e.mouth.getWorldPosition(V()), fwd = V(Math.sin(e.g.rotation.y), -.45, Math.cos(e.g.rotation.y)).normalize();
     for (let i = 0; i < 8; i++) { const v = fwd.clone().multiplyScalar(rand(18, 28)).add(V(rv(3), rv(3), rv(3))); glow.add(m.x, m.y, m.z, v.x, v.y, v.z, rand(.6, 1), 1, 4, FIRE0, FIRE1, .7, .6, -1); }
-    const toP = V(player.x, camera.position.y - .6, player.z).sub(m), dp = toP.length();
+    const toP = V(player.x, heroChestY(), player.z).sub(m), dp = toP.length();
     if (dp < 28 && toP.normalize().dot(fwd) > Math.cos(.42) && (breathDmg.t -= dt) <= 0) { breathDmg.t = .25; damagePlayer(e.dmg * .3, e); }
     if (Math.random() < .3) { const g2 = m.clone().addScaledVector(fwd, 20); g2.y = groundY(g2.x, g2.z); fire(g2, 3, 2, 2, 2); ignite(g2.x, g2.z); }
   }

@@ -9,8 +9,8 @@ export const DEFAULT_ATTRS = Object.freeze({ int: 5, sab: 5, vit: 5, agi: 5 });
 export const ATTR_POINTS_PER_LEVEL = 3;
 
 export const ATTR_INFO = [
-  { id: 'int', icon: '🔥', short: 'INT', name: 'Inteligência', desc: '+2,5% dano mágico por ponto' },
-  { id: 'sab', icon: '💧', short: 'SAB', name: 'Sabedoria', desc: '+3% mana/s e −1,2% custo por ponto' },
+  { id: 'int', icon: '🔥', short: 'INT', name: 'Inteligência', desc: '+2,5% de dano por ponto' },
+  { id: 'sab', icon: '💧', short: 'SAB', name: 'Sabedoria', desc: '+3% de mana, Foco ou Fúria por segundo e −1,2% de custo por ponto' },
   { id: 'vit', icon: '❤️', short: 'VIT', name: 'Vitalidade', desc: '+10 vida máx. e −0,8% dano sofrido por ponto' },
   { id: 'agi', icon: '⚡', short: 'AGI', name: 'Agilidade', desc: '+1% velocidade e +0,8% crítico por ponto' }
 ];
@@ -90,6 +90,17 @@ export const CLASS_EVOLUTIONS = [
 
 export function classEvolutionById(id) {
   return CLASS_EVOLUTIONS.find(c => c.id === id) || CLASS_EVOLUTIONS[0];
+}
+
+// O bônus de cada evolução é o mesmo; o nome é da classe do herói. Um guerreiro virava "Arquimago Elemental".
+const EVO_NAMES = {
+  warrior: { apprentice: ['🗡️', 'Recruta de Valdória', 'Primeiros golpes na muralha'], archmage: ['⚔️', 'Campeão da Lâmina'], necromancer: ['🩸', 'Cavaleiro Sangrento'], arcane_knight: ['🛡️', 'Guardião de Ferro'], cleric: ['✨', 'Templário de Valdória'], elem_sovereign: ['🔥', 'Mestre de Armas'], death_lord: ['👑', 'Senhor da Guerra'], runic_grandknight: ['🏰', 'Baluarte de Valdória'], valdorian_archangel: ['☀️', 'Paladino da Aurora'] },
+  archer: { apprentice: ['🏹', 'Batedor de Valdória', 'Olhos e ouvidos da muralha'], archmage: ['🎯', 'Atirador Implacável'], necromancer: ['🩸', 'Caçador de Sangue'], arcane_knight: ['🌲', 'Guarda da Mata'], cleric: ['🍃', 'Andarilho Sereno'], elem_sovereign: ['🌠', 'Mestre Arqueiro'], death_lord: ['👑', 'Senhor da Caçada'], runic_grandknight: ['🛡️', 'Sentinela Antiga'], valdorian_archangel: ['🦅', 'Asa da Alvorada'] },
+  dark_mage: { apprentice: ['🌑', 'Iniciado do Abismo', 'Primeiros pactos proibidos'], archmage: ['🔥', 'Bruxo Voraz'], necromancer: ['💀', 'Necromante Sombrio'], arcane_knight: ['⛓️', 'Carrasco do Abismo'], cleric: ['🕯️', 'Profeta das Cinzas'], elem_sovereign: ['🌋', 'Arauto da Ruína'], death_lord: ['👑', 'Senhor da Morte'], runic_grandknight: ['🗿', 'Soberano de Ossos'], valdorian_archangel: ['🌘', 'Oráculo do Vazio'] }
+};
+export function classEvolutionFor(id, heroClass = 'mage') {
+  const c = classEvolutionById(id), n = EVO_NAMES[heroClass]?.[c.id]; if (!n) return c;
+  return { ...c, icon: n[0], name: n[1], desc: n[2] || c.desc.replace(' mágico', '').replaceAll('mana/s', 'recurso/s').replace('custo mana', 'custo') };
 }
 
 export function availableEvolutions(currentId = 'apprentice', level = 1, isAdmin = false) {

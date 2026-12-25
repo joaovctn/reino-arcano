@@ -12,7 +12,7 @@ import { S, player, stats } from '../state.js';
 import { damagePlayer } from '../player.js';
 import { sound } from '../core/audio.js';
 import { camera, scene } from '../core/engine.js';
-import { enemies, shots, spawnEnemy, sphereG } from './enemies.js';
+import { enemies, heroChestY, shots, spawnEnemy, sphereG } from './enemies.js';
 import { banner } from '../ui/hud.js';
 import { EDGE, LAKE, WATER } from '../world/mapdata.js';
 import { pushOut } from '../world/things.js';
@@ -108,7 +108,7 @@ function updateHazards(dt) {
 function soulBolt(e, from) {
   const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(.35, 1), glowMat(new THREE.Color(1.5, 3, 6)));
   mesh.position.copy(from); scene.add(mesh);
-  const vel = V(player.x, camera.position.y - .5, player.z).sub(from).normalize().multiplyScalar(11).add(V(rv(5), rand(2, 5), rv(5)));
+  const vel = V(player.x, heroChestY(), player.z).sub(from).normalize().multiplyScalar(11).add(V(rv(5), rand(2, 5), rv(5)));
   shots.push({ mesh, vel, kind: 'soul', dmg: e.dmg, src: e, friendly: false, life: 7 });
 }
 
@@ -174,7 +174,7 @@ function updateKraken(e, dt, now) {
     if (e.frozen > 0) { e.frozen -= dt; return; }
     if (e.cdT <= 0) { // cospe tinta em arco
       e.cdT = e.ph === 3 ? 1.6 : 2.6;
-      const from = e.pos.clone().add(V(0, 3, 0)), to = V(player.x + player.vx * .8, camera.position.y - 1, player.z + player.vz * .8);
+      const from = e.pos.clone().add(V(0, 3, 0)), to = V(player.x + player.vx * .8, heroChestY() - .4, player.z + player.vz * .8);
       const dist = from.distanceTo(to), tt = dist / 22, vel = to.clone().sub(from).divideScalar(tt); vel.y += 9.8 * .35 * tt / 2;
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(.6, 10, 8), new THREE.MeshStandardMaterial({ color: '#0a0610', roughness: .2 })); mesh.position.copy(from); scene.add(mesh);
       shots.push({ mesh, vel, kind: 'ink', dmg: 8, src: e, friendly: false, life: 6 }); sound.shoot?.();

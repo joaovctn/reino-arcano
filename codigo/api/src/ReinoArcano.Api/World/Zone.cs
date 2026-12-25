@@ -26,7 +26,7 @@ public class Player(int id, int account, string name, Character c)
     public readonly int Id = id, Account = account; public readonly string Name = name; public readonly Character C = c;
     public double X = c.X, Z = c.Z, Yaw, Hp = c.Hp <= 0 ? c.MaxHp : Math.Min(c.Hp, c.MaxHp), Mp = 100, Budget = Zone.MoveCap, InvulnT = 3, HurtT = 99, PotT, ChatT;
     public bool Dead, Dirty, Mounted; public int Ver = 1, Moving, Inst, Strike; public double Stam = 100;
-    public Party? Party; public Trade? Trade; public int ArenaFrom, FriendFrom; public double StunT, StunImm; public double GatherT; public int GatherN, InvitedBy, ClanInvite, TradeFrom;
+    public Party? Party; public Trade? Trade; public int ArenaFrom, FriendFrom; public double StunT, StunImm; public double FoughtT = -99, SoulsT; public int Souls; public double GatherT; public int GatherN, InvitedBy, ClanInvite, TradeFrom;
     public readonly Dictionary<string, double> Ready = [], Buffs = [];
     public readonly List<Window> Windows = [];
     public readonly List<object[]> Ev = [];
@@ -46,6 +46,7 @@ public class Mob
     public List<(double X, double Z)>? Slam;
     public readonly Dictionary<int, double> Threat = [];
     public bool Alive => Hp > 0; public bool Boss => Camp.BossName is not null;
+    public int TauntBy; public double TauntT; // provocado por um guerreiro: ataca ele enquanto durar. Fica fora de Threat, que decide quem recebe a recompensa
     public bool Poor; // gêmeo que se levantou: não paga de novo
     public Player? Body; // arena: este "monstro" é um jogador
     public double Reach => 1.9 + S.Radius * Scale;
@@ -124,18 +125,30 @@ public partial class Zone
     private void Cast(Player p, CastCmd c)
     {
         if (p.Dead || p.StunT > 0 || MatchOf(p) is { State: not 1 } || c.Skill is null || !Data.Skills.TryGetValue(c.Skill, out var s) || s.Cls != p.C.Cls) return;
-        var path = PathOf(p, s.Id); s = Evolved(s, path); if (p.Mounted) Mount(p, false);
+        if (!Data.Open(p.C, s.Id)) { p.Say("no", s.Id, "lv"); return; }
+        var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); s = Mastered(Evolved(s, path), ms); if (p.Mounted) Mount(p, false);
         if (Now < p.Ready.GetValueOrDefault(s.Id) - .12) { p.Say("no", s.Id, "cd"); return; } // 0,12 s de folga para a oscilação da internet
         if (p.Mp < s.Cost - .5) { p.Say("no", s.Id, "mp"); return; }
-        var speed = (s.Id == "basic_sword" && p.C.Stance == "dual_sword" ? .82 : 1) * (p.C.Has("haste") ? .92 : 1);
+        if (s.Id == "basic_arrow" && Active(p, "eagle") && MasterOf(p, "eagle_eye") is not null) s = s with { Targets = 6 }; // Tiro Certeiro
+        var speed = (s.Id == "basic_sword" && p.C.Stance == "dual_sword" ? .82 : 1) * (p.C.Has("haste") ? .92 : 1) * (s.Id == "basic_arrow" && Active(p, "gust") ? .7 : 1);
         p.Ready[s.Id] = Math.Max(Now, p.Ready.GetValueOrDefault(s.Id)) + s.Cd * speed; // soma a partir da hora certa: adiantar-se não acumula
         p.Mp = Math.Clamp(p.Mp - s.Cost + s.Gain, 0, 100); p.Yaw = double.IsFinite(c.Yaw) ? Math.IEEERemainder(c.Yaw, Math.Tau) : p.Yaw;
         if (s.Buff is not null) p.Buffs[s.Buff] = Now + s.BuffT;
+        if (s.Id == "shield_wall") foreach (var o in Mobs) if (o.Alive && o.Body is null && o.Inst == p.Inst && o.State != 4 && Dist(o.X, o.Z, p.X, p.Z) < TauntR) { o.TauntBy = p.Id; o.TauntT = Now + 6; o.Threat.TryAdd(p.Id, 1); }
+        if (ms is not null) switch (s.Id)
+        {
+            case "war_war_cry": foreach (var k in p.Ready.Keys.ToArray()) if (k != s.Id) p.Ready[k] -= 3; break;
+            case "arc_wind_step": p.Buffs["gust"] = Now + 6; break;
+            case "dk_necro_pact": p.Buffs["oath"] = Now + 8; break;
+        }
+        if (s.Mult <= 0 && Now - p.FoughtT < 8) Practice(p, s.Id); // defesa e reforço não acertam ninguém: treinam quando usados em luta (antes nunca passavam do nível 1)
         if (s.Heal > 0) Heal(p, p.C.MaxHp * s.Heal);
         if (s.Mult > 0) { p.Windows.Add(new Window { S = s, Fx = Leaves(p, s, path), Until = Now + s.Window, Left = Math.Max(s.Targets, 1) * s.Ticks }); if (p.Windows.Count > 24) p.Windows.RemoveAt(0); }
         Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("cast", p.Id, s.Id, Math.Round(p.Yaw, 2), path?.Key ?? ""); });
     }
 
+    private const double TauntR = 18; // o mesmo alcance do modo solo (raid_systems_calc.js)
+    private bool Active(Player p, string buff) => p.Buffs.GetValueOrDefault(buff) > Now;
     // O jogo diz "a lâmina passou por estes monstros". O servidor confere se existe um lançamento aberto que
     // alcance cada um, quantas vezes esse lançamento já o atingiu — e só então calcula o dano, com os números dele.
     private void Hit(Player p, int[] ids)
@@ -154,20 +167,26 @@ public partial class Zone
                 w = o;
             }
             if (w is null) continue; if (p.Inst == 0 && !Data.FromAbove.Contains(w.S.Id) && Walls.Thick(p.X, p.Z, m.X, m.Z)) continue; // casa no meio: só o que cai do céu acerta
-            w.Left--; w.Per[id] = (w.Per.GetValueOrDefault(id).N + 1, Now); if (!w.Counted) { w.Counted = true; Practice(p, w.S.Id); }
-            Damage(p, m, w.S, w.Fx);
+            var nth = w.Per.GetValueOrDefault(id).N; w.Left--; w.Per[id] = (nth + 1, Now); p.FoughtT = Now; if (!w.Counted) { w.Counted = true; Practice(p, w.S.Id); }
+            Damage(p, m, w.S, w.Fx, nth);
         }
     }
 
-    private void Damage(Player p, Mob m, Skill s, string? fx)
+    private void Damage(Player p, Mob m, Skill s, string? fx, int nth = 0)
     {
         if (m.State == 4) { p.Say("dmg", m.Id, 0, 0, p.Id); return; } // voltando para casa: não leva dano (senão dá para matar chefe de longe)
         var stance = p.C.Cls == "warrior" ? p.C.Stance switch { "dual_sword" => 1.15, "sword_shield" => .94, _ => 1.0 } : 1;
         var crit = rng.NextDouble() < p.C.Def.Crit + (p.C.Has("king") ? .08 : 0) + (p.Buffs.GetValueOrDefault("eagle") > Now ? .45 : 0);
         var dmg = p.C.Atk * s.Mult * stance * (1 + (Data.Rank(p.C.Uses.GetValueOrDefault(s.Id)) - 1) * .05) * (.92 + rng.NextDouble() * .16) * (crit ? 1.8 : 1);
+        var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id);
+        dmg *= Taken(m) * (Active(p, "rage") ? 1.2 : 1) * (Active(p, "oath") ? 1.25 : 1) * (p.SoulsT > Now ? 1 + .04 * p.Souls : 1) * (nth > 0 ? ms?.Fade ?? 1 : 1);
+        if (ms is { Exec: true } && m.Hp < m.MaxHp * .35) dmg *= m.Body is null ? 2 : 1.3;
         dmg = Combo(p, m, s, dmg); if (!m.Alive) return;
         if (s.Id.StartsWith("basic_") && p.C.Has("flame3") && ++p.Strike % 3 == 0) fx ??= "burn";
-        if (fx is not null) Mark(p, m, fx);
+        var dot = (path?.Dot ?? 1) * (ms?.Dot ?? 1); if (fx is not null) Mark(p, m, fx, dot); if (ms?.Fx is { } extra) Mark(p, m, extra);
+        if (path is { Spread: > 0 } && fx is not null) foreach (var o in Mobs) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && o.State != 4 && Dist(o.X, o.Z, m.X, m.Z) < path.Spread) { Mark(p, o, fx, dot); o.Threat.TryAdd(p.Id, 1); }
+        if (ms is not null && s.Id == "soul_drain") { p.Souls = p.SoulsT > Now ? Math.Min(6, p.Souls + 1) : 1; p.SoulsT = Now + 8; }
+        if (ms is not null && s.Id == "dk_abyss_chains" && !m.Boss && m.Body is null) { var far = Dist(p.X, p.Z, m.X, m.Z) - 2.4; if (far > 0 && (m.Inst != 0 || Walls.Clear(m.X, m.Z, p.X, p.Z))) { var k = Math.Min(far, 7) / (far + 2.4); m.X += (p.X - m.X) * k; m.Z += (p.Z - m.Z) * k; } } // Arrastar
         if (m.Body is not null) Daze(m, s.Stun); else if (!m.Boss) { if (s.Stun > 0) m.StunT = Math.Max(m.StunT, s.Stun); } else if (s.Stun > 0) m.SlowT = Math.Max(m.SlowT, s.Stun);
         if (s.Slow > 0) m.SlowT = Math.Max(m.SlowT, s.Slow);
         // chama os companheiros: mexeu com um, mexeu com a matilha
@@ -329,6 +348,7 @@ public partial class Zone
         // alvo: quem mais incomodou; senão, quem passou perto demais (só os agressivos)
         Player? t = null; double best = 0;
         foreach (var (pid, thr) in m.Threat) if (Players.TryGetValue(pid, out var p) && !p.Dead && !p.Safe && p.Inst == m.Inst && thr > best) { best = thr; t = p; }
+        if (m.TauntT > Now && Players.TryGetValue(m.TauntBy, out var tank) && !tank.Dead && !tank.Safe && tank.Inst == m.Inst) t = tank;
         if (t is null && !m.S.Passive && near is not null && nd < m.S.AggroR) { t = near; m.Threat.TryAdd(near.Id, .5); }
         if (t is null) { if (m.March > 0) { March(m, sp, dt); return; } if (m.State is 2 or 3) { m.State = 4; m.WindT = 0; m.Slam = null; } else Wander(m, dt); return; }
         if (Dist(m.X, m.Z, m.HomeX, m.HomeZ) > m.S.LeashR * (m.Temp ? 2 : 1) || m.LostT > 4 || m.X * m.X + m.Z * m.Z < (Data.SafeR - 1) * (Data.SafeR - 1)) { m.LostT = 0; m.State = 4; m.WindT = 0; m.Slam = null; m.Threat.Clear(); return; }
@@ -382,7 +402,9 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     {
         if (p.Dead || p.Safe || p.InvulnT > 0) return;
         var stance = p.C.Cls == "warrior" ? p.C.Stance switch { "sword_shield" => .82, "dual_sword" => 1.05, _ => 1.0 } : 1;
-        var dmg = Math.Max(1, Math.Round(raw * p.C.TakenMul * stance * (p.Buffs.GetValueOrDefault("wall") > Now ? .4 : 1) * (.9 + rng.NextDouble() * .2)));
+        raw *= Dealt(m); p.FoughtT = Now;
+        if (Active(p, "wall") && MasterOf(p, "shield_wall") is not null) Strike(p, m, p.C.Atk * .8, 0); // Represália
+        var dmg = Math.Max(1, Math.Round(raw * p.C.TakenMul * stance * (Active(p, "wall") ? .4 : 1) * (.9 + rng.NextDouble() * .2)));
         if (p.Mounted) Mount(p, false); if (p.C.Has("thorns")) Strike(p, m, dmg * .3 + 2, 0);
         Wound(p, dmg, m);
     }
@@ -422,5 +444,5 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         var ev = p.Ev.ToArray(); p.Ev.Clear(); var me = p.MeChanged ? Me(p) : null; p.MeChanged = false;
         return new { t = Math.Round(Now, 2), hp = Math.Round(p.Hp), mp = Math.Round(p.Mp), dead = p.Dead, st = Math.Round(p.Stam), on = Players.Count, pt = PartyRows(p), run = RunRow(p), arena = ArenaRow(p), inv = InvasionRow(), titan = TitanRow(), city = City("refugiados") + "," + City("coracao"), nd = NodesDown(), p = ps, m = ms, who, mobs, ev, me };
     }
-    public static object Catalog() => new { nodes = Data.Nodes.Select(n => new object[] { n.X, n.Z, n.Kind }), mats = Data.Mats.ToDictionary(m => m.Key, m => new { name = m.Value.Name, icon = m.Value.Icon }), recipes = Data.Recipes.Select(r => new { r.Id, r.Name, r.Icon, r.Cost, r.Gold, r.Item }), items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item, q.Chapter, q.MinLv, q.Mob }), chapters = Data.Chapters, choices = Data.Choices, camps = Data.Camps.Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, furnaceLv = Data.FurnaceLv, crypt = new[] { Data.CryptX, Data.CryptZ }, cols = Data.CryptColumns.Select(c => new[] { c.X, c.Z }), gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }) };
+    public static object Catalog() => new { nodes = Data.Nodes.Select(n => new object[] { n.X, n.Z, n.Kind }), mats = Data.Mats.ToDictionary(m => m.Key, m => new { name = m.Value.Name, icon = m.Value.Icon }), recipes = Data.Recipes.Select(r => new { r.Id, r.Name, r.Icon, r.Cost, r.Gold, r.Item }), items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item, q.Chapter, q.MinLv, q.Mob }), chapters = Data.Chapters, choices = Data.Choices, camps = Data.Camps.Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, masters = Data.Masters, masterRank = Data.MasterRank, open = Data.OpenLv, rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, furnaceLv = Data.FurnaceLv, crypt = new[] { Data.CryptX, Data.CryptZ }, cols = Data.CryptColumns.Select(c => new[] { c.X, c.Z }), gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }) };
 }

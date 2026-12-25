@@ -16,7 +16,9 @@ public record Quest(string Id, string Name, string Text, string Mob, int Count, 
 /// <summary>Escolha da história: muda a cidade para todos, pela maioria dos votos.</summary>
 public record Choice(string A, string AText, string B, string BText);
 /// <summary>Caminho de evolução: ao chegar no nível 2 de uma técnica, o jogador escolhe "a" ou "b".</summary>
-public record PathDef(string Skill, string Key, string Name, string Text, double Mult = 1, double Cd = 1, double Cost = 1, int Targets = 0, double Stun = 0, double Leech = 0, double Heal = 0, double BuffT = 0, string? Fx = null, double Range = 0);
+public record PathDef(string Skill, string Key, string Name, string Text, double Mult = 1, double Cd = 1, double Cost = 1, int Targets = 0, double Stun = 0, double Leech = 0, double Heal = 0, double BuffT = 0, string? Fx = null, double Range = 0, double Dot = 1, double Spread = 0);
+/// <summary>Forma mestre: vem sozinha no nível 4 da técnica, para quem já escolheu um caminho. Fx = efeito a mais; Exec = dano dobrado em quem tem menos de 35% da vida; Fade = força dos golpes seguintes.</summary>
+public record MasterDef(string Skill, string Name, string Text, double Mult = 1, int Ticks = 0, int Targets = 0, string? Fx = null, bool Exec = false, double Fade = 1, double Window = 0, double Dot = 1);
 public record ClassDef(string Id, double HpMul, double DmgMul, double Def, double Crit, double Regen, double Leech);
 
 public record Node(double X, double Z, string Kind);
@@ -39,7 +41,7 @@ public static class Data
         new("basic_sword", "warrior", 1.05, .34, 0, 8, 5.5, 6), new("heavy_cleave", "warrior", 1.65, 1.4, 0, 18, 7.5, 8),
         new("heroic_charge", "warrior", 1.85, 4.5, 15, 0, 17, 8, Stun: 1.4), new("whirlwind", "warrior", 1.15, 5.5, 25, 0, 11, 12, 2, 1.4),
         new("shield_wall", "warrior", 0, 9, 20, 0, 0, 0, Buff: "wall", BuffT: 5), new("seismic_slam", "warrior", 3.1, 8, 35, 0, 18, 12),
-        new("war_flame_blade", "warrior", 2.45, 5, 20, 0, 15, 8), new("war_war_cry", "warrior", .9, 9.5, 0, 35, 12, 12, Stun: 1.6, Heal: .2),
+        new("war_flame_blade", "warrior", 2.45, 5, 20, 0, 15, 8), new("war_war_cry", "warrior", .9, 9.5, 0, 35, 12, 12, Stun: 1.6, Heal: .2, Buff: "rage", BuffT: 8),
         // arqueiro
         new("basic_arrow", "archer", .95, .55, 0, 6, 44, 1, 1, 2), new("rapid_shot", "archer", .80, .9, 6, 0, 44, 3, 3, 2),
         new("piercing_arrow", "archer", 2.25, 3.8, 18, 0, 60, 12, 1, 2), new("arrow_rain", "archer", .87, 6.5, 28, 0, 50, 12, 3, 2),
@@ -49,7 +51,7 @@ public static class Data
         new("basic_shadow", "dark_mage", 1.0, .60, 0, 5, 42, 1, 1, 2), new("shadow_lance", "dark_mage", 1.6, 1.2, 10, 0, 46, 1, 1, 2, Slow: 3),
         new("soul_drain", "dark_mage", 1.9, 3.8, 18, 0, 20, 8, Leech: .35), new("raise_dead", "dark_mage", .35, 10, 30, 0, 60, 60, 60, 34),
         new("abyss_pit", "dark_mage", .60, 7.5, 26, 0, 50, 10, 9, 7), new("shadow_nova", "dark_mage", 3.0, 8.5, 34, 0, 19, 14, Slow: 3.5),
-        new("dk_abyss_chains", "dark_mage", 1.95, 6.5, 22, 0, 15, 12, Stun: 2.2), new("dk_necro_pact", "dark_mage", 0, 11, 15, 0, 0, 0, Heal: .4),
+        new("dk_abyss_chains", "dark_mage", 1.95, 6.5, 22, 0, 15, 12, Stun: 2.2), new("dk_necro_pact", "dark_mage", .35, 11, 15, 0, 60, 30, 30, 34, Heal: .4), // o esqueleto do pacto batia sem causar dano nenhum
         // mago arcano: os mesmos feitiços do jogo, com o dano decidido aqui
         new("slash", "mage", 1.7, .6, 6, 0, 60, 6), new("meteor", "mage", 2.8, 2.6, 26, 0, 90, 12, 1, 4), new("wave", "mage", 1.6, 1.8, 16, 0, 32, 14, 1, 2),
         new("storm", "mage", .55, .30, 3, 0, 90, 4, 1, 1), new("quake", "mage", 2.0, 5, 24, 0, 45, 14, 2, 4, Stun: 1), new("tornado", "mage", .45, 6, 24, 0, 70, 10, 6, 7),
@@ -59,10 +61,10 @@ public static class Data
     public static readonly Species[] Mobs =
     [
         new("wolf", "Lobo Cinzento", 1, 58, 7, 6.4, 14, 6, true, 12, 48), new("boar", "Javali Selvagem", 2, 84, 9, 5.8, 20, 8, true, 12, 48, .8),
-        new("acid_slime", "Gosma Ácida", 3, 100, 10, 4.4, 26, 10, true, 13, 45, .8), new("goblin", "Goblin Saqueador", 4, 136, 13, 6.0, 34, 14, false, 20, 55),
-        new("bandit", "Bandido da Estrada", 6, 200, 16, 5.8, 48, 20, false, 22, 58), new("skeleton", "Esqueleto Guerreiro", 8, 260, 19, 5.6, 64, 26, false, 23, 60),
-        new("spider", "Aranha Sombria", 10, 325, 22, 6.4, 82, 34, false, 24, 62, .9), new("orc", "Orc Brutamontes", 12, 460, 27, 5.2, 110, 46, false, 26, 65, 1),
-        new("cursed_knight", "Cavaleiro Amaldiçoado", 15, 650, 33, 5.2, 150, 62, false, 28, 68, .8),
+        new("acid_slime", "Gosma Ácida", 3, 100, 10, 4.4, 26, 10, true, 13, 45, .8), new("goblin", "Goblin Saqueador", 4, 160, 13, 6.0, 34, 14, false, 20, 55),
+        new("bandit", "Bandido da Estrada", 6, 245, 16, 5.8, 48, 20, false, 22, 58), new("skeleton", "Esqueleto Guerreiro", 8, 330, 19, 5.6, 64, 26, false, 23, 60),
+        new("spider", "Aranha Sombria", 10, 420, 22, 6.4, 82, 34, false, 24, 62, .9), new("orc", "Orc Brutamontes", 12, 600, 27, 5.2, 110, 46, false, 26, 65, 1),
+        new("cursed_knight", "Cavaleiro Amaldiçoado", 15, 850, 33, 5.2, 150, 62, false, 28, 68, .8),
     ];
     public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
     public static readonly (double X, double Z)[] TitanSpots = [(120, -70), (-125, 95), (60, 175)];
@@ -163,7 +165,7 @@ public static class Data
     public static readonly Dictionary<string, string> Leaves = new() { ["ice"] = "chill", ["evasive_leap"] = "chill", ["arc_poison_arrow"] = "poison", ["shadow_lance"] = "curse", ["dk_abyss_chains"] = "curse", ["meteor"] = "burn", ["war_flame_blade"] = "burn", ["roots"] = "root" };
     public static readonly Dictionary<string, PathDef[]> Paths = new PathDef[]
     {
-        new("heavy_cleave", "a", "Corte do Carrasco", "+45% de dano, um pouco mais lento", 1.45, 1.2), new("heavy_cleave", "b", "Corte Sangrento", "Cura 12% do dano causado", Leech: .12),
+        new("heavy_cleave", "a", "Corte do Carrasco", "+45% de dano", 1.45), new("heavy_cleave", "b", "Corte Sangrento", "Cura 12% do dano e deixa o inimigo sangrando", Leech: .12, Fx: "bleed"),
         new("heroic_charge", "a", "Aríete", "Atordoa por mais 1,2 s", Stun: 1.2), new("heroic_charge", "b", "Passo de Guerra", "Recarrega 40% mais rápido", Cd: .6),
         new("whirlwind", "a", "Tempestade de Aço", "+35% de dano e pega mais alvos", 1.35, Targets: 6), new("whirlwind", "b", "Dança Vermelha", "Cura 10% do dano causado", Leech: .10),
         new("shield_wall", "a", "Fortaleza", "Dura mais 3 s", BuffT: 3), new("shield_wall", "b", "Segundo Fôlego", "Também cura 22% da vida", Heal: .22),
@@ -178,6 +180,13 @@ public static class Data
         new("raise_dead", "a", "Guarda de Ossos", "Esqueletos 50% mais fortes", 1.5), new("raise_dead", "b", "Praga Ambulante", "Os golpes deles envenenam", Fx: "poison"),
         new("abyss_pit", "a", "Fome do Abismo", "+40% de dano", 1.4), new("abyss_pit", "b", "Âncora Sombria", "Amaldiçoa quem estiver dentro", Fx: "curse"),
         new("shadow_nova", "a", "Eclipse", "+40% de dano", 1.4, 1.1), new("shadow_nova", "b", "Terror", "Atordoa por 1,6 s", Stun: 1.6),
+        // as técnicas exclusivas, que não tinham caminho nenhum
+        new("war_flame_blade", "a", "Aço em Brasa", "+40% de dano", 1.4), new("war_flame_blade", "b", "Línguas de Fogo", "Pega mais 6 alvos", Targets: 6),
+        new("war_war_cry", "a", "Fúria Contagiante", "O reforço de ataque dura mais 4 s", BuffT: 4), new("war_war_cry", "b", "Grito de Terror", "Quem ouve causa 30% menos dano por 6 s", Fx: "weak"),
+        new("arc_poison_arrow", "a", "Peçonha Forte", "O veneno causa 60% mais dano", Dot: 1.6), new("arc_poison_arrow", "b", "Contágio", "O veneno passa para quem estiver a 6 m", Spread: 6),
+        new("arc_wind_step", "a", "Vendaval", "+40% de dano", 1.4), new("arc_wind_step", "b", "Brisa", "Recarrega 35% mais rápido", Cd: .65),
+        new("dk_abyss_chains", "a", "Farpas", "As correntes fazem sangrar", Fx: "bleed"), new("dk_abyss_chains", "b", "Grilhões", "Prende por mais 1 s", Stun: 1),
+        new("dk_necro_pact", "a", "Pacto de Sangue", "Cura mais 20% da vida", Heal: .2), new("dk_necro_pact", "b", "Legião", "Ergue dois esqueletos"),
         new("slash", "a", "Corte Dimensional", "+35% de dano", 1.35), new("slash", "b", "Lâmina Gélida", "Congela o alvo", Fx: "chill"),
         new("meteor", "a", "Impacto Único", "Atordoa por 1,8 s", 1.15, 1.1, Stun: 1.8), new("meteor", "b", "Chuva de Brasas", "Mais 10 alvos", Targets: 10),
         new("wave", "a", "Muralha de Força", "Atordoa por 1 s", Stun: 1), new("wave", "b", "Maré Arcana", "+40% de dano", 1.4),
@@ -187,8 +196,35 @@ public static class Data
         new("ice", "a", "Zero Absoluto", "+35% de dano", 1.35), new("ice", "b", "Sopro Vital", "Cura 15% do dano causado", Leech: .15),
         new("roots", "a", "Espinhos", "+60% de dano", 1.6), new("roots", "b", "Raiz Antiga", "Prende por mais 1,5 s", Stun: 1.5),
     }.GroupBy(p => p.Skill).ToDictionary(g => g.Key, g => g.ToArray());
+    public const int MasterRank = 4;
+    public static readonly Dictionary<string, MasterDef> Masters = new MasterDef[]
+    {
+        new("heavy_cleave", "Decapitar", "Dano dobrado em quem está com menos de 35% da vida", Exec: true), new("heroic_charge", "Quebra-Linhas", "Quem é atingido leva +20% de dano por 5 s", Fx: "expose"),
+        new("shield_wall", "Represália", "Cada golpe aparado volta como contra-ataque"), new("whirlwind", "Olho da Tormenta", "Acerta um terceiro giro", Ticks: 1),
+        new("seismic_slam", "Réplicas", "O chão treme de novo e causa mais 60% do dano", Ticks: 1, Fade: .6), new("war_flame_blade", "Trilha Ardente", "O fogo queima com o dobro da força", Dot: 2),
+        new("war_war_cry", "Chamado às Armas", "Adianta em 3 s a recarga das outras técnicas"),
+        new("rapid_shot", "Aljava Sem Fundo", "Dispara 5 flechas em vez de 3", .75, 2), new("evasive_leap", "Campo Minado", "A armadilha fica armada por 9 s e pega quem entrar", Window: 8.5),
+        new("piercing_arrow", "Ponto Fraco", "Quem é atravessado leva +20% de dano por 5 s", Fx: "expose"), new("eagle_eye", "Tiro Certeiro", "Com o olho ativo, a flecha comum atravessa os inimigos"),
+        new("arrow_rain", "Tempestade Longa", "A chuva cai pelo dobro do tempo", .75, 3, Window: 1.6), new("arc_poison_arrow", "Sangue Podre", "O envenenado leva +20% de dano por 5 s", Fx: "expose"),
+        new("arc_wind_step", "Vento a Favor", "Depois do avanço, atira 30% mais rápido por 6 s"),
+        new("shadow_lance", "Empalar", "A lança atravessa todos na linha", Targets: 7), new("soul_drain", "Colheita", "Cada alma drenada dá +4% de dano por 8 s (até +24%)"),
+        new("raise_dead", "Exército Sem Nome", "Ergue 3 de uma vez, e eles duram o dobro", Window: 34), new("abyss_pit", "Colapso", "O poço explode ao fechar", Ticks: 3),
+        new("shadow_nova", "Noite Eterna", "Amaldiçoa todos os atingidos", Fx: "curse"), new("dk_abyss_chains", "Arrastar", "As correntes puxam todos até você"), new("dk_necro_pact", "Juramento", "+25% de dano por 8 s"),
+        new("slash", "Corte Final", "Dano dobrado em quem está com menos de 35% da vida", Exec: true), new("meteor", "Cratera Rachada", "Quem é atingido leva +20% de dano por 5 s", Fx: "expose"),
+        new("wave", "Abalo", "Quem é atingido causa 30% menos dano por 6 s", Fx: "weak"), new("storm", "Céu Aberto", "+25% de dano", 1.25),
+        new("quake", "Chão Partido", "Quem é atingido leva +20% de dano por 5 s", Fx: "expose"), new("tornado", "Fúria do Vento", "Acerta até 3 vezes a mais", Ticks: 3),
+        new("ice", "Fragilidade", "Quem esfria leva +20% de dano por 5 s", Fx: "expose"), new("roots", "Seiva Negra", "As raízes envenenam", Fx: "poison"),
+    }.ToDictionary(m => m.Skill);
+    // nível do herói que abre cada técnica (as mesmas do modo solo: meta/skill_tree.js e meta/grimoire.js)
+    public static readonly Dictionary<string, int> OpenLv = new()
+    {
+        ["heroic_charge"] = 2, ["shield_wall"] = 4, ["whirlwind"] = 6, ["seismic_slam"] = 9, ["evasive_leap"] = 2, ["piercing_arrow"] = 4, ["eagle_eye"] = 6, ["arrow_rain"] = 9,
+        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9,
+    };
+    // quem já usava a técnica antes desta regra continua com ela
+    public static bool Open(Character c, string id) => c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id);
     // ajuste de cada classe SÓ na arena (medido com lutas simuladas; ver BalanceTests.cs)
-    public static readonly Dictionary<string, double> ArenaK = new() { ["mage"] = 1.68, ["warrior"] = .63, ["archer"] = .86, ["dark_mage"] = .84 };
+    public static readonly Dictionary<string, double> ArenaK = new() { ["mage"] = 1.79, ["warrior"] = .58, ["archer"] = .90, ["dark_mage"] = .73 };
     // caem de cima ou nascem do chão: parede não protege
     public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam"];
     public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;

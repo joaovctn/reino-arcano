@@ -284,10 +284,10 @@ export function checkCrossClassCombo(e, hitKind) {
   const combo = resolveCrossClassCombo({
     poisoned: (e.poisonT || 0) > 0,
     frozen: (e.frozen || 0) > 0,
-    cursed: (e.slowT || 0) > 0
+    cursed: (e.curseT || 0) > 0
   }, hitKind);
   if (!combo) return 1.0;
-  e.poisonT = 0;
+  e.poisonT = 0; e.poisonD = 0;
   popNumber(e.pos.clone().add(V(0, (e.height || 2) + 1.1, 0)), combo.name, combo.color);
   shockRing(e.pos.clone().add(V(0, 0.4, 0)), [4.5, 1.5, 4.5], 0.6, 7.5, 0.55, 0.3);
   sound.boom?.(e.pos);

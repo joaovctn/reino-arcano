@@ -6,6 +6,9 @@ public partial class Zone
     public int Day { get; set; } // dia corrido (UTC), informado pelo serviço: a simulação não olha o relógio
 
     public static PathDef? PathOf(Player p, string skill) => p.C.Path.TryGetValue(skill, out var k) && Data.Paths.TryGetValue(skill, out var ps) ? ps.FirstOrDefault(x => x.Key == k) : null;
+    // forma mestre: nível 4 da técnica e um caminho escolhido
+    public static MasterDef? MasterOf(Player p, string skill) => p.C.Path.ContainsKey(skill) && Data.Rank(p.C.Uses.GetValueOrDefault(skill)) >= Data.MasterRank ? Data.Masters.GetValueOrDefault(skill) : null;
+    public static Skill Mastered(Skill s, MasterDef? m) => m is null ? s : s with { Mult = s.Mult * m.Mult, Ticks = s.Ticks + m.Ticks, Targets = s.Targets + m.Targets, Window = s.Window + m.Window };
     // a técnica com o caminho aplicado. É uma cópia: a tabela original nunca muda
     public static Skill Evolved(Skill s, PathDef? d) => d is null ? s : s with
     {
@@ -19,21 +22,24 @@ public partial class Zone
     }
 
     // ---------- efeitos: cada um guarda quem deixou, porque o combo exige OUTRA classe ----------
-    private void Mark(Player p, Mob m, string fx)
+    private void Mark(Player p, Mob m, string fx, double k = 1)
     {
-        var dot = fx switch { "burn" => .30, "poison" => .24, _ => 0 };
-        m.Fx[fx] = (Now + (fx is "burn" or "poison" ? 5 : 4), p.Id, p.C.Cls, p.C.Atk * dot, Now + 1); if (fx == "chill") m.SlowT = Math.Max(m.SlowT, 3);
+        var dot = fx switch { "burn" => .30, "poison" => .24, "bleed" => .22, _ => 0 } * k;
+        m.Fx[fx] = (Now + (fx switch { "burn" or "poison" or "expose" => 5, "curse" or "weak" => 6, _ => 4 }), p.Id, p.C.Cls, p.C.Atk * dot, Now + 1); if (fx == "chill") m.SlowT = Math.Max(m.SlowT, 3);
     }
     private void Afflict(Mob m)
     {
         if (m.Fx.Count == 0) return;
         foreach (var (k, f) in m.Fx.ToArray())
         {
-            if (f.Dps > 0 && Now >= f.Next && Players.TryGetValue(f.By, out var p)) { m.Fx[k] = f with { Next = f.Next + 1 }; Strike(p, m, f.Dps, k == "burn" ? 2 : 3); if (!m.Alive) return; }
+            if (f.Dps > 0 && Now >= f.Next && Players.TryGetValue(f.By, out var p)) { m.Fx[k] = f with { Next = f.Next + 1 }; Strike(p, m, f.Dps, k switch { "burn" => 2, "bleed" => 4, _ => 3 }); if (!m.Alive) return; }
             if (Now >= f.Until) m.Fx.Remove(k);
         }
     }
-    private static int FxBits(Mob m) => m.Fx.Count == 0 ? 0 : (m.Fx.ContainsKey("chill") ? 1 : 0) | (m.Fx.ContainsKey("poison") ? 2 : 0) | (m.Fx.ContainsKey("burn") ? 4 : 0) | (m.Fx.ContainsKey("curse") ? 8 : 0) | (m.Fx.ContainsKey("root") ? 16 : 0);
+    private static int FxBits(Mob m) => m.Fx.Count == 0 ? 0 : (m.Fx.ContainsKey("chill") ? 1 : 0) | (m.Fx.ContainsKey("poison") ? 2 : 0) | (m.Fx.ContainsKey("burn") ? 4 : 0) | (m.Fx.ContainsKey("curse") ? 8 : 0) | (m.Fx.ContainsKey("root") ? 16 : 0) | (m.Fx.ContainsKey("weak") ? 32 : 0) | (m.Fx.ContainsKey("expose") ? 64 : 0) | (m.Fx.ContainsKey("bleed") ? 128 : 0);
+    // maldição: leva +15% e causa −15% · exposição: leva +20% · fraqueza: causa −30%. Na arena, só a parte de levar, pela metade
+    private static double Taken(Mob m) { if (m.Fx.Count == 0) return 1; var k = m.Body is null ? 1 : .5; return (m.Fx.ContainsKey("curse") ? 1 + .15 * k : 1) * (m.Fx.ContainsKey("expose") ? 1 + .20 * k : 1); }
+    private static double Dealt(Mob m) => m.Fx.Count == 0 ? 1 : (m.Fx.ContainsKey("curse") ? .85 : 1) * (m.Fx.ContainsKey("weak") ? .7 : 1);
 
     private static readonly (string Fx, string Cls, string Name)[] Combos = [("chill", "warrior", "ESTILHAÇO"), ("poison", "dark_mage", "PRAGA"), ("curse", "archer", "SENTENÇA"), ("burn", "mage", "INCÊNDIO"), ("root", "archer", "ALVO FÁCIL"), ("curse", "mage", "RUPTURA"), ("burn", "warrior", "FORJA VIVA")];
     private double Combo(Player p, Mob m, Skill s, double dmg)

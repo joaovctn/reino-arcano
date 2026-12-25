@@ -9,7 +9,7 @@ import { sound } from '../core/audio.js';
 import { banner } from '../ui/hud.js';
 import { shockRing } from '../fx/spellfx.js';
 import { groundY } from '../world/buildings.js';
-import { boltMat, tube, withKind, zigzag } from './spells.js';
+import { SPELL_DMG, boltMat, tube, withKind, zigzag } from './spells.js';
 import { applyBlast } from '../fx/physics.js';
 import { dust, fire } from '../fx/particles.js';
 import { bigHit } from '../fx/impact.js';
@@ -87,7 +87,8 @@ export function landPlunge() {
 }
 
 // ---------- #5 Cadeia de raios visível ----------
-export function arcChainLightning(origin, baseDmg = 6) {
+// raio secundário: 35% da força do raio. Era 6 fixo, mais que o próprio raio (3): 90% do dano da Tempestade vinha daqui
+export function arcChainLightning(origin, baseDmg = SPELL_DMG.storm * .35 * mods.boltDmg) {
   const targets = pickChainTargets(origin, enemies, 3, 16);
   let prev = origin.clone().add(V(0, 1.3, 0));
   for (const e of targets) {

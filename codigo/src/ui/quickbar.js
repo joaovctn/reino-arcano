@@ -33,21 +33,28 @@ import { openClassSelectModal } from './class_select.js';
 import { castHealingTotem, openRaidBoardModal, triggerDodgeRoll } from '../world/raid_systems.js';
 import { getBossRespawnMap } from '../world/mobs_mmo.js';
 import { openAccountVaultModal, openBestiaryMasteryModal, openGemsModal, openRelicMarketModal, openSubclassModal } from '../world/endgame_systems.js';
-import { online } from '../online/state.js';
+import { online, techRank } from '../online/state.js';
 import { openOnlineBag, openOnlineChat, openOnlineQuest } from '../online/ui.js';
 import { openClan, openMarket, openOnlineForge, openParty, openSkills } from '../online/realm.js';
+import { curClass, treePoints } from '../meta/tree_state.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
 
 let el = null, moreEl = null, moreOpen = false, tick = 0;
+const openTree = () => { renderEvolutions(); const o = document.getElementById('evoov'); if (o) o.hidden = false; };
+// pontos por gastar (ou, online, técnicas que já podem escolher caminho): vira um número dourado no botão
+function pending() {
+  if (online.on) { const me = online.me, c = online.cat; return me && c?.paths ? Object.keys(me.uses || {}).filter(id => c.paths[id] && !me.path[id] && techRank(me.uses[id], c.rankAt) >= 2).length : 0; }
+  const h = curClass(); return h ? treePoints(h) : meta.lvl?.points || 0;
+}
 const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
 
 // Barra principal: no máximo 6 botões compactos (nunca estoura a tela no celular!)
 const CORE_BTNS = [
   { id: 'gm', icon: '🛡️', key: 'F8', show: () => isAdmin(), go: () => toggleGmPanel() },
   { id: 'gear', icon: '🎒', key: 'B', show: () => true, go: () => { if (online.on) { openOnlineBag(); return; } renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; } },
-  { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => online.on ? openSkills() : openMageMasterModal() },
+  { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => online.on ? openSkills() : curClass() ? openTree() : openMageMasterModal() }, // técnicas: árvore da classe, livraria do mago ou painel online
   { id: 'realms', icon: '🌀', key: 'T', show: () => true, go: () => openWorldMapModal() },
   { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => online.on ? openOnlineQuest() : S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog() },
   { id: 'more', icon: '✨', key: '+', show: () => true, go: () => { moreOpen = !moreOpen; if (moreEl) moreEl.hidden = !moreOpen; } }
@@ -71,10 +78,10 @@ const EXTRA_BTNS = [
   { id: 'chat', icon: '💬', key: 'Enter', show: () => true, go: () => online.on ? openOnlineChat() : openPartyChatModal() },
   { id: 'trade', icon: '🤝', key: 'X', show: () => true, go: () => online.on ? openParty() : openTradeModal() },
   { id: 'assets3d', icon: '📦', key: 'A', show: () => true, go: () => openAssetStudioModal() },
-  { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => { renderEvolutions(); const o = document.getElementById('evoov'); if (o) o.hidden = false; } },
+  { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => online.on ? openSkills() : openTree() },
   { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', key: 'U', show: () => (meta.heroClass || 'mage') === 'archer', go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
-  { id: 'awaken', icon: '🌟', key: 'X', show: () => highOrAdm(), go: () => tryAwaken() },
+  { id: 'awaken', icon: '🌟', key: 'X', show: () => highOrAdm() || awaken.meter >= 100, go: () => tryAwaken() },
   { id: 'singularity', icon: '🕳️', key: 'V', show: () => highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
   { id: 'rewind', icon: '⏳', key: 'R', show: () => highOrAdm(), go: () => triggerRewind() },
   { id: 'supremes', icon: '⚡', key: 'N', show: () => highOrAdm(), go: () => openSupremesModal() },
@@ -96,6 +103,7 @@ function build() {
   const st = document.createElement('style'); st.textContent = `#quickbar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:row;gap:5px;overflow:visible}
 #quickbar button,#quickmore button{width:40px;height:40px;border-radius:8px;border:1px solid #c89b3c88;background:linear-gradient(180deg,#1a1d28ee,#0c0d14f2);color:#f3e8d2;font-size:18px;position:relative;padding:0;touch-action:manipulation;box-shadow:0 2px 10px #000a;flex:0 0 auto}
 #quickbar button[data-q="gm"]{border-color:#f59e0b;background:linear-gradient(180deg,#451a03ee,#1c0a00f2)}
+#quickbar button.pts{border-color:#facc15}#quickbar button.pts::after{content:attr(data-n);position:absolute;right:-4px;top:-5px;min-width:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:#facc15;color:#1c1204;font:800 10px/15px system-ui}
 #quickbar button[data-q="more"].open{border-color:#facc15;box-shadow:0 0 12px #facc1566}
 #quickbar button small,#quickmore button small{position:absolute;right:2px;bottom:0;font:700 9px system-ui;color:#c89b3c}#quickbar button.ready,#quickmore button.ready{background:linear-gradient(160deg,#b45309,#78350f);box-shadow:0 0 14px #f59e0b;animation:qpulse 1s ease-in-out infinite}
 #quickmore{position:absolute;top:46px;left:50%;transform:translateX(-50%);z-index:31;display:grid;grid-template-columns:repeat(5,40px);gap:5px;padding:7px;border-radius:10px;background:#0d0f18f2;border:1px solid #c89b3caa;box-shadow:0 10px 26px #000c}
@@ -136,6 +144,7 @@ export function updateQuickbar(dt) {
   if (el.hidden) { moreOpen = false; if (moreEl) moreEl.hidden = true; return; }
   for (const b of CORE_BTNS) {
     const n = el.querySelector(`[data-q="${b.id}"]`); if (n) n.hidden = !b.show();
+    if (b.id === 'books' && n) { const k = pending(); n.firstChild.textContent = curClass() || online.on ? '🌳' : '📚'; if (n.dataset.n !== String(k)) { n.dataset.n = k; n.classList.toggle('pts', k > 0); } }
   }
   for (const b of EXTRA_BTNS) {
     const n = moreEl.querySelector(`[data-q="${b.id}"]`); if (!n) continue;

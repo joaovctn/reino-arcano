@@ -12,7 +12,7 @@ import { CUT, ELEC, ICE, SPARK, dust, fire, flashLight, glow, meteorLight, smk, 
 import { S, holdPerfAdapt, mods, player, stats } from '../state.js';
 import { carve, flagAt, heightAt } from '../world/terrain.js';
 import { claim, effR, near, pushOut } from '../world/things.js';
-import { damageEnemy, enemies, hitKind, hurtArea, killEnemy } from '../enemies/enemies.js';
+import { cutCtx, damageEnemy, enemies, hitKind, hurtArea, killEnemy } from '../enemies/enemies.js';
 import { scare, sheep } from '../world/life.js';
 import { damagePlayer, keys } from '../player.js';
 import { groundY } from '../world/buildings.js';
@@ -50,7 +50,7 @@ import { areaHit } from '../world/dungeon2.js';
 import { SUPERNOVA_CARVE_DEPTH, SUPERNOVA_CARVE_R, SUPERNOVA_MARK_R, SUPERNOVA_RADIUS, SUPERNOVA_TOPPLE_RADIUS } from './supernova.js';
 import { debrisForCut, impactFlash } from './cutline.js';
 import { chargeBonus, createCharge } from './charge.js';
-import { HEAL_AMOUNT, healAfter, inHealRange } from './heal.js';
+import { HEAL_AMOUNT, healAfter, healFor, inHealRange } from './heal.js';
 import { coopHooks } from './coophooks.js';
 import { classCost } from '../meta/wizard.js';
 import { applyBlast, applyVortex, waterSplash } from '../fx/physics.js';
@@ -68,6 +68,7 @@ import { triggerVillagerReaction } from '../world/chaos39.js';
 import { igniteOilChain } from '../world/v40.js';
 import { onlineCast } from '../online/state.js';
 import { crescent, decal, dome, later } from '../fx/classfx.js';
+import { applyFx } from '../enemies/status_calc.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -95,6 +96,9 @@ export function launchMeteor(target) {
   sound.meteor(); impact.darkT = Math.max(impact.darkT, 1.5); // o céu escurece enquanto ele cai
 }
 // marca o elemento da magia enquanto ela causa dano (elementais leem isso) e sempre desmarca
+// Força de cada magia do mago (× mods.dmg × nível). Ficam juntas para dar para comparar: antes, da metade do jogo em
+// diante, só a Tempestade valia a pena — parar para lançar qualquer outra fazia o mago causar MENOS dano.
+export const SPELL_DMG = { storm: 6, slash: 22, meteor: 26, wave: 9, quake: 17, pillar: 24, rockfall: 10, spikes: 18, roots: 8, tornado: 3.2, horizon: 45 };
 export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { return fn(); } finally { hitKind.k = prev; } }
 export const explode = p => withKind('fire', () => { // meteoro = fogo
   holdPerfAdapt(3500);
@@ -156,7 +160,7 @@ function explodeCore(p) {
     if (d < (nova ? 32 : 16) * dm) shatter(t, p, 1.4 * dm, Math.random() < .4);
     else if (d < TR * dm) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
   }
-  withKind('fire', () => hurtArea(p, R * dm, 14 * mods.dmg, 26 * dm, true)); scare(p, nova ? 160 : 80);
+  withKind('fire', () => hurtArea(p, R * dm, (nova ? 14 : SPELL_DMG.meteor) * mods.dmg, 26 * dm, true)); scare(p, nova ? 160 : 80);
   applyBlast(p, (nova ? 80 : 34) * dm, (nova ? 42 : 20) * dm, .7); detonateBarrelsNear(p, (nova ? 30 : 14) * dm); hitExplore29(p, 'fire', 14); checkElementalFusions('fire', p); pulseHeatWave(p, nova ? .45 : .24, nova ? 1.3 : .85); registerSmokingCrater(p.x, p.z, (nova ? 24 : 13) * dm, nova ? 26 : 18); triggerFovPunch(nova ? 9 : 5, nova ? .9 : .5); // #1/#5/#7 explosão, fusão elemental, cratera fumegante e FOV punch
   if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
@@ -209,7 +213,7 @@ export function strike(target) {
   sparks(target.clone().add(V(0, .5, 0)), 30, ELEC, 14); smoke(target, 3, 1, 3, 2.5, .2);
   carve([{ x: target.x, z: target.z, r: 2.8, depth: .7, burn: 1 }]);
   for (const e of enemies) if (e.alive && distXZ(e.pos, target) < 6 + e.radius) react(e, 'bolt', target);
-  hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { hurtArea(target, 6, 3 * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); arcChainLightning(target, 6); }); detonateBarrelsNear(target, 9); hitExplore29(target, 'bolt', 12); checkElementalFusions('bolt', target); // withKind + cadeia visível + barris + ruínas + água eletrificada
+  hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { hurtArea(target, 6, SPELL_DMG.storm * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); arcChainLightning(target); }); detonateBarrelsNear(target, 9); hitExplore29(target, 'bolt', 12); checkElementalFusions('bolt', target); // withKind + cadeia visível + barris + ruínas + água eletrificada
   sound.thunder(target);
   mark(target, 2.2, 4); if (Math.random() < .3) ignite(target.x, target.z); shareCast('strike', target);
   shockRing(target, [1.1, 1.5, 3.2], 1, 9, .35, .25); dome(target, 5, .3, '#5f86ff', { burst: true }); punch(.004, .12);
@@ -252,12 +256,14 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
     else if (r > 2) cols = [-1, -.5, 0, .5, 1].map(f => side.clone().multiplyScalar(f * r * .95)); // redondo grande (morro): colunas laterais na direção da câmera
     if (hits(t.pos, r, t.height, cols, slashReachR(r, boxed), slashPlaneTol(r, boxed))) { n++; const g = claim(t); cuts += t.height > 6 ? 2 : 1; if (g) { cutGroup(g, t.pos.clone().setY(t.pos.y + t.height / 2), t.pos.y + t.height * .12, plane, effR(t), t.height, t.kind); throwDebris(t, camera.position, .9, debrisForCut(t.height)); dust(t.pos.clone().setY(t.pos.y + t.height * .5), 8, 3, 3); } } // fatiar: as metades voam e os destroços ficam no chão (fx/rubble.js)
   }
+  // O corte é um golpe forte, não uma sentença: quem não aguenta o dano é partido ao meio; quem aguenta sangra e continua.
+  // Antes matava qualquer inimigo comum na hora, do lobo ao Wyvern de nível 44, por 12 de mana.
   for (const e of enemies) if (e.alive && e.pos.distanceTo(camera.position) < 170 && hits(e.pos, e.radius, e.height, [V()])) {
-    if (e.huge) { withKind('blade', () => damageEnemy(e, 25 * mods.dmg, camera.position, 0)); continue; } // chefões não partem ao meio
-    if (slashGuard(e)) continue; // espelho reflete; harpia desvia; escavador enterrado (enemies/variety.js)
-    if (timeStop.t > 0) { storeCut(e, plane); cuts++; continue; } // tempo parado: o corte fica guardado (magic/timestop.js)
-    killEnemy(e, camera.position, 0, true); cuts++;
-    cutGroup(e.g, e.pos.clone().setY(e.pos.y + e.height / 2), e.pos.y, plane, e.radius, e.height);
+    if (!e.huge && slashGuard(e)) continue; // espelho reflete; harpia desvia; escavador enterrado (enemies/variety.js)
+    if (timeStop.t > 0 && !e.huge) { storeCut(e, plane); cuts++; continue; } // tempo parado: o corte fica guardado (magic/timestop.js)
+    cutCtx.plane = plane; cutCtx.onCut = d => { cuts++; cutGroup(d.g, d.pos.clone().setY(d.pos.y + d.height / 2), d.pos.y, plane, d.radius, d.height); };
+    try { withKind('blade', () => damageEnemy(e, SPELL_DMG.slash * mods.dmg, camera.position, 0, true)); } finally { cutCtx.plane = cutCtx.onCut = null; }
+    if (e.alive && !e.online) applyFx(e, 'bleed', 5 * mods.dmg);
   }
   const marks = [];
   for (let i = 0; i <= 40; i++) {
@@ -522,7 +528,7 @@ export function castQuake() {
 // reutilizarem: castPillars chama pillarAt 3 vezes, castAvalanche chama rockfallAt maior.
 export function pillarAt(p) {
   withKind('earth', () => { // pilar = terra (entra nas reações de terra e no dano por magia)
-    hurtArea(p, 4.5, 12 * mods.dmg, 20, true);
+    hurtArea(p, 4.5, SPELL_DMG.pillar * mods.dmg, 20, true);
     for (const e of enemies) if (e.alive && distXZ(e.pos, p) < 4.5 + e.radius) { react(e, 'earth', p); if (e.alive && !e.huge) { e.air = true; e.vel.set(rv(3), e.type === 'golem' ? 7 : 12, rv(3)); } } // arremesso, como o terremoto
   });
   applyBlast(p, 12, 16, 1.1);
@@ -541,7 +547,7 @@ export function rockfallAt(p, n = 8, spread = 9) {
     if (!S.playing) return;
     const q = p.clone().add(V(rv(spread), 0, rv(spread))); q.y = groundY(q.x, q.z);
     withKind('earth', () => {
-      hurtArea(q, 3, 6 * mods.dmg, 10, true);
+      hurtArea(q, 3, SPELL_DMG.rockfall * mods.dmg, 10, true);
       for (const e of enemies) if (e.alive && distXZ(e.pos, q) < 3 + e.radius) react(e, 'earth', q);
     });
     applyBlast(q, 9, 10, .6); // #1 e #7: impacto de pedra quica e espalha destroços
@@ -564,7 +570,7 @@ export function castSpikes() {
     for (let d = 4; d <= 20; d += 2.6) {
       const p = V(o.x + f.x * d, 0, o.z + f.z * d); p.y = groundY(p.x, p.z);
       spike(p.x, p.z, rand(1.6, 2.4), .2, 3); dust(p, 3, 1.5, 2);
-      for (const e of enemies) if (e.alive && !hit.has(e) && distXZ(e.pos, p) < 3.5 + e.radius) { hit.add(e); damageEnemy(e, 8 * mods.dmg, p, 0, true); react(e, 'earth', p); }
+      for (const e of enemies) if (e.alive && !hit.has(e) && distXZ(e.pos, p) < 3.5 + e.radius) { hit.add(e); damageEnemy(e, SPELL_DMG.spikes * mods.dmg, p, 0, true); react(e, 'earth', p); }
     }
   });
   applyCharge(V(o.x + f.x * 12, groundY(o.x + f.x * 12, o.z + f.z * 12), o.z + f.z * 12), 10, 8, 'earth');
@@ -696,7 +702,8 @@ export function freezeEnemy(e) {
   noteElement(e, 'ice');
   if (e.element === 'fire') { hitKind.k = 'ice'; damageEnemy(e, 3 * mods.dmg, e.pos, 0); hitKind.k = ''; steamBurst(e.pos); return; } // fogo + gelo = vapor
   const deep = e.wet > 0; // molhado congela mais fundo
-  e.frozen = 3.5 * mods.freeze * (deep ? 1.8 : 1) * weatherFreeze(); // neve: congela por mais tempo e.chill = 0; e.wet = 0;
+  e.frozen = 3.5 * mods.freeze * (deep ? 1.8 : 1) * weatherFreeze(); // neve: congela por mais tempo
+  e.chill = 0; e.wet = 0; // zera o frio: isto estava preso num comentário, e o inimigo ficava lento para sempre
   if (deep) { popNumber(e.pos.clone().add(V(0, e.height + 1, 0)), 'CONGELADO!', '#bae6fd'); stat('reactions', 1); }
   frostMark(e.pos, e.radius * 2.5 + 1); crystalCluster(e.pos, e.radius + .6, e.frozen); shockRing(e.pos, [2, 4, 6], 1, e.radius * 4 + 3, .5, .3);
   for (let i = 0; i < 24; i++) glow.add(e.pos.x, e.pos.y + e.height * .5, e.pos.z, rv(6), rand(1, 7), rv(6), rand(.5, 1), .35, .05, [3, 5, 7], [.8, 1.4, 2], 1, .5, 8);
@@ -800,7 +807,7 @@ export function updateSpells(dt, now) {
         if (t.kind === 'tree') topple(t, w.center);
         else if (d < 55 && (t.hp -= 2) <= 0) shatter(t, w.center, 1.2); else dust(t.pos.clone().setY(t.pos.y + 1), 3, 4, 3);
       }
-      for (const e of enemies) if (e.alive && !e.held && !e.flying) { const d = distXZ(e.pos, w.center); if (d >= w.prev && d < w.r) { withKind('force', () => damageEnemy(e, 2 * mods.dmg, w.center, e.huge ? 0 : 30, true)); e.stun = Math.max(e.stun, .9); if (mods.waveChill) e.chill = Math.min(.95, (e.chill || 0) + .6); } }
+      for (const e of enemies) if (e.alive && !e.held && !e.flying) { const d = distXZ(e.pos, w.center); if (d >= w.prev && d < w.r) { withKind('force', () => damageEnemy(e, SPELL_DMG.wave * mods.dmg, w.center, e.huge ? 0 : 30, true)); e.stun = Math.max(e.stun, .9); if (mods.waveChill) e.chill = Math.min(.95, (e.chill || 0) + .6); } }
       for (let i = 0; i < 8; i++) { const a = rand(0, 7), x = w.center.x + Math.cos(a) * w.r, z = w.center.z + Math.sin(a) * w.r; dust(V(x, heightAt(x, z), z), 1, 1, 3); }
     }
     if (w.r >= w.max) { scene.remove(w.ring); w.ring.geometry.dispose(); w.ring.material.dispose(); if (w.dome) { scene.remove(w.dome); w.dome.geometry.dispose(); w.dome.material.dispose(); } }
@@ -849,7 +856,7 @@ export function updateSpells(dt, now) {
       dust(p, 3, 2, 3);
       if (Math.random() < .3) areaHit(p, 5, 'earth'); // pilar de terra da masmorra (world/dungeon2.js)
       for (const e of enemies) if (e.alive && !e.held && !e.flying && !q.hit.has(e) && distXZ(e.pos, p) < 5 + e.radius) {
-        q.hit.add(e); damageEnemy(e, 5 * mods.dmg, p, 0, true);
+        q.hit.add(e); damageEnemy(e, SPELL_DMG.quake * mods.dmg, p, 0, true);
         if (e.alive && !e.huge) { e.air = true; e.vel.set(rv(3), e.type === 'golem' ? 7 : 12, rv(3)); }
       }
       for (const t of near(p.x, p.z, 4)) if (!t.dead && distXZ(t.pos, p) - effR(t) < 3.5) { if (t.kind === 'tree') topple(t, q.o); else if ((t.hp -= 3) <= 0) shatter(t, p, 1.2); }
@@ -890,7 +897,7 @@ export function updateSpells(dt, now) {
       if (!e.alive || e.held) continue;
       const dx = t.pos.x - e.pos.x, dz = t.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
       if (e.huge) continue;
-      if (d < 7) { e.air = true; e.vel.set(-dz / d * 10 + dx / d * 2, e.type === 'golem' ? 5 : 10, dx / d * 10 + dz / d * 2); if (t.dmgT <= 0) withKind('wind', () => damageEnemy(e, 1.5 * mods.dmg, t.pos, 0, true)); }
+      if (d < 7) { e.air = true; e.vel.set(-dz / d * 10 + dx / d * 2, e.type === 'golem' ? 5 : 10, dx / d * 10 + dz / d * 2); if (t.dmgT <= 0) withKind('wind', () => damageEnemy(e, SPELL_DMG.tornado * mods.dmg, t.pos, 0, true)); }
       else if (d < 24) e.knock.addScaledVector(V(dx / d, 0, dz / d), 16 * dt);
     }
     if (t.dmgT <= 0) t.dmgT = .5;
@@ -924,7 +931,9 @@ export function updateSpells(dt, now) {
     for (const e of enemies) {
       if (!e.alive || e.frozen > 0) continue;
       const v = e.pos.clone().add(V(0, e.height / 2, 0)).sub(o), d = v.length();
-      if (d < 34 && v.normalize().dot(dir) > Math.cos(.38)) { e.chill = (e.chill || 0) + dt * 1.4 * mods.freeze; e.hp -= .4 * dt; if (e.chill >= 1) freezeEnemy(e); }
+      if (d < 34 && v.normalize().dot(dir) > Math.cos(.38)) { if (e.online) continue; e.chill = (e.chill || 0) + dt * 1.7 * mods.freeze; // já desconta o frio que passa (enemies/status_calc.js)
+        if ((e.frostT = (e.frostT || 0) + dt) >= .25) { e.frostT = 0; withKind('ice', () => damageEnemy(e, 1.5 * mods.dmg, camera.position, 0, true, true)); if (!e.alive) continue; } // dano de verdade, pela conta de todo mundo: antes tirava a vida "por fora" e o monstro podia ficar vivo com vida negativa
+        if (e.chill >= 1) freezeEnemy(e); }
     }
     for (const em of emitters) { const v = em.p.clone().sub(o), d = v.length(); if (d < 34 && v.normalize().dot(dir) > Math.cos(.4)) { em.life = 0; smoke(em.p, 4, 1, 2, 2, .5); } }
     if (Math.random() < dt * 6) { const gh = groundHit(r, 34); if (gh) { hitExplore29(gh, 'ice', 12); checkElementalFusions('ice', gh); if (flagAt(gh.x, gh.z) & F_WATER) { frostMark(V(gh.x, WATER, gh.z), rand(2, 4), WATER + .06); iceAt(gh.x, gh.z, rand(3, 4.5)); } } } // água congela, ativa ruínas de gelo e fusão criogênica
@@ -967,7 +976,7 @@ export function rootBurst(c, r, hold) {
   for (let i = 0; i < 16; i++) { const a = rand(0, 7), d = Math.sqrt(Math.random()) * r; spawnRoot(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, rand(.6, 1.3), rand(-.3, .3)); }
   for (const e of enemies) {
     if (!e.alive || e.flying || distXZ(e.pos, c) > r + e.radius) continue;
-    e.rootT = e.huge ? hold * .35 : hold; e.stun = Math.max(e.stun, e.rootT); withKind('nature', () => damageEnemy(e, 3 * mods.dmg, c, 0));
+    e.rootT = e.huge ? hold * .35 : hold; e.stun = Math.max(e.stun, e.rootT); withKind('nature', () => damageEnemy(e, SPELL_DMG.roots * mods.dmg, c, 0));
     if (mods.rootLeech) stats.hp = Math.min(stats.maxHp, stats.hp + 3); // evolução: raízes famintas
     for (let k = 0; k < 5; k++) { // raízes inclinadas para dentro, abraçando o inimigo
       const a = k / 5 * Math.PI * 2, x = e.pos.x + Math.cos(a) * e.radius * 1.1, z = e.pos.z + Math.sin(a) * e.radius * 1.1;
@@ -990,7 +999,7 @@ export function castRoots(target) {
 export function castHeal() { // Cura em área: cura você (e, no coop, avisa os parceiros próximos)
   if (!ready('heal') || !spend('heal')) return;
   cd.heal = now0() + SPELL.heal.cd; notifyCast('heal');
-  const amount = Math.round(HEAL_AMOUNT * chargeCtx.k); // carregada: cura mais
+  const amount = Math.round(healFor(stats.maxHp) * chargeCtx.k); // carregada: cura mais
   stats.hp = healAfter(stats.hp, stats.maxHp, amount);
   const p = V(player.x, groundY(player.x, player.z), player.z);
   shockRing(p, [0.6, 2.2, 0.6], 2, 18, .8, .3); // verde
@@ -1000,7 +1009,7 @@ export function castHeal() { // Cura em área: cura você (e, no coop, avisa os 
   popNumber(V(player.x, 3, player.z), `+${amount} ❤️`, '#4ade80');
   if (coop.on) coopSend({ heal: 1, t: [player.x, 0, player.z] }); // os parceiros recebem a cura
 }
-export function healFromAlly(p, amount = HEAL_AMOUNT) { // cura vinda do amigo: só entra se ele estiver perto
+export function healFromAlly(p, amount = healFor(stats.maxHp)) { // cura vinda do amigo: só entra se ele estiver perto
   if (!inHealRange(p.x - player.x, p.z - player.z)) return false;
   stats.hp = healAfter(stats.hp, stats.maxHp, amount);
   const g = V(player.x, groundY(player.x, player.z), player.z);
@@ -1030,7 +1039,7 @@ export function updateRoots(dt) {
     if (e.burnT > 0) { // combo Raízes em chamas: dano contínuo
       e.burnT -= dt; e.burnTick -= dt;
       if (Math.random() < .5) fire(e.pos.clone().add(V(rv(.5), e.height * .5, rv(.5))), 2, .6, 2, 1.5, .5);
-      if (e.burnTick <= 0) { e.burnTick = .5; withKind('fire', () => damageEnemy(e, 2 * mods.dmg * elemMul('fire'), e.pos, 0)); } // queimadura é FOGO: withKind fixa o elemento (antes lia o hitKind que estivesse valendo no quadro)
+      if (e.burnTick <= 0) { e.burnTick = .5; withKind('fire', () => damageEnemy(e, 2 * mods.dmg * elemMul('fire'), e.pos, 0, true, true)); } // queimadura é FOGO: withKind fixa o elemento (antes lia o hitKind que estivesse valendo no quadro)
     }
   }
 }
@@ -1039,7 +1048,7 @@ export function updateRoots(dt) {
 // Com o gesto "apontar" (☝️) o jogo grava o caminho da ponta do dedo. Ao baixar o dedo,
 // o reconhecedor $1 compara o desenho com os modelos; se parecer o bastante, lança a runa.
 export const RUNES = {
-  circle: { icon: '⭕', name: 'Anel de cura', how: 'Diga "cura", aperte C ou desenhe um círculo na tela: cura 35 de vida.', cost: 30 },
+  circle: { icon: '⭕', name: 'Anel de cura', how: 'Diga "cura", aperte C ou desenhe um círculo na tela: cura 35 de vida, ou 22% da vida se for mais.', cost: 30 },
   triangle: { icon: '🔺', name: 'Pilares de fogo', how: 'Diga "pilares", aperte V ou desenhe um triângulo na tela: colunas de fogo onde você mira.', cost: 35 },
   zigzag: { icon: '⚡', name: 'Fúria do trovão', how: 'Diga "fúria", aperte B ou desenhe um Z na tela: raios caem nos 8 inimigos mais perto.', cost: 40 },
   square: { icon: '🧱', name: 'Muralha de pedra', how: 'Diga "muralha", aperte N ou desenhe um quadrado na tela: uma muralha de espinhos sobe na sua frente.', cost: 35 },
@@ -1081,7 +1090,7 @@ export function castRune(name, screenPt) {
   spellPop(R.icon, R.name, false); stat('casts', 1); stat('runes', 1); vibrate(50);
   const target = assist(aimPoint(screenPt || center())), g = V(player.x, groundY(player.x, player.z), player.z);
   if (name === 'circle') {
-    stats.hp = Math.min(stats.maxHp, stats.hp + 35); shockRing(g, [1, 4, 1.4], 1, 14, .8, .3); sound.heal(g);
+    stats.hp = Math.min(stats.maxHp, stats.hp + healFor(stats.maxHp, 35, .22)); shockRing(g, [1, 4, 1.4], 1, 14, .8, .3); sound.heal(g);
     for (let i = 0; i < 60; i++) glow.add(g.x + rv(4), g.y + rand(0, 1), g.z + rv(4), rv(1), rand(2, 6), rv(1), rand(1, 1.8), .35, .1, [1.2, 5, 1.6], [.2, 1, .3], 1, .5, -1);
   } else if (name === 'triangle') {
     for (let i = 0; i < 5; i++) setTimeout(() => {

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { scene } from '../core/engine.js';
 import { S, mods, player, stats } from '../state.js';
 import { groundY } from '../world/buildings.js';
-import { damageEnemy, enemies } from '../enemies/enemies.js';
+import { damageEnemy, enemies, hitKind, lastHit } from '../enemies/enemies.js';
 import { center, flatForward, freezeEnemy, withKind } from './spells.js';
 import { beam, embers, frostMark, implode, shockRing, spike } from '../fx/spellfx.js';
 import { dust, fire, flashLight, glow, sparks } from '../fx/particles.js';
@@ -13,7 +13,7 @@ import { banner, popNumber } from '../ui/hud.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { V, distXZ } from '../core/util.js';
 import { attachGlbToGroup, syncHeroClassAvatar } from '../core/assets3d.js';
-import { calcClassSkillDamage, classSkillById, heroAvatarAssetForClass, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
+import { calcClassSkillDamage, classSkillById, classSkillMul, heroAvatarAssetForClass, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
 import { classUsesTargetLock, l2ProfileForClass, stepL2AutoAttack } from '../meta/l2_combat_calc.js';
 import { aimPoint } from '../aim.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
@@ -22,9 +22,15 @@ import { cycleTarget, tgt } from '../ui/target.js';
 import { triggerFovPunch } from '../fx/cinema34.js';
 import { forgeWeaponBonuses } from '../world/raid_systems_calc.js';
 import { triggerDodgeRoll, triggerWarriorTaunt } from '../world/raid_systems.js';
-import { arrowRain, chainTo, clearClassFx, crescent, decal, dome, freeShot, later, shotMesh, soul, spinShot, spiritTo, updateClassFx } from '../fx/classfx.js';
-import { rand, rv } from '../core/math.js';
+import { arrowRain, chainTo, clearClassFx, crescent, decal, dome, freeShot, later, shotMesh, spinShot, spiritTo, updateClassFx } from '../fx/classfx.js';
+import { clamp, rand, rv } from '../core/math.js';
 import { online, onlineCast } from '../online/state.js';
+import { evolved, levelPower, passiveBonuses, treeSkill } from '../meta/skill_tree.js';
+import { passives, tech, techLocked } from '../meta/tree_state.js';
+import { awaken, countCast } from './power.js';
+import { FX, applyFx } from '../enemies/status_calc.js';
+import { igniteArea } from '../world/extras.js';
+import { sweepDist } from './targeting.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -34,6 +40,11 @@ import { online, onlineCast } from '../online/state.js';
 export const classState = {
   shieldWallT: 0,
   eagleEyeT: 0,
+  rageT: 0,      // Grito de Guerra: +20% de dano
+  oathT: 0,      // Pacto Necrótico, forma mestre: +25% de dano
+  gustT: 0,      // Passo do Vento, forma mestre: ataque 30% mais rápido
+  souls: 0, soulsT: 0, // Dreno de Alma, forma mestre: +4% por alma
+  traps: [], burns: [],
   cooldowns: {},
   skeletons: [],
   pits: [],
@@ -59,6 +70,23 @@ export function getWarriorStance() {
   return warriorStanceById(meta.warriorStance || 'sword_1h');
 }
 
+// ---------- quanto vale um golpe ----------
+// HIT = dano de um golpe de força 1 no nível 1. Daí em diante crescem: o nível (levelPower, dentro de damageEnemy),
+// atributos, talentos e equipamento (mods.dmg, que já traz o bônus da classe), a maestria, a árvore e os reforços ativos.
+const HIT = 7.5;
+const NEUTRAL = evolved('', '', null, 0); // no mundo online quem aplica caminho e nível é o servidor
+const techNow = id => { if (!online.on) return tech(meta.heroClass, id); const o = online.tech?.(id); return o ? { ...NEUTRAL, path: o.key, dur: o.buffT || 0, master: o.master } : NEUTRAL; };
+// 0 = aberta; senão, o nível em que abre
+const lockedAt = (cls, id) => (online.on ? online.locked?.(id) || 0 : techLocked(cls, id) ? treeSkill(cls, id).lv : 0);
+const pasNow = () => (online.on ? passiveBonuses(null) : passives());
+const buffMul = () => (classState.rageT > 0 ? 1.2 : 1) * (classState.oathT > 0 ? 1.25 : 1) * (1 + .04 * classState.souls);
+const hitPower = () => HIT * (mods.dmg || 1) * pasNow().dmgMul * buffMul();
+// recarga e custo com tudo o que mexe neles (online: o caminho escolhido lá, que o servidor também confere)
+export function skillCd(skill) { const o = online.on ? online.tech?.(skill.id) : null, v = techNow(skill.id); return skill.cd * (o?.cd || 1) * v.cdMul * (online.on ? 1 : (mods.cdMul || 1) / (awaken.t > 0 ? 3 : 1)); }
+export function skillCost(skill) { const o = online.on ? online.tech?.(skill.id) : null, v = techNow(skill.id); return Math.round((skill.cost || 0) * (o?.cost || 1) * v.costMul * (online.on ? 1 : (mods.cost ?? 1) * (awaken.t > 0 ? 0 : 1))); }
+// tempo que falta de um reforço, para o próprio botão mostrar (nada novo na tela)
+export const buffLeft = id => ({ shield_wall: classState.shieldWallT, eagle_eye: classState.eagleEyeT, war_war_cry: classState.rageT, dk_necro_pact: classState.oathT, arc_wind_step: classState.gustT, soul_drain: classState.soulsT })[id] || 0;
+
 export function isShieldWallActive() {
   return classState.shieldWallT > 0;
 }
@@ -66,21 +94,22 @@ export function isShieldWallActive() {
 export function classDamageTakenMul() {
   const cls = getActiveHeroClass();
   const stanceMul = cls.id === 'warrior' ? getWarriorStance().armorMul : 1.0;
-  return (classState.shieldWallT > 0 ? 0.40 : 1.0) * stanceMul;
-}
-
-export function classMoveSpeedMul() {
-  const cls = getActiveHeroClass();
-  return (cls.bonuses.speedMul || 1) * (classState.eagleEyeT > 0 ? 1.25 : 1);
+  return (classState.shieldWallT > 0 ? 0.40 : 1.0) * stanceMul * pasNow().taken;
 }
 
 export function classTempSpeedMul() {
-  return classState.eagleEyeT > 0 ? 1.25 : 1;
+  return (classState.eagleEyeT > 0 ? 1.25 : 1) * pasNow().speedMul;
 }
 
-export function classCritBonus() {
-  const cls = getActiveHeroClass();
-  return (cls.bonuses.critBonus || 0) + (classState.eagleEyeT > 0 ? 0.45 : 0);
+// crítico além do que já está em mods.crit (o da classe entra por meta/rpg_state.js): reforço ativo, passiva e técnica.
+// É lido por damageEnemy, o ÚNICO lugar que sorteia crítico. Antes sorteava aqui e lá: dois críticos no mesmo golpe.
+let skillCrit = 0;
+export function classCritExtra() { return (classState.eagleEyeT > 0 ? 0.45 : 0) + pasNow().crit + skillCrit; }
+
+// Muralha com Represália: cada golpe aparado volta como um contra-ataque (player.js chama)
+export function shieldWallReturn(src) {
+  if (classState.shieldWallT <= 0 || !src?.alive || !techNow('shield_wall').master) return;
+  withKind('blade', () => damageEnemy(src, hitPower() * .8 * getWarriorStance().dmgMul, player, 3)); crescent(V(player.x, groundY(player.x, player.z), player.z), player.yaw, { r: 1.8, color: '#ffe0a0', tilt: rv(1), life: .2 });
 }
 
 function ensureClassSlots(classId) {
@@ -191,7 +220,8 @@ export function clearClassEntities() {
     scene.remove(sk.g);
   }
   classState.skeletons.length = 0;
-  classState.pits.length = 0;
+  classState.pits.length = 0; classState.traps.length = 0; classState.burns.length = 0;
+  classState.rageT = classState.oathT = classState.gustT = classState.soulsT = classState.souls = 0;
   for (const pr of classState.projectiles) freeShot(pr.mesh);
   classState.projectiles.length = 0;
   clearClassFx();
@@ -205,22 +235,32 @@ export function clearClassEntities() {
   if (castBarEl) castBarEl.hidden = true;
 }
 
-function applyLifeSteal(dmg) {
-  const ls = getActiveHeroClass().bonuses.lifeSteal || 0;
-  if (ls <= 0 || dmg <= 0) return;
-  const heal = Math.max(1, Math.round(dmg * ls));
-  stats.hp = Math.min(stats.maxHp || 100, stats.hp + heal);
+// Cura pelo dano que saiu DE VERDADE (não pelo calculado: matar um lobo com 10 de vida não cura 300).
+// Teto por golpe: 6% da vida, para um golpe em seis inimigos ajudar sem encher a barra sozinho.
+function applyLifeSteal(real, ls) {
+  if (ls <= 0 || real <= 0) return;
+  stats.hp = Math.min(stats.maxHp || 100, stats.hp + Math.min(real * ls, (stats.maxHp || 100) * .06));
 }
+// põe o efeito e, se for novidade, mostra a palavra em cima do inimigo
+function inflict(e, id, v = NEUTRAL) {
+  if (e.online || !e.alive) return;
+  if (id === 'burn') { e.burnT = Math.max(e.burnT || 0, 3); return; } // o fogo já existia (magic/spells.js)
+  if (applyFx(e, id, hitPower(), { dotMul: v.dotMul })) popNumber(e.pos.clone().add(V(0, (e.height || 2) + .5, 0)), FX[id].word, FX[id].color);
+}
+const stunFor = (e, t) => { if (t > 0 && !e.online) e.stun = Math.max(e.stun || 0, t); };
 
-function dealClassDmg(e, skillId, baseDmg, knock = 5, kind = 'blade', shotColor = null, heavy = false) {
+// baseDmg: força do golpe em relação a 1 (as frações vêm de cada técnica: 3 flechas de 0,55, 2 giros de 0,5…)
+function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false) {
   if (!e || !e.alive) return 0;
-  const cls = getActiveHeroClass();
-  const stanceDmg = cls.id === 'warrior' ? getWarriorStance().dmgMul : 1.0;
-  const critRoll = Math.random() - (classState.eagleEyeT > 0 ? 0.45 : 0);
-  const { dmg, isCrit } = calcClassSkillDamage(cls.id, skillId, baseDmg * (mods.dmg || 1) * stanceDmg, critRoll);
-  const origin = V(player.x, groundY(player.x, player.z), player.z);
-  withKind(kind, () => damageEnemy(e, dmg, origin, knock));
-  applyLifeSteal(dmg);
+  const cls = getActiveHeroClass(), v = techNow(skillId), basic = skillId.startsWith('basic_');
+  let dmg = hitPower() * k * classSkillMul(skillId) * v.dmgMul * (cls.id === 'warrior' ? getWarriorStance().dmgMul : 1);
+  if (skillId === 'heavy_cleave' && v.master && e.hp < (e.maxHp || 1) * .35) dmg *= 2; // Decapitar
+  const origin = V(player.x, groundY(player.x, player.z), player.z), wasBasic = hitKind.basic;
+  hitKind.basic = basic; skillCrit = skillId === 'piercing_arrow' ? .15 : skillId === 'rapid_shot' ? .15 : 0;
+  try { withKind(kind, () => damageEnemy(e, dmg, origin, e.huge ? 0 : knock)); } finally { hitKind.basic = wasBasic; skillCrit = 0; }
+  const real = lastHit.applied, isCrit = lastHit.crit; if (classState.log) classState.log[skillId] = (classState.log[skillId] || 0) + real; // medidor (só nos testes)
+  if (skillId !== 'raise_dead') applyLifeSteal(real, (cls.bonuses.lifeSteal || 0) + pasNow().leech + (skillId === 'soul_drain' ? 0 : v.leech));
+  if (v.fx && !basic) inflict(e, v.fx, v);
   // Hitstop + FOV punch + Soulshot / Blessed Spiritshot (Onda 1 Game Feel)
   S.hitStop = Math.max(S.hitStop || 0, isCrit || heavy ? 0.052 : 0.032);
   if (isCrit || heavy) triggerFovPunch?.(isCrit ? 2.6 : 1.8);
@@ -229,23 +269,40 @@ function dealClassDmg(e, skillId, baseDmg, knock = 5, kind = 'blade', shotColor 
     const c = new THREE.Color(shotColor), d = V(e.pos.x - player.x, 0, e.pos.z - player.z).normalize();
     for (let i = 0; i < (isCrit ? 20 : 10); i++) glow.add(hitPos.x - d.x * .4, hitPos.y + rv(.3), hitPos.z - d.z * .4, d.x * rand(1, 9) + rv(5), rand(-1, 6), d.z * rand(1, 9) + rv(5), rand(.18, .42), isCrit ? .13 : .085, .015, [1 + c.r * 2.4, .8 + c.g * 2.4, .6 + c.b * 2.4], [c.r, c.g * .5, c.b * .5], 1, 2.5, 14);
   }
-  if (isCrit && !e.online) {
-    popNumber(e.pos.clone().add(V(0, (e.height || 2) + 0.9, 0)), `CRÍTICO! ${dmg}`, '#fde047');
-  }
-  return dmg;
+  return real;
 }
 
-function spawnClassProjectile({ pos, dir, speed, color, size = 1, width = .16, trail = 1.8, life = 2, pierce = false, skillId, baseDmg, kind = 'blade', curse = false, target = null, arrowVisual = false, lance = false, wake = null, ghost = false }) {
+// ---------- mira ----------
+// Sem travar ninguém: entre os inimigos à frente, o que está mais perto da direção em que você olha.
+// O Mago das Trevas atirava reto na horizontal: qualquer morro engolia a magia e qualquer descida fazia passar por cima.
+function softTarget(range = 34, cone = .86) {
+  if (classUsesTargetLock(meta.heroClass) && tgt.e?.alive) return tgt.e;
+  const f = flatForward(); let best = null, bs = Infinity;
+  for (const e of enemies) {
+    if (!e.alive || e.cloak) continue; const dx = e.pos.x - player.x, dz = e.pos.z - player.z, d = Math.hypot(dx, dz) || .01; if (d > range + (e.radius || 1)) continue;
+    const c = (dx * f.x + dz * f.z) / d; if (c < cone && d > 3) continue; if (c < .3) continue;
+    const sc = d + (1 - c) * 60; if (sc < bs) { bs = sc; best = e; }
+  }
+  return best;
+}
+// ponto no chão para o que cai ou nasce lá: o alvo; senão onde a mira toca, mas nunca além do alcance
+function groundAim(range = 24) {
+  const t = softTarget(range + 6), f = flatForward(); let p = t ? t.pos.clone() : aimPoint(center()); const d = p ? distXZ(p, player) : Infinity;
+  if (!p || d > range + 6) p = V(player.x + f.x * range * .6, 0, player.z + f.z * range * .6);
+  p.y = groundY(p.x, p.z); return p;
+}
+
+function spawnClassProjectile({ pos, dir, speed, color, size = 1, width = .16, trail = 1.8, life = 2, pierce = false, skillId, baseDmg, kind = 'blade', curse = false, target = null, arrowVisual = false, lance = false, wake = null, ghost = false, hug = true }) {
   const obj = shotMesh(arrowVisual ? 'arrow' : lance ? 'lance' : 'dark', color, { trail, width, size });
   obj.position.copy(pos); obj.lookAt(pos.clone().add(dir));
-  classState.projectiles.push({ mesh: obj, pos: pos.clone(), dir: dir.clone().normalize(), speed, life, pierce, hitIds: new Set(), skillId, baseDmg, kind, curse, color, target, wake, ghost, arrow: arrowVisual });
+  classState.projectiles.push({ mesh: obj, pos: pos.clone(), dir: dir.clone().normalize(), speed, life, pierce, hitIds: new Set(), skillId, baseDmg, kind, curse, color, target, wake, ghost, arrow: arrowVisual, hug: hug && !ghost && Math.abs(dir.y) < .3 });
 }
 
 // flecha ou esfera só para os olhos (golpe de outro jogador no mundo online)
 export function ghostShot(p, f, arrow, id) { spawnClassProjectile({ pos: p, dir: f, speed: 62, color: arrow ? '#d8d2b0' : '#9a4df0', arrowVisual: arrow, lance: id === 'shadow_lance', size: id === 'piercing_arrow' ? 1.6 : 1, width: arrow ? .18 : .5, trail: 2.4, life: .55, baseDmg: 0, ghost: true }); }
 
 function spawnAllySkeleton(x, z) {
-  while (classState.skeletons.length >= 3) {
+  while (classState.skeletons.length >= (techNow('raise_dead').master ? 4 : 3)) {
     const old = classState.skeletons.shift();
     old.g.__glbAnim?.dispose?.();
     scene.remove(old.g);
@@ -264,7 +321,7 @@ function spawnAllySkeleton(x, z) {
   attachGlbToGroup(g, 'mob_skeleton', { targetHeight: 1.85 });
   g.position.y = y - 2; dust(V(x, y, z), 10, 1.2, 2.4); // sai de dentro da terra
   for (let i = 0; i < 14; i++) glow.add(x + rv(.6), y + .1, z + rv(.6), rv(1), rand(1, 4), rv(1), rand(.5, 1), .24, .04, [1.5, .4, 2.4], [.2, 0, .4], 1, 1, 0);
-  classState.skeletons.push({ g, pos: V(x, y, z), life: 35, atkCd: .9, rise: .9 });
+  classState.skeletons.push({ g, pos: V(x, y, z), life: (35 + pasNow().boneLife) * (techNow('raise_dead').master ? 2 : 1), atkCd: .9, rise: .9 });
 }
 
 // Executa o golpe físico real de espada do Guerreiro (Lineage 2 melee swing)
@@ -286,7 +343,7 @@ function executeWarriorSwing(target) {
   classState.trailColor = fb.auraTier > 0 ? fb.auraColor : '#ffd9a8';
   sound.swordSwing?.(step, heavy); onlineCast('basic_sword');
   const reach = prof.range * fb.rangeMul;
-  const baseDmg = (11 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 24)) * 2 : 0)) * (heavy ? 1.18 : 1.0);
+  const baseDmg = .8 * (heavy ? 1.18 : 1.0);
   later(dur * .36, () => { // o dano acontece quando a lâmina passa pelo inimigo, não quando o botão é apertado
     const f = flatForward(), at = V(player.x, groundY(player.x, player.z), player.z);
     crescent(at, player.yaw, { r: (heavy ? 2.5 : 2.1) * fb.rangeMul, color: classState.trailColor, tilt: [.62, -.12, Math.PI / 2][step], flip: step === 1, life: .2 });
@@ -312,9 +369,9 @@ function executeWarriorSwing(target) {
 function startL2BasicCast(cls, target) {
   const prof = l2ProfileForClass(cls.id);
   const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
-  const baseDmg = 10 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 24)) * 2 : 0);
+  const baseDmg = cls.id === 'archer' ? .72 : .95; // a esfera sombria demora mais para sair: cada uma pesa mais
   if (target?.alive) facePoint(target.pos.x, target.pos.z);
-  const castDur = Math.max(0.18, prof.castTime * fb.speedMul);
+  const castDur = Math.max(0.12, prof.castTime * fb.speedMul * (classState.gustT > 0 ? .7 : 1));
   if (cls.id === 'archer') {
     player.attackAnimT = 0; sound.bowDraw?.();
   } else {
@@ -340,21 +397,21 @@ function finishL2BasicCast(c) {
   const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
   const now = performance.now();
   onlineCast(c.skillId);
-  classState.cooldowns[c.skillId] = now + Math.round((cls.basicAttack?.cd || 400) * fb.speedMul);
+  classState.cooldowns[c.skillId] = now + Math.round((cls.basicAttack?.cd || 400) * fb.speedMul * (classState.gustT > 0 ? .7 : 1));
 
   const gy = groundY(player.x, player.z);
   const origin = V(player.x, gy + 1.48, player.z);
-  const target = c.target?.alive ? c.target : (tgt.e?.alive ? tgt.e : null);
+  const locked = c.target?.alive ? c.target : (tgt.e?.alive ? tgt.e : null), target = locked || softTarget(32);
   let dir = flatForward();
   if (target) {
-    facePoint(target.pos.x, target.pos.z);
+    if (locked) facePoint(target.pos.x, target.pos.z);
     dir = target.pos.clone().add(V(0, (target.height || 1.8) * 0.55, 0)).sub(origin).normalize();
   }
   if (c.isBow) {
     sound.bowRelease?.(); playMove('shot', .42);
     spawnClassProjectile({
       pos: bowPos(), dir, speed: 66, color: fb.auraTier > 0 ? fb.auraColor : '#d8d2b0', trail: 1.7,
-      skillId: 'basic_arrow', baseDmg: c.baseDmg, kind: 'blade', target, arrowVisual: true
+      skillId: 'basic_arrow', baseDmg: c.baseDmg, kind: 'blade', target, arrowVisual: true, pierce: classState.eagleEyeT > 0 && techNow('eagle_eye').master
     });
     stats.mp = Math.min(stats.maxMp || 100, stats.mp + 6);
   } else {
@@ -416,6 +473,25 @@ export function castBasicClassAttack(toggleAuto = false) {
   return true;
 }
 
+const healSelf = (k, color) => { if (online.on) return; /* online a cura e o número vêm do servidor */ const was = stats.hp, max = stats.maxHp || 100; stats.hp = Math.min(max, stats.hp + Math.round(max * k)); if (stats.hp - was >= 1) popNumber(V(player.x, groundY(player.x, player.z) + 2.5, player.z), `+${Math.round(stats.hp - was)} HP`, color); };
+// puxa até perto de você sem passar para o outro lado (o empurrão some a 96% por segundo: anda cerca de força ÷ 3,2)
+const pullTo = (e, max, stop) => { const d = distXZ(e.pos, player) - stop; if (d > 0) e.knock.addScaledVector(V(player.x - e.pos.x, 0, player.z - e.pos.z).normalize(), Math.min(max, d * 3.2)); };
+// congelar do arqueiro: usa o gelo do jogo, mas com o tempo da técnica (o do mago vem de freezeEnemy inteiro)
+function freezeFor(e, t) { if (e.online || !e.alive) return; freezeEnemy(e); if (e.frozen > 0) e.frozen = Math.min(e.frozen, t); }
+// o que fica no chão: armadilha de gelo (pega cada um uma vez) e trilha de fogo
+function updateGroundWork(dt) {
+  for (let i = classState.traps.length - 1; i >= 0; i--) {
+    const t = classState.traps[i]; t.life -= dt; if (t.life <= 0) { classState.traps.splice(i, 1); continue; }
+    if (t.max - t.life < .4) continue; // arma depois do salto: quem estava em cima já levou o estouro
+    for (const e of enemies) if (e.alive && !t.hit.has(e) && !e.fly && distXZ(e.pos, t.pos) < t.r) { t.hit.add(e); if (e.frozen > 0) continue; dealClassDmg(e, 'evasive_leap', .6, 0, 'ice', '#9fdcff'); freezeFor(e, t.freeze); sound.iceTrap?.(e.pos); }
+  }
+  for (let i = classState.burns.length - 1; i >= 0; i--) {
+    const b = classState.burns[i]; b.life -= dt; b.tick += dt; if (Math.random() < .5) fire(b.pos.clone().add(V(rv(b.r * .7), .3, rv(b.r * .7))), 2, .6, 3, 1, .6);
+    if (b.tick >= .5) { b.tick = 0; for (const e of enemies) if (e.alive && distXZ(e.pos, b.pos) < b.r + (e.radius || 0)) { if (!e.online) e.burnT = Math.max(e.burnT || 0, 1.2); } }
+    if (b.life <= 0) classState.burns.splice(i, 1);
+  }
+}
+
 export function castClassSkill(skillIdOrIndex) {
   if (!S.playing || S.paused || online.dead) return false;
   const cls = getActiveHeroClass();
@@ -423,25 +499,27 @@ export function castClassSkill(skillIdOrIndex) {
     ? cls.skills[skillIdOrIndex]
     : classSkillById(cls.id, skillIdOrIndex);
   if (!skill) return false;
+  const lockLv = lockedAt(cls.id, skill.id); if (lockLv) { banner(`🔒 ${skill.name}: abre no nível ${lockLv}`, 1.8); sound.nomana?.(); return false; }
+  const v = techNow(skill.id), cost = skillCost(skill);
 
   const now = performance.now();
   const readyAt = classState.cooldowns[skill.id] || 0;
   if (now < readyAt) return false;
-  if (skill.cost > 0 && stats.mp < skill.cost) {
+  if (cost > 0 && stats.mp < cost) {
     S.noMana = 0.5;
     banner(`${cls.icon} Sem ${cls.resourceName}!`, 1.1);
     return false;
   }
 
-  if (skill.cost > 0) stats.mp = Math.max(0, stats.mp - skill.cost);
+  if (cost > 0) stats.mp = Math.max(0, stats.mp - cost);
   if (skill.gain > 0) stats.mp = Math.min(stats.maxMp || 100, stats.mp + skill.gain);
-  classState.cooldowns[skill.id] = now + skill.cd; onlineCast(skill.id);
+  classState.cooldowns[skill.id] = now + skillCd(skill); onlineCast(skill.id); if (!online.on) countCast(skill.id, skill); // maestria (magic/power.js)
   if (classUsesTargetLock(cls.id) && tgt.e?.alive) facePoint(tgt.e.pos.x, tgt.e.pos.z);
 
   const gy = groundY(player.x, player.z);
   const pos = V(player.x, gy, player.z);
   const f = flatForward();
-  const baseDmg = 14 + (meta.xp ? Math.floor(Math.sqrt(meta.xp / 20)) * 2 : 0);
+  const baseDmg = 1;
 
   // ===== GUERREIRO =====
   const mouth = pos.clone().add(V(0, 1.35, 0)), right = V(-f.z, 0, f.x);
@@ -452,7 +530,7 @@ export function castClassSkill(skillIdOrIndex) {
     later(.17, () => {
       crescent(pos, player.yaw, { r: 3.1, color: '#ff9a45', tilt: .16, life: .34, grow: .25 }); crescent(pos.clone().addScaledVector(f, 1.2), player.yaw, { r: 2.5, color: '#ffc27a', tilt: .16, life: .42, fly: 13 });
       dust(pos.clone().addScaledVector(f, 3), 6, 2, 2); S.shake = Math.max(S.shake, .28);
-      const hit = inFront(5.8, .1); for (const e of hit) dealClassDmg(e, 'heavy_cleave', baseDmg, 8, 'blade', '#fb923c');
+      const hit = inFront(5.8, .1); if (v.master && hit.some(e => e.hp < e.maxHp * .35)) crescent(pos, player.yaw, { r: 3.4, color: '#ff3a2a', tilt: Math.PI / 2, life: .4, grow: .3 }); for (const e of hit) dealClassDmg(e, 'heavy_cleave', baseDmg, 8, 'blade', '#fb923c');
       if (hit.length) { stats.mp = Math.min(stats.maxMp || 100, stats.mp + hit.length * 6); sound.swordHit?.(true); }
     });
   } else if (skill.id === 'heroic_charge') {
@@ -462,78 +540,82 @@ export function castClassSkill(skillIdOrIndex) {
       const p = V(player.x, groundY(player.x, player.z), player.z).addScaledVector(f, 1.6); crescent(p, player.yaw, { r: 2.6, color: '#ffe0a0', tilt: Math.PI / 2, life: .26, fly: 9 }); shockRing(p, [3.4, 2, .7], .6, 5, .35, .35); S.shake = Math.max(S.shake, .5);
       for (const e of enemies) { // caixa de 14 m percorrida pela investida
         if (!e.alive) continue; const dx = e.pos.x - pos.x, dz = e.pos.z - pos.z, along = dx * f.x + dz * f.z, side = Math.abs(dx * right.x + dz * right.z);
-        if (along > -1.5 && along < 14 && side < 2.6 + (e.radius || .9) + along * .12) { dealClassDmg(e, 'heroic_charge', baseDmg, 12, 'earth', '#fde047'); e.stun = Math.max(e.stun || 0, 1.4); }
+        if (along > -1.5 && along < 14 && side < 2.6 + (e.radius || .9) + along * .12) { dealClassDmg(e, 'heroic_charge', baseDmg, 12, 'earth', '#fde047'); stunFor(e, 1.4 + v.stun); if (v.master) inflict(e, 'expose'); }
       }
     });
   } else if (skill.id === 'whirlwind') {
     playMove('spin', .78, 2); sound.steelStorm?.(); classState.trailColor = '#ff8a5e';
     for (let i = 0; i < 5; i++) later(.06 + i * .13, () => { const p = V(player.x, groundY(player.x, player.z), player.z); crescent(p, player.yaw + i * 2.5, { r: 3.4 + i * .5, color: i % 2 ? '#ffd08a' : '#ff6a4a', tilt: rv(.14), life: .34, y: .8 + i * .16, grow: .3 }); dust(p, 5, 3, 2); });
-    for (const at of [.2, .52]) later(at, () => { const hit = around(player, 8.5); for (const e of hit) dealClassDmg(e, 'whirlwind', baseDmg * .5, 6, 'blade', '#f87171'); if (hit.length) sound.swordHit?.(true); S.shake = Math.max(S.shake, .35); });
+    const R = 8.5 * v.radiusMul; if (v.master) later(.08, () => { for (const e of around(player, R + 5)) if (!e.huge && !e.online) pullTo(e, 15, 1.8); });
+    for (const at of v.master ? [.2, .46, .72] : [.2, .52]) later(at, () => { const hit = around(player, R); for (const e of hit) dealClassDmg(e, 'whirlwind', baseDmg * .5, v.master ? 0 : 6, 'blade', '#f87171'); if (hit.length) sound.swordHit?.(true); S.shake = Math.max(S.shake, .35); });
   } else if (skill.id === 'shield_wall') {
-    playMove('guard', .8); classState.shieldWallT = 5.0; sound.shieldWall?.();
-    dome(pos, 1.75, 5, '#d9a441', { follow: true }); decal('rune', pos, 2.6, 5, '#c98f35', true); shockRing(pos, [2.6, 1.8, .6], .8, 4.2, .5, .3);
-    popNumber(pos.clone().add(V(0, 2.6, 0)), 'MURALHA', '#fde047'); triggerWarriorTaunt();
+    playMove('guard', .8); const wall = 5 + v.dur; classState.shieldWallT = wall; sound.shieldWall?.(); if (v.heal) healSelf(v.heal, '#f8d38a');
+    dome(pos, 1.75, wall, v.master ? '#ff9a4a' : '#d9a441', { follow: true }); decal('rune', pos, 2.6, wall, '#c98f35', true); shockRing(pos, [2.6, 1.8, .6], .8, 4.2, .5, .3);
+    popNumber(pos.clone().add(V(0, 2.6, 0)), 'MURALHA', '#fde047'); triggerWarriorTaunt(true);
   } else if (skill.id === 'seismic_slam') {
     playMove('slam', .72); sound.swordSwing?.(2, true);
     later(.33, () => {
       const hitP = pos.clone().addScaledVector(f, 3.2); hitP.y = groundY(hitP.x, hitP.z); sound.groundSlam?.(hitP); decal('crack', hitP, 9.5, 5, '#ff6a1a'); shockRing(hitP, [4.5, 1.9, .5], 1, 13, .6, .35);
       for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + rv(.2), r = 3 + (i % 3) * 2.4; later(r * .022, () => spike(hitP.x + Math.cos(a) * r, hitP.z + Math.sin(a) * r, rand(.35, .75), .5, 1.1)); }
       dust(hitP, 22, 6, 5); embers(hitP, 26, 6); flashLight(hitP.clone().add(V(0, 3, 0)), '#f97316', 260, .35); S.shake = Math.max(S.shake, 1.3); S.hitStop = Math.max(S.hitStop || 0, .07);
-      for (const e of around(hitP, 13)) dealClassDmg(e, 'seismic_slam', baseDmg, 16, 'earth', '#f97316');
+      for (const e of around(hitP, 13)) { dealClassDmg(e, 'seismic_slam', baseDmg, 16, 'earth', '#f97316'); stunFor(e, v.stun); }
+      if (v.master) later(.75, () => { shockRing(hitP, [4.5, 1.9, .5], 1, 15, .6, .35); dust(hitP, 16, 6, 5); sound.groundSlam?.(hitP); S.shake = Math.max(S.shake, .9); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; spike(hitP.x + Math.cos(a) * 9, hitP.z + Math.sin(a) * 9, rand(.4, .8), .5, 1); } for (const e of around(hitP, 14)) dealClassDmg(e, 'seismic_slam', .6, 8, 'earth', '#f97316'); });
     });
   } else if (skill.id === 'war_flame_blade') {
     playMove(weaponMove(2), .56); sound.flameBlade?.(pos); classState.trailColor = '#ff5a1f';
     later(.22, () => {
       const hitP = pos.clone().addScaledVector(f, 4.2); hitP.y = groundY(hitP.x, hitP.z); crescent(pos, player.yaw, { r: 3.6, color: '#ff4a12', tilt: Math.PI / 2, life: .5, fly: 15, fire: true }); crescent(pos, player.yaw, { r: 3, color: '#ff8a2a', tilt: .5, life: .4, fly: 11, fire: true });
       for (let i = 0; i < 6; i++) later(i * .04, () => { const p = pos.clone().addScaledVector(f, 1.5 + i * 1.5); p.y = groundY(p.x, p.z) + .3; fire(p, 4, .6, 3, 1.1, .6); }); embers(hitP, 18, 3); decal('crack', hitP, 4.5, 3, '#ff5a14'); flashLight(hitP.clone().add(V(0, 2, 0)), '#ff6a1a', 240, .35);
-      for (const e of around(hitP, 9.5)) dealClassDmg(e, 'war_flame_blade', baseDmg, 11, 'fire', '#ef4444');
+      const R = 9.5 * v.radiusMul; for (const e of around(hitP, R)) { dealClassDmg(e, 'war_flame_blade', baseDmg, 11, 'fire', '#ef4444'); inflict(e, 'burn'); }
+      if (v.master) { igniteArea(hitP, R * .7, 4); classState.burns.push({ pos: hitP, r: R * .8, life: 4, tick: 0 }); }
     });
   } else if (skill.id === 'war_war_cry') {
-    playMove('shout', 1.0); const heal = Math.round((stats.maxHp || 100) * 0.2); stats.hp = Math.min(stats.maxHp || 100, stats.hp + heal); sound.warCry?.();
+    playMove('shout', 1.0); healSelf(.2, '#f87171'); classState.rageT = 8 + v.dur; sound.warCry?.(); if (v.master) for (const k of Object.keys(classState.cooldowns)) if (k !== skill.id) classState.cooldowns[k] -= 3000;
+    decal('rune', pos, 2.2, classState.rageT, '#c0301f', true);
     decal('rune', pos, 5.5, 1.5, '#d43a2a'); for (let i = 0; i < 3; i++) later(.12 + i * .13, () => { shockRing(pos.clone().setY(gy + 1.1), [3.4, 1.1, .35], .8, 9 + i, .55, .3); S.shake = Math.max(S.shake, .3); });
-    popNumber(pos.clone().add(V(0, 2.5, 0)), `+${heal} HP`, '#f87171');
-    later(.2, () => { for (const e of around(pos, 10)) { dealClassDmg(e, 'war_war_cry', baseDmg, 7, 'earth', '#f87171'); e.stun = Math.max(e.stun || 0, 1.6); } });
+    later(.2, () => { for (const e of around(pos, 10)) { dealClassDmg(e, 'war_war_cry', baseDmg, 7, 'earth', '#f87171'); stunFor(e, 1.6); } });
 
   // ===== ARQUEIRO =====
   } else if (skill.id === 'rapid_shot') {
     playMove('shot', .5);
-    for (let i = 0; i < 3; i++) later(i * .085, () => { const ang = (i - 1) * .06, d = V(f.x * Math.cos(ang) - f.z * Math.sin(ang), -.02, f.x * Math.sin(ang) + f.z * Math.cos(ang)); sound.bowRelease?.(); spawnClassProjectile({ pos: bowPos(), dir: d, speed: 66, color: '#b8d67a', skillId: 'rapid_shot', baseDmg: baseDmg * .55, kind: 'blade', target: i === 1 ? tgt.e : null, arrowVisual: true, trail: 2 }); });
+    const n = v.master ? 5 : 3, mid = (n - 1) / 2; for (let i = 0; i < n; i++) later(i * .075, () => { const ang = (i - mid) * .05, d = V(f.x * Math.cos(ang) - f.z * Math.sin(ang), -.02, f.x * Math.sin(ang) + f.z * Math.cos(ang)); sound.bowRelease?.(); spawnClassProjectile({ pos: bowPos(), dir: d, speed: 66, color: '#b8d67a', skillId: 'rapid_shot', baseDmg: v.master ? .2 : .28, kind: 'blade', target: tgt.e?.alive ? tgt.e : softTarget(38), arrowVisual: true, trail: 2 }); });
   } else if (skill.id === 'piercing_arrow') {
     playMove('shot', .6); sound.starArrow?.(); const o = bowPos(); shockRing(o.clone().addScaledVector(f, 1), [3, 2.2, .8], .2, 1.8, .3, 0); implode(o.clone().addScaledVector(f, .8), [3, 2.1, .7], 16, 1.4, .18, .16); triggerFovPunch?.(3);
     spawnClassProjectile({ pos: o, dir: f, speed: 82, color: '#ffcf5a', size: 1.7, width: .5, trail: 6, pierce: true, skillId: 'piercing_arrow', baseDmg, kind: 'storm', arrowVisual: true, wake: [3, 2, .6] });
   } else if (skill.id === 'arrow_rain') {
-    playMove('rain', .8); const tgtPos = tgt.e?.alive ? tgt.e.pos.clone() : (aimPoint(center()) || pos.clone().addScaledVector(f, 16)); tgtPos.y = groundY(tgtPos.x, tgtPos.z);
-    sound.bowRelease?.(true); sound.volley?.(tgtPos); decal('mark', tgtPos, 13.5, 1.5, '#a9c45a'); arrowRain(tgtPos, 12.5, 44, .85);
+    playMove('rain', .8); const tgtPos = groundAim(26), R = 13.5 * v.radiusMul, waves = v.master ? [.62, .9, 1.2, 1.55, 1.9, 2.25] : [.62, .9, 1.2];
+    sound.bowRelease?.(true); sound.volley?.(tgtPos); decal('mark', tgtPos, R, v.master ? 2.6 : 1.5, '#a9c45a'); arrowRain(tgtPos, R - 1, 44, .85); if (v.master) later(.95, () => { arrowRain(tgtPos, R - 1, 44, .85); sound.volley?.(tgtPos); });
     for (let i = 0; i < 6; i++) spawnClassProjectile({ pos: bowPos(), dir: V(f.x * .5 + rv(.12), 1.2, f.z * .5 + rv(.12)), speed: 58, color: '#b8d67a', skillId: 'arrow_rain', baseDmg: 0, arrowVisual: true, trail: 2.4, life: .5, ghost: true });
-    for (const at of [.62, .9, 1.2]) later(at, () => { for (const e of around(tgtPos, 13.5)) dealClassDmg(e, 'arrow_rain', baseDmg / 3, 3, 'blade', '#c5d98a'); S.shake = Math.max(S.shake, .16); });
+    for (const at of waves) later(at, () => { for (const e of around(tgtPos, R)) dealClassDmg(e, 'arrow_rain', v.master ? .25 : .33, 3, 'blade', '#c5d98a'); S.shake = Math.max(S.shake, .16); });
   } else if (skill.id === 'evasive_leap') {
     playMove('shot', .5); player.mx = -f.x * 22; player.mz = -f.z * 22; player.vy = Math.max(player.vy || 0, 9.5); sound.iceTrap?.(pos); sound.dodge?.();
-    decal('ice', pos, 7.5, 2.8, '#4f94ba'); frostMark?.(pos, 7); for (let i = 0; i < 26; i++) { const a = rand(0, 6.283), r = rand(.5, 6.5); glow.add(pos.x + Math.cos(a) * r, gy + .2, pos.z + Math.sin(a) * r, Math.cos(a) * 1.5, rand(1.5, 5), Math.sin(a) * 1.5, rand(.5, 1), .22, .04, [1.6, 2.7, 3.6], [.2, .5, .9], 1, 1.2, 3); }
-    for (const e of around(pos, 8.5)) { dealClassDmg(e, 'evasive_leap', baseDmg, 6, 'ice', '#9fdcff'); freezeEnemy?.(e, 3.0); }
+    if (online.on) decal('ice', pos, 7.5, 2.8, '#4f94ba'); frostMark?.(pos, 7); for (let i = 0; i < 26; i++) { const a = rand(0, 6.283), r = rand(.5, 6.5); glow.add(pos.x + Math.cos(a) * r, gy + .2, pos.z + Math.sin(a) * r, Math.cos(a) * 1.5, rand(1.5, 5), Math.sin(a) * 1.5, rand(.5, 1), .22, .04, [1.6, 2.7, 3.6], [.2, .5, .9], 1, 1.2, 3); }
+    for (const e of around(pos, 5)) { dealClassDmg(e, 'evasive_leap', baseDmg, 6, 'ice', '#9fdcff'); freezeFor(e, 2.4 + v.stun); }
+    if (!online.on || v.master) { const life = v.master ? 9 : 4.5; classState.traps.push({ pos: pos.clone(), r: v.master ? 8 : 7, life, max: life, hit: new Set(), freeze: 2.4 + v.stun }); decal('ice', pos, v.master ? 8 : 7, life, '#4f94ba'); }
   } else if (skill.id === 'eagle_eye') {
-    player.castT = 0.35; classState.eagleEyeT = 7.0; sound.eagle?.(); decal('rune', pos, 2.3, 7, '#7fae3f', true); for (let i = 0; i < 3; i++) later(i * .12, () => crescent(V(player.x, groundY(player.x, player.z), player.z), player.yaw + i * 2.1, { r: 1.5 + i * .3, color: '#bfe08a', tilt: .2, life: .55, y: .4 + i * .7, grow: .4 }));
+    player.castT = 0.35; classState.eagleEyeT = 7 + v.dur; sound.eagle?.(); decal('rune', pos, 2.3, 7 + v.dur, v.master ? '#d8b23f' : '#7fae3f', true); for (let i = 0; i < 3; i++) later(i * .12, () => crescent(V(player.x, groundY(player.x, player.z), player.z), player.yaw + i * 2.1, { r: 1.5 + i * .3, color: '#bfe08a', tilt: .2, life: .55, y: .4 + i * .7, grow: .4 }));
     popNumber(pos.clone().add(V(0, 2.6, 0)), 'OLHO DE ÁGUIA', '#bfe08a');
   } else if (skill.id === 'arc_poison_arrow') {
-    playMove('shot', .5); sound.bowRelease?.(); sound.venom?.(); spawnClassProjectile({ pos: bowPos(), dir: f, speed: 62, color: '#6fae2a', size: 1.25, width: .34, trail: 3, skillId: 'arc_poison_arrow', baseDmg, kind: 'shadow', curse: true, target: tgt.e, arrowVisual: true, wake: [.7, 1.7, .25] });
+    playMove('shot', .5); sound.bowRelease?.(); sound.venom?.(); spawnClassProjectile({ pos: bowPos(), dir: f, speed: 62, color: '#6fae2a', size: 1.25, width: .34, trail: 3, skillId: 'arc_poison_arrow', baseDmg, kind: 'poison', curse: true, target: tgt.e?.alive ? tgt.e : softTarget(38), arrowVisual: true, wake: [.7, 1.7, .25] });
   } else if (skill.id === 'arc_wind_step') {
-    playMove('shot', .55); player.mx = f.x * 26; player.mz = f.z * 26; stats.mp = Math.min(stats.maxMp || 100, stats.mp + 20); sound.gust?.(); sound.bowRelease?.(true); triggerFovPunch?.(3);
+    playMove('shot', .55); player.mx = f.x * 26; player.mz = f.z * 26; if (v.master) classState.gustT = 6; stats.mp = Math.min(stats.maxMp || 100, stats.mp + 20); sound.gust?.(); sound.bowRelease?.(true); triggerFovPunch?.(3);
     for (let i = 0; i < 4; i++) later(i * .06, () => crescent(V(player.x, groundY(player.x, player.z), player.z), player.yaw + Math.PI, { r: 1.4 + i * .25, color: '#cfe8d8', tilt: rv(1.2), life: .34, fly: 7 }));
     for (let i = -2; i <= 2; i++) { const ang = i * .11, d = V(f.x * Math.cos(ang) - f.z * Math.sin(ang), -.02, f.x * Math.sin(ang) + f.z * Math.cos(ang)); spawnClassProjectile({ pos: bowPos(), dir: d, speed: 66, color: '#d5ecd9', skillId: 'arc_wind_step', baseDmg: baseDmg * .5, kind: 'blade', arrowVisual: true, trail: 2.6 }); }
 
   // ===== MAGO DAS TREVAS =====
   } else if (skill.id === 'shadow_lance') {
-    playMove('cast', .5); sound.shadowLance?.(); implode(orbPos(), [2, .5, 3], 18, 1.6, .14, .2);
-    later(.13, () => spawnClassProjectile({ pos: orbPos(), dir: f, speed: 58, color: '#9a4df0', lance: true, width: .7, trail: 4.2, skillId: 'shadow_lance', baseDmg, kind: 'shadow', curse: true, target: tgt.e, wake: [1.7, .35, 2.7] }));
+    playMove('cast', .5); sound.shadowLance?.(); implode(orbPos(), [2, .5, 3], 18, 1.6, .14, .2); const st = softTarget(36), dir = st ? st.pos.clone().sub(player).setY(0).normalize() : f;
+    later(.13, () => spawnClassProjectile({ pos: orbPos(), dir, pierce: v.master, speed: 58, color: '#9a4df0', lance: true, width: .7, trail: 4.2, skillId: 'shadow_lance', baseDmg, kind: 'shadow', curse: true, target: st, wake: [1.7, .35, 2.7] }));
   } else if (skill.id === 'soul_drain') {
     playMove('channel', .95); sound.soulDrain?.(); decal('rune', pos, 2.6, 1.2, '#8b3fd6', true); let totalHeal = 0;
-    for (const e of inFront(18, .2)) { const dealt = dealClassDmg(e, 'soul_drain', baseDmg, 4, 'shadow', '#c084fc'); totalHeal += Math.round(dealt * 0.35); decal('vortex', e.pos, (e.radius || 1) + 1.2, .9, '#7a2fd0'); for (let i = 0; i < 4; i++) spiritTo(e.pos.clone().add(V(rv(.5), (e.height || 2) * rand(.4, .9), rv(.5))), [2.5, .5, 3.4], i * .09); }
-    if (totalHeal > 0) later(.6, () => { stats.hp = Math.min(stats.maxHp || 100, stats.hp + totalHeal); popNumber(V(player.x, gy + 2.4, player.z), `+${totalHeal} HP`, '#c084fc'); });
+    for (const e of inFront(18, .2)) { const dealt = dealClassDmg(e, 'soul_drain', .8, 4, 'shadow', '#c084fc'); totalHeal += dealt * (.35 + v.leech); if (v.master && dealt > 0) { classState.souls = Math.min(6, classState.souls + 1); classState.soulsT = 8; } decal('vortex', e.pos, (e.radius || 1) + 1.2, .9, '#7a2fd0'); for (let i = 0; i < 4; i++) spiritTo(e.pos.clone().add(V(rv(.5), (e.height || 2) * rand(.4, .9), rv(.5))), [2.5, .5, 3.4], i * .09); }
+    totalHeal = Math.round(Math.min(totalHeal, (stats.maxHp || 100) * (v.leech ? .65 : .45))); if (totalHeal > 0) later(.6, () => { stats.hp = Math.min(stats.maxHp || 100, stats.hp + totalHeal); popNumber(V(player.x, gy + 2.4, player.z), `+${totalHeal} HP`, '#c084fc'); });
   } else if (skill.id === 'raise_dead') {
     playMove('raise', 1.1); sound.raiseDead?.(pos);
-    for (let i = -1; i <= 1; i += 2) { const sx = player.x + f.x * 3.5 + right.x * i * 2.2, sz = player.z + f.z * 3.5 + right.z * i * 2.2; decal('rune', V(sx, 0, sz), 1.9, 1.9, '#8b3fd6'); later(.35, () => spawnAllySkeleton(sx, sz)); }
+    for (const i of v.master ? [-1.3, 0, 1.3] : [-1, 1]) { const sx = player.x + f.x * 3.5 + right.x * i * 2.2, sz = player.z + f.z * 3.5 + right.z * i * 2.2; decal('rune', V(sx, 0, sz), 1.9, 1.9, '#8b3fd6'); later(.35, () => spawnAllySkeleton(sx, sz)); }
     banner('Os mortos se erguem ao seu lado', 2.2);
   } else if (skill.id === 'abyss_pit') {
-    playMove('raise', .9); const tgtPos = tgt.e?.alive ? tgt.e.pos.clone() : (aimPoint(center()) || pos.clone().addScaledVector(f, 14)); tgtPos.y = groundY(tgtPos.x, tgtPos.z);
+    playMove('raise', .9); const tgtPos = groundAim(24);
     decal('vortex', tgtPos, 9.5, 6.2, '#8a35e0'); dome(tgtPos, 5, .6, '#6d28d9', { burst: true }); sound.abyss?.(tgtPos); S.shake = Math.max(S.shake, .5); classState.pits.push({ pos: tgtPos.clone(), life: 6.0, tick: 0, baseDmg });
   } else if (skill.id === 'shadow_nova') {
     playMove('raise', .95); sound.darkNova?.(); implode(mouth, [2.2, .4, 3.2], 46, 7, .3, .4);
@@ -541,15 +623,15 @@ export function castClassSkill(skillIdOrIndex) {
       const p = V(player.x, groundY(player.x, player.z), player.z); dome(p, 16.5, .6, '#5b1fb0', { burst: true }); dome(p, 9, .45, '#8a4fd0', { burst: true }); decal('crack', p, 13, 3.2, '#8a35e0'); shockRing(p, [2.6, .7, 3.8], 1, 17.5, .6, .35);
       for (let i = 0; i < 40; i++) { const a = rand(0, 6.283); glow.add(p.x, p.y + 1, p.z, Math.cos(a) * rand(8, 22), rand(0, 8), Math.sin(a) * rand(8, 22), rand(.4, .9), .5, .06, [2.4, .5, 3.6], [.2, 0, .4], 1, 1.6, 4); }
       flashLight(p.clone().add(V(0, 3, 0)), '#a855f7', 420, .45); S.shake = Math.max(S.shake, 1.3); S.hitStop = Math.max(S.hitStop || 0, .06);
-      for (const e of around(p, 16.5)) { dealClassDmg(e, 'shadow_nova', baseDmg, 16, 'shadow', '#c084fc'); e.slowT = Math.max(e.slowT || 0, 3.5); }
+      for (const e of around(p, 16.5)) { dealClassDmg(e, 'shadow_nova', .85, 16, 'shadow', '#c084fc'); e.slowT = Math.max(e.slowT || 0, 3.5); stunFor(e, v.stun); if (v.master) inflict(e, 'curse'); }
     });
   } else if (skill.id === 'dk_abyss_chains') {
     playMove('raise', .9); sound.chains?.(); decal('vortex', pos, 5, 1.4, '#6d28d9');
-    for (const e of around(pos, 13)) { chainTo(e, 2.3); decal('vortex', e.pos, (e.radius || 1) + 1.6, 2.2, '#7a2fd0'); dealClassDmg(e, 'dk_abyss_chains', baseDmg, 0, 'shadow', '#c084fc'); e.stun = Math.max(e.stun || 0, 2.2); }
+    for (const e of around(pos, 13)) { chainTo(e, 2.3); decal('vortex', e.pos, (e.radius || 1) + 1.6, 2.2, '#7a2fd0'); dealClassDmg(e, 'dk_abyss_chains', baseDmg, 0, 'shadow', '#c084fc'); if (v.master && !e.huge && !e.online) pullTo(e, 26, 2.4); stunFor(e, 2.2 + v.stun); }
   } else if (skill.id === 'dk_necro_pact') {
-    playMove('channel', 1.0); const heal = Math.round((stats.maxHp || 100) * 0.4); stats.hp = Math.min(stats.maxHp || 100, stats.hp + heal); sound.pact?.(); decal('rune', pos, 3.2, 1.8, '#a02a5a', true);
+    playMove('channel', 1.0); healSelf(.4 + v.heal, '#c084fc'); if (v.master) classState.oathT = 8; sound.pact?.(); decal('rune', pos, 3.2, 1.8, '#a02a5a', true);
     for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; spiritTo(pos.clone().add(V(Math.cos(a) * 4, .2, Math.sin(a) * 4)), [3, .5, 1.6], i * .04); }
-    spawnAllySkeleton(player.x + f.x * 3, player.z + f.z * 3); popNumber(pos.clone().add(V(0, 2.6, 0)), `+${heal} HP`, '#c084fc');
+    spawnAllySkeleton(player.x + f.x * 3 + right.x * 1.3, player.z + f.z * 3 + right.z * 1.3); if (v.path === 'b') spawnAllySkeleton(player.x + f.x * 3 - right.x * 1.3, player.z + f.z * 3 - right.z * 1.3);
   } else {
     playMove('cast', .45); crescent(pos, player.yaw, { r: 3, color: '#8fc6e8', fly: 10, life: .4 }); sound.gust?.();
     for (const e of around(pos, 12)) dealClassDmg(e, skill.id, baseDmg, 8, 'storm', '#38bdf8');
@@ -654,6 +736,12 @@ function syncMageSpellBarVisibility(isNonMageActive) {
   document.body.classList.toggle('class-bar-active', isNonMageActive);
 }
 
+// o que o botão mostra: trancada (nível em que abre), reforço ativo (segundos em dourado), recarga ou falta de recurso
+function skillState(cls, sk, now) {
+  const lv = lockedAt(cls.id, sk.id); if (lv) return { cls: 'lock', over: `<span class="l2-cd l2-lv">Nv ${lv}</span>` };
+  const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000), on = buffLeft(sk.id), low = stats.mp < skillCost(sk);
+  return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : ''), over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
+}
 export function refreshClassSkillBar() {
   const el = ensureClassSkillBar();
   const cls = getActiveHeroClass();
@@ -693,9 +781,8 @@ export function refreshClassSkillBar() {
         <span style="font-size:8px;opacity:.75;margin-top:-2px">SLOT</span>
       </button>`;
     }
-    const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
-    const cdTxt = rem > 0.05 ? `<span class="l2-cd">${rem.toFixed(1)}</span>` : '';
-    return `<button data-csk-id="${sk.id}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid #facc15aa;background:linear-gradient(160deg,#251b38,#0d0f1d)">
+    const st = skillState(cls, sk, now), cdTxt = st.over;
+    return `<button data-csk-id="${sk.id}" class="${st.cls}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid #facc15aa;background:linear-gradient(160deg,#251b38,#0d0f1d)">
       <span>${sk.icon}</span>
       <span style="font-size:8px;color:#fde68a;margin-top:-2px">${sIdx + 6}</span>
       ${cdTxt}
@@ -718,9 +805,8 @@ export function refreshClassSkillBar() {
   </button>` : '';
 
   const arcBtns = cls.skills.map((sk, idx) => {
-    const rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000);
-    const cdTxt = rem > 0.05 ? `<span class="l2-cd">${rem.toFixed(1)}</span>` : '';
-    return `<button class="l2-sk l2-sk-${idx}" data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
+    const st = skillState(cls, sk, now), cdTxt = st.over;
+    return `<button class="l2-sk l2-sk-${idx} ${st.cls}" data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
       <span>${sk.icon}</span>
       <span class="l2-k">${sk.key}</span>
       ${cdTxt}
@@ -764,7 +850,9 @@ export function updateClassSkills(dt) {
   }
   updateClassFx(dt);
   if (classState.shieldWallT > 0) classState.shieldWallT = Math.max(0, classState.shieldWallT - dt);
-  if (classState.eagleEyeT > 0) classState.eagleEyeT = Math.max(0, classState.eagleEyeT - dt);
+  for (const k of ['eagleEyeT', 'rageT', 'oathT', 'gustT', 'soulsT']) if (classState[k] > 0) classState[k] = Math.max(0, classState[k] - dt);
+  if (classState.soulsT <= 0) classState.souls = 0;
+  updateGroundWork(dt);
 
   const cls = getActiveHeroClass();
   const usesLock = classUsesTargetLock(cls.id);
@@ -852,7 +940,8 @@ export function updateClassSkills(dt) {
       _aim.copy(pr.target.pos); _aim.y += (pr.target.height || 1.8) * 0.55; _aim.sub(pr.pos);
       if (_aim.lengthSq() > 0.05) pr.dir.lerp(_aim.normalize(), Math.min(1, dt * 10)).normalize();
     }
-    pr.pos.addScaledVector(pr.dir, pr.speed * dt);
+    const ox = pr.pos.x, oz = pr.pos.z; pr.pos.addScaledVector(pr.dir, pr.speed * dt);
+    if (pr.hug && !(pr.target?.alive && !pr.pierce)) { const g = groundY(pr.pos.x, pr.pos.z); pr.pos.y = clamp(pr.pos.y, g + .9, g + 1.9); } // acompanha a subida e a descida
     pr.mesh.position.copy(pr.pos); pr.mesh.lookAt(_aim.copy(pr.pos).add(pr.dir)); spinShot(pr.mesh, dt);
     if (pr.wake) for (let k = 0; k < 2; k++) glow.add(pr.pos.x + rv(.15) - pr.dir.x * k * .6, pr.pos.y + rv(.15), pr.pos.z + rv(.15) - pr.dir.z * k * .6, rv(1.2), rv(1), rv(1.2), .42, .3, .03, pr.wake, [pr.wake[0] * .12, pr.wake[1] * .12, pr.wake[2] * .15], .8, 1.5, 0);
     const ground = pr.pos.y < groundY(pr.pos.x, pr.pos.z);
@@ -861,17 +950,18 @@ export function updateClassSkills(dt) {
     if (!remove && !pr.ghost) {
       for (const e of enemies) {
         if (!e.alive || pr.hitIds.has(e)) continue;
-        if (distXZ(e.pos, pr.pos) < (e.radius || 1.2) + (pr.pierce ? 1.0 : .45) && pr.pos.y < e.pos.y + (e.height || 2) + 1) {
+        if (sweepDist(e.pos.x, e.pos.z, ox, oz, pr.pos.x, pr.pos.z) < (e.radius || 1.2) + (pr.pierce ? 1.0 : .5) && pr.pos.y < e.pos.y + (e.height || 2) + 1) {
           pr.hitIds.add(e);
           sound[pr.arrow ? 'arrowHit' : 'shadowHit']?.(e.pos);
           dealClassDmg(e, pr.skillId, pr.baseDmg, pr.pierce ? 9 : 4, pr.kind, pr.color);
           if (pr.curse) {
-            const venom = pr.skillId === 'arc_poison_arrow';
-            popNumber(e.pos.clone().add(V(0, (e.height || 2) + 0.5, 0)), venom ? 'ENVENENADO' : 'AMALDIÇOADO', venom ? '#a3d65a' : '#c084fc');
+            const venom = pr.skillId === 'arc_poison_arrow', v = techNow(pr.skillId);
             decal('vortex', e.pos, (e.radius || 1) + 1.3, 1.3, venom ? '#4f7f1a' : '#7a2fd0');
             e.slowT = Math.max(e.slowT || 0, 3.0);
-            if (venom) e.poisonT = Math.max(e.poisonT || 0, 5.0);
+            inflict(e, venom ? 'poison' : 'curse', v); if (venom && v.master) inflict(e, 'expose');
+            if (venom && v.spread) for (const o of enemies) if (o !== e && o.alive && distXZ(o.pos, e.pos) < v.spread) { inflict(o, 'poison', v); decal('vortex', o.pos, (o.radius || 1) + 1.1, 1.1, '#4f7f1a'); }
           }
+          if (pr.skillId === 'piercing_arrow' && techNow('piercing_arrow').master) inflict(e, 'expose');
           if (!pr.pierce) { remove = true; break; }
         }
       }
@@ -887,13 +977,18 @@ export function updateClassSkills(dt) {
     if (pit.tick >= 0.65) {
       pit.tick = 0;
       for (const e of enemies) {
-        if (!e.alive || distXZ(e.pos, pit.pos) > 9.0) continue;
-        const pull = pit.pos.clone().sub(e.pos); pull.y = 0;
-        if (pull.lengthSq() > 0.25) e.pos.addScaledVector(pull.normalize(), 1.4);
-        dealClassDmg(e, 'abyss_pit', pit.baseDmg * 0.45, 0, 'shadow', '#a855f7');
+        if (!e.alive || distXZ(e.pos, pit.pos) > 9.0 + (e.radius || 0)) continue;
+        if (!e.online && !e.huge) { const pull = pit.pos.clone().sub(e.pos); pull.y = 0; if (pull.lengthSq() > 2) e.knock.addScaledVector(pull.normalize(), 5); } // puxa pela física: não atravessa parede
+        dealClassDmg(e, 'abyss_pit', .13, 0, 'shadow', '#a855f7');
       }
     }
-    if (pit.life <= 0) classState.pits.splice(i, 1);
+    if (pit.life <= 0) {
+      classState.pits.splice(i, 1);
+      if (techNow('abyss_pit').master) { // Colapso
+        dome(pit.pos, 9, .5, '#8a35e0', { burst: true }); shockRing(pit.pos, [2.6, .7, 3.8], 1, 12, .5, .35); sound.darkNova?.(); S.shake = Math.max(S.shake, .8);
+        for (const e of enemies) if (e.alive && distXZ(e.pos, pit.pos) < 11) dealClassDmg(e, 'abyss_pit', .45, 12, 'shadow', '#c084fc');
+      }
+    }
   }
 
   // 7) Esqueletos Aliados 3D (Mago das Trevas)
@@ -922,7 +1017,7 @@ export function updateClassSkills(dt) {
       if (sk.atkCd <= 0) {
         sk.atkCd = 1.1;
         sk.g.__glbAnim?.play('attack', 0.1, true); sound.swordHit?.();
-        dealClassDmg(target, 'raise_dead', 14, 4, 'shadow', '#c084fc');
+        dealClassDmg(target, 'raise_dead', .3 * pasNow().boneMul, 4, 'shadow', '#c084fc');
       }
     } else if (dist > 1.4) {
       const spd = target ? 9.5 : 7.5;

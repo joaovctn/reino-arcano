@@ -15,13 +15,15 @@ import { STAT_POINTS_PER_LEVEL, migrateLevels, xpNeed } from './levels.js';
 import { onRpgLevelUp } from './rpg_state.js';
 import { partyXpMultiplier } from '../world/realms_calc.js';
 import { coopPartyCount } from '../net/coop.js';
+import { curClass, renderClassTree, treeNews } from './tree_state.js';
+import { levelPower } from './skill_tree.js';
 // @imports-end
 // Derrotar inimigos dá experiência (XP); cada nível dá 1 ponto de magia e 1 ponto de status
 // (Parte B, item 1: os status agora se compram com pontos de nível, com teto por nível).
 export const EVOLUTIONS = {
   meteor: [{ id: 'meteor1', name: 'Meteoro gêmeo', desc: 'Cai um segundo meteoro logo depois', apply: () => { mods.meteors = Math.max(mods.meteors, 2); } }, { id: 'meteor2', name: 'Cratera viva', desc: 'A cratera fica em brasa e queima por mais tempo', apply: () => { mods.craterBurn = 1; } }],
   wave: [{ id: 'wave1', name: 'Onda dupla', desc: 'A onda de choque dispara duas vezes', apply: () => { mods.echo = true; } }, { id: 'wave2', name: 'Onda gélida', desc: 'Quem a onda acerta fica lento', apply: () => { mods.waveChill = 1; } }],
-  storm: [{ id: 'storm1', name: 'Corrente', desc: 'Raios saltam para +2 inimigos', apply: () => { mods.chain += 2; } }, { id: 'storm2', name: 'Sobrecarga', desc: '+40% de dano dos raios', apply: () => { mods.boltDmg = 1.4; } }],
+  storm: [{ id: 'storm1', name: 'Corrente', desc: 'Raios saltam para +2 inimigos', apply: () => { mods.chain += 2; } }, { id: 'storm2', name: 'Sobrecarga', desc: '+60% de dano dos raios', apply: () => { mods.boltDmg = 1.6; } }],
   ice: [{ id: 'ice1', name: 'Frio intenso', desc: 'Congela 40% mais rápido', apply: () => { mods.freeze *= 1.4; } }, { id: 'ice2', name: 'Estilhaços', desc: 'Inimigo congelado explode em gelo ao morrer', apply: () => { mods.shatter = 1; } }],
   tornado: [{ id: 'tornado1', name: 'Olho do furacão', desc: 'Tornados duram 4 s a mais', apply: () => { mods.tornado += 4; } }, { id: 'tornado2', name: 'Tornado elétrico', desc: 'Raios saem do funil e acertam inimigos', apply: () => { mods.tornadoBolt = 1; } }],
   roots: [{ id: 'roots1', name: 'Raízes famintas', desc: 'Raízes sugam vida e curam você', apply: () => { mods.rootLeech = 1; } }, { id: 'roots2', name: 'Floresta', desc: 'O círculo de raízes fica 60% maior', apply: () => { mods.rootSize = 1.6; } }],
@@ -43,9 +45,10 @@ export function addXp(n) {
   while (lvl.xp >= xpNeed(lvl.level)) {
     lvl.xp -= xpNeed(lvl.level); lvl.level++; lvl.points++; lvl.statPoints = (lvl.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
     onRpgLevelUp();
-    banner(`⭐ Nível ${lvl.level}! +1 ponto de magia · +1 de status`, 3); sound.perk(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
+    const hero = curClass();
+    banner(`⭐ Nível ${lvl.level}! +1 ponto de ${hero ? 'técnica' : 'magia'} · +1 de status`, 3); sound.perk(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
     const nova = Object.keys(UNLOCKS).find(id => UNLOCKS[id].level === lvl.level);
-    toast(`⭐ Nível ${lvl.level}`, nova ? `${SPELL[nova].icon} ${SPELL[nova].name} disponível no Grimório!` : 'Gaste o ponto no Grimório');
+    toast(`⭐ Nível ${lvl.level} · +${Math.round((levelPower(lvl.level) / levelPower(lvl.level - 1) - 1) * 100)}% de dano`, hero ? treeNews(hero, lvl.level) : nova ? `${SPELL[nova].icon} ${SPELL[nova].name} disponível no Grimório!` : 'Gaste o ponto no Grimório');
   }
   saveMeta();
 }
@@ -57,6 +60,9 @@ export function buyEvo(spell, i) {
 }
 export function applyEvolutions() { for (const list of Object.values(EVOLUTIONS)) for (const e of list) if (hasEvo(e.id)) e.apply(); }
 export function renderEvolutions() {
+  const hero = curClass(); $('evoov').querySelector('h2').textContent = hero ? '🌳 Árvore de Técnicas' : '📖 Grimório';
+  for (const x of $('evoov').querySelectorAll('[data-mage]')) x.hidden = !!hero;
+  if (hero) { renderClassTree(hero, $('evolist'), $('evolvl')); return; }
   $('evolvl').innerHTML = `⭐ Nível <b>${lvl.level}</b> · ${lvl.xp}/${xpNeed(lvl.level)} XP · <b class="gold">${lvl.points}</b> ponto(s) de magia · <b class="gold">${lvl.statPoints ?? 0}</b> ponto(s) de status`;
   // grimório: magias básicas + as que se conquistam com nível e pontos
   const grim = '<h3>📖 Magias</h3><div class="grim">' + Object.keys(SPELL).map(id => {

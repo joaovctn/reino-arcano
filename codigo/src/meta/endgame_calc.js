@@ -185,9 +185,9 @@ export const INVASION_CFG = {
 };
 
 export const INVASION_GENERALS = [
-  { id: 'vorgath', name: 'Vorgath, General da Fenda',   species: 'orc',           lv: 35, hp: 16500, dmg: 85, x: 0,   z: -95 },
-  { id: 'malvorn', name: 'Malvorn, Arauto das Cinzas',  species: 'cursed_knight', lv: 42, hp: 22000, dmg: 98, x: 92,  z: 0 },
-  { id: 'xylar',   name: 'Xylar, Senhor do Eclipse',    species: 'abyss_demon',   lv: 48, hp: 28000, dmg: 115, x: -92, z: 0 }
+  { id: 'vorgath', name: 'Vorgath, General da Fenda',   species: 'orc',           lv: 35, hp: 90000, dmg: 85, x: 0,   z: -95 },
+  { id: 'malvorn', name: 'Malvorn, Arauto das Cinzas',  species: 'cursed_knight', lv: 42, hp: 130000, dmg: 98, x: 92,  z: 0 },
+  { id: 'xylar',   name: 'Xylar, Senhor do Eclipse',    species: 'abyss_demon',   lv: 48, hp: 180000, dmg: 115, x: -92, z: 0 }
 ];
 
 export function invasionBuffMultiplier(buffEndMs = 0, nowMs = Date.now()) {

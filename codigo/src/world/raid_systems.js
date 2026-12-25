@@ -54,9 +54,9 @@ function activeHeroName() {
 }
 
 // #1 Provocação (Taunt) do Guerreiro Tanque
-export function triggerWarriorTaunt() {
+export function triggerWarriorTaunt(force = false) { // force: vem da Muralha do Escudo, que promete provocar SEMPRE (a recarga da provocação é maior que a dela)
   if (!S.playing || S.paused) return false;
-  if (raidSys.tauntCd > 0) return false;
+  if (raidSys.tauntCd > 0 && !force) return false;
   raidSys.tauntCd = TAUNT_CFG.cdMs / 1000;
   const pos = V(player.x, groundY(player.x, player.z), player.z);
   shockRing(pos.clone().add(V(0, 0.4, 0)), [5.0, 3.6, 0.8], 0.9, TAUNT_CFG.radius, 0.7, 0.35);

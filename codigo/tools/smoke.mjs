@@ -65,9 +65,9 @@ await step('magias não quebram', async () => {
 });
 await step('modo batalha e inimigos', async () => {
   await page.evaluate(() => document.getElementById('quit').click()); // sair para o menu
-  await page.click('#battle');
-  await page.click('#mutstart'); // v25.x: a Batalha abre a escolha de mutadores antes
-  await page.waitForFunction(() => window.__reino.enemies.length > 0, null, { timeout: 30_000 });
+  await page.click('#battle', { timeout: 120_000 }); // máquinas sem placa de vídeo rodam a 2 quadros por segundo
+  await page.click('#mutstart', { timeout: 120_000 }); // v25.x: a Batalha abre a escolha de mutadores antes
+  await page.waitForFunction(() => window.__reino.enemies.length > 0, null, { timeout: 120_000 });
 });
 await step('v13: guardião, gosma, chefe em fases, estilo e grimório', async () => {
   const res = await page.evaluate(() => {

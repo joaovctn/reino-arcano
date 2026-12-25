@@ -19,7 +19,7 @@ test('o gerador com semente fica entre 0 e 1', () => {
   const r = seeded(42); for (let i = 0; i < 1000; i++) { const v = r(); assert.ok(v >= 0 && v < 1); }
 });
 test('classe entra no dano (enemies.js) e no custo (spells.js)', () => {
-  assert.ok(src('enemies/enemies.js').includes('combatMul(e) * classMul(hitKind.k)'));
+  assert.ok(src('enemies/enemies.js').includes('combatMul(e)') && src('enemies/enemies.js').includes('dmg *= classMul(hitKind.k)'));
   assert.ok(src('magic/spells.js').includes('masteryCost(id) * classCost(id)'));
 });
 test('placar: envia a classe e filtra também no cliente (API antiga ignora &cls=)', () => {

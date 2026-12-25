@@ -18,3 +18,6 @@ export function assistPoint(aim, enemies, radius = ASSIST_RADIUS) {
   const t = pickAssistTarget(aim, enemies, radius);
   return t ? { x: t.pos.x, z: t.pos.z, target: t } : { x: aim.x, z: aim.z, target: null };
 }
+// distância de um ponto ao TRECHO que o projétil andou neste quadro. Medir só o ponto final deixava a flecha pular
+// por cima de um lobo a 30 quadros por segundo: ela anda mais de 2 m por quadro.
+export function sweepDist(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l)) : 0; return Math.hypot(px - ax - dx * t, pz - az - dz * t); }

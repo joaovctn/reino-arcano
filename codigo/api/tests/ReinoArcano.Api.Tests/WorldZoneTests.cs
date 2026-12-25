@@ -37,7 +37,7 @@ public class WorldZoneTests
     [Fact]
     public void Recarga_mana_classe_e_alcance_sao_do_servidor()
     {
-        var (z, p) = New(); var m = Wolf(z); Beside(p, m);
+        var (z, p) = New(); p.C.Level = 9; var m = Wolf(z); Beside(p, m);
         z.Handle(p, new CastCmd("seismic_slam", 0)); Assert.Equal(65.0, p.Mp);
         z.Handle(p, new CastCmd("seismic_slam", 0)); Assert.Equal(65.0, p.Mp); Assert.True(Got(p, "no"));
         z.Handle(p, new CastCmd("shadow_nova", 0)); Assert.Equal(65.0, p.Mp); // magia de outra classe
@@ -150,7 +150,7 @@ public class WorldZoneTests
     [Fact]
     public void Combo_exige_outra_classe()
     {
-        var (z, w) = New(); var mage = Add(z, 2, "mage"); var m = Wolf(z); m.Fx["chill"] = (99, w.Id, "warrior", 0, 99); Beside(w, m); m.StunT = 5;
+        var (z, w) = New(); var mage = Add(z, 2, "mage"); mage.C.Level = 3; var m = Wolf(z); m.Fx["chill"] = (99, w.Id, "warrior", 0, 99); Beside(w, m); m.StunT = 5;
         z.Handle(w, new CastCmd("heavy_cleave", 0)); z.Handle(w, new HitCmd([m.Id])); Assert.False(Got(w, "combo")); // ele mesmo congelou
         m = z.Mobs.Last(x => x.S.Id == "wolf"); Beside(w, m); Beside(mage, m); z.Handle(mage, new CastCmd("ice", 0)); z.Handle(mage, new HitCmd([m.Id])); Assert.True(m.Fx.ContainsKey("chill"));
         Run(z, 1.6); Beside(w, m); z.Handle(w, new CastCmd("heavy_cleave", 0)); z.Handle(w, new HitCmd([m.Id])); Assert.True(Said(w, "combo", "ESTILHAÇO")); Assert.True(Said(mage, "combo", "ESTILHAÇO"));
@@ -397,7 +397,80 @@ public class WorldZoneTests
     public void Golpe_nao_atravessa_casa_mas_meteoro_cai_por_cima()
     {
         Assert.True(Walls.Thick(-70, -262, -20, -262)); Assert.False(Walls.Thick(0, 98, 6, 98)); var (z, p) = New(); var m = z.Mobs.First(o => o.S.Id == "orc" && !o.Boss); m.StunT = 999; m.X = m.HomeX = -36; m.Z = m.HomeZ = -262;
-        p.C.Cls = "archer"; p.X = -52; p.Z = -262; z.Handle(p, new CastCmd("basic_arrow", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.Equal(m.MaxHp, m.Hp); z.Handle(p, new CastCmd("arrow_rain", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.True(m.Hp < m.MaxHp);
+        p.C.Cls = "archer"; p.C.Level = 9; p.X = -52; p.Z = -262; z.Handle(p, new CastCmd("basic_arrow", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.Equal(m.MaxHp, m.Hp); z.Handle(p, new CastCmd("arrow_rain", 0)); z.Handle(p, new HitCmd([m.Id])); Assert.True(m.Hp < m.MaxHp);
+    }
+
+    // ---------- v65: técnicas por nível, formas mestre e efeitos que valem ----------
+    private static void Hit1(Zone z, Player p, Mob m, string skill) { p.Ready.Clear(); p.Mp = 100; p.Windows.Clear(); Beside(p, m); z.Handle(p, new CastCmd(skill, 0)); z.Handle(p, new HitCmd([m.Id])); }
+    private static double Avg(Zone z, Player p, Mob m, string skill, int n = 400) { p.C.Uses[skill] = 9999; /* no topo: o treino não muda a conta no meio */ double sum = 0; for (int i = 0; i < n; i++) { m.MaxHp = m.Hp = 1e6; m.StunT = 9; Hit1(z, p, m, skill); sum += 1e6 - m.Hp; z.Tick(.01); m.ComboT = 99; } return sum / n; }
+
+    [Fact]
+    public void Tecnica_abre_por_nivel_e_quem_ja_usava_nao_perde()
+    {
+        var (z, p) = New(); var m = Wolf(z); Beside(p, m); z.Handle(p, new CastCmd("seismic_slam", 0)); Assert.True(Said(p, "no", "lv")); Assert.Equal(100.0, p.Mp); z.Handle(p, new HitCmd([m.Id])); Assert.Equal(m.MaxHp, m.Hp);
+        p.C.Uses["seismic_slam"] = 3; z.Handle(p, new CastCmd("seismic_slam", 0)); Assert.Equal(65.0, p.Mp); // herói antigo, que já usava
+        var (y, n) = New(); n.C.Level = 9; y.Handle(n, new CastCmd("seismic_slam", 0)); Assert.Equal(65.0, n.Mp);
+        foreach (var id in Data.OpenLv.Keys) Assert.True(Data.Skills.ContainsKey(id)); foreach (var c in Data.Classes.Keys) Assert.True(Data.Skills.Values.Any(s => s.Cls == c && !s.Id.StartsWith("basic_") && !Data.OpenLv.ContainsKey(s.Id)), c); // toda classe começa com ao menos uma
+    }
+
+    [Fact]
+    public void Defesa_e_reforco_treinam_so_em_luta()
+    {
+        var (z, p) = New(); p.C.Level = 9; for (int i = 0; i < 5; i++) { p.Ready.Clear(); p.Mp = 100; z.Handle(p, new CastCmd("shield_wall", 0)); } Assert.False(p.C.Uses.ContainsKey("shield_wall")); // parado na praça não conta
+        var m = Wolf(z); Hit1(z, p, m, "basic_sword"); p.Ready.Clear(); p.Mp = 100; z.Handle(p, new CastCmd("shield_wall", 0)); Assert.Equal(1, p.C.Uses["shield_wall"]);
+    }
+
+    [Fact]
+    public void Toda_tecnica_tem_dois_caminhos_e_forma_mestre()
+    {
+        foreach (var s in Data.Skills.Values.Where(s => !s.Id.StartsWith("basic_") && s.Id != "arcane")) { Assert.True(Data.Paths.TryGetValue(s.Id, out var ps) && ps.Length == 2, s.Id); Assert.True(Data.Masters.ContainsKey(s.Id), s.Id); }
+        foreach (var m in Data.Masters.Keys) Assert.True(Data.Skills.ContainsKey(m), m);
+    }
+
+    [Fact]
+    public void Forma_mestre_pede_nivel_e_caminho()
+    {
+        var (z, p) = New(); p.C.Level = 9; p.C.Uses["whirlwind"] = Data.RankAt[2]; Assert.True(Zone.MasterOf(p, "whirlwind") is null); // sem caminho escolhido
+        p.C.Path["whirlwind"] = "a"; Assert.False(Zone.MasterOf(p, "whirlwind") is null); p.C.Uses["whirlwind"] = Data.RankAt[2] - 1; Assert.True(Zone.MasterOf(p, "whirlwind") is null);
+        p.C.Uses["whirlwind"] = Data.RankAt[2]; var m = Wolf(z); m.MaxHp = m.Hp = 1e6; m.StunT = 9; p.Mp = 100; Beside(p, m); z.Handle(p, new CastCmd("whirlwind", 0)); var n = 0; for (int i = 0; i < 6; i++) { var was = m.Hp; z.Handle(p, new HitCmd([m.Id])); if (m.Hp < was) n++; z.Tick(.2); } Assert.Equal(3, n); // o terceiro giro existe no servidor, e o quarto não
+    }
+
+    [Fact]
+    public void Decapitar_dobra_em_quem_esta_ferido()
+    {
+        var (z, p) = New(); var m = Wolf(z); p.C.Uses["heavy_cleave"] = Data.RankAt[2]; p.C.Path["heavy_cleave"] = "a"; m.MaxHp = 1e6; double Sum(double at) { double sum = 0; for (int i = 0; i < 300; i++) { m.Hp = at; m.StunT = 9; Hit1(z, p, m, "heavy_cleave"); sum += at - m.Hp; } return sum; }
+        var full = Sum(9e5); var low = Sum(3e5); Assert.True(low / full is > 1.85 and < 2.15);
+    }
+
+    [Fact]
+    public void Maldicao_fraqueza_e_exposicao_valem_de_verdade()
+    {
+        var (z, p) = New(); var m = Wolf(z); var bare = Avg(z, p, m, "basic_sword"); m.Fx["curse"] = (1e9, p.Id, "warrior", 0, 1e9); var cursed = Avg(z, p, m, "basic_sword"); Assert.True(cursed / bare is > 1.08 and < 1.22); m.Fx.Clear();
+        m.Fx["expose"] = (1e9, p.Id, "warrior", 0, 1e9); var open = Avg(z, p, m, "basic_sword"); Assert.True(open / bare is > 1.12 and < 1.28); m.Fx.Clear();
+        double Bite(string? fx) { double sum = 0; m.Fx.Clear(); if (fx is not null) m.Fx[fx] = (1e9, p.Id, "warrior", 0, 1e9); for (int i = 0; i < 60; i++) { m.Hp = m.MaxHp; Beside(p, m); p.InvulnT = 0; p.Dead = false; p.Hp = p.C.MaxHp; m.StunT = 0; m.State = 2; m.Threat[p.Id] = 9; m.WindT = .01; z.Tick(.1); sum += p.C.MaxHp - p.Hp; } return sum; }
+        m.Dmg = 50; var full = Bite(null); Assert.True(full > 0); Assert.True(Bite("weak") / full is > .6 and < .8); Assert.True(Bite("curse") / full is > .76 and < .94);
+    }
+
+    [Fact]
+    public void Grito_de_guerra_fortalece_e_contagio_espalha()
+    {
+        var (z, p) = New(); var m = Wolf(z); var bare = Avg(z, p, m, "basic_sword"); p.Buffs["rage"] = 1e9; Assert.True(Avg(z, p, m, "basic_sword") / bare is > 1.12 and < 1.28);
+        var (y, a) = New(); a.C.Cls = "archer"; a.C.Uses["arc_poison_arrow"] = 99; a.C.Path["arc_poison_arrow"] = "b"; var w = y.Mobs.Where(o => o.S.Id == "wolf").Take(2).ToArray(); w[1].X = w[0].X + 3; w[1].Z = w[0].Z; foreach (var x in w) { x.MaxHp = x.Hp = 5000; x.StunT = 9; } Hit1(y, a, w[0], "arc_poison_arrow"); Assert.True(w[1].Fx.ContainsKey("poison")); Run(y, 2); Assert.True(w[1].Hp < 5000);
+    }
+
+    [Fact]
+    public void Muralha_provoca_e_nao_vira_recompensa_de_graca()
+    {
+        var (z, w) = New(); w.C.Level = 9; var a = Add(z, 2, "archer"); var m = Wolf(z); m.MaxHp = m.Hp = 1000; Beside(w, m); Beside(a, m); a.X += 1; m.State = 2; m.Threat[a.Id] = 500; z.Tick(.1); Assert.Equal(a.Id, m.TargetId);
+        z.Handle(w, new CastCmd("shield_wall", 0)); z.Tick(.1); Assert.Equal(w.Id, m.TargetId); Assert.True(m.Threat[w.Id] < m.MaxHp * .10); // olha para o guerreiro, mas provocar sozinho não paga
+        for (int i = 0; i < 70; i++) { w.Hp = w.C.MaxHp; a.Hp = a.C.MaxHp; Beside(w, m); Beside(a, m); z.Tick(.1); } Assert.Equal(a.Id, m.TargetId); // passou o efeito: volta para quem mais bateu
+    }
+
+    [Fact]
+    public void Represalia_devolve_e_esqueleto_do_pacto_fere()
+    {
+        var (z, p) = New(); p.C.Level = 9; p.C.Uses["shield_wall"] = 999; p.C.Path["shield_wall"] = "a"; var m = Wolf(z); m.MaxHp = m.Hp = 5000; m.Dmg = 50; Beside(p, m); p.InvulnT = 0; p.Buffs["wall"] = 1e9; m.State = 2; m.Threat[p.Id] = 9; m.WindT = .01; z.Tick(.1); Assert.True(p.Hp < p.C.MaxHp); Assert.True(m.Hp < 5000);
+        var (y, d) = New(); d.C.Cls = "dark_mage"; var w = Wolf(y); w.StunT = 9; Hit1(y, d, w, "dk_necro_pact"); Assert.True(w.Hp < w.MaxHp);
     }
 
     // ---------- v64: história com escolhas, amigos e recados ----------

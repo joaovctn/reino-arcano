@@ -33,6 +33,11 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 11. As escolhas da história são um voto por conta, guardado em `Docs.City`. Efeito de escolha sempre passa por `City(chave)`; nunca grave o efeito no personagem.
 12. `BalanceTests` simula as classes na arena. Se cair, ajuste `Data.ArenaK`, não o dano fora da arena.
 
+13. **Técnica abre por nível, e quem confere é o servidor** (`Data.OpenLv`, `Data.Open`). Herói antigo que já tinha usado a técnica (`Uses`) continua com ela.
+14. **Forma mestre** (`Data.Masters`): vem sozinha no nível 4 da técnica, para quem escolheu um caminho. Toda técnica, menos os golpes básicos, tem dois caminhos e uma forma mestre.
+15. **Defesa e reforço treinam quando usados em luta** (8 s depois de bater ou apanhar). Antes só acerto contava, e Muralha e Olho de Águia nunca saíam do nível 1.
+16. **Provocação** (`Mob.TauntBy`) muda o alvo do monstro por 6 s, mas fica fora de `Threat`: provocar sem lutar não dá recompensa.
+
 ## Comandos do cliente (`Act`)
 `dodge`, `mount 1|0`, `path técnica a|b`, `forge item`, `bounty`, `party invite|accept|leave|kick`, `trade ask|accept|offer|ok|cancel`, `market list|sell|buy|cancel`, `clan create|invite|accept|leave|info`, `crypt enter cripta|fornalha`, `crypt leave`, `arena queue|ask|accept|leave`, `choose escolha a|b`, `friend ask|accept|remove|list`, `gather ponto`, `craft receita`, `who`, `rank`. O teste `online.test.mjs` confere que todo comando usado nos painéis existe no servidor.
 

@@ -2,7 +2,7 @@
 // @imports-begin
 import { damageEnemy, dropOrb, enemies, enemyTypes, killEnemy, makeElite, spawnEnemy } from './enemies/enemies.js';
 import { aimPoint, toScreen, updateAim } from './aim.js';
-import { castBlink, castClap, castMeteor, castQuake, castRoots, castRune, castTidal, castTornado, castWave, dash, explode, forced, freezeEnemy, roots, rune, slash, strike, styleBreak, updateShards, withKind } from './magic/spells.js';
+import { castBlink, castClap, castMeteor, castQuake, castRoots, castRune, castStorm, castTidal, castTornado, castWave, dash, explode, forced, freezeEnemy, pressSpell, roots, rune, slash, strike, styleBreak, updateShards, withKind } from './magic/spells.js';
 import { things } from './world/things.js';
 import { MISSIONS, abortMission, mission, onMissionEnd, rushDone, startMission, updateMission } from './meta/missions.js';
 import { applyTalents, earn, meta, storyDone } from './meta/talents.js';
@@ -164,6 +164,9 @@ import { bakeWalls } from './online/walls_calc.js';
 import { deepWater } from './world/buildings.js';
 import { tickCraft } from './online/craft.js';
 import { tickCity } from './online/city.js';
+import { CLASS_TREE } from './meta/skill_tree.js';
+import { buyMaster, buyPassive, choosePath, treeOf } from './meta/tree_state.js';
+import { damagePlayer } from './player.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -235,11 +238,23 @@ $('introbtn').onclick = () => playIntro(() => showMenu('Reino Arcano'));
 $('firstbtn').onclick = () => withTutorial(() => { prepare('mmorpg'); startFirstRun(); }); // tutorial jogável (meta/firstrun.js)
 $('rushbtn').onclick = () => { $('menu').hidden = true; playMission(99); };
 for (const id of ['trainbtn', 'trainbtn2']) if ($(id)) $(id).onclick = () => openTrainer();
+// Tudo o que é permanente no herói (talentos, evoluções, equipamento, atributos, classe). Guarda uma cópia do resultado:
+// o que mods tiver de diferente dela veio de santuário, elixir ou melhoria da batalha, e precisa sobreviver ao recálculo.
+// Antes, trocar uma peça no meio da batalha apagava as melhorias escolhidas; e um santuário que acabava depois disso
+// ainda tirava o bônus de novo, deixando o herói mais fraco do que no começo.
+let baseMods = null; const RATIO = ['dmg', 'manaRegen', 'cost', 'armor', 'moveSpeed', 'freeze', 'reflect', 'boltDmg', 'rootSize', 'shieldCost'], SUM = ['crit', 'chain', 'vamp', 'tornado', 'meteors'];
+function applyPermanent() { applyTalents(); applyEvolutions(); applyGear(); applyRpgProgression(); applyClass(); applyGrand35Bonuses(); baseMods = { ...mods, maxHp: stats.maxHp }; }
 function refreshHeroStats() {
-  const hpRatio = stats.maxHp > 0 ? Math.min(1, stats.hp / stats.maxHp) : 1;
+  const hpRatio = stats.maxHp > 0 ? Math.min(1, stats.hp / stats.maxHp) : 1, was = baseMods, now = { ...mods, maxHp: stats.maxHp };
   resetMods();
   stats.maxHp = 100;
-  applyTalents(); applyEvolutions(); applyGear(); applyRpgProgression(); applyClass(); applyGrand35Bonuses();
+  applyPermanent();
+  if (was) {
+    for (const k of RATIO) if (was[k] > 0 && now[k] !== was[k]) mods[k] *= now[k] / was[k];
+    for (const k of SUM) mods[k] += (now[k] || 0) - (was[k] || 0);
+    for (const k of Object.keys(now)) if (typeof now[k] === 'boolean' && now[k] !== was[k]) mods[k] = now[k];
+    if (now.cdMul) mods.cdMul = now.cdMul; stats.maxHp += Math.max(0, now.maxHp - was.maxHp);
+  }
   stats.hp = Math.max(1, Math.min(stats.maxHp, Math.round(stats.maxHp * hpRatio)));
 }
 setLiveStatsRefresher(refreshHeroStats);
@@ -252,7 +267,7 @@ function prepare(mode) {
   resetDaily(); S.daily = false; S.duel = false; stopReplay(); dismount(); dismountMmoMount(); S.ink = 0; leaveDungeon(); leaveBloodCastle(true); stopCastleSiege(true); resetRaidMechanics(); resetTreasureGoblin(); clearBuilds(); stopEvent(); S.eventScore = 1; stopArena(); stopDuel();
   clearEnemies(); clearClassEntities(); clearBossTelegraphs(); resetSpells(); resetLoot3D(); resetRealmState(); resetMobsMmo('valdoria'); resetMods(); resetMatch(stats2.best); styleBreak(); resetRegions(); resetDirector(); resetAlts(); setTimeout(announceAlts, 3500); S.survival = null; abortMission(); resetFamiliar(); clearFires(); clearIce(); clearBuff(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); stat('games', 1);
   Object.assign(stats, { hp: 100, maxHp: 100, mp: 100, hurtT: 0 });
-  applyTalents(); applyEvolutions(); applyGear(); applyRpgProgression(); applyClass(); applyGrand35Bonuses(); // talentos, evoluções, equipamento 3D, atributos RPG e classe
+  delete mods.cdMul; applyPermanent(); // talentos, evoluções, equipamento 3D, atributos RPG e classe
   stats.hp = stats.maxHp;
   startMusic();
   track('session_start', mode);
@@ -631,7 +646,7 @@ async function boot() {
   if (!new URLSearchParams(location.search).has('debug')) {
     openMmoLobby('login');
   }
-  if (new URLSearchParams(location.search).has('debug')) window.__reino = { online, bakeWalls, things, deepWater, startOnline, stopOnline, onlineMobs, onlineOthers, openOnlineBag, openOnlineShop, openOnlineQuest, account, SFX, leaveDungeon, openMmoLobby, closeMmoLobby, loadAccountRoster, openClassSelectModal, selectHeroClass, castBasicClassAttack, castClassSkill, cycleWarriorStance, openClassShopModal, getActiveHeroClass, classState, spawnBossTelegraph, gatherNodes, collectNearestGatherNode, assetsState, openAssetStudioModal, applyBiomePbrMood, getActiveBiomePbr, attachGlbToGroup, openGuildModal, plantGuildBanner, startCastleSiege, stopCastleSiege, castleSiege, openKarmaModal, recordKarmaEvent, royalGuards, openTradeModal, openPartyChatModal, sendPartyChat, onIncomingCoopTrade, onIncomingCoopChat, spawnRaidSoak, spawnRaidPillar, raidMech, enterBloodCastle, leaveBloodCastle, bloodCastle, spawnTreasureGoblin, getActiveTreasureGoblin, toggleMmoMount, triggerMountCharge, mmoMount, openStablesModal, travelToRealm, getActiveRealm, openWorldMapModal, openMageMasterModal, openAlchemistModal, openQuestCaptainModal, adminLegendaryKit, gearLook, refreshLiveStats, lootDrops, townNpcs, allocateAttr, drinkQuickPotion, texStats, carve, startDuel, duelDbg, companionDbg, hireCompanion, startRaid, openProfessions, chainObjective, tgt, lockNearest, cycleTarget, objectives, toggleQuestLog, openHotbarEditor, tryTravelAt, portals, fogPercent, startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
+  if (new URLSearchParams(location.search).has('debug')) window.__reino = { online, bakeWalls, deepWater, startOnline, stopOnline, onlineMobs, onlineOthers, openOnlineBag, openOnlineShop, openOnlineQuest, account, SFX, leaveDungeon, openMmoLobby, closeMmoLobby, loadAccountRoster, openClassSelectModal, selectHeroClass, castBasicClassAttack, castClassSkill, damagePlayer, classTree: CLASS_TREE, treeOf, choosePath, buyMaster, buyPassive, mods, pressSpell, castStorm, cycleWarriorStance, openClassShopModal, getActiveHeroClass, classState, spawnBossTelegraph, gatherNodes, collectNearestGatherNode, assetsState, openAssetStudioModal, applyBiomePbrMood, getActiveBiomePbr, attachGlbToGroup, openGuildModal, plantGuildBanner, startCastleSiege, stopCastleSiege, castleSiege, openKarmaModal, recordKarmaEvent, royalGuards, openTradeModal, openPartyChatModal, sendPartyChat, onIncomingCoopTrade, onIncomingCoopChat, spawnRaidSoak, spawnRaidPillar, raidMech, enterBloodCastle, leaveBloodCastle, bloodCastle, spawnTreasureGoblin, getActiveTreasureGoblin, toggleMmoMount, triggerMountCharge, mmoMount, openStablesModal, travelToRealm, getActiveRealm, openWorldMapModal, openMageMasterModal, openAlchemistModal, openQuestCaptainModal, adminLegendaryKit, gearLook, refreshLiveStats, lootDrops, townNpcs, allocateAttr, drinkQuickPotion, texStats, carve, startDuel, duelDbg, companionDbg, hireCompanion, startRaid, openProfessions, chainObjective, tgt, lockNearest, cycleTarget, objectives, toggleQuestLog, openHotbarEditor, tryTravelAt, portals, fogPercent, startFirstRun, firstRun, pet, herbList, weatherVis, dungeon2, areaHit, shatter, rubbleStats, toScreen, lastAim, region, counter, perfectDodge, combatMul, noteElement, lastSlash, wizHouse, openHouse, openPotions, brew, drink, villagers, requestMarks, warmEnemies, ar, scene, castRune, clearEnemies, sunDir, coop, onData, toggleAR, settings, enterDungeon, dungeon, ev, placeBuild, toggleMount, mount, react, rune, toggleDiag, castClap, castTidal, toast, chests, shrines, buff, igniteArea, day, stats2, fam, meta, killEnemy, castRoots, roots, setWeather, weather, startMission, mission, S, player, stats, battle, perf, renderer, enemies, spawnEnemy, aimPoint, castMeteor, castWave, castQuake, castTornado, castBlink, slash, strike, dash, gameOver, forced, things, stepWorld, sysErr, memWatch, render, damageEnemy, withKind, freezeEnemy, explode, altCounts, impactCounts, impact, inkFrame, bigHit, audioInit, sound, physCounts, loadPhysics, addBox, heightAt, camera, sysTime, gpuGrass, startEvent, stopEvent, abortMission, makeElite, dropOrb, timeStop, ANCIENT, golem, shadowCalm, buyOrWear, CUTCOL, blood, openTrainer, closeTrainer, playIntro, introSeek, skyLife, awaken, tryAwaken, perfectCut, cheerPeople, masteryLvl, featureOf, thresholdOf, noteHitter, nemesisOnDeath, spawnNemesisNow, castForged, wandMsg, enterLandscape, freeDebug, showEnd, CAMPS, toggleWolf, wolf, toggleBigMap, aldricSay, actions: { start, quit, survival: playSurvival, mission: playMission } };
   requestAnimationFrame(loop);
 }
 // ?wand=CÓDIGO: este aparelho é a varinha (tela leve, sem gerar o mundo)

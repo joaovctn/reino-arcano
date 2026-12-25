@@ -149,7 +149,7 @@ function spawnPackMob(zone) {
 }
 
 function spawnRealmBoss(spec) {
-  const sp = mobStatsForSpecies(spec.species, spec.hpMul);
+  const sp = mobStatsForSpecies(spec.species, spec.hpMul, spec.xpMul);
   const e = spawnEnemy(spec.species, { x: spec.x, z: spec.z });
   if (!e) return null;
   e.hp = e.maxHp = sp.hp;

@@ -21,7 +21,8 @@ import { ignite, mark } from '../world/extras.js';
 import { createFury } from './fury.js';
 import { shockRing } from '../fx/spellfx.js';
 // @imports-end
-// DESPERTAR — a barra enche com o dano que você causa (1 ponto por 1 de dano, até 100). Cheia:
+// DESPERTAR — a barra enche com os golpes que você acerta, pela FORÇA do golpe e não pelo número na tela: no nível 40 leva
+//   o mesmo tempo que no 1 (antes era 1 ponto por 1 de dano, e um golpe do nível 20 já enchia tudo). Cheia:
 //   X, voz "despertar" ou as duas mãos abertas paradas por 0,8 s. Por 8 s: magias sem custo,
 //   recargas 3x mais rápidas, +50% de dano, aura dourada.
 // MAESTRIA — cada lançamento conta (meta.mastery[id]). Níveis em 10/30/70/150/300 lançamentos;
@@ -40,14 +41,17 @@ meta.mastery ??= {};
 export const masteryLvl = id => { const n = meta.mastery[id] || 0; let l = 0; while (l < 5 && n >= STEPS[l]) l++; return l; };
 export const masteryCost = id => (1 - .04 * masteryLvl(id)) * (awaken.t > 0 ? 0 : 1);
 export const masteryCd = id => (1 - .03 * masteryLvl(id)) * (mods.cdMul || 1) / (awaken.t > 0 ? 3 : 1); // cdMul: Elixir da Tormenta (meta/professions.js)
-export function countCast(id) {
-  if (!SPELL[id]) return;
+// maestria também fortalece: +3% de dano por nível. O dano sabe o elemento, não a magia: vale a melhor magia daquele elemento
+const KIND = { fire: ['meteor'], force: ['wave'], bolt: ['storm'], earth: ['quake', 'pillar', 'spikes', 'rockfall'], ice: ['ice'], nature: ['roots'], wind: ['tornado'], blade: ['slash'] };
+export const masteryDmg = kind => ((meta.heroClass || 'mage') !== 'mage' ? 1 : 1 + .03 * Math.max(0, ...(KIND[kind] || []).map(masteryLvl)));
+export function countCast(id, info = SPELL[id]) { // info: ícone e nome (as técnicas das outras classes também treinam)
+  if (!info) return;
   const before = masteryLvl(id); meta.mastery[id] = (meta.mastery[id] || 0) + 1;
   const after = masteryLvl(id);
-  if (after > before) { toast(`⭐ ${SPELL[id].icon} ${SPELL[id].name}: maestria ${after}`, `−${after * 4}% de mana · −${after * 3}% de recarga`); saveMeta(); }
+  if (after > before) { toast(`⭐ ${info.icon} ${info.name}: maestria ${after}`, `+${after * 3}% de dano · −${after * 4}% de custo · −${after * 3}% de recarga`); saveMeta(); }
   else if (meta.mastery[id] % 20 === 0) saveMeta();
 }
-export function addFury(dmg) { if (awaken.t <= 0 && S.playing) { const was = awaken.meter < 100; awaken.meter = Math.min(100, awaken.meter + dmg); if (was && awaken.meter >= 100) banner('⚡ DESPERTAR pronto! Aperte X, diga "despertar" ou mostre as duas mãos abertas', 3); } }
+export function addFury(dmg) { if (awaken.t <= 0 && S.playing) { const was = awaken.meter < 100; awaken.meter = Math.min(100, awaken.meter + Math.min(.7, dmg / (mods.dmg || 1) * .035)); if (was && awaken.meter >= 100) banner('⚡ DESPERTAR pronto! Aperte X ou toque em 🌟 no menu ✨', 3); } }
 export function tryAwaken() {
   if (awaken.t > 0 || awaken.meter < 100 || !S.playing) return false;
   awaken.meter = 0; awaken.t = awaken.dur; // o +50% de dano é aplicado no próprio golpe (damageEnemy), sem mexer em mods.dmg
