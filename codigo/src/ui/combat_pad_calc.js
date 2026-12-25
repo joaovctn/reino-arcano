@@ -3,7 +3,7 @@
 export const PAD = 213, ATK = 88, SKILL = 60;
 export const SPOTS = [[0, 0, ATK], [100, 14, SKILL], [75, 75, SKILL], [14, 100, SKILL], [153, 71, SKILL], [71, 153, SKILL]]; // [direita, baixo, tamanho]
 export function padScale(w, h, want = 1) {
-  const roomW = w <= 560 ? w - 136 : h <= 500 ? w - 348 : w - 700, roomH = h <= 500 ? h - 168 : h - 262; // coluna da esquerda, mapa e botões do topo
+  const roomW = w <= 560 ? w - 152 : h <= 500 ? w - 348 : w - 700, roomH = h <= 500 ? h - 168 : h - 262; // coluna da esquerda, mapa e botões do topo
   return +Math.max(.7, Math.min(want, 1.5, roomW / PAD, roomH / PAD)).toFixed(3);
 }
 // dedo entre dois botões: vale o mais perto, até `slack` px da borda. Devolve o índice ou -1

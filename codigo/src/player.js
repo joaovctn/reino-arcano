@@ -71,6 +71,7 @@ import { dealtMul } from './enemies/status_calc.js';
 import { fightTaken } from './meta/fight_log.js';
 import { parryPress, parrySolo } from './magic/parry.js';
 import { placeMark } from './ui/marks.js';
+import { hudSwap } from './ui/hud_edit.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -237,7 +238,7 @@ world.onpointerdown = e => {
     return;
   }
   // celular sem câmera: esquerda = movimento (joystick), direita = câmera livre, Corte armado = riscar na tela
-  const zone = touchZoneAction({ clientX: e.clientX, width: innerWidth, slashArmed: slashTouch.armed, legacyGesture: touchOn() });
+  const zone = touchZoneAction({ clientX: e.clientX, width: innerWidth, slashArmed: slashTouch.armed, legacyGesture: touchOn(), swap: hudSwap() });
   if (zone === 'slash') { slashTouch.id = e.pointerId; strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'touch'); return; }
   if (zone === 'legacy') { touchDown(e); return; }
   if (zone === 'move') move = t; else look = t;

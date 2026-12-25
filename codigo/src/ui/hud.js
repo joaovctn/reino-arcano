@@ -82,6 +82,7 @@ import { isMarked, mapMarks } from './marks.js';
 import { huntView } from '../world/hunts.js';
 import { trialLine } from '../meta/trials.js';
 import { frostZone } from '../online/frost.js';
+import { askHudEdit, openHudEdit } from './hud_edit.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -153,7 +154,8 @@ export function initMenus(actions) {
   $('endmenu').onclick = () => { leaveLandscape(); $('endov').hidden = true; showMenu('Reino Arcano'); };
   updateCrystals();
   $('closebook').onclick = () => $('grimoire').hidden = true;
-  $('pausebtn').onclick = togglePause;
+  $('pausebtn').onclick = togglePause; $('hudeditbtn').onclick = openHudEdit;
+  $('sethud').onclick = () => { if (askHudEdit()) $('setov').hidden = true; else $('sethud').textContent = '✅ Vai abrir quando você entrar no jogo'; };
   $('photobtn').onclick = e => { e.stopPropagation(); enterPhotoMode(); }; // modo foto (item 22): a foto limpa sai de dentro dele
   $('phototake').onclick = e => { e.stopPropagation(); requestPhoto(); };
   $('photoexit').onclick = e => { e.stopPropagation(); exitPhotoMode(); };

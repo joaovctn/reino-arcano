@@ -133,3 +133,9 @@ Monstro solto do nível 4 em diante tem de 25% a 41% mais vida e bate de 40% a 8
 - `src/ui/combat_pad.js`: toque até 16 px fora da borda vale o botão mais perto; segurar o ATK continua batendo; apertar até 650 ms antes de a recarga acabar deixa a técnica na fila.
 - O Mago ganhou o mesmo arco no celular: ele repassa o toque aos botões da barra dele, então carga, mana e recarga seguem uma regra só.
 - `refreshClassSkillBar` só refaz os botões quando algo mudou; antes trocava o elemento embaixo do dedo 5 vezes por segundo.
+
+## v70: o jogador escolhe o tamanho e o lugar dos botões
+- Pausa → "Ajustar botões" (ou Configurações). `src/ui/hud_edit.js` é a tela; `src/ui/hud_calc.js` são as contas, testadas no Node.
+- Guarda só o que foi mexido, em `settings.hud = { l, p, swap }` (deitado e em pé são ajustes separados), no aparelho. A posição é o centro em fração da tela.
+- O ajuste vira uma folha de estilo (`#hudcss`), e não estilo no elemento: os botões do arco são recriados durante o jogo e perderiam o estilo próprio.
+- `swap` (modelo canhoto) também troca a metade da tela que anda.
