@@ -208,10 +208,10 @@ public partial class Zone
         if (Shielded(m)) { p.Say("dmg", m.Id, 0, 8, p.Id); return; }
         raw *= Boon(p, "cinza", .015) * (1 + BlessV(p, "furia")) * (m.Fx.ContainsKey("burn") ? 1 + SetV(p, "burn") : 1); if (Absorb(p, m, raw)) return;
         var dmg = Math.Min(Math.Max(1, Math.Round(raw)), m.Hp); m.Hp -= dmg; Dealt(p, by, dmg); RiftHit(p, m, dmg);
-        if (Has(m, "espinhosa") && kind is not (2 or 3 or 4) && !p.Safe && p.InvulnT <= 0) { Wound(p, Math.Min(dmg * .08, p.C.MaxHp * .04), m, "espinhos"); if (p.Dead) return; }
         if (m.CastT > 0 && (m.CastHit += dmg) > m.MaxHp * Tactics.HealBreak) Silence(m);
         m.Threat[p.Id] = m.Threat.GetValueOrDefault(p.Id) + dmg * (p.C.Stance == "sword_shield" && p.C.Cls == "warrior" ? 1.6 : 1);
         Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, dmg, kind, p.Id));
+        if (Has(m, "espinhosa") && kind is not (2 or 3 or 4) && !p.Safe && p.InvulnT <= 0) Wound(p, Math.Min(dmg * .08, p.C.MaxHp * .04), m, "espinhos");
         if (!m.Alive) Die(m); else if (m.Boss) Phases(m);
     }
 
@@ -304,7 +304,8 @@ public partial class Zone
         {
             if (id is null || !Data.Items.TryGetValue(id, out var it) || it.Rar > 2) return; // rúnicas, aço e relíquias só caem de monstro
             if (p.C.Gold < it.Price * 2) { p.Say("msg", "Ouro insuficiente."); return; }
-            if (!GiveItem(p, id)) return; p.C.Gold -= it.Price * 2;
+            if (p.C.Bag.Count >= Data.BagSize) { p.Say("full"); return; }
+            p.C.Gold -= it.Price * 2; GiveItem(p, id);
         }
         p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }

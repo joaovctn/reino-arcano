@@ -90,4 +90,36 @@ public class WorldV69Tests
         var j = System.Text.Json.JsonSerializer.Serialize(h.Snapshot()); Assert.False(j.Contains("segredo")); Assert.True(j.Contains("InvalidOperationException")); using var d = System.Text.Json.JsonDocument.Parse(j); var m = d.RootElement.GetProperty("minutes")[0]; Assert.Equal(62.0, m.GetProperty("tick").GetDouble()); Assert.Equal(1, m.GetProperty("Slow").GetInt32()); Assert.Equal(5, m.GetProperty("Players").GetInt32()); Assert.Equal(20, d.RootElement.GetProperty("errors").GetArrayLength());
         for (int i = 0; i < 400; i++) { c.T = c.T.AddMinutes(1); h.Tick(1, 1, 0, 0, 0); } using var e = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(h.Snapshot())); Assert.Equal(Health.Keep, e.RootElement.GetProperty("minutes").GetArrayLength());
     }
+
+    // ---------- auditoria v66-v70 ----------
+    [Fact]
+    public void Presa_espinhosa_morre_mesmo_se_espinhos_matarem_o_jogador()
+    {
+        var z = new Zone(7); var p = Add(z, 1, "archer", 15);
+        Assert.True(z.StartHunt("wolf"));
+        var prey = z.CurrentHunt!.Prey; prey.Affix = ["espinhosa"]; prey.Hp = 1;
+        p.X = prey.X; p.Z = prey.Z; p.InvulnT = 0; p.Hp = 1;
+        z.Handle(p, new CastCmd("basic_arrow", 0)); z.Handle(p, new HitCmd([prey.Id]));
+        Assert.True(p.Dead); Assert.False(prey.Alive); Assert.Null(z.CurrentHunt);
+    }
+
+    [Fact]
+    public void Walls_Path_suporta_chamadas_paralelas_sem_corromper()
+    {
+        Parallel.For(0, 24, i =>
+        {
+            var path = Walls.Path(-20 + i % 5, -20, 25, 25);
+            Assert.NotNull(path); Assert.NotEmpty(path!);
+        });
+    }
+
+    [Fact]
+    public void Procurar_grupo_recusa_morto_ou_membro_em_instancia()
+    {
+        var z = new Zone(9); var a = Add(z, 1, "warrior", 10); var b = Add(z, 2, "archer", 10); var c = Add(z, 3, "mage", 10);
+        a.Dead = true; Act(z, a, "find", "join", "mundo"); Assert.Null(((dynamic)z.Me(a)).seek);
+        a.Dead = false; Act(z, a, "party", "invite", "2"); Act(z, b, "party", "accept", "1");
+        b.Inst = 99; Act(z, a, "find", "join", "mundo"); Assert.Null(((dynamic)z.Me(a)).seek);
+        Act(z, c, "find", "join", "mundo"); Act(z, a, "find", "enter", "3"); Assert.NotEqual(c.Party, a.Party);
+    }
 }
