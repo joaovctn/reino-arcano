@@ -36,7 +36,7 @@ export function objectives() {
   for (const p of portals()) if (!portalOn(p.id)) out.push({ id: 'portal:' + p.id, icon: '🌀', cat: 'Portal', name: `Portal: ${p.name}`, x: p.x, z: p.z });
   return out;
 }
-export const tracked = () => meta.track ? objectives().find(o => o.id === meta.track) || null : null;
+export const tracked = () => meta.track ? objectives().find(o => o.id === meta.track) || null : chainObjective(); // sem escolha, a bússola segue a história da vila
 
 let el = null, comp = null;
 export function toggleQuestLog() {

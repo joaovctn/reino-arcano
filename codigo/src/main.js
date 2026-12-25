@@ -185,6 +185,7 @@ import { openBank, openFactions, openFinder, tickBoards } from './online/social2
 import { openHealth, renderHealth } from './meta/health_panel.js';
 import { initPad, tickPad } from './ui/combat_pad.js';
 import { initHud, tickHudEdit } from './ui/hud_edit.js';
+import { tickQuestPath } from './meta/quest_path.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -527,7 +528,7 @@ let lastDt = 0;
 export function stepWorld(dt, real, now) {
   sys('mão', () => updateHandInput(now));
   sys('jogador', () => updatePlayer(dt));
-  sys('alvo/bússola', () => { updateTarget(dt, now); updateQuestLog(); updateClass(dt); updatePlaza(dt); updateProfessions(dt); updateCompanion(dt, now); updateChain(); updateTorches(dt, now); });
+  sys('alvo/bússola', () => { updateTarget(dt, now); updateQuestLog(); tickQuestPath(dt); updateClass(dt); updatePlaza(dt); updateProfessions(dt); updateCompanion(dt, now); updateChain(); updateTorches(dt, now); });
   if (S.playing && !S.paused) {
     // durante o tutorial o mundo congela: recalibrar no meio de uma partida não estraga a partida
     if (S.tutorial) sys('tutorial', () => updateTutorial(dt));

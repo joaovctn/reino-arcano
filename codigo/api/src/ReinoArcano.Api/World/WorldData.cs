@@ -147,7 +147,7 @@ public static partial class Data
         new("gosmas", "O poço contaminado", "Gosmas ácidas envenenam a água a oeste. Destrua 8 delas.", "acid_slime", 8, 170, 90, "arma_ferro"),
         new("goblins", "Tambores ao norte", "Os goblins se armam ao norte. Elimine 10 saqueadores.", "goblin", 10, 320, 150, "gibao_couro"),
         new("krag", "O rei sem coroa", "Krag, o Rei Goblin, comanda o ataque. Reúna aliados e derrube-o.", "boss:krag", 1, 700, 400, "arma_runica"),
-        new("cripta", "Os que não descansam", "A cripta a noroeste se abriu. Mande 12 esqueletos de volta à terra.", "skeleton", 12, 900, 450, "couraca_aco"),
+        new("cripta", "Os que não descansam", "A cripta a sudoeste se abriu. Mande 12 esqueletos de volta à terra.", "skeleton", 12, 900, 450, "couraca_aco"),
         new("malakor", "O Senhor da Cripta", "Malakor acordou além da cripta. Só um grupo volta vivo.", "boss:malakor", 1, 2500, 1500),
         // capítulo 2 · Ferro e Cinza
         new("ferro", "A forja apagada", "Vencemos, mas as armas racharam. O ferreiro não tem mais ferro. Traga 8 minérios dos veios fora da cidade.", "mat:ferro", 8, 900, 350, Chapter: 2, MinLv: 6),

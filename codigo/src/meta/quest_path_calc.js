@@ -1,0 +1,39 @@
+// Para onde ir em CADA etapa das missões principais, no online e no solo. Puro, testado no Node: nenhuma etapa pode ficar sem direção.
+// Devolve { x, z, text, go }: o lugar da estrela, a frase do quadro e, quando é um menu que resolve, qual botão mostrar.
+export const VAREK = { x: 10, z: -8 }, SELENE = { x: 0, z: -13 };
+const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near = (list, me) => list.slice().sort((a, b) => far(a, me) - far(b, me))[0], at = (p, text, go) => ({ x: p.x, z: p.z, text, ...(go ? { go } : {}) });
+const inFrost = p => p.x < -300 && p.z < -380, safe = p => Math.hypot(p.x, p.z) < 68;
+// melhor lugar para subir de nível: o acampamento mais forte que ainda não passa do herói
+const huntFor = (camps, lvOf, lv) => { const ok = camps.filter(c => lvOf(c) <= lv + 1); return (ok.length ? ok : camps).reduce((a, b) => ok.length ? lvOf(b) > lvOf(a) ? b : a : lvOf(b) < lvOf(a) ? b : a); };
+export const titanWait = min => (min < 15 ? 15 - min : min < 45 ? 45 - min : 75 - min); // Astério aparece aos 15 e aos 45 de cada hora
+export function onlineGoal(q, cat, c) { // c = { me, lv, titan, free(i), minute, bossUp(id) }
+  const mob = id => cat.mobs.find(m => m.id === id), camps = cat.camps.filter(k => !k.boss), lvOf = k => mob(k.mob)?.lv || 1; if (!q) return null;
+  const def = cat.quests[q.id] || {}, min = def.minLv || 1;
+  if (q.n < 0) { if (c.lv >= min) return at(VAREK, 'Fale com o Capitão Varek, na praça'); const h = huntFor(camps, lvOf, c.lv); return at(h, `Chegue ao nível ${min} para continuar. Bom lugar para caçar: siga a estrela`); }
+  if (q.n >= q.count) return at(VAREK, '✅ Volte ao Capitão Varek');
+  const [kind, id] = q.mob.includes(':') ? q.mob.split(':') : ['mob', q.mob];
+  if (kind === 'choice') return at(VAREK, 'Fale com o Capitão Varek e escolha um lado');
+  if (kind === 'run') return at(VAREK, safe(c.me) ? 'Entre na masmorra pelo botão abaixo. Dá para ir sozinho' : 'Volte à praça: a masmorra se abre de lá', safe(c.me) ? 'run:' + id : '');
+  if (kind === 'mat') { const all = cat.nodes.map(([x, z, k], i) => ({ x, z, k, i })).filter(n => n.k === id), up = all.filter(n => c.free(n.i)); return at(near(up.length ? up : all, c.me), 'Chegue perto da pedra e toque em Colher'); }
+  if (id === 'mundial') return c.titan ? at(c.titan, 'O Titã está no reino! Siga a estrela') : at(VAREK, `O Titã aparece de meia em meia hora. Próximo em ${titanWait(c.minute)} min`);
+  const camp = kind === 'boss' ? cat.camps.find(k => k.id === id) : near(camps.filter(k => k.mob === id), c.me); if (!camp) return at(VAREK, 'Fale com o Capitão Varek, na praça');
+  const cold = camp.x < -300 && camp.z < -440 && !inFrost(c.me); if (cold) return at(camp, 'Fica nos Picos Gelados. Da praça, vá pelo botão abaixo', safe(c.me) ? 'frost' : '');
+  if (kind === 'boss' && far(camp, c.me) < 45 && !c.bossUp(id)) return at(camp, 'O chefe caiu há pouco. Ele volta aqui em até 5 min');
+  return at(camp, kind === 'boss' ? 'Derrote o chefe: siga a estrela' : 'Siga a estrela até o acampamento');
+}
+// solo: s = { quests, status(q), realm, lv, me, zones, bosses, mobLv(id), realmName(id), canGo(id) }
+export function soloGoal(s) {
+  const all = s.quests, st = q => s.status(q), home = s.realm === 'valdoria', back = 'Volte a Valdória: fale com Selene, no portal', varek = text => at(VAREK, text);
+  const ready = all.find(q => st(q) === 'ready'); if (ready) return { ...varek('✅ Volte ao Capitão Varek'), q: ready };
+  const act = all.find(q => st(q) === 'active');
+  if (act) {
+    const spots = [...s.zones.filter(z => act.targets.includes(z.mobId)).map(z => ({ x: z.x, z: z.z, realm: z.realm, lv: s.mobLv(z.mobId) })), ...(act.bossOnly ? s.bosses.map(b => ({ x: b.x, z: b.z, realm: b.realm, lv: b.lv })) : [])].filter(p => s.canGo(p.realm)), here = spots.filter(p => p.realm === s.realm);
+    // primeiro o que dá para vencer; depois o mais perto
+    if (here.length) { const fair = here.filter(p => p.lv <= s.lv + 3); return { ...at(near(fair.length ? fair : here, s.me), 'Siga a estrela'), q: act }; }
+    if (spots.length) { const to = spots.sort((a, b) => a.lv - b.lv)[0]; return { ...at(SELENE, to.realm === 'valdoria' ? back : `Fale com Selene, no portal, e viaje para ${s.realmName(to.realm)}`), q: act }; }
+    return { ...varek('Fale com o Capitão Varek'), q: act };
+  }
+  const open = all.find(q => st(q) === 'available'); if (open) return { ...varek('Missão nova com o Capitão Varek, na praça'), q: open };
+  const next = all.find(q => st(q) === 'locked'); if (!next) return null;
+  const zs = s.zones.filter(z => z.realm === s.realm); if (!zs.length) return { ...at(SELENE, back), q: next }; const h = huntFor(zs, z => s.mobLv(z.mobId), s.lv); return { ...at(h, `Chegue ao nível ${next.reqLv} para a próxima missão. Bom lugar para caçar: siga a estrela`), q: next };
+}

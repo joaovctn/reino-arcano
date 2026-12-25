@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { banner, popNumber } from '../ui/hud.js';
 import { account } from '../meta/account.js';
-import { enchantDefs, feed, hideOnlineUi, renderOnlineUi, setOnlineStatus, showOnlineDeath, tickOnlineUi } from './ui.js';
+import { drawGoal, enchantDefs, feed, hideOnlineUi, renderOnlineUi, setOnlineStatus, showOnlineDeath, tickOnlineUi } from './ui.js';
 import { loadSignalR } from '../net/rtc.js';
 import { API_URL } from '../config.js';
 import { eqFor3d, mageSkill, online, pushSample, sample, techRank } from './state.js';
@@ -48,6 +48,7 @@ import { tr } from '../ui/i18n.js';
 import { onBank, onFac, onFacUp, onFinds, onFound } from './social2.js';
 import { guideCast, guideKill, tickGuide } from './guide.js';
 import { chargeFx, onAbyss, onAch, onRift, tickDeeds } from './deeds.js';
+import { onlineGoal } from '../meta/quest_path_calc.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -252,16 +253,18 @@ function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = 
 const pathMark = (p, k) => decal('rune', p, 1.7, .7, k === 'a' ? '#ff8a3a' : '#5ab8e8'); // técnica evoluída deixa um selo: laranja (força) ou azul (controle)
 export function skillName(id) { for (const c of HERO_CLASSES) for (const s of [c.basicAttack, ...c.skills, ...(c.buyableSkills || [])]) if (s?.id === id) return `${s.icon} ${s.name}`; return { slash: '⚔️ Corte Arcano', meteor: '☄️ Meteoro', wave: '🌊 Onda de Força', storm: '⚡ Relâmpago', quake: '🌋 Terremoto', tornado: '🌪️ Tornado', ice: '❄️ Nevasca', roots: '🌿 Raízes', arcane: '✨ Magia arcana' }[id] || id; }
 // para onde a missão manda: vira a estrela da bússola e a distância no quadro da missão
-export function questSpot() {
-  const me = online.me; if (!me || me.inst) return null; const q = me.quest, varek = { x: 10, z: -8 }, camp = f => { const c = online.cat.camps.filter(f).sort((a, b) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(b.x - player.x, b.z - player.z))[0]; return c ? { x: c.x, z: c.z } : varek; };
-  if (q) { if (q.n < 0 || q.n >= q.count || /^(choice|run):/.test(q.mob)) return varek; if (q.mob === 'boss:mundial') return online.titan ? { x: online.titan.x, z: online.titan.z } : null; if (q.mob.startsWith('mat:')) return craftSpots().filter(s => s.free && s.kind === q.mob.slice(4)).sort((a, b) => distXZ(a, player) - distXZ(b, player))[0] || varek; return camp(c => q.mob.startsWith('boss:') ? c.id === q.mob.slice(5) : !c.boss && c.mob === q.mob); }
-  const b = me.bounty; return b.mob ? b.n >= b.count ? varek : camp(c => !c.boss && c.mob === b.mob) : varek;
+export function questGoal() {
+  const me = online.me; if (!me || me.inst || !online.cat) return null; const q = me.quest, up = id => { const c = online.cat.camps.find(k => k.id === id); for (const e of mobs.values()) if (e.alive && e.worldBoss && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 90) return true; return false; };
+  if (q) return onlineGoal(q, online.cat, { me: player, lv: me.lv, titan: online.titan, free: i => !(online.nd || []).includes(i), minute: new Date().getUTCMinutes(), bossUp: up });
+  const b = me.bounty, camps = online.cat.camps.filter(c => !c.boss && c.mob === b.mob).sort((a, z) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(z.x - player.x, z.z - player.z)); return b.mob && b.n < b.count && camps[0] ? { x: camps[0].x, z: camps[0].z, text: '' } : { x: 10, z: -8, text: '' };
 }
-const foeShots = [];
+export function questSpot() { const g = online.goal = questGoal(); return g ? { x: g.x, z: g.z } : null; }
+const foeShots = []; let goalT = 0;
 export function updateOnline(dt) {
   tickFoeShots(dt);
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
   if (!online.on) return;
+  if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) { mission.marker = questSpot(); drawGoal(); } } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha
   if (online.dead) player.rooted = .2; if (online.me?.inst && online.me.place !== 'arena') { impact.darkT = Math.max(impact.darkT, .6); const r = online.run, off = r?.seals?.find(x => !x[2]); mission.marker = off ? { x: off[0], z: off[1] } : null; } for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);
   if ((sendT -= dt) <= 0 && !online.dead) { sendT = .1; const m = [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(2)]; if (!lastSent || m.some((v, i) => Math.abs(v - lastSent[i]) > .02)) { lastSent = m; call('Move', ...m); } }
   if (hitT > 0 && (hitT -= dt) <= 0 && hits.size) { call('Hit', [...hits].slice(0, 24)); hits.clear(); }

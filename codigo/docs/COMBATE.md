@@ -139,3 +139,6 @@ Monstro solto do nível 4 em diante tem de 25% a 41% mais vida e bate de 40% a 8
 - Guarda só o que foi mexido, em `settings.hud = { l, p, swap }` (deitado e em pé são ajustes separados), no aparelho. A posição é o centro em fração da tela.
 - O ajuste vira uma folha de estilo (`#hudcss`), e não estilo no elemento: os botões do arco são recriados durante o jogo e perderiam o estilo próprio.
 - `swap` (modelo canhoto) também troca a metade da tela que anda.
+
+## v71.1: direção das missões principais
+`src/meta/quest_path_calc.js` decide, para cada etapa, o lugar da estrela, a frase do quadro e o botão (`onlineGoal`, `soloGoal`). `tests/quest-path.test.mjs` lê as missões do código do servidor e falha se alguma etapa ficar sem direção.

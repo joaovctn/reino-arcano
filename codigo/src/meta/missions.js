@@ -181,7 +181,8 @@ export function startMission(id) {
 }
 export function updateMission(dt) {
   const m = mission.cur; if (!m) return;
-  st.t += dt;
+  st.t += dt; if ([4, 5, 6, 11, 15, 99].includes(m.id)) mission.marker = battle.boss?.alive ? { x: battle.boss.pos.x, z: battle.boss.pos.z } : null; // missões de chefe não tinham estrela
+  if (m.id === 1) { const f = enemies.filter(e => e.alive).sort((a, b) => distXZ(a.pos, player) - distXZ(b.pos, player))[0]; mission.marker = f ? { x: f.pos.x, z: f.pos.z } : null; }
   if (m.id === 1) mission.text = `Onda ${battle.wave} de 3 · inimigos ${enemies.filter(e => e.alive).length + Math.max(0, battle.toSpawn)}`;
   if (m.id === 2) {
     const c = st.cart, target = c.path[c.i + 1];
