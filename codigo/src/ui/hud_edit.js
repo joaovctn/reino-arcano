@@ -15,7 +15,8 @@ export const hudSwap = () => !!settings.hud?.swap;
 export function initHud() { applyHud(); addEventListener('resize', () => { if (el) closeHudEdit(false); applyHud(); }); }
 export function askHudEdit() { if (S.playing) { openHudEdit(); return true; } pend = true; return false; } // no menu ainda não há botões: abre ao entrar no jogo
 export function tickHudEdit() { if (pend && S.playing && !S.paused) { pend = false; openHudEdit(); } if (el && !S.playing) closeHudEdit(false); }
-const seen = s => { const e = document.querySelector(s); return e && e.checkVisibility({ checkVisibilityCSS: true }) && e.getBoundingClientRect().width > 4 ? e : null; };
+const vis = e => typeof e.checkVisibility === 'function' ? e.checkVisibility({ checkVisibilityCSS: true }) : (s => s.display !== 'none' && s.visibility !== 'hidden')(getComputedStyle(e));
+const seen = s => { const e = document.querySelector(s); return e && vis(e) && e.getBoundingClientRect().width > 4 ? e : null; };
 function boxes() {
   const out = []; for (const it of HUD_ITEMS) { const e = it.sel.map(seen).find(Boolean); if (!e) continue; const r = e.getBoundingClientRect(), v = lay[it.id]; out.push({ id: it.id, name: it.name, round: it.round, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, bw: e.offsetWidth, bh: e.offsetHeight, s: v?.s ?? 1, o: v?.o ?? 1 }); }
   for (const [id, s] of FIXED) { const e = seen(s); if (e) { const r = e.getBoundingClientRect(); out.push({ id, name: '', fixed: true, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }); } } return out;
