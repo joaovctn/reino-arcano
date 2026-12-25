@@ -161,7 +161,7 @@ export function updateRaidMechanics(dt, now) {
   if (!S.playing || S.paused) return;
 
   const boss = activeRaidBoss();
-  if (!boss) {
+  if (!boss || boss.mechId) { // chefe do reino tem a mecânica dele: duas ao mesmo tempo viram bagunça
     if (raidMech.soak) clearSoak();
     if (raidMech.pillarE) clearPillar();
     return;

@@ -71,6 +71,10 @@ import { onlineMobTick } from '../online/world.js';
 import { levelPower } from '../meta/skill_tree.js';
 import { FX, bossGuard, bossLike, takenMul, tickFx } from './status_calc.js';
 import { classCritExtra } from '../magic/class_skills.js';
+import { healerTick, leapStep, resetTactics, shieldMul, shieldWear, tactic, tickTactics } from './tactics.js';
+import { bossMech, clearBossMech, mechAbsorb } from './boss_mechanics.js';
+import { fightDealt } from '../meta/fight_log.js';
+import { bossFightCard } from '../ui/fight_card.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -129,9 +133,9 @@ function chooseTarget(e) {
   if (o && o.alive && e.role !== 'boss' && e.role !== 'dragon') { const dO = distXZ(e.pos, o), dP = distXZ(e.pos, player); if (objective.priority || dO < dP * 1.3) return o; }
   return player;
 }
-function hitTarget(e, dmg) {
+function hitTarget(e, dmg, how = '') {
   if (e.blindT > 0 && Math.random() < .7) { popAt(e, e.height + .4, 'errou', '#cbd5e1'); return; } // cego na névoa
-  const t = e.tg || player; if (t === player) { damagePlayer(dmg, e); if (e.type === 'eice') player.slowT = 2; if (e.elite === 'vampira') e.hp = Math.min(e.maxHp, e.hp + dmg * .3); } else t.hit(dmg, e);
+  const t = e.tg || player; if (t === player) { damagePlayer(dmg, e, how); if (e.type === 'eice') player.slowT = 2; if (e.elite === 'vampira') e.hp = Math.min(e.maxHp, e.hp + dmg * .3); } else t.hit(dmg, e);
 }
 export const sphereG = new THREE.SphereGeometry(1, 20, 14);
 // pedra arredondada do golem: esfera bem subdividida + "ruído" suave nos vértices + normais recalculadas.
@@ -337,7 +341,7 @@ export function model(type) {
   return { g, legs, arms, mats, rig: g.userData.rig || null };
 }
 
-export const hitKind = { k: '' };
+export const hitKind = { k: '', name: '', wide: false }; // name: técnica (para o resumo da luta) · wide: golpe de área (o escudeiro apara menos)
 // popNumber já clona o ponto por dentro (ui/hud.js), então dá para passar um vetor temporário
 // reutilizável: antes cada número de dano criava 2 vetores (clone + add) — e número de dano é
 // o evento mais frequente do combate.
@@ -443,6 +447,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false, dot = false) 
     const toSrc = Math.atan2(from.x - e.pos.x, from.z - e.pos.z), diff = Math.abs(((toSrc - e.g.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     if (diff < 1) { dmg *= e.state === 'guard' ? .2 : .4; e.blockT = .5; sparks(e.pos.clone().add(V(0, 1.4, 0)), 6, [5, 4, 2], 4); } // levanta o escudo
   }
+  const guardK = e.job === 'escudeiro' && !dot ? shieldMul(e, from, area || hitKind.wide) : 1; if (guardK !== 1) dmg *= guardK;
   if (e.ward > 0) {
     if (hitKind.k === 'bolt') { e.ward = 0; e.g.userData.bubble.visible = false; sparks(e.pos.clone().add(V(0, 1.2, 0)), 30, [1, 3, 8], 9); shockRing(e.pos, [1, 3, 7], 1, 6, .4, .5); popAt(e, e.height + .6, 'BOLHA QUEBRADA', '#7dd3fc'); sound.freeze(e.pos); }
     else { dmg *= .1; if (Math.random() < .3) popAt(e, e.height + .5, 'use o RAIO ⚡', '#7dd3fc'); sparks(e.pos.clone().add(V(0, 1.2, 0)), 5, [1, 2.5, 6], 4); }
@@ -461,9 +466,10 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false, dot = false) 
   const totalCrit = (mods.crit || 0) + getActiveSubclassBonuses().critBonus + classCritExtra();
   const isCrit = !dot && dmg > 0 && totalCrit > 0 && Math.random() < totalCrit;
   if (isCrit) dmg *= 1.75;
+  if (bossMech.shield && (dmg = mechAbsorb(e, dmg)) <= 0) { e.flash = .6; if (e.mmoHome) e.aggroed = true; return; } // bateu no escudo do chefe
   if (e.mmoHome) { e.aggroed = true; e.leashing = false; }
-  const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; lastHit.applied = applied; lastHit.crit = isCrit; if (!dot) { e.flash = 1; hitFeel(e, dmg); } else e.flash = Math.max(e.flash, .35); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
-  recordRaidDmg(applied, e);
+  const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; lastHit.applied = applied; lastHit.crit = isCrit; if (guardK < 1) shieldWear(e, dmg / guardK - dmg); if (!dot) { e.flash = 1; hitFeel(e, dmg); } else e.flash = Math.max(e.flash, .35); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
+  recordRaidDmg(applied, e); fightDealt(hitKind.name || hitKind.k, applied, e);
   mDmg(hitKind.k, applied); mHit(); // item 21: dano por magia e sequência de acertos
   if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena
   if (dmg >= .5) popAt(e, e.height + .3, isCrit ? `⚡ ${dmgNum(dmg)}!` : dmgNum(dmg), isCrit ? '#facc15' : dot ? FX[hitKind.k]?.color || '#ff9a4a' : e.frozen > 0 ? '#9be7ff' : '#ffd36b');
@@ -483,7 +489,7 @@ export function killEnemy(e, from, force, silentBody = false) {
   if (e.contactShadow) e.contactShadow.visible = false;
   if (e.mmoSpecies) recordSpeciesKill(e.mmoSpecies);
   if (e.elite || e.worldBoss || e.raidGroupBoss) dropRandomGem(blood.on ? 0.55 : 0.28);
-  if (e.worldBoss || e.raidGroupBoss) finalizeRaidBoard(e.mmoName || e.bossLabel);
+  if (e.worldBoss || e.raidGroupBoss) { finalizeRaidBoard(e.mmoName || e.bossLabel); bossFightCard(e); }
   if (e.dummy) { tokens.delete(e); const f = from || e.pos, dir = V(e.pos.x - f.x, 0, e.pos.z - f.z).normalize(); corpses.push({ e, v: dir.multiplyScalar(force * .3).add(V(0, force * .5, 0)), spin: V(rv(4), rv(2), rv(4)), life: 4 }); return; } // alvo de treino: cai, mas não dá ponto, XP nem prêmio
   const combo = S.comboT > 0 ? S.combo + 1 : 1; S.combo = combo; S.comboT = 3; match.kills++; match.maxCombo = Math.max(match.maxCombo, combo);
   S.score += Math.round(e.points * (1 + (combo - 1) * .25) * style.mult * (S.eventScore || 1) * (blood.on ? 2 : 1)); recKill(e.type, combo, style.mult, (S.eventScore || 1) * (blood.on ? 2 : 1)); S.kills++; battle.kills++; stat('kills', 1); if (e.huge && e.type !== 'tentacle') stat('bosses', 1); if (e.type === 'dragon') stat('dragons', 1); addXp(XP.kill(e));
@@ -594,7 +600,7 @@ function updateShots(dt) {
         s.vel = src.sub(p).normalize().multiplyScalar(s.vel.length() * 1.2);
         stats.blockT = .25; sound.block(); sparks(p, 12, [5, 4, 1.5], 6); continue;
       }
-      if (dp < (s.kind === 'ink' ? 1.6 : .9) && dy < 1.6) { s.life = 0; damagePlayer(s.dmg, s.src); if (s.kind === 'ink') S.ink = 3.5; }
+      if (dp < (s.kind === 'ink' ? 1.6 : .9) && dy < 1.6) { s.life = 0; damagePlayer(s.dmg, s.src, 'tiro'); if (s.kind === 'ink') S.ink = 3.5; }
       const ob = objective.target; if (ob?.alive && Math.hypot(p.x - ob.x, p.z - ob.z) < ob.radius && p.y < (ob.y || 0) + 3) { s.life = 0; ob.hit(s.dmg, s.src); }
     } else for (const e of enemies) if (e.alive && distXZ(e.pos, p) < e.radius + 1 && Math.abs(p.y - e.pos.y - e.height / 2) < e.height) { s.life = 0; damageEnemy(e, s.dmg, p, 6); break; }
     if (p.y < groundY(p.x, p.z) || near(p.x, p.z, 1).some(t => t.solid && !t.dead && distXZ(t.pos, p) < t.radius && p.y < t.pos.y + t.height)) {
@@ -658,6 +664,7 @@ function think(e) {
   }
   const tg = e.tg = chooseTarget(e);
   const dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
+  if (e.mech) { e.goal.copy(e.pos); e.state = 'guard'; return; } // chefe concentrado na própria mecânica (boss_mechanics.js)
   // 1) perigo à vista? quem é esperto foge
   for (const z of dangers) {
     const dd = Math.hypot(e.pos.x - z.x, e.pos.z - z.z);
@@ -674,7 +681,7 @@ function think(e) {
   const toward = (r, ang = 0) => { const a = Math.atan2(-dx, -dz) + ang; e.goal.set(tg.x + Math.sin(a) * r, 0, tg.z + Math.cos(a) * r); };
   // cavaleiro sem vez de atacar vira GUARDA-COSTAS: fica entre você e o aliado que ataca de longe
   // (xamã, arqueiro, necromante), de escudo erguido. Para acertar o de trás, contorne ou use área.
-  if (e.type === 'knight' && !tokens.has(e) && d > 7) {
+  if ((e.type === 'knight' || (e.job === 'escudeiro' && !e.shieldBroken)) && !tokens.has(e) && d > 7) {
     const ward = enemies.find(o => o.alive && o !== e && (o.role === 'support' || o.role === 'ranged' || o.role === 'necro') && distXZ(o.pos, e.pos) < 18 && !enemies.some(k => k !== e && k.guarding === o && k.alive));
     if (ward || (e.guarding?.alive && distXZ(e.guarding.pos, e.pos) < 22)) {
       const w = e.guarding = e.guarding?.alive ? e.guarding : ward, wx = tg.x - w.pos.x, wz = tg.z - w.pos.z, wl = Math.hypot(wx, wz) || 1;
@@ -682,6 +689,7 @@ function think(e) {
     }
   }
   e.guarding = null;
+  if (e.mmoHome && tg === player && tactic(e, d)) return; // salto, cerco e curandeiro (tactics.js)
   if (e.role === 'melee' || e.role === 'boss') {
     // fichas de ataque: poucos atacam de cada vez, os outros cercam
     const maxTok = 3 + Math.floor(battle.wave / 3);
@@ -748,7 +756,7 @@ function buildSepGrid() {
   }
 }
 export function updateEnemies(dt, now) {
-  buildSepGrid();
+  buildSepGrid(); tickTactics(dt);
   for (const e of enemies) {
     if (!e.alive) continue;
     if (timeStop.t > 0 && !e.puppet) continue; // tempo parado: congela no meio do movimento
@@ -806,11 +814,12 @@ export function updateEnemies(dt, now) {
       continue;
     }
     if (e.frozen > 0) { e.frozen -= dt; if (e.frozen <= 0 && e.shell) { e.g.remove(e.shell); e.shell = null; } e.pos.y = gy; continue; }
-    if ((e.think -= dt) <= 0) { e.think = .12 + rand(0, .04); think(e); }
-    e.stun -= dt; e.tauntT = Math.max(0, (e.tauntT || 0) - dt); e.mudT = Math.max(0, (e.mudT || 0) - dt); e.slowT = Math.max(0, (e.slowT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
+    if ((e.think -= dt) <= 0 && !e.leap) { e.think = .12 + rand(0, .04); think(e); }
+    if (e.castHeal) healerTick(e, dt);
+    const leaping = e.leap && leapStep(e, dt); e.stun -= dt; e.tauntT = Math.max(0, (e.tauntT || 0) - dt); e.mudT = Math.max(0, (e.mudT || 0) - dt); e.slowT = Math.max(0, (e.slowT || 0) - dt); e.knock.multiplyScalar(Math.pow(.04, dt));
     const tg = e.tg || player, dx = tg.x - e.pos.x, dz = tg.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
     let speed = e.stun > 0 ? 0 : e.speed * (1 - Math.min(.7, (e.chill || 0) * .7)) * (e.enraged ? 1.35 : 1) * (1 - weather.k.snow * .25) * ((e.blindT -= dt) > 0 ? .6 : 1) * (e.mudT > 0 ? .45 : 1) * (e.slowT > 0 ? .55 : 1); // neve atrasa todo mundo; névoa cegante também; lama e maldição sombria atrasam mais ainda
-    if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7; else if (e.state === 'wander') speed *= e.leashing ? 1.35 : .42;
+    if (e.state === 'dodge') speed *= 1.5; else if (e.state === 'approach' && e.rush > 1) speed *= e.rush; else if (e.state === 'flee') speed *= 1.2; else if (e.state === 'circle') speed *= .7; else if (e.state === 'wander') speed *= e.leashing ? 1.35 : .42;
     let want;
     if (e.state === 'charge') { // golem: investida em linha reta
       e.chargeT -= dt; want = e.chargeDir; speed = e.speed * 3;
@@ -823,6 +832,7 @@ export function updateEnemies(dt, now) {
       if (gd < .6) speed = 0;
     }
     e.mv.lerp(want.multiplyScalar(speed), 1 - Math.pow(.02, dt)); // aceleração suave
+    if (leaping) e.mv.copy(e.leap.v);
     e.pos.x += (e.mv.x + e.knock.x) * dt; e.pos.z += (e.mv.z + e.knock.z) * dt;
     // não se amontoam: só os vizinhos da grade espacial (célula atual + 8 em volta)
     const knockSp = e.knock.length();
@@ -861,7 +871,7 @@ export function updateEnemies(dt, now) {
         if (e.airVy < -8) { dust(e.pos, 5, 1.5, 2); e.airVy = -e.airVy * .28; } else e.airVy = 0;
       }
     }
-    e.pos.y = groundY(e.pos.x, e.pos.z) + (e.airY || 0) + (e.fly ? 1.6 + Math.sin(now / 300 + e.phase) * .4 : 0);
+    e.pos.y = groundY(e.pos.x, e.pos.z) + (e.airY || 0) + (e.leapY || 0) + (e.fly ? 1.6 + Math.sin(now / 300 + e.phase) * .4 : 0);
     if (e.g && !e.fly) e.g.rotation.x = (e.airY || 0) > .1 ? clamp((e.airVy || 0) * -.04, -.45, .45) : 0;
     if (!e.fly && e.mv.lengthSq() > 1) { // pegadas dos inimigos (item 25): um passo a cada 2,5 m
       e.stepAcc = (e.stepAcc || 0) + e.mv.length() * dt;
@@ -873,7 +883,7 @@ export function updateEnemies(dt, now) {
     // animação de caminhada
     const moving = e.mv.length() / Math.max(.1, e.speed);
     if (e.g?.__glbAnim) {
-      e.g.__glbAnim.play(e.swing > 0 ? 'attack' : moving > 0.7 ? 'run' : moving > 0.15 ? 'walk' : 'idle');
+      e.g.__glbAnim.play(e.swing > 0 || (leaping && e.leap.go) ? 'attack' : moving > 0.7 ? 'run' : moving > 0.15 ? 'walk' : 'idle');
     }
     e.phase += dt * 7 * Math.min(1.5, moving);
     const sw = Math.sin(e.phase) * .7 * Math.min(1, moving);
@@ -893,7 +903,7 @@ export function updateEnemies(dt, now) {
         if (e.type === 'boss') { bossSlam(e); }
         else if (d < e.reach + .8) hitTarget(e, e.dmg);
       }
-    } else if (e.cdT <= 0 && e.stun <= 0) {
+    } else if (e.cdT <= 0 && e.stun <= 0 && !leaping) {
       if ((e.state === 'attack' || e.role === 'boss') && d < e.reach) { e.struck = true; sound.mobSwing(e, e.pos); e.cdT = e.cd; e.swingT = e.type === 'boss' ? 1.1 : .45; e.swing = e.swingT; e.hit = false; if (!e.huge) shockRing(V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), [3, .3, .2], e.reach + 1.5, .6, e.swingT * .8, .2); e.flash = Math.max(e.flash, .6); if (e.type === 'boss') e.slamAt = V(player.x, 0, player.z); }
       else if (e.state === 'shoot') { e.cdT = e.cd + rand(0, .8); shoot(e, e.type === 'efire' ? 'fire' : e.type === 'estorm' ? 'spark' : 'arrow'); e.arms[1] && (e.arms[1].rotation.x = -1.5); }
       else if (e.state === 'cast') {
@@ -1001,6 +1011,7 @@ function bossSlam(e) {
   for (const t of near(p.x, p.z, 10)) if (!t.dead && distXZ(t.pos, p) < 10 && t.kind !== 'building') t.hp = 0;
 }
 export function clearEnemies() {
+  clearBossMech(); resetTactics();
   rockRain.length = 0; waveRing.visible = false; slamRing.visible = false;
   for (const e of enemies) { e.alive = false; scene.remove(e.g); varietyDeath(e); disposeEnemy(e); } // alive=false: quem guardou a referência (chefe da missão, alvo do golem) vê que acabou
   for (const c of corpses) if (!c.e.gone) { scene.remove(c.e.g); disposeEnemy(c.e); } corpses.length = 0;

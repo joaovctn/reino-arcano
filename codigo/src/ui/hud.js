@@ -75,6 +75,9 @@ import { online } from '../online/state.js';
 import { onlineOthers } from '../online/world.js';
 import { craftSpots } from '../online/craft.js';
 import { fxIcons } from '../enemies/status_calc.js';
+import { closeFightCard, fightCard } from './fight_card.js';
+import { mechShield } from '../enemies/boss_mechanics.js';
+import { JOBS } from '../enemies/tactics_calc.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -305,7 +308,7 @@ async function renderBoard(el) {
   $(el).querySelectorAll('[data-p]').forEach(b => b.onclick = () => { boardPeriod = b.dataset.p; renderBoard(el); });
   $(el).querySelectorAll('[data-c]').forEach(b => b.onclick = () => { boardCls = b.dataset.c || null; renderBoard(el); });
 }
-export function showEnd({ title, text, score, wave, mode, duration, crystals, canSave, next }) {
+export function showEnd({ fight = null, title, text, score, wave, mode, duration, crystals, canSave, next }) {
   { // história contínua: botão do próximo capítulo, com contagem que começa sozinha na vitória
     let nb = $('endnext'); if (!nb) { nb = document.createElement('button'); nb.id = 'endnext'; nb.className = 'nextch'; $('endstats').after(nb); }
     clearInterval(nb.timer); nb.hidden = !next;
@@ -326,7 +329,7 @@ export function showEnd({ title, text, score, wave, mode, duration, crystals, ca
     const waveHtml = waves.length ? `<b>Tempo por onda</b><span>${waves.map((s, i) => `Onda ${i + 1} · ${fmtDur(s)}`).join(' · ')}</span>` : '';
     const streakHtml = streak > 1 ? `<b>Maior sequência de acertos</b><span>🎯 ${streak} acertos seguidos</span>` : '';
     rep.innerHTML = [dmgHtml, waveHtml, streakHtml].filter(Boolean).join('');
-    rep.hidden = !rep.innerHTML;
+    rep.hidden = !rep.innerHTML || mode === 'mmorpg'; $('endstats').hidden = mode === 'mmorpg' && !!fight; // no mundo aberto o resumo da luta já diz tudo
   }
   { // nota da partida: inimigos por minuto e maior combo (só em partidas de verdade, com 1 min ou mais)
     const min = Math.max(1, (duration || 60) / 60), kpm = match.kills / min, c = match.maxCombo || 0;
@@ -336,6 +339,7 @@ export function showEnd({ title, text, score, wave, mode, duration, crystals, ca
     st.style.animation = 'none'; void st.offsetWidth; st.style.animation = '';
   }
   setTimeout(() => { const n = highlightCount(); $('endclips').hidden = !n; $('endclips').textContent = `🎬 Melhores momentos (${n})`; }, 500); // o último trecho fecha um instante depois
+  { let fb = $('endfight'); if (!fb) { fb = document.createElement('div'); fb.id = 'endfight'; $('endstats').before(fb); } fb.replaceChildren(...(fight ? [fightCard(fight)] : [])); fb.hidden = !fight; closeFightCard(); } // resumo da luta (ui/fight_card.js)
   $('endtitle').textContent = title; $('endtext').textContent = text;
   $('endcrystals').textContent = crystals ? `+ 💎 ${crystals} cristais` : '';
   { // resumo da partida
@@ -559,8 +563,8 @@ export function updateHud(dt, now) {
   if (mission.bar) { $('objlabel').textContent = mission.bar.label; $('objfill').style.width = Math.max(0, mission.bar.frac) * 100 + '%'; }
   $('cam').classList.toggle('show', !!(S.showCam || S.camPref));
   const boss = battle.boss;
-  if (boss) $('bossname').textContent = boss.mmoName || boss.bossLabel || BOSS_NAMES[boss.type] || 'Chefe'; // chefe de mundo / raide traz o nome dele
-  $('bossbar').classList.toggle('hide', !boss); if (boss) $('bosshp').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%';
+  const guardF = boss ? boss.shieldF || mechShield(boss) : 0; if (boss) $('bossname').textContent = (boss.mmoName || boss.bossLabel || BOSS_NAMES[boss.type] || 'Chefe') + (guardF > 0 ? ` · 🛡️ ${Math.ceil(guardF * 100)}%` : ''); // chefe de mundo / raide traz o nome dele
+  $('bossbar').classList.toggle('hide', !boss); document.body.classList.toggle('hasboss', !!boss); if (boss) $('bosshp').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%';
   $('combo').textContent = S.combo >= 2 && S.comboT > 0 ? `Combo x${S.combo}` : '';
   // bússola (item 20): objetivo ★, chefe 👑, amigo no coop 👥
   if (now - compassT > 250) {
@@ -709,12 +713,12 @@ function drawOverlay(dt) {
         const diff = targetDifficulty(mLv, myLv);
         const label = e.mmoName || e.eliteName || e.nemesisName || e.label || e.type;
         const prefix = e.raidGroupBoss ? '☠️ [RAIDE] ' : (e.raidGroupMob ? '⚔️ [GRUPO] ' : (e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '')));
-        const tag = `${prefix}[Nv ${mLv}] ${label}`;
+        const jobI = JOBS[e.job], tag = `${prefix}${jobI ? (e.shieldBroken ? '💔' : jobI.icon) + ' ' : ''}[Nv ${mLv}] ${label}`;
         g2d.font = (e.worldBoss || e.raidGroupBoss) ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
         const tw = Math.min(220, g2d.measureText(tag).width + 10);
         g2d.fillStyle = e.raidGroupBoss ? 'rgba(40,6,14,0.82)' : 'rgba(10,12,18,0.68)';
         g2d.fillRect(topS.x - tw / 2, topS.y - 20, tw, 15);
-        g2d.fillStyle = e.raidGroupBoss ? '#f87171' : (e.raidGroupMob ? '#fb923c' : (e.worldBoss ? '#facc15' : (e.passive && !e.aggroed ? '#e2e8f0' : diff.color)));
+        g2d.fillStyle = e.raidGroupBoss ? '#f87171' : (e.raidGroupMob ? '#fb923c' : (e.worldBoss ? '#facc15' : (jobI ? jobI.color : e.passive && !e.aggroed ? '#e2e8f0' : diff.color)));
         g2d.fillText(tag, topS.x, topS.y - 9);
         plate = topS;
         // Barra de vida compacta

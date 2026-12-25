@@ -1,4 +1,7 @@
 // Sistema de Equipamentos MMORPG v47.0 (puro, testável em Node sem WebGL):
+// @imports-begin
+import { softArmor, softBonus } from '../enemies/tactics_calc.js';
+// @imports-end
 // - 7 slots (6 visíveis em 3D: Arma [Cajado / Espada+Escudo / Grimório+Orbe], Túnica, Luvas, Elmo, Botas, Capa [SEM ASAS] + Anel)
 // - 6 tiers por nível (Nv 1..42) + 6 raridades (Comum até Mítico)
 // - Ferreiro +1 até +15 com Jóia da Bênção e Jóia da Alma (brilho 3D)
@@ -170,11 +173,11 @@ export function describeMmoItem(it) {
     const extra = ws.id === 'sword_shield' ? ' · 🛡️ −14% dano' : ws.id === 'grimoire_orb' ? ' · 📖 −18% mana' : '';
     return `${lvTag}+${Math.round(p * 10 * ws.dmgMul)}% dano mágico${extra}${gTag}`;
   }
-  if (it.slot === 'armor')  return `${lvTag}+${Math.round(p * 18)} vida · −${Math.min(35, Math.round(p * 4))}% dano sofrido${gTag}`;
+  if (it.slot === 'armor')  return `${lvTag}+${Math.round(p * 9)} vida · −${Math.min(35, Math.round(p * 4))}% dano sofrido${gTag}`;
   if (it.slot === 'gloves') return `${lvTag}+${Math.round(p * 7)}% dano arcano · +${Math.min(25, Math.round(p * 2.5))}% crítico${gTag}`;
-  if (it.slot === 'helm')   return `${lvTag}+${Math.round(p * 10)} vida · +${Math.round(p * 8)}% mana/s${gTag}`;
-  if (it.slot === 'boots')  return `${lvTag}+${Math.min(30, Math.round(p * 3.5))}% velocidade · +${Math.round(p * 6)} vida${gTag}`;
-  if (it.slot === 'cloak')  return `${lvTag}+${Math.round(p * 12)} vida · −${Math.min(25, Math.round(p * 3.5))}% dano sofrido${gTag}`;
+  if (it.slot === 'helm')   return `${lvTag}+${Math.round(p * 5)} vida · +${Math.round(p * 8)}% mana/s${gTag}`;
+  if (it.slot === 'boots')  return `${lvTag}+${Math.min(30, Math.round(p * 3.5))}% velocidade · +${Math.round(p * 3)} vida${gTag}`;
+  if (it.slot === 'cloak')  return `${lvTag}+${Math.round(p * 6)} vida · −${Math.min(25, Math.round(p * 3.5))}% dano sofrido${gTag}`;
   return `${lvTag}−${Math.min(30, Math.round(p * 4))}% custo mana · +${Math.round(p * 9)}% mana/s${gTag}`;
 }
 
@@ -194,10 +197,10 @@ export function activeMmoSetBonuses(eq = {}) {
     const rank = count >= 6 ? 6 : count >= 4 ? 4 : 2;
     const scale = 1 + tier * 0.2;
     const bonus = rank === 6
-      ? { dmgPct: +(0.28 * scale).toFixed(2), hpFlat: Math.round(180 * scale), armorRed: 0.16, critPct: 0.10, aura: T.rune }
+      ? { dmgPct: +(0.28 * scale).toFixed(2), hpFlat: Math.round(90 * scale), armorRed: 0.16, critPct: 0.10, aura: T.rune }
       : rank === 4
-        ? { dmgPct: +(0.16 * scale).toFixed(2), hpFlat: Math.round(90 * scale), armorRed: 0.10, critPct: 0.04, aura: null }
-        : { dmgPct: +(0.08 * scale).toFixed(2), hpFlat: Math.round(35 * scale), armorRed: 0.04, critPct: 0, aura: null };
+        ? { dmgPct: +(0.16 * scale).toFixed(2), hpFlat: Math.round(45 * scale), armorRed: 0.10, critPct: 0.04, aura: null }
+        : { dmgPct: +(0.08 * scale).toFixed(2), hpFlat: Math.round(18 * scale), armorRed: 0.04, critPct: 0, aura: null };
     active.push({ tier, tag: T.tag, count, rank, color: T.rune, bonus });
   }
   return active.sort((a, b) => b.rank - a.rank || b.tier - a.tier);
@@ -218,11 +221,11 @@ export function mmoGearTotals(eq = {}) {
       manaRegenPct += ws.manaBonus;
       hpFlat += ws.hpBonus;
     }
-    if (k === 'armor')  { hpFlat += Math.round(p * 18); armorRed += Math.min(0.35, p * 0.04); }
+    if (k === 'armor')  { hpFlat += Math.round(p * 9); armorRed += Math.min(0.35, p * 0.04); }
     if (k === 'gloves') { dmgPct += p * 0.07; critPct += Math.min(0.25, p * 0.025); }
-    if (k === 'helm')   { hpFlat += Math.round(p * 10); manaRegenPct += p * 0.08; }
-    if (k === 'boots')  { speedPct += Math.min(0.30, p * 0.035); hpFlat += Math.round(p * 6); }
-    if (k === 'cloak')  { hpFlat += Math.round(p * 12); armorRed += Math.min(0.25, p * 0.035); }
+    if (k === 'helm')   { hpFlat += Math.round(p * 5); manaRegenPct += p * 0.08; }
+    if (k === 'boots')  { speedPct += Math.min(0.30, p * 0.035); hpFlat += Math.round(p * 3); }
+    if (k === 'cloak')  { hpFlat += Math.round(p * 6); armorRed += Math.min(0.25, p * 0.035); }
     if (k === 'ring')   { costRed += Math.min(0.30, p * 0.04); manaRegenPct += p * 0.09; }
     // Gemas engastadas no item
     for (const gid of (it.gems || [])) {
@@ -248,10 +251,10 @@ export function mmoGearTotals(eq = {}) {
   }
   const fullSet = sets.find(s => s.rank === 6) || null;
   return {
-    dmgMul: 1 + dmgPct,
+    dmgMul: 1 + softBonus(dmgPct), // v66: soma com rendimento decrescente. Um conjunto mítico dava ×8,7 de dano e 70% de defesa
     hpFlat,
-    armorMul: Math.max(0.30, 1 - armorRed),
-    manaRegenMul: 1 + manaRegenPct,
+    armorMul: softArmor(armorRed),
+    manaRegenMul: 1 + softBonus(manaRegenPct),
     costMul: Math.max(0.40, 1 - costRed),
     speedMul: Math.min(1.55, 1 + speedPct),
     critChance: Math.min(0.65, critPct),

@@ -14,6 +14,7 @@ import { campMarks } from '../world/camps.js';
 import { RUNES, SPELL } from '../magic/spells.js';
 import { tr } from '../ui/i18n.js';
 import { online } from '../online/state.js';
+import { battle } from '../enemies/battle.js';
 // @imports-end
 // Cada entrada: capítulo, ícone, título, texto (como funciona + como usar no PC, toque e controle),
 // uma dica para quem ainda não descobriu, e o gatilho que a libera.
@@ -166,7 +167,7 @@ const textOf = e => tr(e.spell ? SPELL[e.spell]?.how : e.rune ? RUNES[e.rune]?.h
 export function updateBook(dt) {
   if ((B.t -= dt) > 0) return; B.t = .5;
   for (const e of BOOK) if (!have(e.id)) { if (e.open) { meta.book.push(e.id); continue; } if (S.playing && e.when?.()) learn(e.id); } // "open" entram em silêncio
-  if (!B.showing && B.queue.length && S.playing && !S.firstRun && !online.on) showCard(B.queue.shift()); // na primeira aventura, os cartões esperam (não cobrem as instruções); no mundo online também, para não tapar convites
+  if (!B.showing && B.queue.length && S.playing && !S.firstRun && !online.on && !battle.boss?.alive) showCard(B.queue.shift()); // na primeira aventura, os cartões esperam (não cobrem as instruções); no mundo online também, para não tapar convites; e na luta com chefe, para não tapar a vida dele
 }
 let card = null;
 function showCard(id) {

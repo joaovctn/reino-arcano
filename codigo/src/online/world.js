@@ -14,13 +14,13 @@ import { scene } from '../core/engine.js';
 import { battle } from '../enemies/battle.js';
 import { gearLook } from '../meta/gear.js';
 import { sound } from '../core/audio.js';
-import { dust, flashLight, glow } from '../fx/particles.js';
+import { dust, flashLight, glow, sparks } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { rand, rv } from '../core/math.js';
 import { clearClassEntities, ghostShot, isShieldWallActive } from '../magic/class_skills.js';
 import { groundY } from '../world/buildings.js';
 import { toast } from '../meta/achievements.js';
-import { arrowRain, crescent, decal, dome, later } from '../fx/classfx.js';
+import { arrowRain, crescent, decal, dome, freeShot, later, shotMesh } from '../fx/classfx.js';
 import { beam, shockRing } from '../fx/spellfx.js';
 import { HERO_CLASSES, heroAvatarAssetForClass } from '../meta/classes_calc.js';
 import { createContactShadow } from '../world/contact_shadows.js';
@@ -32,6 +32,11 @@ import { raidSys } from '../world/raid_systems.js';
 import { impact } from '../fx/impact.js';
 import { onClan, onFriends, onMarket, onRanks, onTell, onTrade, onWho, showInvite } from './realm.js';
 import { craftSpots, onCraft, onGather } from './craft.js';
+import { JOBS, MECH_TEXT } from '../enemies/tactics_calc.js';
+import { dressJob } from '../enemies/tactics.js';
+import { clearMechFx, dangerRing, shieldDome } from '../fx/mechfx.js';
+import { onlineReport } from '../meta/fight_log.js';
+import { showFightCard } from '../ui/fight_card.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -69,7 +74,7 @@ async function enter() {
 export function stopOnline() { leaving = true; const h = hub; hub = null; if (online.on || h) { online.on = false; online.me = null; online.eq3d = null; online.dead = false; clearWorld(); hideOnlineUi(); mission.marker = null; if (mmoMount.on) dismountMmoMount(); } h?.stop?.().catch(() => { /* já caiu */ }); }
 function endOnline(msg) { stopOnline(); setOnlineStatus(''); if (S.playing) onlineLobby?.(); fail(msg); }
 let onlineLobby = null; export function onOnlineEnd(fn) { onlineLobby = fn; }
-function clearWorld() { for (const e of mobs.values()) { e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
+function clearWorld() { clearMechFx(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
 const call = (m, ...a) => { if (hub?.state === 'Connected') hub.send(m, ...a).catch(() => { /* a próxima foto corrige */ }); };
 
 // ---------- o que o combate avisa ----------
@@ -94,18 +99,19 @@ function snapshot(d) {
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
   const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
   for (const ev of d.ev) try { event(ev); } catch (e) { console.warn('[online]', ev[0], e); }
-  for (const [id, e] of mobs) if (!seen.has(id)) { mobs.delete(id); if (e.alive) { e.alive = false; e.gone = true; scene.remove(e.g); } }
+  for (const [id, e] of mobs) if (!seen.has(id)) { mobs.delete(id); e.guardDome?.end(false); e.guardDome = null; if (e.alive) { e.alive = false; e.gone = true; scene.remove(e.g); } }
   const ps = new Set(); for (const [id, x, z, r, hp, st] of d.p) { const o = others.get(id); ps.add(id); if (o) { pushSample(o.buf, { t: now, x, z, r, st }); o.hp = hp; } }
   for (const [id, o] of others) if (!ps.has(id)) { dropOther(o); others.delete(id); }
 }
-function addMob([id, sp, name, lv, scale, passive, pid]) {
+function addMob([id, sp, name, lv, scale, passive, pid, job]) {
   if (mobs.has(id)) return; online.spawning = true; let e; try { e = spawnEnemy(pid ? 'bandit' : sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
   if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5, buf: [], hp: 100, maxHp: 100, elite: null });
   if (scale > 1) { e.g.scale.multiplyScalar(scale); e.height *= scale; e.radius *= scale; e.huge = true; }
   if (pid) { e.rival = pid; e.g.scale.setScalar(.0001); e.height = 1.9; } // arena: o corpo que se mira é invisível; quem aparece é o herói do outro jogador
+  if (job && JOBS[job]) dressJob(e, job); // curandeiro, escudeiro ou atirador
   e.g.visible = false; mobs.set(id, e);
 }
-function killMob(e) { // a queda é só do navegador: recompensa, contagem e missão vêm do servidor
+function killMob(e) { e.guardDome?.end(false); e.guardDome = null; // a queda é só do navegador: recompensa, contagem e missão vêm do servidor
   mobs.delete(e.netId); e.alive = false; e.gone = true; if (e.contactShadow) e.contactShadow.visible = false; sound.mobDie(e, e.pos); e.g.__glbAnim?.play('die', .12, true); corpses.push({ g: e.g, t: 0, y: e.g.position.y }); dust(e.pos, 5, 1, 2);
 }
 const itemName = id => { const i = online.cat?.items[id]; return i ? `${i.icon} ${i.name}` : id; };
@@ -114,6 +120,8 @@ function event(ev) {
   if (k === 'dmg' && e) {
     if (c === 2 || c === 3) { if (distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.7), e.height + .1, 0)), String(b), c === 2 ? '#fb923c' : '#a3d65a'); e.flash = Math.max(e.flash, .35); return; } // fogo e veneno: número pequeno, sem travar a tela
     if (b <= 0) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), c === 9 ? 'esquivou' : c === 8 ? 'escudo' : 'recuando', '#94a3b8'); return; }
+    if (c === 6) { e.flash = .5; sparks(e.pos.clone().add(V(0, e.height * .55, 0)), 5, [4, 4, 3], 4); } // o escudeiro aparou
+    if (c === 6 || c === 7) { popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, 0)), c === 6 ? `🛡️ ${b}` : `${b} pelas costas!`, c === 6 ? '#93c5fd' : '#fde047'); if (c === 7) { e.flash = 1; sound.mobHit(e, e.pos, true); } return; }
     e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) S.hitStop = Math.max(S.hitStop || 0, c ? .045 : .022);
     if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
   } else if (k === 'die' && e) killMob(e);
@@ -128,6 +136,15 @@ function event(ev) {
   else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }
   else if (k === 'no') { if (b === 'mp') S.noMana = .4; else if (b === 'lv') banner(`🔒 ${skillName(a)} abre no nível ${online.cat.open?.[a] || '?'}`, 1.8); }
   else if (k === 'tele') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#e0452a'); later(by, () => { decal('crack', p, c, 3, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.2, .5, .3); dust(p, 18, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, .9); }); }
+  else if (k === 'leap' && e) { const [, , lx, lz, r, wind, air, up] = ev, p = V(lx, groundY(lx, lz), lz); e.hop = { t: -(DELAY / 1000), wind, air, up }; decal('mark', p, r, wind + air + .1, '#ff6a2a'); sound.mobSwing(e, e.pos); later(wind + air, () => { dust(p, 8, 1.8, 3); decal('crack', p, r * .9, 1.2, '#7a4a2a'); }); }
+  else if (k === 'shot' && e) { const [, , x, z, fly, kind] = ev; enemyShot(e, V(x, groundY(x, z) + 1.2, z), fly, kind); }
+  else if (k === 'mcast' && e) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), '✚ curando…', '#86efac'); decal('rune', V(e.pos.x, 0, e.pos.z), 1.8, b, '#3ddc7a'); }
+  else if (k === 'mheal' && e) { const h = mobs.get(b); if (h) { popNumber(h.pos.clone().add(V(0, h.height + .5, 0)), `+${c}`, '#4ade80'); for (let i = 0; i < 14; i++) { const p = e.pos.clone().lerp(h.pos, i / 14); glow.add(p.x, p.y + 1.4, p.z, 0, .8, 0, .6, .5, .08, [.8, 3.4, 1.3], [.1, .8, .3], 1, 0, 0); } sound.heal(e.pos); } }
+  else if (k === 'mcut' && e) popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'cura interrompida!', '#fde047');
+  else if (k === 'break' && e) { e.shieldBroken = true; if (e.jobProp) { e.g.remove(e.jobProp); e.jobProp = null; } popNumber(e.pos.clone().add(V(0, e.height + .6, 0)), 'ESCUDO PARTIDO!', '#fde047'); sparks(e.pos.clone().add(V(0, 1.4, 0)), 26, [5, 4.4, 2.4], 9); sound.crumble(e.pos); }
+  else if (k === 'ring') { const [, x, z, r0, r1, fuse, safe] = ev; dangerRing(x, z, r0, r1, fuse, { safe: !!safe }); }
+  else if (k === 'mech') onMech(e, b, c);
+  else if (k === 'fight') { const r = onlineReport(ev); if (a === 'dead') online.lastFight = r; else if (a === 'boss') { if (r.secs >= 5) later(1.8, () => showFightCard(r, `🏆 ${r.name} caiu`)); } else later(1.2, () => showFightCard(r, '⚔️ Fim do duelo')); }
   else if (k === 'dead') { online.dead = true; player.mx = player.mz = 0; clearClassEntities(); if (b) banner(`💀 ${a} derrubou você nesta rodada`, 3); else showOnlineDeath(a); sound.die(); }
   else if (k === 'quest') questEvent(a, b);
   else if (k === 'chat') { feed(c, b); const o = others.get(a); if (o) { o.talk = c.slice(0, 60); o.talkT = 6; } }
@@ -149,6 +166,18 @@ function event(ev) {
   else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a);
   else if (k === 'full') banner('🎒 Mochila cheia! Venda algo na praça.', 2.6);
 }
+function onMech(e, what, frac) { // mecânica própria do chefe (o servidor decide; aqui só o desenho)
+  if (!e) return; const drop = broken => { e.guardDome?.end(broken); e.guardDome = null; e.shieldF = 0; };
+  if (what === 'rachou') { e.shieldF = frac; e.guardDome?.set(frac); return; }
+  if (what === 'off') { drop(false); return; }
+  if (what === 'quebrou') { drop(true); banner('💥 O escudo quebrou! Ataque com tudo!', 2.4); return; }
+  if (what === 'grito') { drop(false); shockRing(e.pos.clone(), [6, 1, .5], 1.4, 24, .8, .5); sound.warCry(); banner('📯 O escudo resistiu!', 2); return; }
+  sound.roar(e.pos); if (MECH_TEXT[what]) banner(MECH_TEXT[what], 3); if (what === 'escudo') { drop(false); e.shieldF = 1; e.guardDome = shieldDome(e); }
+}
+function enemyShot(e, to, fly, kind) { // flecha do atirador ou centelha do curandeiro: só o desenho, o acerto é do servidor
+  const m = shotMesh(kind ? 'dark' : 'arrow', kind ? '#3ddc7a' : '#ffb35a', { trail: 1.4 }), from = e.pos.clone().add(V(0, e.height * .7, 0)); m.position.copy(from); m.lookAt(to); foeShots.push({ m, from, to, t: 0, fly: Math.max(.05, fly) }); e.swing = Math.max(e.swing, .4); sound.shoot(kind ? 'fire' : 'arrow', e.pos);
+}
+function tickFoeShots(dt) { for (let i = foeShots.length - 1; i >= 0; i--) { const s = foeShots[i]; s.t += dt; const u = Math.min(1, s.t / s.fly); s.m.position.lerpVectors(s.from, s.to, u); s.m.position.y += Math.sin(u * Math.PI) * .5; if (u >= 1) { freeShot(s.m); foeShots.splice(i, 1); } } }
 function questEvent(what, id) {
   const q = online.cat.quests[id]; if (!q) return;
   if (what === 'start') { banner(`📜 Missão aceita: ${q.name}`, 3); sound.perk(); } else if (what === 'ready') { banner(`✅ ${q.name}: volte ao Capitão Varek`, 3.6); sound.win(); } else { toast(`🏆 ${q.name}`, `+${q.xp} XP · +${q.gold} 🪙${q.item ? ' · ' + itemName(q.item) : ''}`); sound.win(); }
@@ -183,6 +212,7 @@ export function onlineMobTick(e, dt) {
   const s = sample(e.buf, performance.now() - DELAY); if (!s) return; if (!e.g.visible) { e.g.visible = true; e.pos.set(s.x, groundY(s.x, s.z), s.z); }
   const vx = s.x - e.pos.x, vz = s.z - e.pos.z, v = Math.hypot(vx, vz) / Math.max(dt, .001); e.pos.set(s.x, groundY(s.x, s.z), s.z); let dr = Math.atan2(Math.sin(s.r - e.g.rotation.y), Math.cos(s.r - e.g.rotation.y)); e.g.rotation.y += dr * Math.min(1, dt * 12);
   e.spd = (e.spd || 0) + (v - (e.spd || 0)) * Math.min(1, dt * 8); if (s.st === 2 && e.was !== 2 && e.was !== 3) sound.mobAggro(e, e.pos); if (s.st === 3 && e.was !== 3) { e.swing = .7; sound.mobSwing(e, e.pos); } e.was = s.st; e.swing = Math.max(0, e.swing - dt);
+  if (e.hop) { const h = e.hop; h.t += dt; const u = (h.t - h.wind) / h.air; if (u >= 1) e.hop = null; else if (u > 0) { if (h.up) e.pos.y += Math.sin(u * Math.PI) * 2; e.swing = Math.max(e.swing, .1); } } e.guardDome?.follow();
   e.g.__glbAnim?.play(e.swing > 0 ? 'attack' : e.spd > 2.6 ? 'run' : e.spd > .3 ? 'walk' : 'idle');
 }
 // ---------- efeitos presos ao monstro: quem joga de outra classe precisa VER que dá para combinar ----------
@@ -197,7 +227,9 @@ export function questSpot() {
   if (q) { if (q.n < 0 || q.n >= q.count || /^(choice|run):/.test(q.mob)) return varek; if (q.mob === 'boss:mundial') return online.titan ? { x: online.titan.x, z: online.titan.z } : null; if (q.mob.startsWith('mat:')) return craftSpots().filter(s => s.free && s.kind === q.mob.slice(4)).sort((a, b) => distXZ(a, player) - distXZ(b, player))[0] || varek; return camp(c => q.mob.startsWith('boss:') ? c.id === q.mob.slice(5) : !c.boss && c.mob === q.mob); }
   const b = me.bounty; return b.mob ? b.n >= b.count ? varek : camp(c => !c.boss && c.mob === b.mob) : varek;
 }
+const foeShots = [];
 export function updateOnline(dt) {
+  tickFoeShots(dt);
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
   if (!online.on) return;
   if (online.dead) player.rooted = .2; if (online.me?.inst && online.me.place !== 'arena') { impact.darkT = Math.max(impact.darkT, .6); const r = online.run, off = r?.seals?.find(x => !x[2]); mission.marker = off ? { x: off[0], z: off[1] } : null; } for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);

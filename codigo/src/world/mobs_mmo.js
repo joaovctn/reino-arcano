@@ -19,6 +19,9 @@ import { meta, saveMeta } from '../meta/talents.js';
 import { toast } from '../meta/achievements.js';
 import { grantEclipseRaidLoot } from './raid_systems.js';
 import { online } from '../online/state.js';
+import { clearBossMech } from '../enemies/boss_mechanics.js';
+import { nextJob } from '../enemies/tactics_calc.js';
+import { giveJob } from '../enemies/tactics.js';
 // @imports-end
 // - Territórios fixos por reino com streaming por distância (135 m spawn / 185 m despawn)
 // - Respawn automático (18–30 s) após cada abate
@@ -117,7 +120,7 @@ export function resetMobsMmo(realmId = currentRealm) {
   vaelgorState.entity = null;
   vaelgorState.announced = false;
   vaelgorState.phase = 1;
-  clearObsidianAltar();
+  clearObsidianAltar(); clearBossMech();
   if (battle.boss?.worldBoss) battle.boss = null;
 }
 
@@ -145,6 +148,7 @@ function spawnPackMob(zone) {
   e.leashing = false;
   e.mmoHome = { x, z };
   e.mmoZoneId = zone.id;
+  const job = nextJob(zone.mobId, [...(zoneState.get(zone.id)?.mobs || [])].filter(o => o.alive).map(o => o.job)); if (job) giveJob(e, job); // curandeiro, escudeiro e atirador do bando
   return e;
 }
 
@@ -153,12 +157,13 @@ function spawnRealmBoss(spec) {
   const e = spawnEnemy(spec.species, { x: spec.x, z: spec.z });
   if (!e) return null;
   e.hp = e.maxHp = sp.hp;
-  e.dmg = Math.round(sp.dmg * 1.45);
+  e.dmg = Math.round(sp.dmg * 1.45 * (spec.dmgMul || 1)); // Krag é nível 8 no corpo de um orc de nível 12
   e.speed = sp.speed * 1.05;
   e.points = Math.round(sp.xp * 2.2);
   e.mobLevel = spec.lv;
   e.mmoName = spec.name;
   e.mmoSpecies = spec.species;
+  e.mechId = spec.id; // mecânica própria (enemies/boss_mechanics.js)
   e.worldBoss = true;
   e.huge = true;
   e.passive = false;

@@ -68,6 +68,7 @@ import { online } from './online/state.js';
 import { gatherNearest } from './online/craft.js';
 import { cameraReach } from './world/things.js';
 import { dealtMul } from './enemies/status_calc.js';
+import { fightTaken } from './meta/fight_log.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -468,7 +469,7 @@ export function updatePlayer(dt) {
   }
 }
 
-export function damagePlayer(n, src) {
+export function damagePlayer(n, src, how = '') {
   if (online.on) return; // no mundo online a vida é do servidor
   noteHitter(src); // para saber quem te derrotou (meta/nemesis.js)
   if (!(S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel || S.mode === 'duel') || !S.playing) return;
@@ -487,7 +488,7 @@ export function damagePlayer(n, src) {
   }
   recordRaidTank(n);
   if (getActiveHeroClass().id === 'warrior') stats.mp = Math.min(100, stats.mp + 10); // Guerreiro gera Fúria ao levar golpe
-  stats.hp -= n; match.hurt += n; mHurt(); // item 21: levar dano zera a sequência de acertos
+  stats.hp -= n; match.hurt += n; fightTaken(src, how, n); mHurt(); // item 21: levar dano zera a sequência de acertos
   styleBreak('hit'); stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .6); sound.hurt();
   if (src?.pos) S.hurtFrom = Math.atan2(src.pos.x - player.x, src.pos.z - player.z);
   if (stats.hp <= 0) {

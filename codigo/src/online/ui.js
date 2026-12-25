@@ -3,6 +3,7 @@
 import { online } from './state.js';
 import { banner } from '../ui/hud.js';
 import { drawBounty, openOnlineForge, openRealmMenu, openSkills, tickRealm } from './realm.js';
+import { closeFightCard, fightCard } from '../ui/fight_card.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -25,7 +26,7 @@ export function feed(text, who = '') {
   ensure(); const log = document.getElementById('onlog'), l = mkEl('div', who ? 'say' : ''); if (who) l.append(mkEl('b', '', who + ': ')); l.append(String(text).slice(0, 160)); log.append(l); while (log.children.length > 5) log.firstChild.remove(); log.style.opacity = 1; logT = 9;
 }
 export function setOnlineStatus(t) { if (!statusEl) { statusEl = mkEl('div', 'on-status'); document.body.append(statusEl); } statusEl.hidden = !t; statusEl.textContent = t ? '🌐 ' + t : ''; }
-export function hideOnlineUi() { if (root) root.hidden = true; closePanel(); document.getElementById('ondeath')?.remove(); }
+export function hideOnlineUi() { if (root) root.hidden = true; closePanel(); closeFightCard(); document.getElementById('ondeath')?.remove(); }
 export function tickOnlineUi(dt) { if (logT > 0 && (logT -= dt) <= 0) document.getElementById('onlog').style.opacity = 0; const c = document.getElementById('oncount'), t = `🌐 ${online.count} no reino`; if (c && c.textContent !== t) c.textContent = t; if (!online.dead) document.getElementById('ondeath')?.remove(); tickRealm(dt); }
 export function renderOnlineUi() {
   ensure(); root.hidden = false; const me = online.me, q = document.getElementById('onquest'); q.replaceChildren();
@@ -73,5 +74,5 @@ export function openOnlineQuest() {
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa
 export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
 export function showOnlineDeath(by) {
-  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), mkBtn(online.me?.inst ? 'Renascer na entrada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main')); o.append(b); document.body.append(o);
+  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), ...(online.lastFight ? [fightCard(online.lastFight)] : []), mkBtn(online.me?.inst ? 'Renascer na entrada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main')); o.append(b); online.lastFight = null; document.body.append(o);
 }

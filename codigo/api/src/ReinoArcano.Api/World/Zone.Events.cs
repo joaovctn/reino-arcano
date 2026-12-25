@@ -41,10 +41,10 @@ public partial class Zone
         var need = kind == "fornalha" ? Data.FurnaceLv : Data.CryptLv; if (team.FirstOrDefault(m => m.C.Level < need) is { } low) { p.Say("msg", $"{low.Name} precisa do nível {need}."); return; }
         var run = new Run { Inst = ++instSeq }; runs[run.Inst] = run; var lv = (int)Math.Round(team.Average(m => m.C.Level)); var n = team.Length;
         double hp(string s) => Scale(lv, s) * (1 + .65 * (n - 1)); double dm(string s) => Scale(lv, s) * .9;
-        void Pack(double x, double z, params string[] who) { for (int i = 0; i < who.Length; i++) { var a = i * Math.Tau / who.Length; Spawn(who[i], x + Math.Cos(a) * 3.2, z + Math.Sin(a) * 3.2, lv, run.Inst, hp(who[i]) * 1.5, dm(who[i]) * 1.15, camp: "cripta" + x); run.Total++; } }
+        void Pack(double x, double z, params string[] who) { for (int i = 0; i < who.Length; i++) { var a = i * Math.Tau / who.Length; var s = who[i].Split(':'); GiveJob(Spawn(s[0], x + Math.Cos(a) * 3.2, z + Math.Sin(a) * 3.2, lv, run.Inst, hp(s[0]) * 1.5, dm(s[0]) * 1.15, camp: "cripta" + x), s.Length > 1 ? s[1] : null); run.Total++; } }
         var (cx, cz) = (Data.CryptX, Data.CryptZ); run.Lv = lv; run.HpK = 1 + .65 * (n - 1);
         if (kind == "fornalha") Furnace(run); else {
-        Pack(cx - 6, cz + 26, "skeleton", "skeleton", "skeleton"); Pack(cx - 24, cz + 46, "spider", "spider", "skeleton", "skeleton"); Pack(cx - 8, cz + 72, "skeleton", "cursed_knight", "skeleton", "cursed_knight");
+        Pack(cx - 6, cz + 26, "skeleton", "skeleton", "skeleton"); Pack(cx - 24, cz + 46, "spider", "spider", "skeleton", "skeleton:curandeiro"); Pack(cx - 8, cz + 72, "skeleton:atirador", "cursed_knight:escudeiro", "skeleton", "cursed_knight");
         Spawn("cursed_knight", cx - 14, cz + 98, lv + 1, run.Inst, hp("cursed_knight") * 20, dm("cursed_knight") * 1.4, 1.7, run.Boss, "guardiao"); run.Total++; }
         foreach (var m in team) { CancelTrade(m); Mount(m, false); m.Inst = run.Inst; m.X = cx; m.Z = cz; m.Budget = MoveCap; m.InvulnT = 4; m.Hp = m.C.MaxHp; m.Say("fix", m.X, m.Z); m.Say("crypt", "in", run.Kind); m.Ver++; SendMe(m); }
     }

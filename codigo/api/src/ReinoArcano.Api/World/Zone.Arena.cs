@@ -75,7 +75,7 @@ public partial class Zone
             {
                 double Life(int t) => m.Teams[t].Where(p => !p.Dead).Sum(p => p.Hp / p.C.MaxHp); double a = Life(0), b = Life(1);
                 if (a > 0 && b > 0 && m.T > 0) continue; var win = a >= b ? 0 : 1; m.Wins[win]++; m.State = 2; m.T = 4; // acabou o tempo: vence quem tem mais vida
-                var over = m.Wins[win] >= 2 || m.Teams[1 - win].Count == 0; foreach (var p in m.Teams[0].Concat(m.Teams[1])) p.Say("arena", over ? "end" : "won", m.Teams[win].Contains(p) ? 1 : 0); if (over) Pay(m, win);
+                var over = m.Wins[win] >= 2 || m.Teams[1 - win].Count == 0; foreach (var p in m.Teams[0].Concat(m.Teams[1])) p.Say("arena", over ? "end" : "won", m.Teams[win].Contains(p) ? 1 : 0); if (over) foreach (var p in m.Teams[0].Concat(m.Teams[1])) Report(p, "arena", m.Names[1 - (m.Teams[0].Contains(p) ? 0 : 1)]); if (over) Pay(m, win);
             }
             else if (m.T <= 0) { if (m.Paid) EndMatch(m); else { m.Round++; Round(m); } }
         }
@@ -102,12 +102,12 @@ public partial class Zone
     }
     // quanto da vida do rival um golpe tira. Nível e equipamento quase não contam: no máximo 20% a mais
     private double Share(Player p, double raw) { var bare = (13 + (p.C.Level - 1) * 4) * p.C.Def.DmgMul; return raw / p.C.Atk * .022 * Data.ArenaK[p.C.Cls] * Math.Clamp(p.C.Atk / bare, 1, 1.2); }
-    private void Duel(Player p, Mob m, double raw, int kind)
+    private void Duel(Player p, Mob m, double raw, int kind, string by)
     {
         if (m.Body is not { } t || MatchOf(p) is not { State: 1 } mt || t.Dead || mt.Teams.Any(x => x.Contains(p) && x.Contains(t))) return;
         if (t.InvulnT > 0) { Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, 0, 9, p.Id)); return; } // rolou na hora certa
         var stance = t.C.Cls == "warrior" && t.C.Stance == "sword_shield" ? .85 : 1; var dmg = Math.Max(1, Math.Round(t.C.MaxHp * Share(p, raw) * stance * (t.Buffs.GetValueOrDefault("wall") > Now ? .4 : 1)));
-        t.Hp -= dmg; t.HurtT = 0; if (t.C.Cls == "warrior") t.Mp = Math.Min(100, t.Mp + 8); t.Say("hurt", dmg, mt.Body[p].Id); Near(m.X, m.Z, m.Inst, o => { if (o != t) o.Say("dmg", m.Id, dmg, kind, p.Id); });
+        t.Hp -= dmg; t.HurtT = 0; if (t.C.Cls == "warrior") t.Mp = Math.Min(100, t.Mp + 8); t.Say("hurt", dmg, mt.Body[p].Id); Dealt(p, by, dmg); Suffered(t, p.Name, by, dmg); Near(m.X, m.Z, m.Inst, o => { if (o != t) o.Say("dmg", m.Id, dmg, kind, p.Id); });
         if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.StunT = 0; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); t.Say("dead", p.Name, 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
     }
     // atordoar jogador: curto e com imunidade depois, para ninguém ficar preso até morrer

@@ -145,7 +145,8 @@ function renderSummary() {
     <div class="gstat"><span>💨 Velocidade</span><b>+${Math.round((tot.speedMul - 1) * 100)}%</b></div>
     <div class="gstat"><span>💧 Mana/s</span><b>+${Math.round((tot.manaRegenMul - 1) * 100)}%</b></div>
     <div class="gstat gold"><span>🪙 Ouro</span><b>${meta.gold || 0}</b></div>
-    <div class="gstat"><span>🔷/🟣 Jóias</span><b>${meta.jewels.bless || 0} / ${meta.jewels.soul || 0}</b></div>`;
+    <div class="gstat"><span>🔷/🟣 Jóias</span><b>${meta.jewels.bless || 0} / ${meta.jewels.soul || 0}</b></div>
+    <p class="gnote">Cada peça a mais soma um pouco menos que a anterior. Os totais acima já são os reais.</p>`;
 }
 
 function renderForge() {

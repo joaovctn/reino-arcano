@@ -14,6 +14,7 @@ import { inSafeZone } from '../meta/mmo_core.js';
 import { raidBossPhase } from '../world/raid_boss_calc.js';
 import { mobTelegraphProfile } from '../world/raid_systems_calc.js';
 import { triggerCounterWindow } from '../world/raid_systems.js';
+import { bossMech } from './boss_mechanics.js';
 // @imports-end
 // Antes do golpe pesado de um Chefe/Elite ou Mob tático, projeta o telegraph (círculo, cone ou linha)
 // para o jogador esquivar, rolar ou bloquear e abrir a janela de Contra-Ataque (+50% Dano)!
@@ -109,7 +110,7 @@ export function updateBossTelegraphs(dt) {
   if (S.paused) return;
 
   // Dispara telegraphs táticos (Chefes, Guardiões de Raide e Mobs táticos fora da Zona Segura)
-  spawnCd -= dt;
+  if (!bossMech.kind) spawnCd -= dt; // espera a mecânica do chefe terminar
   if (spawnCd <= 0) {
     const safe = S.mode === 'mmorpg' && inSafeZone(player.x, player.z, S.dungeon);
     const boss = safe ? null : enemies.find(e => e.alive && (e.raidGroupBoss || e.huge || e.worldBoss || e.regionBoss || e.raidGroupMob || e.elite) && distXZ(e.pos, player) < (e.raidGroupBoss ? 52 : 38));
@@ -162,7 +163,7 @@ export function updateBossTelegraphs(dt) {
       const hit = isPlayerInsideTelegraph(tg);
       const d = distXZ(player, tg.pos);
       if (hit) {
-        damagePlayer(tg.dmg, tg.src);
+        damagePlayer(tg.dmg, tg.src, 'golpe pesado');
       } else if (d <= (tg.radius || tg.length || 8) + 6.5) {
         triggerCounterWindow();
       }

@@ -32,7 +32,7 @@ public partial class Zone
         if (m.Fx.Count == 0) return;
         foreach (var (k, f) in m.Fx.ToArray())
         {
-            if (f.Dps > 0 && Now >= f.Next && Players.TryGetValue(f.By, out var p)) { m.Fx[k] = f with { Next = f.Next + 1 }; Strike(p, m, f.Dps, k switch { "burn" => 2, "bleed" => 4, _ => 3 }); if (!m.Alive) return; }
+            if (f.Dps > 0 && Now >= f.Next && Players.TryGetValue(f.By, out var p)) { m.Fx[k] = f with { Next = f.Next + 1 }; Strike(p, m, f.Dps, k switch { "burn" => 2, "bleed" => 4, _ => 3 }, k); if (!m.Alive) return; }
             if (Now >= f.Until) m.Fx.Remove(k);
         }
     }
@@ -50,7 +50,7 @@ public partial class Zone
             if (cls != p.C.Cls || !m.Fx.TryGetValue(fx, out var f) || f.By == p.Id || f.Cls == cls) continue;
             m.Fx.Remove(fx); m.ComboT = Now + 1.5; Near(m.X, m.Z, m.Inst, o => o.Say("combo", m.Id, name, fx));
             if (fx is "poison" or "burn") // espalha: metade do golpe em quem estiver a 7 m, e o fogo passa adiante
-                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1); }
+                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1, "combo"); }
             return dmg * (fx is "chill" or "curse" ? 1.75 : 1.45);
         }
         return dmg;

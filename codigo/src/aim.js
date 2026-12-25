@@ -44,14 +44,14 @@ reticle.renderOrder = 4; reticle.visible = false; scene.add(reticle);
 // anel no alvo: marca o inimigo que a mira assistida vai pegar (vertical, de frente para
 // a câmera, pulsando) — é o "para onde a mira está puxando", que antes era invisível
 export const targetRing = new THREE.Group();
-targetRing.add(new THREE.Mesh(new THREE.RingGeometry(.85, 1, 48),
-  new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, .5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })));
+targetRing.add(new THREE.Mesh(new THREE.RingGeometry(.94, 1, 48),
+  new THREE.MeshBasicMaterial({ color: new THREE.Color(1.3, .95, .2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide })));
 targetRing.renderOrder = 4; targetRing.visible = false; scene.add(targetRing);
 // linha de preview: do mago até o ponto mirado (só em terceira pessoa, onde não dá para
 // "sentir" para onde a magia vai)
 const lineGeo = new THREE.BufferGeometry();
 lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
-export const aimLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(4, 3, .8), transparent: true, opacity: .55, depthWrite: false }));
+export const aimLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: new THREE.Color(1.4, 1.05, .3), transparent: true, opacity: .3, depthWrite: false }));
 aimLine.visible = false; aimLine.frustumCulled = false; scene.add(aimLine);
 // estado da mira para o HUD 2D (cruz no ponto mirado + colchetes no alvo)
 export const aimState = { active: false, sx: 0, sy: 0, locked: false, tx: 0, ty: 0 };
@@ -76,7 +76,7 @@ export function updateAim() {
   if (!reticle.visible) { // o feitiço não está mostrando ela neste quadro
     reticle.visible = true; reticle.position.copy(final).add(tmpUp);
     reticle.scale.setScalar(target ? Math.max(3, (target.radius || 1) * 2.4) : 8);
-    for (const m of reticle.children) m.material.color.setRGB(target ? 4 : 3, target ? 3 : .4, target ? .4 : .1); // dourada quando puxou para um alvo
+    for (const m of reticle.children) m.material.color.setRGB(target ? 1.3 : 1.8, target ? .95 : .3, target ? .2 : .1); // dourada quando puxou para um alvo
   }
   if (target) {
     targetRing.visible = true;

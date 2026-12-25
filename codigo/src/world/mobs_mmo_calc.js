@@ -62,7 +62,7 @@ export const REALM_ZONES = [
 
 // 5 Chefes de Mundo fixos em suas arenas (respawn 90 s após derrotados)
 export const WORLD_BOSSES_MMO = [
-  { id: 'krag',    realm: 'valdoria', name: 'Krag, Rei Goblin',         lv: 8,  species: 'orc',          x: 26,   z: -245, hpMul: 9, xpMul: 9, scale: 1.85, respawnS: 90 },
+  { id: 'krag',    realm: 'valdoria', name: 'Krag, Rei Goblin',         lv: 8,  species: 'orc',          x: 26,   z: -245, hpMul: 9, xpMul: 9, dmgMul: .75, scale: 1.85, respawnS: 90 },
   { id: 'malakor', realm: 'valdoria', name: 'Malakor, Senhor da Cripta',lv: 16, species: 'cursed_knight',x: -360, z: 360,  hpMul: 12, xpMul: 10, scale: 1.9,  respawnS: 105 },
   { id: 'glacius', realm: 'borealis', name: 'Glacius, Titã de Borealis',lv: 24, species: 'troll',        x: 0,    z: 310,  hpMul: 16, xpMul: 11, scale: 2.0,  respawnS: 120 },
   { id: 'khepri',  realm: 'tarkan',   name: 'Khepri, Faraó de Tarkan',  lv: 34, species: 'minotaur',     x: 0,    z: -290, hpMul: 18, xpMul: 12, scale: 2.0,  respawnS: 120 },

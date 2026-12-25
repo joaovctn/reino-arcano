@@ -44,9 +44,12 @@ Um reino só, simulado no servidor. O navegador desenha; quem decide é a API.
 ## Agenda
 A invasão de Valdória começa aos minutos 0 e 30 de cada hora, se houver alguém no reino. São 3 ondas; o portão tem 100 pontos. O chefe mundial vem aos minutos 15 e 45 e fica até 15 minutos.
 
+## Táticas, mecânicas e resumo (v66)
+As regras estão em `docs/COMBATE.md`. O navegador só desenha: posição do salto, acerto do tiro, cura, escudo e anel são decididos em `Zone.Tactics.cs`. A velocidade do herói é medida pelo servidor a partir das posições, nunca informada pelo cliente. Eventos novos: `leap`, `shot`, `mcast`, `mheal`, `mcut`, `break`, `mech`, `ring`, `fight`. Teto de 160 tiros no ar.
+
 ## Limites conhecidos
 - Um processo só: duas instâncias da API seriam dois mundos diferentes. Não aumente o número de instâncias.
 - Monstros contornam construções, morros e o lago (grade de 1,5 m), mas não árvores nem ladeiras. Golpe de jogador também para na parede, menos o que cai do céu (`Data.FromAbove`).
 - O alvo de cada golpe é proposto pelo cliente. Dá para mentir a mira, mas não o dano, o ritmo nem o alcance.
 - No plano grátis do Render o serviço dorme sem jogadores; o primeiro a entrar espera cerca de 1 minuto.
-- Medido na bancada: 40 robôs lutando = 7% de um núcleo, 7 KB/s por jogador.
+- Medido na bancada: 40 robôs lutando = 16% de um núcleo, 7 KB/s por jogador (v65 na mesma máquina e no mesmo dia: 17% ou mais).

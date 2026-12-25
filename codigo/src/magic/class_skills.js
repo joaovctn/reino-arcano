@@ -249,6 +249,7 @@ function inflict(e, id, v = NEUTRAL) {
 }
 const stunFor = (e, t) => { if (t > 0 && !e.online) e.stun = Math.max(e.stun || 0, t); };
 
+const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_pit', 'shadow_nova', 'dk_abyss_chains', 'war_war_cry', 'raise_dead', 'dk_necro_pact']);
 // baseDmg: força do golpe em relação a 1 (as frações vêm de cada técnica: 3 flechas de 0,55, 2 giros de 0,5…)
 function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false) {
   if (!e || !e.alive) return 0;
@@ -256,8 +257,8 @@ function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = 
   let dmg = hitPower() * k * classSkillMul(skillId) * v.dmgMul * (cls.id === 'warrior' ? getWarriorStance().dmgMul : 1);
   if (skillId === 'heavy_cleave' && v.master && e.hp < (e.maxHp || 1) * .35) dmg *= 2; // Decapitar
   const origin = V(player.x, groundY(player.x, player.z), player.z), wasBasic = hitKind.basic;
-  hitKind.basic = basic; skillCrit = skillId === 'piercing_arrow' ? .15 : skillId === 'rapid_shot' ? .15 : 0;
-  try { withKind(kind, () => damageEnemy(e, dmg, origin, e.huge ? 0 : knock)); } finally { hitKind.basic = wasBasic; skillCrit = 0; }
+  hitKind.basic = basic; hitKind.name = skillId; hitKind.wide = WIDE_SKILLS.has(skillId); skillCrit = skillId === 'piercing_arrow' ? .15 : skillId === 'rapid_shot' ? .15 : 0;
+  try { withKind(kind, () => damageEnemy(e, dmg, origin, e.huge ? 0 : knock)); } finally { hitKind.basic = wasBasic; hitKind.name = ''; hitKind.wide = false; skillCrit = 0; }
   const real = lastHit.applied, isCrit = lastHit.crit; if (classState.log) classState.log[skillId] = (classState.log[skillId] || 0) + real; // medidor (só nos testes)
   if (skillId !== 'raise_dead') applyLifeSteal(real, (cls.bonuses.lifeSteal || 0) + pasNow().leech + (skillId === 'soul_drain' ? 0 : v.leech));
   if (v.fx && !basic) inflict(e, v.fx, v);

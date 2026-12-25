@@ -32,7 +32,7 @@ public partial class Zone
         if (r.ShareT > 0)
         {
             if ((r.ShareT -= dt) > 0) return; var hit = Players.Values.Where(p => p.Inst == r.Inst && !p.Dead && Dist(p.X, p.Z, r.ShareX, r.ShareZ) < 7).ToArray();
-            foreach (var p in hit) if (p.InvulnT <= 0) Wound(p, p.C.MaxHp * (solo ? .4 : .95 / hit.Length), boss); return; // juntos, cada um leva uma parte
+            foreach (var p in hit) if (p.InvulnT <= 0) Wound(p, p.C.MaxHp * (solo ? .4 : .95 / hit.Length), boss, "golpe pesado"); return; // juntos, cada um leva uma parte
         }
         if ((r.CastT -= dt) <= 0 && team.Length > 0 && !r.Shield)
         {
