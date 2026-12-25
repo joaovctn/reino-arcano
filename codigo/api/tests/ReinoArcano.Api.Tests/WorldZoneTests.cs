@@ -504,4 +504,45 @@ public class WorldZoneTests
         Run(z, 1); z.Handle(a, new ChatCmd("/t 2 bora pra Fornalha?")); Assert.True(Said(b, "tell")); z.Leave(2); Run(z, 1); z.Handle(a, new ChatCmd("/t 2 <b>te espero</b>")); Assert.Equal(1, z.Docs.Letters[2].Count); Assert.False(z.Docs.Letters[2][0].Text.Contains('<'));
         var again = Add(z, 2); Assert.True(Said(again, "tell")); Assert.False(z.Docs.Letters.ContainsKey(2)); Act(z, again, "friend", "remove", "1"); Assert.Equal(0, z.Docs.Friends[1].Count);
     }
+
+    // ---------- auditoria v62-v65: segurança e integridade ----------
+    [Fact]
+    public void Arena_nao_pode_fugir_via_crypt_leave_e_forfeit_paga_elo()
+    {
+        var (z, a) = New(); var b = Add(z, 2); z.Season = 202612;
+        Act(z, a, "arena", "queue"); Act(z, b, "arena", "queue");
+        var inst = a.Inst; Assert.NotEqual(0, inst);
+        Act(z, a, "crypt", "leave"); // tentar fugir da arena via comando da cripta não funciona
+        Assert.Equal(inst, a.Inst);
+        Act(z, b, "arena", "leave"); // b desiste: a deve ganhar Elo mesmo com time rival vazio
+        Assert.True(a.C.Elo > 1000, $"Vencedor deveria ganhar Elo no forfeit, mas ficou com {a.C.Elo}");
+        Assert.True(b.C.Elo < 1000);
+    }
+
+    [Fact]
+    public void Esquiva_bloqueada_quando_atordoado()
+    {
+        var (z, p) = New(); p.InvulnT = 0; p.Stam = 100; p.StunT = .8;
+        Act(z, p, "dodge");
+        Assert.Equal(100, p.Stam); Assert.True(p.InvulnT <= 0);
+    }
+
+    [Fact]
+    public void Invocacao_tem_teto_de_acertos_razoavel()
+    {
+        var (z, p) = New(); p.C.Cls = "dark_mage"; p.C.Level = 10; p.Mp = 100;
+        z.Handle(p, new CastCmd("raise_dead", 0));
+        var w = Assert.Single(p.Windows);
+        Assert.True(w.Left <= 120, $"Window.Left de raise_dead deveria ser <= 120, mas veio {w.Left}");
+    }
+
+    [Fact]
+    public void Craft_respeita_limite_e_cripta_morto_nao_falha()
+    {
+        var (z, p) = New(); p.C.Gold = 500; p.C.Mats["ferro"] = 20; p.C.Mats["madeira"] = 20; p.C.Mats["pedra"] = Data.MatMax;
+        Act(z, p, "craft", "pedra");
+        Assert.Equal(500, p.C.Gold); Assert.Equal(20, p.C.Mats["ferro"]);
+        p.Dead = true; Act(z, p, "crypt", "enter");
+        Assert.Equal(0, p.Inst);
+    }
 }

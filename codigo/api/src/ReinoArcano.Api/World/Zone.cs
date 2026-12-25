@@ -143,7 +143,7 @@ public partial class Zone
         }
         if (s.Mult <= 0 && Now - p.FoughtT < 8) Practice(p, s.Id); // defesa e reforço não acertam ninguém: treinam quando usados em luta (antes nunca passavam do nível 1)
         if (s.Heal > 0) Heal(p, p.C.MaxHp * s.Heal);
-        if (s.Mult > 0) { p.Windows.Add(new Window { S = s, Fx = Leaves(p, s, path), Until = Now + s.Window, Left = Math.Max(s.Targets, 1) * s.Ticks }); if (p.Windows.Count > 24) p.Windows.RemoveAt(0); }
+        if (s.Mult > 0) { var left = s.Ticks >= 20 ? s.Ticks * (ms is not null && s.Id == "raise_dead" ? 3 : 2) : Math.Max(s.Targets, 1) * s.Ticks; p.Windows.Add(new Window { S = s, Fx = Leaves(p, s, path), Until = Now + s.Window, Left = left }); if (p.Windows.Count > 24) p.Windows.RemoveAt(0); }
         Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("cast", p.Id, s.Id, Math.Round(p.Yaw, 2), path?.Key ?? ""); });
     }
 
@@ -412,7 +412,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     {
         dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id);
         if (p.Hp > 0) return;
-        p.Hp = 0; p.Dead = true; p.Windows.Clear(); p.Buffs.Clear(); foreach (var o in Mobs) o.Threat.Remove(p.Id);
+        p.Hp = 0; p.Dead = true; p.StunT = 0; p.Windows.Clear(); p.Buffs.Clear(); foreach (var o in Mobs) o.Threat.Remove(p.Id);
         p.Say("dead", m.Camp.BossName ?? m.S.Name); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });
     }
     private void Near(double x, double z, int inst, Action<Player> f) { foreach (var o in Players.Values) if (o.Inst == inst && Dist(o.X, o.Z, x, z) < Data.View) f(o); }

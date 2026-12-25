@@ -33,10 +33,11 @@ public partial class Zone
     // ---------- Cripta: o mesmo lugar do mapa, mas uma cópia só do grupo (quem tem "Inst" diferente não se vê) ----------
     private void CryptAct(Player p, string what, string kind)
     {
-        if (what == "leave") { if (p.Inst != 0) Home(p); return; }
-        if (what != "enter" || p.Inst != 0) return;
+        if (what == "leave") { if (p.Inst != 0 && runs.ContainsKey(p.Inst)) Home(p); return; }
+        if (what != "enter" || p.Dead || p.Trade is not null || p.Inst != 0) return;
         if (!p.Safe) { p.Say("msg", "A cripta se abre a partir da praça."); return; } if (p.Party is not null && p.Party.Members[0] != p) { p.Say("msg", "Só o líder do grupo abre a cripta."); return; }
         var team = (p.Party?.Members ?? [p]).Where(m => !m.Dead && m.Safe && m.Inst == 0).ToArray();
+        if (team.Length == 0) return;
         var need = kind == "fornalha" ? Data.FurnaceLv : Data.CryptLv; if (team.FirstOrDefault(m => m.C.Level < need) is { } low) { p.Say("msg", $"{low.Name} precisa do nível {need}."); return; }
         var run = new Run { Inst = ++instSeq }; runs[run.Inst] = run; var lv = (int)Math.Round(team.Average(m => m.C.Level)); var n = team.Length;
         double hp(string s) => Scale(lv, s) * (1 + .65 * (n - 1)); double dm(string s) => Scale(lv, s) * .9;

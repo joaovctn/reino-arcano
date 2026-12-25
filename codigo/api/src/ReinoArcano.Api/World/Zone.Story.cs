@@ -41,11 +41,11 @@ public partial class Zone
             case "accept":
                 if (p.FriendFrom != id || !Players.TryGetValue(id, out var f)) return; p.FriendFrom = 0; if (Pals(p.Account).Count >= 50 || Pals(f.Account).Count >= 50) { p.Say("msg", "Lista de amigos cheia."); return; }
                 Pals(p.Account)[f.Account] = f.Name; Pals(f.Account)[p.Account] = p.Name; Settle(p, f); p.Say("msg", $"Você e {f.Name} agora são amigos."); f.Say("msg", $"Você e {p.Name} agora são amigos."); FriendList(f); break;
-            case "remove": if (Pals(p.Account).Remove(id)) { Pals(id).Remove(p.Account); Settle(p); if (ByAccount(id) is { } g) FriendList(g); } break;
+            case "remove": if (Docs.Friends.TryGetValue(p.Account, out var myPals) && myPals.Remove(id)) { if (Docs.Friends.TryGetValue(id, out var otherPals)) otherPals.Remove(p.Account); Settle(p); if (ByAccount(id) is { } g) FriendList(g); } break;
         }
         FriendList(p);
     }
-    private void FriendList(Player p) => p.Say("friends", Pals(p.Account).Select(f => { var o = ByAccount(f.Key); return new object[] { f.Key, o?.Name ?? f.Value, o?.Id ?? 0, o?.C.Cls ?? "", o?.C.Level ?? 0, o is null ? "" : PlaceOf(o), o?.Party is null ? 0 : 1 }; }).OrderByDescending(r => (int)r[2] != 0).ToArray());
+    private void FriendList(Player p) => p.Say("friends", (Docs.Friends.GetValueOrDefault(p.Account) ?? []).Select(f => { var o = ByAccount(f.Key); return new object[] { f.Key, o?.Name ?? f.Value, o?.Id ?? 0, o?.C.Cls ?? "", o?.C.Level ?? 0, o is null ? "" : PlaceOf(o), o?.Party is null ? 0 : 1 }; }).OrderByDescending(r => (int)r[2] != 0).ToArray());
     // recado: só entre amigos, para ninguém receber mensagem de desconhecido
     private void Tell(Player p, string rest)
     {

@@ -1,6 +1,6 @@
 namespace ReinoArcano.Api.World;
 
-public class Match { public required int Inst; public required List<Player>[] Teams; public int[] Wins = [0, 0]; public int Round = 1, State; public double T = 5; public Dictionary<Player, Mob> Body = []; public string[] Names = ["", ""]; public bool Paid; }
+public class Match { public required int Inst; public required List<Player>[] Teams; public int[] Wins = [0, 0]; public int Round = 1, State; public double T = 5; public Dictionary<Player, Mob> Body = []; public string[] Names = ["", ""]; public double[] TeamElo = [1000, 1000]; public bool Paid; }
 
 // Arena: melhor de três, de 1 contra 1 até 3 contra 3. Cada lutador tem um "corpo" na lista de monstros,
 // então mira, recarga, alcance e efeitos passam pelas mesmas conferências do resto do mundo.
@@ -19,15 +19,21 @@ public partial class Zone
         var team = p.Party?.Members.ToList() ?? [p]; if (team.Count > 3) { No("A arena aceita times de até 3."); return null; }
         if (team.Any(m => !Fit(m) || !m.Safe)) { No("Todos do time precisam estar na praça."); return null; } return team;
     }
+    private void Dequeue(List<Player> q, string? msg = null)
+    {
+        queue.Remove(q);
+        foreach (var m in q) if (Players.ContainsKey(m.Id)) { if (msg is not null) m.Say("msg", msg); SendMe(m); }
+    }
     private void ArenaAct(Player p, string what, int id)
     {
-        queue.RemoveAll(q => q.Any(m => !Players.ContainsKey(m.Id) || !Fit(m)));
+        foreach (var q in queue.Where(q => q.Any(m => !Players.ContainsKey(m.Id) || !Fit(m) || !m.Safe)).ToArray()) Dequeue(q);
         switch (what)
         {
             case "queue":
-                if (queue.RemoveAll(q => q.Contains(p)) > 0) { p.Say("msg", "Você saiu da fila da arena."); SendMe(p); return; } if (TeamOf(p) is not { } mine) return;
+                var mineQ = queue.Where(q => q.Contains(p)).ToArray();
+                if (mineQ.Length > 0) { foreach (var q in mineQ) Dequeue(q, "Você saiu da fila da arena."); return; } if (TeamOf(p) is not { } mine) return;
                 var rival = queue.Where(q => q.Count == mine.Count && !q.Intersect(mine).Any()).OrderBy(q => Math.Abs(q.Average(Elo) - mine.Average(Elo))).FirstOrDefault();
-                if (rival is not null) { queue.Remove(rival); if (rival.All(m => m.Safe)) { StartMatch(rival, mine); return; } }
+                if (rival is not null) { queue.Remove(rival); StartMatch(rival, mine); return; }
                 queue.Add(mine); foreach (var m in mine) { m.Say("msg", $"Na fila da arena ({mine.Count} contra {mine.Count})."); SendMe(m); } break;
             case "ask":
                 if (!Players.TryGetValue(id, out var o) || o == p || TeamOf(p) is not { } a) return; if (o.Party is { } op) { if (op == p.Party) { p.Say("msg", "Vocês estão no mesmo grupo. Saia dele para duelar."); return; } o = op.Members[0]; }
@@ -41,7 +47,7 @@ public partial class Zone
     private double Elo(Player p) { if (p.C.Season != Season) { p.C.Season = Season; p.C.Elo = 1000 + (p.C.Elo - 1000) / 3; p.C.ArenaW = p.C.ArenaL = 0; } return p.C.Elo; }
     private void StartMatch(List<Player> a, List<Player> b)
     {
-        queue.RemoveAll(q => q.Any(m => a.Contains(m) || b.Contains(m))); var m = new Match { Inst = ++instSeq, Teams = [a.ToList(), b.ToList()], Names = [string.Join(", ", a.Select(p => p.Name)), string.Join(", ", b.Select(p => p.Name))] }; matches[m.Inst] = m;
+        queue.RemoveAll(q => q.Any(m => a.Contains(m) || b.Contains(m))); var m = new Match { Inst = ++instSeq, Teams = [a.ToList(), b.ToList()], Names = [string.Join(", ", a.Select(p => p.Name)), string.Join(", ", b.Select(p => p.Name))], TeamElo = [a.Average(Elo), b.Average(Elo)] }; matches[m.Inst] = m;
         foreach (var p in a.Concat(b))
         {
             CancelTrade(p); Mount(p, false); p.GatherT = 0; p.Inst = m.Inst; p.Ver++;
@@ -77,14 +83,14 @@ public partial class Zone
     private void Pay(Match m, int win)
     {
         if (m.Paid) return; m.Paid = true; var w = m.Teams[win]; var l = m.Teams[1 - win]; if (w.Count == 0) return;
-        double ew = w.Average(Elo), el = l.Count == 0 ? ew : l.Average(Elo); var gain = l.Count == 0 ? 0 : (int)Math.Round(32 * (1 - 1 / (1 + Math.Pow(10, (el - ew) / 400)))); // vencer alguém mais forte vale mais
+        double ew = m.TeamElo[win], el = m.TeamElo[1 - win]; var gain = Math.Max(1, (int)Math.Round(32 * (1 - 1 / (1 + Math.Pow(10, (el - ew) / 400))))); // vencer alguém mais forte vale mais (mesmo se o rival desistir)
         foreach (var p in w)
         {
-            p.C.Elo += gain; p.C.ArenaW++; if (p.C.ArenaDay != Day) { p.C.ArenaDay = Day; p.C.ArenaPaid = 0; }
+            Elo(p); p.C.Elo += gain; p.C.ArenaW++; if (p.C.ArenaDay != Day) { p.C.ArenaDay = Day; p.C.ArenaPaid = 0; }
             if (p.C.ArenaPaid++ < 5) { var g = 40 + p.C.Level * 8; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .05)); ClanScore(p, 2); } // só as 5 primeiras do dia pagam: combinar vitórias não vira fazenda
             p.Say("msg", $"+{gain} de pontuação na arena. Total: {p.C.Elo}.");
         }
-        foreach (var p in l) { p.C.Elo = Math.Max(100, p.C.Elo - gain); p.C.ArenaL++; p.Say("msg", $"-{gain} de pontuação na arena. Total: {p.C.Elo}."); }
+        foreach (var p in l) { Elo(p); p.C.Elo = Math.Max(100, p.C.Elo - gain); p.C.ArenaL++; p.Say("msg", $"-{gain} de pontuação na arena. Total: {p.C.Elo}."); }
         foreach (var p in w.Concat(l)) { p.Dirty = true; RankUp(p); SendMe(p); Checkpoint?.Invoke(p); }
         foreach (var o in Players.Values) o.Say("sys", $"Arena: {m.Names[win]} venceu {m.Names[1 - win]} por {m.Wins[win]} a {m.Wins[1 - win]}.");
     }
@@ -102,7 +108,7 @@ public partial class Zone
         if (t.InvulnT > 0) { Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, 0, 9, p.Id)); return; } // rolou na hora certa
         var stance = t.C.Cls == "warrior" && t.C.Stance == "sword_shield" ? .85 : 1; var dmg = Math.Max(1, Math.Round(t.C.MaxHp * Share(p, raw) * stance * (t.Buffs.GetValueOrDefault("wall") > Now ? .4 : 1)));
         t.Hp -= dmg; t.HurtT = 0; if (t.C.Cls == "warrior") t.Mp = Math.Min(100, t.Mp + 8); t.Say("hurt", dmg, mt.Body[p].Id); Near(m.X, m.Z, m.Inst, o => { if (o != t) o.Say("dmg", m.Id, dmg, kind, p.Id); });
-        if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); t.Say("dead", p.Name, 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
+        if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.StunT = 0; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); t.Say("dead", p.Name, 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
     }
     // atordoar jogador: curto e com imunidade depois, para ninguém ficar preso até morrer
     private void Daze(Mob m, double s) { if (m.Body is not { } t || s <= 0 || t.Dead || t.InvulnT > 0 || Now < t.StunImm) return; t.StunT = Math.Min(.9, s * .5); t.StunImm = Now + 5; t.Budget = 0; t.Say("stun", Math.Round(t.StunT, 2)); }

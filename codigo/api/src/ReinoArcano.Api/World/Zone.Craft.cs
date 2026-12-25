@@ -7,7 +7,7 @@ public partial class Zone
     private const double GatherS = 1.8; private readonly double[] nodeT = new double[Data.Nodes.Length]; // segundos até o ponto voltar
     private void Gather(Player p, int id)
     {
-        if (p.Dead || p.Inst != 0 || p.GatherT > 0 || id < 0 || id >= Data.Nodes.Length) return; var n = Data.Nodes[id];
+        if (p.Dead || p.StunT > 0 || p.Trade is not null || p.Inst != 0 || p.GatherT > 0 || id < 0 || id >= Data.Nodes.Length) return; var n = Data.Nodes[id];
         if (nodeT[id] > 0 || Dist(p.X, p.Z, n.X, n.Z) > 5) return; if (p.HurtT < 2) { p.Say("msg", "Não dá para colher no meio da luta."); return; }
         Mount(p, false); p.GatherN = id; p.GatherT = GatherS; p.Say("gather", "start", id, GatherS);
     }
@@ -34,6 +34,7 @@ public partial class Zone
         if (c.Gold < r.Gold || r.Cost.Any(k => c.Mats.GetValueOrDefault(k.Key) < k.Value)) { p.Say("msg", "Faltam materiais ou ouro."); return; }
         // confere o espaço ANTES de gastar: material nunca some sem entregar
         if (r.Item is not null && c.Bag.Count >= Data.BagSize) { p.Say("full"); return; } if (id == "hp" && c.HpPots + 2 > Data.MaxPotions || id == "mp" && c.MpPots + 2 > Data.MaxPotions) { p.Say("msg", "Você já carrega poções demais."); return; }
+        if (r.Item is null && id is not ("hp" or "mp") && c.Mats.GetValueOrDefault(id) >= Data.MatMax) { p.Say("msg", "Você já carrega o máximo desse material."); return; }
         c.Gold -= r.Gold; foreach (var (k, v) in r.Cost) c.Mats[k] -= v;
         if (r.Item is not null) GiveItem(p, r.Item); else if (id == "hp") c.HpPots += 2; else if (id == "mp") c.MpPots += 2; else AddMat(c, id, 1);
         p.Say("craft", id); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
