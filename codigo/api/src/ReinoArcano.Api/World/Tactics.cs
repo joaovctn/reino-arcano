@@ -11,7 +11,7 @@ public static class Tactics
         ["wolf"] = new("salto", 5, 14, .50, .42, 5.0, 2.1, 1.00), ["boar"] = new("investida", 6, 16, .60, .50, 6.0, 2.2, 1.15), ["acid_slime"] = new("salto", 5, 12, .60, .55, 6.0, 2.4, 1.00),
         ["goblin"] = new("salto", 5, 13, .50, .42, 5.5, 2.0, 1.00), ["bandit"] = new("investida", 6, 15, .50, .38, 5.5, 2.1, 1.10), ["skeleton"] = new("investida", 5, 14, .55, .45, 6.0, 2.1, 1.10),
         ["spider"] = new("salto", 5, 16, .45, .48, 4.5, 2.4, 1.10), ["orc"] = new("investida", 6, 16, .65, .50, 6.0, 2.5, 1.25), ["cursed_knight"] = new("investida", 6, 16, .55, .42, 5.5, 2.4, 1.20),
-        ["minotaur"] = new("investida", 7, 20, .65, .52, 6.0, 2.9, 1.35),
+        ["minotaur"] = new("investida", 7, 20, .65, .52, 6.0, 2.9, 1.35), ["troll"] = new("salto", 6, 17, .75, .62, 7.0, 3.4, 1.30), ["gargoyle"] = new("salto", 6, 18, .50, .50, 5.0, 2.7, 1.20),
     };
     public const double LeapGap = 1.1;
     private static readonly (double T, double Side)[] Cut = [(.25, 0), (1.1, -3), (1.1, 3), (1.9, 0), (1.5, -5), (1.5, 5)];
@@ -32,16 +32,17 @@ public static class Tactics
     }
     public static double ChaseMul(double d, double run) => run < 3 ? 1 : 1 + .45 * Math.Clamp((d - 4) / 8, 0, 1);
 
-    public static readonly Dictionary<string, (double Hp, double Dmg, double Speed, string Name)> Jobs = new() { ["curandeiro"] = (.85, .6, .95, "Curandeiro"), ["escudeiro"] = (1.2, .9, .95, "Escudeiro"), ["atirador"] = (.85, .85, 1, "Atirador") };
+    public static readonly Dictionary<string, (double Hp, double Dmg, double Speed, string Name)> Jobs = new() { ["curandeiro"] = (.85, .6, .95, "Curandeiro"), ["escudeiro"] = (1.2, .9, .95, "Escudeiro"), ["atirador"] = (.85, .85, 1, "Atirador"), ["conjurador"] = (1, 1, 1, "Conjurador") };
     public static readonly Dictionary<string, string[]> PackJobs = new()
     {
         ["goblin"] = ["atirador", "curandeiro"], ["bandit"] = ["escudeiro", "atirador"], ["skeleton"] = ["escudeiro", "atirador", "curandeiro"], ["orc"] = ["escudeiro", "curandeiro"], ["cursed_knight"] = ["escudeiro", "atirador", "curandeiro"],
+        ["necro"] = ["conjurador", "curandeiro", "conjurador", "conjurador", "curandeiro", "conjurador"],
     };
     public const double HealCd = 5, HealCast = 1.4, HealR = 18, HealPct = .12, HealBreak = .15; // aqui também se corta a cura com dano: 15% da vida dele durante o canto
     public const double GuardFront = 1.05, GuardBlock = .3, GuardArea = .7, GuardBack = 1.25, GuardBreak = .4, GuardStun = 2.4;
     public const double ShotCd = 2.6, ShotWind = .7, ShotSpeed = 24, ShotNear = 11, ShotFar = 24, ShotR = 1.3;
 
-    public static readonly Dictionary<string, string> BossMechs = new() { ["krag"] = "escudo", ["malakor"] = "fuga", ["mundial"] = "ondas", ["guardiao"] = "abrigo" };
+    public static readonly Dictionary<string, string> BossMechs = new() { ["krag"] = "escudo", ["malakor"] = "fuga", ["mundial"] = "ondas", ["guardiao"] = "abrigo", ["glacius"] = "abrigo" };
     public const double MechFirst = 9, MechEvery = 19, MechFury = 14, MechReach = 34;
     public const double ShieldDur = 9, ShieldPct = .07, ShieldMul = 2.4, ShieldR = 24, ShieldOpen = 4;
     public static readonly Dictionary<string, (double Dur, MechZone[] Zones)> Mechs = new()

@@ -47,7 +47,8 @@ export const chaseMul = (d, runSpeed) => runSpeed < 3 ? 1 : 1 + .45 * Math.max(0
 export const JOBS = {
   curandeiro: { icon: '✚', color: '#4ade80', hp: .85, dmg: .6,  speed: .95, name: 'Curandeiro' },
   escudeiro:  { icon: '🛡️', color: '#93c5fd', hp: 1.2, dmg: .9,  speed: .95, name: 'Escudeiro' },
-  atirador:   { icon: '🏹', color: '#fbbf24', hp: .85, dmg: .85, speed: 1,   name: 'Atirador' }
+  atirador:   { icon: '🏹', color: '#fbbf24', hp: .85, dmg: .85, speed: 1,   name: 'Atirador' },
+  conjurador:  { icon: '💜', color: '#c084fc', hp: 1,   dmg: 1,   speed: 1,   name: 'Conjurador' } // só no mundo online: o necromante dos Picos já nasce com o cajado
 };
 export const PACK_JOBS = {
   goblin: ['atirador', 'curandeiro'], bandit: ['escudeiro', 'atirador'], skeleton: ['escudeiro', 'atirador', 'curandeiro'],

@@ -18,6 +18,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { heroClassBonuses } from './classes_calc.js';
 import { online } from '../online/state.js';
 import { curClass } from './tree_state.js';
+import { rollLegendDrop, trialCardHtml, trialClaim, trialGoal } from './trials.js';
 // @imports-end
 // - Atributos manuais (INT/SAB/VIT/AGI) + +3 pontos por nível
 // - Livraria de Magias & Evolução de Classe (Mestre Arcano Eldrin)
@@ -100,6 +101,7 @@ export function onMmoEnemyKilled(e) {
       if (c.ready) toast('📜 Missão Pronta!', `${c.quest.title} (${c.count}/${c.quest.count}) — fale com o Capitão Varek!`);
     }
   }
+  if (S.mode === 'mmorpg') { trialGoal(e.mmoSpecies || e.type); if (e.job) trialGoal('job:' + e.job); if (isBoss) { trialGoal('boss'); rollLegendDrop('boss', e.mobLevel || lvl.level || 1); meta.bossKills = (meta.bossKills || 0) + 1; } }
   // Chefes e elites têm chance de derrubar um Livro de Magia 3D no chão!
   if ((isBoss || e.elite) && Math.random() < (isBoss ? 0.35 : 0.14) && e.pos) {
     const mobLv = e.mobLevel || Math.max(2, lvl.level || 1);
@@ -363,7 +365,7 @@ export function openQuestCaptainModal() {
       <span class="gold">Nv ${lv} · 🪙 ${meta.gold || 0} Ouro</span>
     </div>
     <p class="small">"Os monstros se multiplicam além dos portões. Aceite contratos para ganhar XP, Ouro, Jóias e Equipamentos!"</p>
-    <div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">${MMO_QUESTS.map(q => {
+    ${trialCardHtml()}<div style="display:flex;flex-direction:column;gap:8px;margin:10px 0">${MMO_QUESTS.map(q => {
       const st = questStatus(q, meta.mmoQuests, lv, adm);
       const cur = meta.mmoQuests.active[q.id] || 0;
       const badge = st === 'done' ? '✅ Concluída' : st === 'ready' ? '❓ Pronta!' : st === 'active' ? `⚔️ ${cur}/${q.count}` : st === 'available' ? '❗ Disponível' : `🔒 Nv ${q.reqLv}`;
@@ -384,6 +386,7 @@ export function openQuestCaptainModal() {
   </div>`;
   el.hidden = false;
 
+  el.querySelector('[data-trial]')?.addEventListener('click', () => { if (trialClaim()) openQuestCaptainModal(); });
   for (const b of el.querySelectorAll('[data-qacc]')) b.onclick = () => {
     const q = MMO_QUESTS.find(x => x.id === b.dataset.qacc);
     if (!q) return;

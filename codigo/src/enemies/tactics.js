@@ -33,7 +33,7 @@ function buildGeos() {
   bowGeo = new THREE.TorusGeometry(.7, .042, 6, 22, 2.2).rotateZ(-1.1); stringGeo = new THREE.CylinderGeometry(.006, .006, 1.1, 4).translate(.28, 0, 0);
 }
 export function dressJob(e, job) { // peça pequena e legível de longe; a cor do nome completa a leitura
-  if (!shieldGeo) buildGeos();
+  if (job === 'conjurador') { e.job = job; return; } if (!shieldGeo) buildGeos();
   const g = new THREE.Group(), k = Math.max(.75, e.height / 2.1) / (e.g.scale.x || 1), add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
   if (job === 'escudeiro') { add(shieldGeo, metal); add(rimGeo, rim, 0, .05, .1); add(bossGeo, rim, 0, .05, .11); g.position.set(-.3 * k, 1.08 * k, .52 * k); g.rotation.y = -.18; }
   else if (job === 'curandeiro') { add(staffGeo, darkWood); add(orbGeo, healGlow, 0, .95, 0); g.position.set(.5 * k, .9 * k, .22 * k); g.rotation.z = -.08; }

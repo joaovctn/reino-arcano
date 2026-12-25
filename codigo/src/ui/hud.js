@@ -80,6 +80,7 @@ import { mechShield } from '../enemies/boss_mechanics.js';
 import { JOBS } from '../enemies/tactics_calc.js';
 import { isMarked, mapMarks } from './marks.js';
 import { huntView } from '../world/hunts.js';
+import { trialLine } from '../meta/trials.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -499,7 +500,7 @@ export function updateHud(dt, now) {
   if (mmoMode) {
     lines.push(`${curHeroCls.icon} ${curHeroCls.name}${meta.activeTitle ? ` · ${meta.activeTitle}` : ''}`);
     if (buff.id) lines.push(`${BUFFS[buff.id].icon} ${BUFFS[buff.id].name} ${Math.ceil(buff.t)}s`);
-    if (!online.on) { const h = huntView(); if (h) lines.push(`🐾 ${h.name} · Nv ${h.lv} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m`); }
+    if (!online.on) { const tl = trialLine(); if (tl) lines.push(tl); const h = huntView(); if (h) lines.push(`🐾 ${h.name} · Nv ${h.lv} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m`); }
     if (S.playing && awaken.t > 0) lines.push(`✨ DESPERTAR ${Math.ceil(awaken.t)}s`);
     else if (S.playing && awaken.meter >= 100) lines.push('⚡ Despertar pronto!');
     if (S.playing && match.hitStreak >= 5) lines.push(streakLabel(match.hitStreak));

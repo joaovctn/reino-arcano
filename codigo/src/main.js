@@ -174,6 +174,9 @@ import { showFightCard } from './ui/fight_card.js';
 import { parry, parryPress, tickParry } from './magic/parry.js';
 import { soloHunt, startSoloHunt, tickHunt } from './world/hunts.js';
 import { mapMarks, marks, placeMark, tickMarks } from './ui/marks.js';
+import { tickPlan, tickPost } from './online/frost.js';
+import { tickSecrets } from './world/secrets.js';
+import { tickGestures } from './ui/gestures.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -544,7 +547,7 @@ export function stepWorld(dt, real, now) {
   sys('online', () => updateOnline(dt));
   if (S.playing && !S.paused) sys('v29', () => { updateCombat29(dt); updateExplore29(dt, now); updateMeta29(dt); updateContent31(dt); updateLore32(dt); updateRewind(dt); updateGrand35(dt); updateEpic36(dt, now); updateEpic37(dt); updateChaos39(dt); updateV40(dt); updateLoot3D(dt, now); updateMobsMmo(dt, now); updateBloodCastle(dt, now); updateTreasureGoblin(dt, now); updateMmoMount(dt); updateCastleSiege(dt, now); updateRoyalGuards(dt, now); updateRaidMechanics(dt, now); updateRaidSystems(dt); updateEndgameSystems(dt); updateClassSkills(dt); updateBossTelegraphs(dt); updateGatherNodes(dt, now); updateAssets3D(dt); });
   sys('npcs cidade', () => { updateTownNpcs(dt, now); updateRpgUi(real); updateRealmPortal(dt, now); updatePartyHud(real); });
-  sys('regiões', () => { updateRegions(dt, now); survivalTick(); }); sys('céu', () => { updateDayNight(dt); updateBloodMoon(dt); updateWeatherFx(dt); updateSky(dt, now); updateWeather(dt); updateWater(dt); }); sys('cripta', () => tickCrypt(dt)); sys('cidade', () => tickCity(dt)); sys('coleta', () => tickCraft(dt));
+  sys('regiões', () => { updateRegions(dt, now); survivalTick(); }); sys('céu', () => { updateDayNight(dt); updateBloodMoon(dt); updateWeatherFx(dt); updateSky(dt, now); updateWeather(dt); updateWater(dt); }); sys('cripta', () => tickCrypt(dt)); sys('cidade', () => { tickCity(dt); tickPost(); tickPlan(); tickSecrets(dt); tickGestures(); }); sys('coleta', () => tickCraft(dt));
   // estes rodam mesmo com o jogo pausado (o diálogo do Aldric pausa o jogo e precisa continuar escrevendo)
   if (S.playing && !S.paused) sys('elementos', () => updateElements(dt));
   sys('impacto', () => updateImpact(dt, real)); sys('tempo', () => updateTimeStop(real));

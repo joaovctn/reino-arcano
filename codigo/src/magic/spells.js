@@ -66,9 +66,12 @@ import { checkTreasureDig } from '../world/epic37.js';
 import { pulseSpellLight, spawnWaterImpact } from '../fx/visphys38.js';
 import { triggerVillagerReaction } from '../world/chaos39.js';
 import { igniteOilChain } from '../world/v40.js';
-import { onlineCast } from '../online/state.js';
+import { online, onlineCast } from '../online/state.js';
 import { crescent, decal, dome, later } from '../fx/classfx.js';
 import { applyFx } from '../enemies/status_calc.js';
+import { wornLegend } from '../meta/legends_calc.js';
+import { meta } from '../meta/talents.js';
+import { legendFx } from './class_skills.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -100,6 +103,8 @@ export function launchMeteor(target) {
 // diante, só a Tempestade valia a pena — parar para lançar qualquer outra fazia o mago causar MENOS dano.
 export const SPELL_DMG = { storm: 6, slash: 22, meteor: 26, wave: 9, quake: 17, pillar: 24, rockfall: 10, spikes: 18, roots: 8, tornado: 3.2, horizon: 45 };
 export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { return fn(); } finally { hitKind.k = prev; } }
+// lendário do mago: marca quem está na área e devolve quanto o dano cresce
+function mageLegend(id, p, r) { const l = !online.on && wornLegend(meta.eq, 'mage', id); if (!l || meta.heroClass && meta.heroClass !== 'mage') return 1; for (const e of enemies) if (e.alive && distXZ(e.pos, p) < r + (e.radius || 1)) legendFx(e, l.fx, id); if (l.fx === 'chill') { shockRing(p.clone(), [2, 4, 6], 1.2, r, .7, .4); decal('ice', p, r * .8, 3, '#9be7ff'); } return l.dmgMul || 1; }
 export const explode = p => withKind('fire', () => { // meteoro = fogo
   holdPerfAdapt(3500);
   checkTreasureDig(p);
@@ -160,7 +165,7 @@ function explodeCore(p) {
     if (d < (nova ? 32 : 16) * dm) shatter(t, p, 1.4 * dm, Math.random() < .4);
     else if (d < TR * dm) t.kind === 'tree' ? topple(t, p, nova ? 25 : 9) : ((t.hp -= 2) <= 0 && shatter(t, p, 1)); // árvores da supernova ficam caídas como destroços
   }
-  withKind('fire', () => hurtArea(p, R * dm, (nova ? 14 : SPELL_DMG.meteor) * mods.dmg, 26 * dm, true)); scare(p, nova ? 160 : 80);
+  withKind('fire', () => hurtArea(p, R * dm, (nova ? 14 : SPELL_DMG.meteor) * mods.dmg * mageLegend('meteor', p, R * dm), 26 * dm, true)); scare(p, nova ? 160 : 80);
   applyBlast(p, (nova ? 80 : 34) * dm, (nova ? 42 : 20) * dm, .7); detonateBarrelsNear(p, (nova ? 30 : 14) * dm); hitExplore29(p, 'fire', 14); checkElementalFusions('fire', p); pulseHeatWave(p, nova ? .45 : .24, nova ? 1.3 : .85); registerSmokingCrater(p.x, p.z, (nova ? 24 : 13) * dm, nova ? 26 : 18); triggerFovPunch(nova ? 9 : 5, nova ? .9 : .5); // #1/#5/#7 explosão, fusão elemental, cratera fumegante e FOV punch
   if (heightAt(p.x, p.z) < waterLevelAt(p.x, p.z) - .15) waterSplash(p.x, p.z, nova ? 6 : 3, -24); // #8: onda e respingo na água
   if (distXZ(player, p) < (nova ? 20 : 10)) damagePlayer(nova ? 25 : 15); // a própria supernova machuca de perto
@@ -213,7 +218,7 @@ export function strike(target) {
   sparks(target.clone().add(V(0, .5, 0)), 30, ELEC, 14); smoke(target, 3, 1, 3, 2.5, .2);
   carve([{ x: target.x, z: target.z, r: 2.8, depth: .7, burn: 1 }]);
   for (const e of enemies) if (e.alive && distXZ(e.pos, target) < 6 + e.radius) react(e, 'bolt', target);
-  hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { hurtArea(target, 6, SPELL_DMG.storm * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); arcChainLightning(target); }); detonateBarrelsNear(target, 9); hitExplore29(target, 'bolt', 12); checkElementalFusions('bolt', target); // withKind + cadeia visível + barris + ruínas + água eletrificada
+  hitThings(target, 6, 1, 'bolt'); withKind('bolt', () => { mageLegend('storm', target, 6); hurtArea(target, 6, SPELL_DMG.storm * mods.dmg * mods.boltDmg * elemMul('bolt'), 8, true, true); scare(target, 40); chainLightning(target); arcChainLightning(target); }); detonateBarrelsNear(target, 9); hitExplore29(target, 'bolt', 12); checkElementalFusions('bolt', target); // withKind + cadeia visível + barris + ruínas + água eletrificada
   sound.thunder(target);
   mark(target, 2.2, 4); if (Math.random() < .3) ignite(target.x, target.z); shareCast('strike', target);
   shockRing(target, [1.1, 1.5, 3.2], 1, 9, .35, .25); dome(target, 5, .3, '#5f86ff', { burst: true }); punch(.004, .12);

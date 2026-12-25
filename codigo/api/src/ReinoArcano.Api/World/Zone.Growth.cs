@@ -17,7 +17,7 @@ public partial class Zone
     private static string? Leaves(Player p, Skill s, PathDef? d) => d?.Fx ?? Data.Leaves.GetValueOrDefault(s.Id);
     private void Practice(Player p, string id)
     {
-        var was = p.C.Uses.GetValueOrDefault(id); p.C.Uses[id] = was + 1; p.Dirty = true; var r = Data.Rank(was + 1);
+        var was = p.C.Uses.GetValueOrDefault(id); p.C.Uses[id] = was + 1; p.Dirty = true; Trial(p, "skill:" + id); var r = Data.Rank(was + 1);
         if (r > Data.Rank(was)) { p.Say("rank", id, r); SendMe(p); }
     }
 
@@ -55,6 +55,10 @@ public partial class Zone
             case "parry": Parry(p); break;
             case "enchant": Enchant(p, A(0), N(1)); break;
             case "recycle": Recycle(p, A(0)); break;
+            case "travel": Travel(p, A(0)); break;
+            case "trial": TrialAct(p); break;
+            case "title": Title(p, A(0)); break;
+            case "gest": Gesture(p, N(0)); break;
             case "ping": Ping(p, N(0), D(1), D(2), N(3)); break;
             case "arena": ArenaAct(p, A(0), N(1)); break;
             case "choose": Choose2(p, A(0), A(1)); break;

@@ -19,6 +19,8 @@ import { raidSys } from '../world/raid_systems.js';
 import { withKind } from './spells.js';
 import { damageEnemy } from '../enemies/enemies.js';
 import { applyFx, bossLike } from '../enemies/status_calc.js';
+import { trialGoal } from '../meta/trials.js';
+import { meta } from '../meta/talents.js';
 // @imports-end
 export const parry = { t: 0, cd: 0, riposte: 0 };
 const GOLD = '#ffd36b';
@@ -37,7 +39,7 @@ export function parryWon() { parry.riposte = PARRY.riposteT; parry.cd = Math.min
 // modo solo: true = o golpe foi aparado
 export function parrySolo(n, src, how) {
   if (!canParry(how) || !src?.alive || !src.pos || !(parry.t > 0 || (stats.shield && isPerfectParry(combat29.shieldRaisedAt, performance.now())))) return false;
-  parry.t = Math.min(parry.t, .12); parryWon(); parryFx(player, src.pos); stats.mp = Math.min(100, stats.mp + 12); raidSys.stamina = Math.min(100, raidSys.stamina + 20);
+  parry.t = Math.min(parry.t, .12); parryWon(); trialGoal('parry'); meta.parries = (meta.parries || 0) + 1; parryFx(player, src.pos); stats.mp = Math.min(100, stats.mp + 12); raidSys.stamina = Math.min(100, raidSys.stamina + 20);
   if (how === 'tiro') { withKind('force', () => damageEnemy(src, n * 1.5 + 2 * mods.dmg, player, 3)); return true; }
   if (!bossLike(src)) src.stun = Math.max(src.stun || 0, src.prey ? .8 : PARRY.stun); else { src.cdT = Math.max(src.cdT || 0, 1.2); src.slowT = 2; } src.swing = 0; applyFx(src, 'expose', 1); return true;
 }

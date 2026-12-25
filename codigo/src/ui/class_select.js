@@ -162,7 +162,7 @@ export function openClassSelectModal(onConfirm = null) {
             <label style="font-size:12px;color:#fde68a"><b>🏅 Título:</b></label>
             <select id="clstitle" style="padding:5px 8px;border-radius:8px;background:#111827;color:#f8fafc;border:1px solid #c89b3c66;font-size:12px">
               <option value="">Sem título</option>
-              ${unlockedHeroTitles({ level: lvl.level || 1, heroClass: chosenId, isAdmin: isAdmin() }).map(t => `<option value="${t.label}" ${meta.activeTitle === t.label ? 'selected' : ''}>${t.label}</option>`).join('')}
+              ${unlockedHeroTitles({ trial: meta.trial, hunts: meta.hunts, parries: meta.parries, found: meta.found, bossKills: meta.bossKills, level: lvl.level || 1, heroClass: chosenId, isAdmin: isAdmin() }).map(t => `<option value="${t.label}" ${meta.activeTitle === t.label ? 'selected' : ''}>${t.label}</option>`).join('')}
             </select>
           </div>
         </div>

@@ -15,6 +15,7 @@ import { banner } from './hud.js';
 import { online } from '../online/state.js';
 import { coop, sendPing } from '../net/coop.js';
 import { huntView } from '../world/hunts.js';
+import { secretMarks } from '../world/secrets.js';
 // @imports-end
 export const MARK_KINDS = [
   { icon: '📍', color: '#fde047', text: 'Aqui!' }, { icon: '⚠️', color: '#f87171', text: 'Perigo!' }, { icon: '🆘', color: '#38bdf8', text: 'Ajuda!' }, { icon: '🎯', color: '#fb923c', text: 'Ataquem este!' }
@@ -47,5 +48,5 @@ export const isMarked = e => marks.some(m => m.mob === e);
 // tudo que a bússola, o minimapa e o mapa grande desenham; r > 0 é uma região (caçada ainda não encontrada)
 export function mapMarks() {
   const out = marks.map(m => ({ x: m.x, z: m.z, icon: MARK_KINDS[m.kind].icon, color: MARK_KINDS[m.kind].color, name: m.by, r: 0 })); if (waypoint.on) out.push({ x: waypoint.x, z: waypoint.z, icon: '🚩', color: '#4ade80', name: '', r: 0 });
-  const h = huntView(); if (h) out.push({ x: h.x, z: h.z, icon: '🐾', color: '#f97316', name: h.name, r: h.r }); return out;
+  const h = huntView(); if (h) out.push({ x: h.x, z: h.z, icon: '🐾', color: '#f97316', name: h.name, r: h.r }); return out.concat(secretMarks());
 }

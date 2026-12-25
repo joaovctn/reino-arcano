@@ -31,7 +31,7 @@ public class Character
     public int Elo { get; set; } = 1000; public int ArenaW { get; set; } public int ArenaL { get; set; } public int Season { get; set; }
     public int ArenaDay { get; set; } public int ArenaPaid { get; set; }
     public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
-    public Dictionary<string, int> Combos { get; set; } = []; public int Hunts { get; set; }   // combos já feitos em grupo e caçadas vencidas
+    public Dictionary<string, int> Combos { get; set; } = []; public int Hunts { get; set; } public int Trial { get; set; } public int TrialN { get; set; } public List<string> Secrets { get; set; } = []; public Dictionary<string, int> Deeds { get; set; } = []; public string Title { get; set; } = "";   // combos já feitos em grupo e caçadas vencidas
     public int BountyDay { get; set; } public int BountyDone { get; set; }
 
     public string ToJson() => JsonSerializer.Serialize(this);
@@ -51,6 +51,7 @@ public class Character
         c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         c.Path = (c.Path ?? []).Where(u => Data.Paths.ContainsKey(u.Key) && u.Value is "a" or "b").ToDictionary(u => u.Key, u => u.Value);
         c.Combos = (c.Combos ?? []).Where(u => Zone.Combos.Any(x => x.Id == u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 100_000)); c.Hunts = Math.Max(0, c.Hunts);
+        c.Trial = Math.Clamp(c.Trial, 0, 4); c.TrialN = Math.Clamp(c.TrialN, 0, 1000); c.Secrets = (c.Secrets ?? []).Where(s => Data.Secrets.Any(x => x.Id == s)).Distinct().ToList(); c.Deeds = (c.Deeds ?? []).Take(40).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 1_000_000)); c.Title = Data.Titles.Any(t => t.Id == c.Title) ? c.Title : "";
         c.Elo = Math.Clamp(c.Elo, 100, 5000);
         c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
         c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));

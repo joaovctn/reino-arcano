@@ -13,6 +13,7 @@ import { sound } from '../core/audio.js';
 import { V, distXZ } from '../core/util.js';
 import { popNumber } from '../ui/hud.js';
 import { online } from '../online/state.js';
+import { trialGoal } from '../meta/trials.js';
 // @imports-end
 // Veios de Mitril (dourado/azul) e Ervas Arcanas (verde/violeta) espalhados pelos Reinos.
 
@@ -81,7 +82,7 @@ export function collectNearestGatherNode() {
   meta.gold = (meta.gold || 0) + goldGain;
   meta.herbs = meta.herbs || {};
   const matKey = n.kind === 'ore' ? 'mitril' : 'erva_arcana';
-  meta.herbs[matKey] = (meta.herbs[matKey] || 0) + 1;
+  meta.herbs[matKey] = (meta.herbs[matKey] || 0) + 1; if (n.kind === 'herb') trialGoal('mat:erva');
   saveMeta();
   addXp(25);
   shockRing(V(n.x, groundY(n.x, n.z) + 0.2, n.z), n.kind === 'ore' ? [1, 3.5, 5.5] : [1, 5, 2], 0.5, 4, 0.55, 0.3);

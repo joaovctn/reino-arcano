@@ -24,7 +24,7 @@ public record ClassDef(string Id, double HpMul, double DmgMul, double Def, doubl
 public record Node(double X, double Z, string Kind);
 public record Recipe(string Id, string Name, string Icon, Dictionary<string, int> Cost, int Gold, string? Item = null);
 
-public static class Data
+public static partial class Data
 {
     public const double SafeR = 68, Edge = 940, SpawnX = 0, SpawnZ = 14, View = 95;
     public const int MaxLevel = 20, BagSize = 24, MaxPlayers = 60, MaxPotions = 20;
@@ -60,6 +60,10 @@ public static class Data
 
     public static readonly Species[] Mobs =
     [
+        .. OldMobs, .. FrostMobs,
+    ];
+    private static Species[] OldMobs =>
+    [
         new("wolf", "Lobo Cinzento", 1, 58, 7, 6.4, 14, 6, true, 12, 48), new("boar", "Javali Selvagem", 2, 84, 9, 5.8, 20, 8, true, 12, 48, .8),
         new("acid_slime", "Gosma Ácida", 3, 100, 10, 4.4, 26, 10, true, 13, 45, .8), new("goblin", "Goblin Saqueador", 4, 160, 13, 6.0, 34, 14, false, 20, 55),
         new("bandit", "Bandido da Estrada", 6, 245, 16, 5.8, 48, 20, false, 22, 58), new("skeleton", "Esqueleto Guerreiro", 8, 330, 19, 5.6, 64, 26, false, 23, 60),
@@ -94,6 +98,10 @@ public static class Data
     // mesmos lugares do mapa offline (src/world/mobs_mmo_calc.js), com mais monstros: agora são vários jogadores
     public static readonly Camp[] Camps =
     [
+        .. OldCamps, .. FrostCamps,
+    ];
+    private static Camp[] OldCamps =>
+    [
         new("lobos", 0, 98, 24, "wolf", 8, 12), new("javalis", 98, 24, 22, "boar", 6, 14), new("gosmas", -98, 18, 20, "acid_slime", 6, 14),
         new("goblins", 18, -110, 26, "goblin", 8, 16), new("bandidos", 165, 145, 28, "bandit", 6, 18), new("cripta", -185, 160, 30, "skeleton", 7, 18),
         new("aranhas", -210, -175, 30, "spider", 6, 20), new("orcs", 245, -210, 34, "orc", 6, 22), new("amaldicoados", -285, 395, 30, "cursed_knight", 5, 25),
@@ -122,15 +130,16 @@ public static class Data
         new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
         new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
         new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
-    }.ToDictionary(i => i.Id);
+    }.Concat(FrostItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
     public static readonly (string Mob, string Item, double P)[] Drops =
     [
         ("wolf", "manto_lobo", .07), ("boar", "arma_ferro", .06), ("acid_slime", "gibao_couro", .05), ("goblin", "arma_ferro", .06), ("goblin", "gibao_couro", .05),
         ("bandit", "manoplas", .05), ("skeleton", "manoplas", .06), ("skeleton", "arma_runica", .025), ("spider", "couraca_aco", .025), ("orc", "arma_runica", .04), ("cursed_knight", "couraca_aco", .05),
+        ("necro", "manto_nevasca", .03), ("necro", "arma_gelo", .02), ("troll", "couraca_troll", .035), ("gargoyle", "luvas_basalto", .035), ("gargoyle", "arma_gelo", .02),
     ];
-    public static readonly Dictionary<string, string> BossDrop = new() { ["krag"] = "coroa_krag", ["malakor"] = "lamina_malakor" };
+    public static readonly Dictionary<string, string> BossDrop = new() { ["krag"] = "coroa_krag", ["malakor"] = "lamina_malakor", ["glacius"] = "arma_gelo" };
 
     public static readonly Quest[] Quests =
     [
@@ -151,8 +160,13 @@ public static class Data
         new("jurados", "Os cavaleiros sem rei", "Os amaldiçoados marcham de novo, e agora obedecem a alguém. Derrube 10 e descubra a quem.", "cursed_knight", 10, 4000, 1200, Chapter: 3, MinLv: 11),
         new("tita", "Astério", "O rei deles é o Titã de Ferro. Ele volta ao reino a cada meia hora, e um herói sozinho não basta. Lute com quem aparecer.", "boss:mundial", 1, 5000, 1800, Chapter: 3, MinLv: 11),
         new("fim", "O trono vazio", "Malakor voltou para o trono que o Titã deixou. Termine onde tudo começou.", "boss:malakor", 1, 7000, 3000, "lamina_malakor", 3, 12),
+        // capítulo 4 · O Inverno que Anda
+        new("inverno", "O inverno que anda", "A neve desceu dos Picos e não vai embora. No Posto da Geada, dizem que os mortos a puxam pela mão. Silencie 10 necromantes.", "necro", 10, 8000, 2200, Chapter: 4, MinLv: 14),
+        new("pontes", "Quem come as pontes", "Os trolls derrubam as pontes para ninguém subir. Ou para nada descer. Derrube 10.", "troll", 10, 9500, 2600, "couraca_troll", 4, 15),
+        new("vigias", "Vigias de pedra", "As gárgulas olham todas para o mesmo lado. Quebre 10 e veja para onde.", "gargoyle", 10, 11000, 3000, Chapter: 4, MinLv: 16),
+        new("glacius", "O Titã de Borealis", "Glacius não ataca Valdória. Ele foge de alguma coisa. Pare-o antes que chegue ao rio.", "boss:glacius", 1, 14000, 5000, "arma_gelo", 4, 17),
     ];
-    public static readonly string[] Chapters = ["Tambores ao Norte", "Ferro e Cinza", "O Titã de Ferro"];
+    public static readonly string[] Chapters = ["Tambores ao Norte", "Ferro e Cinza", "O Titã de Ferro", "O Inverno que Anda"];
     public static readonly Dictionary<string, Choice> Choices = new()
     {
         ["refugiados"] = new("Abrir os portões", "As famílias acampam na cidade e o comércio cresce: a taxa do mercado cai de 5% para 2%.", "Reforçar a muralha", "As famílias seguem para o sul e o muro sobe: o portão aguenta 40% mais nas invasões."),

@@ -76,7 +76,7 @@ export function getWarriorStance() {
 // atributos, talentos e equipamento (mods.dmg, que já traz o bônus da classe), a maestria, a árvore e os reforços ativos.
 const HIT = 7.5;
 const NEUTRAL = evolved('', '', null, 0); // no mundo online quem aplica caminho e nível é o servidor
-const techNow = id => { if (!online.on) return tech(meta.heroClass, id); const o = online.tech?.(id); return o ? { ...NEUTRAL, path: o.key, dur: o.buffT || 0, master: o.master } : NEUTRAL; };
+const techNow = id => { if (!online.on) return tech(meta.heroClass, id); const o = online.tech?.(id), l = online.legend?.(id); let v = o ? { ...NEUTRAL, path: o.key, dur: o.buffT || 0, master: o.master } : NEUTRAL; if (l) v = { ...v, echo: l.echo || 0, cdMul: l.cd || 1 }; return v; }; // lendário online: dano e efeito são do servidor; daqui saem só a recarga e o segundo golpe
 // 0 = aberta; senão, o nível em que abre
 const lockedAt = (cls, id) => (online.on ? online.locked?.(id) || 0 : techLocked(cls, id) ? treeSkill(cls, id).lv : 0);
 const pasNow = () => (online.on ? passiveBonuses(null) : passives());
@@ -249,11 +249,16 @@ function inflict(e, id, v = NEUTRAL) {
   if (id === 'burn') { e.burnT = Math.max(e.burnT || 0, 3); return; } // o fogo já existia (magic/spells.js)
   if (applyFx(e, id, hitPower(), { dotMul: v.dotMul })) popNumber(e.pos.clone().add(V(0, (e.height || 2) + .5, 0)), FX[id].word, FX[id].color);
 }
+// ---------- lendários (meta/legends_calc.js) ----------
+export function legendFx(e, fx, skillId = '') { if (e.online || !e.alive) return; if (fx === 'chill') { e.chill = Math.min(1, (e.chill || 0) + .6); popNumber(e.pos.clone().add(V(0, (e.height || 2) + .5, 0)), 'CONGELADO', '#9be7ff'); } else if (applyFx(e, fx, hitPower())) popNumber(e.pos.clone().add(V(0, (e.height || 2) + .5, 0)), FX[fx].word, FX[fx].color); }
+function legendEcho(e, skillId, k, kind, color, frac) {
+  later(.42, () => { if (!e.alive || !S.playing) return; const p = e.pos.clone().add(V(0, (e.height || 2) * .55, 0)); if (skillId === 'heavy_cleave') crescent(e.pos.clone(), player.yaw + 2.4, { r: 2.4, color: '#ffb35a', tilt: 1.1, life: .26 }); sparks(p, 14, [5, 3, 1], 7); dealClassDmg(e, skillId, k * frac, 2, kind, color, false, true); });
+}
 const stunFor = (e, t) => { if (t > 0 && !e.online) e.stun = Math.max(e.stun || 0, t); };
 
 const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_pit', 'shadow_nova', 'dk_abyss_chains', 'war_war_cry', 'raise_dead', 'dk_necro_pact']);
 // baseDmg: força do golpe em relação a 1 (as frações vêm de cada técnica: 3 flechas de 0,55, 2 giros de 0,5…)
-function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false) {
+function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false, echoed = false) {
   if (!e || !e.alive) return 0;
   const cls = getActiveHeroClass(), v = techNow(skillId), basic = skillId.startsWith('basic_');
   let dmg = hitPower() * k * classSkillMul(skillId) * v.dmgMul * (cls.id === 'warrior' ? getWarriorStance().dmgMul : 1);
@@ -263,7 +268,8 @@ function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = 
   try { withKind(kind, () => damageEnemy(e, dmg, origin, e.huge ? 0 : knock)); } finally { hitKind.basic = wasBasic; hitKind.name = ''; hitKind.wide = false; skillCrit = 0; }
   const real = lastHit.applied, isCrit = lastHit.crit; if (classState.log) classState.log[skillId] = (classState.log[skillId] || 0) + real; // medidor (só nos testes)
   if (skillId !== 'raise_dead') applyLifeSteal(real, (cls.bonuses.lifeSteal || 0) + pasNow().leech + (skillId === 'soul_drain' ? 0 : v.leech));
-  if (v.fx && !basic) inflict(e, v.fx, v);
+  if (v.fx && !basic) inflict(e, v.fx, v); if (v.legFx) legendFx(e, v.legFx, skillId);
+  if (v.echo && !echoed) legendEcho(e, skillId, k, kind, shotColor, v.echo); // lendário que repete o golpe
   // Hitstop + FOV punch + Soulshot / Blessed Spiritshot (Onda 1 Game Feel)
   S.hitStop = Math.max(S.hitStop || 0, isCrit || heavy ? 0.052 : 0.032);
   if (isCrit || heavy) triggerFovPunch?.(isCrit ? 2.6 : 1.8);

@@ -10,6 +10,8 @@ import { mission } from '../meta/missions.js';
 import { player } from '../state.js';
 import { openWorkshop } from './craft.js';
 import { toast } from '../meta/achievements.js';
+import { openSecrets } from '../world/secrets.js';
+import { drawPlans, openTitles, travelButton } from './frost.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -20,7 +22,7 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest);
+    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); const tv = travelButton(); if (tv) g.append(tv);
     add(me.mount ? '🐎 Desmontar' : `🐎 Montar${me.lv < online.cat.mountLv ? ` (Nv ${online.cat.mountLv})` : ''}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }); add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
@@ -28,7 +30,7 @@ export function openRealmMenu() {
 // ---------- técnicas e caminhos ----------
 export function openSkills() {
   if (!online.me) return; openPanel('✨ Técnicas', b => {
-    const me = online.me, at = online.cat.rankAt; b.append(el0(`Use a técnica para treinar. No nível 2 ela abre dois caminhos; no nível ${online.cat.masterRank || 4}, com um caminho escolhido, vira forma mestre.`));
+    const me = online.me, at = online.cat.rankAt; b.append(el0(`Use a técnica para treinar. No nível 2 ela abre dois caminhos; no nível ${online.cat.masterRank || 4}, com um caminho escolhido, vira forma mestre.`)); drawPlans(b);
     const mine = me.cls === 'mage' ? ['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots'] : (c => [...c.skills, ...c.buyableSkills])(HERO_CLASSES.find(c => c.id === me.cls)).map(s => s.id);
     for (const id of mine) {
       const uses = me.uses[id] || 0, r = techRank(uses, at), next = at[r - 1], paths = online.cat.paths[id], box = mkEl('div', 'on-skill'), lock = online.locked?.(id), M = online.cat.masters?.[id], mOn = !!online.tech?.(id)?.master; if (lock) { box.append(line(skillName(id), `🔒 abre no nível ${lock}`)); b.append(box); continue; } box.append(line(skillName(id), `Nível ${r}${next ? ` · ${uses} / ${next}` : ' · máximo'} · +${(r - 1) * 5}% de dano`));

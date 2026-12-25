@@ -12,7 +12,7 @@ public partial class Zone
     private void Parry(Player p) { if (p.Dead || p.StunT > 0 || p.Mounted || Now < p.ParryAt || MatchOf(p) is not null) return; p.ParryT = Now + ParryWindow; p.ParryAt = Now + ParryCd; }
     private bool Parried(Player p, Mob m, string how)
     {
-        if (Now > p.ParryT || !CanParry(how)) return false; p.ParryAt = Math.Min(p.ParryAt, Now + .35); p.Riposte = Now + RiposteT; p.Mp = Math.Min(100, p.Mp + 12); p.Stam = Math.Min(100, p.Stam + 20); p.FoughtT = Now;
+        if (Now > p.ParryT || !CanParry(how)) return false; p.ParryAt = Math.Min(p.ParryAt, Now + .35); p.Riposte = Now + RiposteT; p.Mp = Math.Min(100, p.Mp + 12); p.Stam = Math.Min(100, p.Stam + 20); p.FoughtT = Now; Deed(p, "parry"); Trial(p, "parry");
         Near(p.X, p.Z, p.Inst, o => o.Say("parry", p.Id, m.Id, how == "tiro" ? 1 : 0)); if (!m.Alive) return true;
         if (how == "tiro") { Strike(p, m, p.C.Atk * 1.4, 0, "aparo"); return true; } // devolve o tiro
         if (m.Boss) { m.SlowT = Math.Max(m.SlowT, 2); m.AtkCd += .8; } else { m.StunT = Math.Max(m.StunT, m.Affix is null ? 1.4 : .8); m.WindT = 0; }
@@ -58,7 +58,7 @@ public partial class Zone
     private void Chain(Player p, Player mate, Mob m)
     {
         if (p.Party is not { } t || mate.Party != t) return; t.ChainN = Now < t.ChainT ? t.ChainN + 1 : 1; t.ChainT = Now + ChainT; foreach (var o in t.Members) o.Say("chain", t.ChainN, ChainT);
-        if (t.ChainN < ChainMax) return; t.ChainN = 0; t.ChainT = 0; var name = Finals[p.C.Cls]; Near(m.X, m.Z, m.Inst, o => o.Say("final", name, Math.Round(m.X, 1), Math.Round(m.Z, 1), p.C.Cls));
+        if (t.ChainN < ChainMax) return; t.ChainN = 0; t.ChainT = 0; Deed(p, "final"); var name = Finals[p.C.Cls]; Near(m.X, m.Z, m.Inst, o => o.Say("final", name, Math.Round(m.X, 1), Math.Round(m.Z, 1), p.C.Cls));
         foreach (var o in Mobs.ToArray()) if (o.Alive && o.Body is null && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 10) Strike(p, o, p.C.Atk * 4, 1, "corrente"); foreach (var o in t.Members) if (o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 40) Heal(o, o.C.MaxHp * .20);
     }
 

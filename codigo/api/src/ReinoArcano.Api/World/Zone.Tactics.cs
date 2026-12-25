@@ -23,7 +23,7 @@ public partial class Zone
     // ---------- salto e investida ----------
     private bool TryLeap(Mob m, Player t, double dist)
     {
-        if (m.LeapCd > 0 || Now < t.LeapAt || m.Job is "curandeiro" or "atirador" || !Tactics.Leaps.TryGetValue(m.S.Id, out var d)) return false;
+        if (m.LeapCd > 0 || Now < t.LeapAt || m.Job is "curandeiro" or "atirador" or "conjurador" || !Tactics.Leaps.TryGetValue(m.S.Id, out var d)) return false;
         var run = Math.Sqrt(t.Vx * t.Vx + t.Vz * t.Vz); if (dist < d.Min || dist > d.Max * (run > 3 ? 1.15 : 1)) return false;
         var (x, z) = Tactics.Lead(m.X, m.Z, t.X, t.Z, t.Vx, t.Vz, (d.Wind + d.Air) * (m.Boss ? 1.1 : 1) + .08, d.Max * 1.25, t.Turn);
         if (m.Inst != 0) { x = Math.Clamp(x, Data.CryptX - 44, Data.CryptX + 16); z = Math.Clamp(z, Data.CryptZ - 12, Data.CryptZ + 112); if (runs.TryGetValue(m.Inst, out var r)) z = Math.Min(z, r.GateZ - 1); }
@@ -42,7 +42,7 @@ public partial class Zone
     // ---------- curandeiro e atirador ----------
     private bool Support(Mob m, Player t, double dist, double sp, double dt)
     {
-        if (m.Job is not ("curandeiro" or "atirador")) return false; m.JobT -= dt;
+        if (m.Job is not ("curandeiro" or "atirador" or "conjurador")) return false; m.JobT -= dt;
         if (m.CastT > 0) // cantando a cura
         {
             m.State = 3; if ((m.CastT -= dt) > 0) return true; m.JobT = Tactics.HealCd; m.State = 2; if (m.CastOn is not { Alive: true } h) return true;
@@ -50,9 +50,9 @@ public partial class Zone
         }
         if (m.ShotT > 0) // mirando
         {
-            m.State = 3; m.Yaw = Math.Atan2(t.X - m.X, t.Z - m.Z); if ((m.ShotT -= dt) > 0) return true; m.State = 2; m.AtkCd = m.Job == "atirador" ? Tactics.ShotCd : 3.4; if (shots.Count > 160) return true;
+            m.State = 3; m.Yaw = Math.Atan2(t.X - m.X, t.Z - m.Z); if ((m.ShotT -= dt) > 0) return true; m.State = 2; m.AtkCd = m.Job == "curandeiro" ? 3.4 : Tactics.ShotCd; if (shots.Count > 160) return true;
             var fly = dist / Tactics.ShotSpeed; var (x, z) = Tactics.Lead(m.X, m.Z, t.X, t.Z, t.Vx, t.Vz, fly * .9, 1e9, t.Turn); fly = Dist(m.X, m.Z, x, z) / Tactics.ShotSpeed; shots.Add(new EnemyShot { M = m, X = x, Z = z, T = fly, Dmg = m.Dmg, Inst = m.Inst });
-            Near(m.X, m.Z, m.Inst, o => o.Say("shot", m.Id, Math.Round(x, 1), Math.Round(z, 1), Math.Round(fly, 2), m.Job == "atirador" ? 0 : 1)); return true;
+            Near(m.X, m.Z, m.Inst, o => o.Say("shot", m.Id, Math.Round(x, 1), Math.Round(z, 1), Math.Round(fly, 2), m.Job == "atirador" ? 0 : m.Job == "conjurador" ? 2 : 1)); return true;
         }
         if (m.Job == "curandeiro" && m.JobT <= 0)
         {

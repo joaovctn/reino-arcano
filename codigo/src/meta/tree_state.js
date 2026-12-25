@@ -7,6 +7,8 @@ import { masteryLvl } from '../magic/power.js';
 import { sound } from '../core/audio.js';
 import { refreshLiveStats } from './gear.js';
 import { classSkillById, heroClassById } from './classes_calc.js';
+import { withLegend, wornLegend } from './legends_calc.js';
+import { bindTemplates, dropPlan, templatesHtml } from './templates.js';
 // @imports-end
 export const curClass = () => (CLASS_TREE[meta.heroClass] ? meta.heroClass : null);
 const heroLv = () => meta.lvl?.level || 1;
@@ -26,7 +28,7 @@ export function treeOf(cls) {
 }
 export const treePoints = cls => freePoints(treeOf(cls), heroLv());
 export const techLocked = (cls, id) => skillLocked(cls, id, heroLv(), treeOf(cls)) && S.mode !== 'free';
-export const tech = (cls, id) => evolved(cls, id, treeOf(cls), masteryLvl(id));
+export const tech = (cls, id) => withLegend(evolved(cls, id, treeOf(cls), masteryLvl(id)), wornLegend(meta.eq, cls, id));
 export const passives = () => { const c = curClass(); return passiveBonuses(c ? treeOf(c) : null); };
 
 const done = () => { saveMeta(); sound.perk?.(); refreshLiveStats(); return true; };
@@ -58,10 +60,10 @@ export function renderClassTree(cls, box, head) {
       + (lock ? '' : `<div class="two">${paths}</div>` + btn(cls, `data-tm="${sk.id}"`, mOn, canMaster(cls, sk.id, lv, t), `${mOn ? '👑' : '♛'} ${s.m.name}<small>${s.m.text}${why ? ` · ${why}` : ''}</small>`)) + '</div>';
   }).join('');
   const pas = T.passives.map(p => { const n = t.pas[p.id] || 0, need = passiveLv(n + 1); return btn(cls, `data-ts="${p.id}"`, n > 0, canPassive(cls, p.id, lv, t), `<big>${p.icon}</big>${p.name} <i>${'●'.repeat(n)}${'○'.repeat(PASSIVE_RANKS - n)}</i><small>${p.text}${n < PASSIVE_RANKS && lv < need ? ` · 🔒 nível ${need}` : ''}</small>`); }).join('');
-  box.innerHTML = `<p class="small">Cada técnica abre num nível. Use-a para ganhar maestria, escolha <b>um</b> dos dois caminhos (1 ponto) e depois a forma mestre (2 pontos). Cada classe tem os próprios pontos.</p>`
+  box.innerHTML = templatesHtml(cls) + `<p class="small">Cada técnica abre num nível. Use-a para ganhar maestria, escolha <b>um</b> dos dois caminhos (1 ponto) e depois a forma mestre (2 pontos). Cada classe tem os próprios pontos.</p>`
     + `<h3>🌳 Técnicas</h3>${cards}<h3>🧬 Passivas</h3><div class="grim pas">${pas}</div>`
     + (spent ? `<p><button class="alt" id="treereset" ${(meta.gold || 0) < RESPEC_GOLD ? 'disabled' : ''}>↺ Recomeçar a árvore (${RESPEC_GOLD} 🪙)</button></p>` : '');
-  const again = ok => { if (ok) renderClassTree(cls, box, head); };
+  const again = ok => { if (ok) { dropPlan(cls); renderClassTree(cls, box, head); } }; bindTemplates(cls, box, () => renderClassTree(cls, box, head)); // mexeu na mão: o modelo se desliga
   for (const b of box.querySelectorAll('[data-tp]')) b.onclick = () => { const [id, k] = b.dataset.tp.split(':'); again(choosePath(cls, id, k)); };
   for (const b of box.querySelectorAll('[data-tm]')) b.onclick = () => again(buyMaster(cls, b.dataset.tm));
   for (const b of box.querySelectorAll('[data-ts]')) b.onclick = () => again(buyPassive(cls, b.dataset.ts));

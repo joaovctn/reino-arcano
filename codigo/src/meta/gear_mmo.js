@@ -2,6 +2,7 @@
 // @imports-begin
 import { softArmor, softBonus } from '../enemies/tactics_calc.js';
 import { enchantSum } from './enchant_calc.js';
+import { LEGENDS } from './legends_calc.js';
 // @imports-end
 // - 7 slots (6 visíveis em 3D: Arma [Cajado / Espada+Escudo / Grimório+Orbe], Túnica, Luvas, Elmo, Botas, Capa [SEM ASAS] + Anel)
 // - 6 tiers por nível (Nv 1..42) + 6 raridades (Comum até Mítico)
@@ -163,7 +164,8 @@ export function socketGem(item, gemId, gemBag = {}) {
   return { ok: true, gem: MMO_GEMS[gemId], filled: item.gems.length, max: maxS };
 }
 
-export function describeMmoItem(it) {
+export function describeMmoItem(it) { return it?.leg && LEGENDS[it.leg] ? `${describeBase(it)} · ✦ ${LEGENDS[it.leg].text}` : describeBase(it); }
+function describeBase(it) {
   if (!it) return '';
   const p = effectivePower(it);
   const lvTag = it.reqLv ? `Nv ${it.reqLv} · ` : '';

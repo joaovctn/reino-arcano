@@ -8,7 +8,7 @@ public partial class Zone
     public const double HuntEvery = 240, HuntSee = 42, HuntR = 55;
     public static readonly Dictionary<string, string> PreyNames = new()
     {
-        ["wolf"] = "Garra-Cinza", ["boar"] = "Presa de Ferro", ["acid_slime"] = "Poço Vivo", ["goblin"] = "Zik, Ladrão de Reis", ["bandit"] = "Mão Cortada", ["skeleton"] = "Osso-Rei", ["spider"] = "Viúva das Cinzas", ["orc"] = "Urgash", ["cursed_knight"] = "Sir Valen, o Perjuro",
+        ["wolf"] = "Garra-Cinza", ["boar"] = "Presa de Ferro", ["acid_slime"] = "Poço Vivo", ["goblin"] = "Zik, Ladrão de Reis", ["bandit"] = "Mão Cortada", ["skeleton"] = "Osso-Rei", ["spider"] = "Viúva das Cinzas", ["orc"] = "Urgash", ["cursed_knight"] = "Sir Valen, o Perjuro", ["necro"] = "Mãe dos Ossos", ["troll"] = "Vô Geada", ["gargoyle"] = "Asa de Basalto",
     };
     public static readonly string[] Affixes = ["veloz", "vampira", "espinhosa", "explosiva", "blindada"];
     private Hunt? hunt; private double huntT = 60; public Hunt? CurrentHunt => hunt;
@@ -34,9 +34,9 @@ public partial class Zone
     private object? HuntRow() => hunt is not { Prey.Alive: true } h ? null : new { name = h.Prey.Title, sp = h.Prey.S.Id, lv = h.Prey.Lv, x = Math.Round(h.Seen ? h.Prey.X : h.Prey.HomeX + h.OffX), z = Math.Round(h.Seen ? h.Prey.Z : h.Prey.HomeZ + h.OffZ), r = h.Seen ? 0 : HuntR, af = h.Prey.Affix, hp = Math.Ceiling(h.Prey.Hp / h.Prey.MaxHp * 100), t = Math.Ceiling(Math.Max(0, h.T) / 60) };
     private void PreyReward(Player p, Mob m)
     {
-        p.C.Hunts++; ClanScore(p, 4); var n = 4 + rng.Next(3); AddMat(p.C, "essencia", n); p.Say("gather", "done", "essencia", n);
-        string[] pool = m.Lv >= 11 && rng.NextDouble() < .35 ? Data.CryptLoot : m.Lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : m.Lv >= 5 ? ["manoplas", "arma_ferro", "gibao_couro"] : ["arma_ferro", "gibao_couro", "manto_lobo"];
-        var id = pool[rng.Next(pool.Length)]; GiveItem(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); // presa sempre deixa um item já encantado
+        p.C.Hunts++; Trial(p, "hunt"); ClanScore(p, 4); var n = 4 + rng.Next(3); AddMat(p.C, "essencia", n); p.Say("gather", "done", "essencia", n);
+        string[] pool = m.Lv >= 17 ? ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"] : m.Lv >= 11 && rng.NextDouble() < .35 ? Data.CryptLoot : m.Lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : m.Lv >= 5 ? ["manoplas", "arma_ferro", "gibao_couro"] : ["arma_ferro", "gibao_couro", "manto_lobo"];
+        var id = m.Lv >= 17 && rng.NextDouble() < .10 ? Data.LegendOfBoss[p.C.Cls] : pool[rng.Next(pool.Length)]; GiveItem(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); // presa sempre deixa um item já encantado
         Report(p, "boss", m.Title!);
     }
     private void PreyFell(Mob m)

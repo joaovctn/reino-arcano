@@ -39,6 +39,8 @@ import { openClan, openMarket, openOnlineForge, openParty, openSkills } from '..
 import { curClass, treePoints } from '../meta/tree_state.js';
 import { parryPress } from '../magic/parry.js';
 import { toggleMarkMenu } from './marks.js';
+import { toggleGestureMenu } from './gestures.js';
+import { openSecrets } from '../world/secrets.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -74,6 +76,8 @@ const EXTRA_BTNS = [
   { id: 'totem', icon: '🌿', key: 'G', show: () => true, go: () => castHealingTotem() },
   { id: 'parry', icon: '🤺', key: 'G', show: () => S.mode === 'mmorpg', go: () => parryPress() },
   { id: 'mark', icon: '📍', key: 'Y', show: () => true, go: () => toggleMarkMenu() },
+  { id: 'gest', icon: '🙌', key: 'G', show: () => true, go: () => toggleGestureMenu() },
+  { id: 'secrets', icon: '🗝️', key: 'S', show: () => S.mode === 'mmorpg' || online.on, go: () => openSecrets() },
   { id: 'dodge', icon: '💨', key: 'Shift', show: () => true, go: () => triggerDodgeRoll() },
   { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => online.on ? toggleMmoMount() : openStablesModal() },
   { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },

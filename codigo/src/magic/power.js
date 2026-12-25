@@ -20,6 +20,7 @@ import { isPerfectCut } from './slashcalc.js';
 import { ignite, mark } from '../world/extras.js';
 import { createFury } from './fury.js';
 import { shockRing } from '../fx/spellfx.js';
+import { trialGoal } from '../meta/trials.js';
 // @imports-end
 // DESPERTAR — a barra enche com os golpes que você acerta, pela FORÇA do golpe e não pelo número na tela: no nível 40 leva
 //   o mesmo tempo que no 1 (antes era 1 ponto por 1 de dano, e um golpe do nível 20 já enchia tudo). Cheia:
@@ -45,6 +46,7 @@ export const masteryCd = id => (1 - .03 * masteryLvl(id)) * (mods.cdMul || 1) / 
 const KIND = { fire: ['meteor'], force: ['wave'], bolt: ['storm'], earth: ['quake', 'pillar', 'spikes', 'rockfall'], ice: ['ice'], nature: ['roots'], wind: ['tornado'], blade: ['slash'] };
 export const masteryDmg = kind => ((meta.heroClass || 'mage') !== 'mage' ? 1 : 1 + .03 * Math.max(0, ...(KIND[kind] || []).map(masteryLvl)));
 export function countCast(id, info = SPELL[id]) { // info: ícone e nome (as técnicas das outras classes também treinam)
+  trialGoal('skill:' + id);
   if (!info) return;
   const before = masteryLvl(id); meta.mastery[id] = (meta.mastery[id] || 0) + 1;
   const after = masteryLvl(id);

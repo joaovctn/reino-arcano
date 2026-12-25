@@ -21,6 +21,7 @@ import { meta, saveMeta } from '../meta/talents.js';
 import { itemDisplayName, rollMmoItemForLevel } from '../meta/gear_mmo.js';
 import { toast } from '../meta/achievements.js';
 import { bossFightCard } from '../ui/fight_card.js';
+import { rollLegendDrop, trialGoal } from '../meta/trials.js';
 // @imports-end
 // No mundo online a presa é uma só para todos e quem manda é o servidor (api/.../World/Zone.Hunt.cs).
 export const soloHunt = { t: HUNT.first, on: null };
@@ -55,6 +56,6 @@ export function preyStruck(e, applied, dot) { if (!dot && hasAffix(e, 'espinhosa
 export function preyHit(e, dmg) { if (!hasAffix(e, 'vampira') || !e.alive) return; const n = Math.min(e.maxHp * .03, dmg * 5); e.hp = Math.min(e.maxHp, e.hp + n); popNumber(e.pos.clone().add(V(0, e.height + .6, 0)), `+${Math.round(n)}`, '#4ade80'); }
 export function preyDeath(e) {
   if (!e.prey) return; const x = e.pos.x, z = e.pos.z; if (hasAffix(e, 'explosiva')) { dangerRing(x, z, 0, 9, 1.6); later(1.6, () => { if (S.playing && Math.hypot(player.x - x, player.z - z) < 9) damagePlayer(e.dmg * 2.2, e, 'explosão'); }); }
-  const h = soloHunt.on; if (!h || h.e !== e) return; soloHunt.on = null; soloHunt.t = HUNT.every; const n = 4 + Math.floor(Math.random() * 3); meta.essence = (meta.essence || 0) + n; meta.hunts = (meta.hunts || 0) + 1;
+  const h = soloHunt.on; if (!h || h.e !== e) return; soloHunt.on = null; soloHunt.t = HUNT.every; const n = 4 + Math.floor(Math.random() * 3); meta.essence = (meta.essence || 0) + n; meta.hunts = (meta.hunts || 0) + 1; trialGoal('hunt'); rollLegendDrop('prey', e.mobLevel);
   const it = rollMmoItemForLevel(e.mobLevel, { minRar: 2 }); it.enc = [rollEnchant(it)]; if (meta.inv.length < 36) meta.inv.push(it); saveMeta(); toast(`🐾 ${h.name} caiu`, `+${n} ✨ · ${itemDisplayName(it)} · ${enchantText(it.enc[0])}`); bossFightCard(e);
 }

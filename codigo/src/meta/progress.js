@@ -17,6 +17,7 @@ import { partyXpMultiplier } from '../world/realms_calc.js';
 import { coopPartyCount } from '../net/coop.js';
 import { curClass, renderClassTree, treeNews } from './tree_state.js';
 import { levelPower } from './skill_tree.js';
+import { bindTemplates, dropPlan, followPlan, templatesHtml } from './templates.js';
 // @imports-end
 // Derrotar inimigos dá experiência (XP); cada nível dá 1 ponto de magia e 1 ponto de status
 // (Parte B, item 1: os status agora se compram com pontos de nível, com teto por nível).
@@ -44,7 +45,7 @@ export function addXp(n) {
   lvl.xp += gained;
   while (lvl.xp >= xpNeed(lvl.level)) {
     lvl.xp -= xpNeed(lvl.level); lvl.level++; lvl.points++; lvl.statPoints = (lvl.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
-    onRpgLevelUp();
+    onRpgLevelUp(); followPlan();
     const hero = curClass();
     banner(`⭐ Nível ${lvl.level}! +1 ponto de ${hero ? 'técnica' : 'magia'} · +1 de status`, 3); sound.perk(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
     const nova = Object.keys(UNLOCKS).find(id => UNLOCKS[id].level === lvl.level);
@@ -79,14 +80,14 @@ export function renderEvolutions() {
       + `<span><b>O que faz:</b> ${h.effect}</span><small>Mana ${a.cost} · recarga ${a.cd / 1000} s</small>`
       + `<button class="${on ? 'own' : ''}" data-alt="${id}" ${own || canUnlockAlt(id) ? '' : 'disabled'}>${act}</button></div>`;
   }).join('') + '</div><h3>⭐ Evoluções</h3>';
-  $('evolist').innerHTML = grim + Object.entries(EVOLUTIONS).map(([sp, list]) => {
+  $('evolist').innerHTML = templatesHtml('mage') + grim + Object.entries(EVOLUTIONS).map(([sp, list]) => {
     const S2 = SPELL[sp];
     return `<div class="card evo"><b>${S2.icon} ${S2.name}</b>` + list.map((e, i) => {
       const own = hasEvo(e.id), can = !own && owned(sp) && lvl.points > 0 && (i === 0 || hasEvo(list[i - 1].id));
       return `<button class="${own ? 'own' : ''}" data-s="${sp}" data-i="${i}" ${can ? '' : 'disabled'}>${own ? '✅' : i ? '②' : '①'} ${e.name}<small>${e.desc}</small></button>`;
     }).join('') + '</div>';
   }).join('');
-  for (const b of $('evolist').querySelectorAll('button[data-s]')) b.onclick = () => { if (buyEvo(b.dataset.s, +b.dataset.i)) renderEvolutions(); };
+  bindTemplates('mage', $('evolist'), renderEvolutions); for (const b of $('evolist').querySelectorAll('button[data-s]')) b.onclick = () => { if (buyEvo(b.dataset.s, +b.dataset.i)) { dropPlan('mage'); renderEvolutions(); } };
   for (const b of $('evolist').querySelectorAll('button[data-alt]')) b.onclick = () => {
     const id = b.dataset.alt, a = ALTS[id];
     const h = altHow(id), tip = `Gesto: ${h.gesture} (tecla ${h.key}). ${h.effect}`;
@@ -100,5 +101,5 @@ export function renderEvolutions() {
     else { const on = meta.lvl.alt[a.slot] === id; chooseAlt(a.slot, on ? null : id); if (!on) { meta.altSeen[id] = true; toast(`${a.icon} ${a.name} ativa`, tip); } else toast(`${h.base.icon} ${h.base.name} de volta`, 'O gesto voltou a lançar a magia original.'); }
     renderEvolutions();
   };
-  for (const b of $('evolist').querySelectorAll('button[data-u]')) b.onclick = () => { if (unlock(b.dataset.u)) { sound.perk(); toast(`${SPELL[b.dataset.u].icon} ${SPELL[b.dataset.u].name}`, 'Nova magia conquistada!'); renderEvolutions(); } };
+  for (const b of $('evolist').querySelectorAll('button[data-u]')) b.onclick = () => { if (unlock(b.dataset.u)) { dropPlan('mage'); sound.perk(); toast(`${SPELL[b.dataset.u].icon} ${SPELL[b.dataset.u].name}`, 'Nova magia conquistada!'); renderEvolutions(); } };
 }
