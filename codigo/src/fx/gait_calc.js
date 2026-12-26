@@ -18,7 +18,8 @@ export function stepGait(g, { vx, vz, aim, fight, dt }) {
   if (fight) {
     want = aim; if (moving) { const rel = wrap(dir - aim), a = Math.abs(rel); g.back = a > (g.back ? 1.45 : 1.9); legs = clamp(g.back ? wrap(rel + Math.PI) : rel, -SIDE, SIDE); } else g.back = false;
   } else g.back = false;
-  g.face = wrap(g.face + wrap(want - g.face) * (1 - Math.exp(-dt * (fight ? 20 : 11)))); g.legs += (legs - g.legs) * (1 - Math.exp(-dt * 12));
+  // giro com massa (mola sem balanço): arranca e freia em curva. Antes a velocidade do giro nascia no máximo e o corpo dava um tranco
+  { const w = fight ? 26 : 17, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; g.fv ||= 0; g.lv ||= 0; for (let i = 0; i < n; i++) { g.fv += (wrap(want - g.face) * w * w - 2 * w * g.fv) * h; g.face = wrap(g.face + g.fv * h); g.lv += ((legs - g.legs) * 400 - 40 * g.lv) * h; g.legs += g.lv * h; } }
   const turn = dt > 0 ? wrap(g.face - old) / dt : 0; g.turn = (g.turn || 0) + (turn - (g.turn || 0)) * (1 - Math.exp(-dt * 8));
   // inclinação: para a frente conforme acelera e corre; para dentro da curva
   const fwd = Math.sin(g.face) * vx + Math.cos(g.face) * vz, acc = dt > 0 ? (fwd - (g.fwd || 0)) / dt : 0; g.fwd = fwd; g.acc = (g.acc || 0) + (clamp(acc, -40, 40) - (g.acc || 0)) * (1 - Math.exp(-dt * 7));

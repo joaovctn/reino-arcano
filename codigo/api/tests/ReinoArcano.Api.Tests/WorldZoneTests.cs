@@ -499,6 +499,17 @@ public class WorldZoneTests
     }
 
     [Fact]
+    public void Renascer_perto_cobra_uma_vez_e_acorda_longe_de_monstro()
+    {
+        var (z, p) = New(); p.C.Level = 5; p.C.Gold = 100; p.X = 0; p.Z = 98;
+        z.Handle(p, new RespawnCmd(true)); Assert.Equal(100, p.C.Gold); // vivo: não cobra
+        p.Dead = true; p.Hp = 0; p.Inst = 7; z.Handle(p, new RespawnCmd(true)); Assert.True(p.Dead); p.Inst = 0;
+        z.Handle(p, new RespawnCmd(true)); Assert.False(p.Dead); Assert.Equal(100 - Zone.NearPrice(5), p.C.Gold); Assert.True(p.Hp < p.C.MaxHp && p.Hp > 0);
+        Assert.True(Math.Sqrt(p.X * p.X + (p.Z - 98) * (p.Z - 98)) < 95); Assert.False(z.Mobs.Any(m => m.Alive && m.Inst == 0 && !m.S.Passive && Math.Sqrt((m.X - p.X) * (m.X - p.X) + (m.Z - p.Z) * (m.Z - p.Z)) < 24));
+        z.Handle(p, new RespawnCmd(true)); Assert.Equal(100 - Zone.NearPrice(5), p.C.Gold); p.Dead = true; p.C.Gold = 3; z.Handle(p, new RespawnCmd(true)); Assert.True(p.Dead); Assert.Equal(3, p.C.Gold);
+    }
+
+    [Fact]
     public void Premio_da_missao_sai_em_qualquer_lugar_do_mundo_menos_na_masmorra()
     {
         var (z, p) = New(); At(p, "ferro"); p.C.Level = 8; p.C.QuestN = 8; p.X = 68; p.Z = 38; var g = p.C.Gold; // na mina, longe do Varek

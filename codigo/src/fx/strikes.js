@@ -38,6 +38,16 @@ Object.assign(STRIKES, {
   die: { clip: 'die', dur: .95, hit: .5, hold: 1, flat: 1, map: [[0, 0], [.22, 4], [.62, 13], [.8, 16], [1, 24]] },
   jump: { clip: 'jump', dur: 1.2, hit: .5, hold: 1, air: 1, map: [[0, 0], [1, 32]] }
 });
+// Gestos do Mago: cada magia com o corpo dela. O efeito nasce no clique, então o gesto já começa no meio da preparação.
+Object.assign(STRIKES, {
+  mraise: { clip: 'raising', dur: .85, hit: .2, map: [[0, 2], [.2, 11], [.34, 16], [.62, 34], [1, 60]] },
+  mpush: { clip: 'stab2', dur: .62, hit: .22, two: 1, map: [[0, 5], [.12, 9.6], [.22, 12.4], [.36, 15], [1, 48]] },
+  msweep: { clip: 'slice2', dur: .72, hit: .2, two: 1, map: [[0, 6], [.1, 9.6], [.2, 12], [.32, 14.4], [1, 33]] },
+  mcut: { clip: 'horizontal', dur: .6, hit: .2, map: [[0, 13], [.1, 10.6], [.2, 8], [.32, 5.6], [1, 1]] }
+});
+const GESTURE = { meteor: 'mraise', rockfall: 'mraise', pillar: 'mraise', heal: 'mraise', storm: 'mraise', wave: 'mpush', ice: 'mpush', blink: 'staffcast', quake: 'staff2', spikes: 'staff2', roots: 'staff2', rune: 'staff2', tornado: 'msweep', horizon: 'msweep' };
+// n: quantas magias já saíram, para a mesma magia repetida não sair duas vezes igual
+export const castGesture = (id, n = 0) => GESTURE[id] || ['staff1', 'mcut', 'staffcast'][n % 3];
 export const strikeOf = (move, style) => STRIKES[style + ':' + move] || STRIKES[move] || null;
 // duração e instante do impacto em segundos: quem causa o dano pergunta aqui, para a pancada e a lâmina nunca se separarem
 export const strikeTime = (move, style, mul = 1) => { const s = strikeOf(move, style); return s ? { dur: s.dur * mul, hit: s.dur * s.hit * mul, step: s.step || 0 } : null; };
@@ -57,8 +67,10 @@ export function mapTime(map, u) {
   return (2 * t3 - 3 * t2 + 1) * map[i][1] + (t3 - 2 * t2 + t) * h * tan(i) + (3 * t2 - 2 * t3) * map[i + 1][1] + (t3 - t2) * h * tan(i + 1);
 }
 export function sampleStrike(def, u, out) {
-  const d = clipData(def.clip), last = d.length / STRIKE_N - 1, f = Math.max(0, Math.min(last, mapTime(def.map, u))), i = Math.min(last - 1, Math.floor(f)), q = f - i, a = i * STRIKE_N, b = a + STRIKE_N;
-  for (let k = 0; k < STRIKE_N; k++) out[k] = d[a + k] + (d[b + k] - d[a + k]) * q; return out;
+  const N = STRIKE_N, d = clipData(def.clip), last = d.length / N - 1, f = Math.max(0, Math.min(last, mapTime(def.map, u))), i = Math.min(last - 1, Math.floor(f)), q = f - i, b = i * N, a = Math.max(0, i - 1) * N, c = b + N, e = Math.min(last, i + 2) * N;
+  // curva entre quadros (Catmull-Rom): em linha reta, a mão fazia uma quina a cada quadro da animação original
+  const q2 = q * q, q3 = q2 * q, wa = -.5 * q3 + q2 - .5 * q, wb = 1.5 * q3 - 2.5 * q2 + 1, wc = -1.5 * q3 + 2 * q2 + .5 * q, we = .5 * q3 - .5 * q2;
+  for (let k = 0; k < N; k++) out[k] = d[a + k] * wa + d[b + k] * wb + d[c + k] * wc + d[e + k] * we; return out;
 }
 // erguida extra na preparação (o personagem original tem cabeça grande e não levanta a arma acima dela)
 export const liftAt = (def, u) => !def.lift || u >= def.hit ? 0 : def.lift * smooth(u / (def.hit * .6)) * (1 - smooth((u - def.hit * .74) / (def.hit * .26)));

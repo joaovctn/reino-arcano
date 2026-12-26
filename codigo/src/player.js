@@ -73,6 +73,9 @@ import { parryPress, parrySolo } from './magic/parry.js';
 import { placeMark } from './ui/marks.js';
 import { hudSwap } from './ui/hud_edit.js';
 import { landDip, rollAngle, stepGait, tuck, wrap } from './fx/gait_calc.js';
+import { castGesture } from './fx/strikes.js';
+import { walkDir } from './online/qol.js';
+import { battle } from './enemies/battle.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -329,7 +332,7 @@ function updateAvatar(dt) {
     player.landT = (player.landT ?? 9) + dt; st.legs = rolling ? 0 : g.legs; st.tuck = rolling ? tuck(ru) : 0; st.dip = landDip(player.landT, player.landK || 0); st.lean = mounted || rolling ? 0 : g.lean; st.roll = mounted || rolling ? 0 : g.roll; st.air = air; st.foot = mounted || rolling ? null : air ? () => myAvatar.position.y : groundY; st.flinch = 0;
     if (stats.hurtT > (st.hurtWas || 0) + .05 && now > (st.hurtNext || 0)) { st.hurtAt = now; st.hurtNext = now + 850; st.hurtBig = (st.hpWas ?? stats.hp) - stats.hp > stats.maxHp * .14; } st.hurtWas = stats.hurtT; st.hpWas = stats.hp; st.soft = false; // reage no máximo a cada 0,85 s: apanhar de vários não trava o corpo
     st.look = !fight && !mounted ? (st.look || 0) + (clamp(wrap(aim - g.face), -1, 1) * (Math.abs(wrap(aim - g.face)) < 2 ? .8 : 0) - (st.look || 0)) * Math.min(1, dt * 6) : 0;
-    if ((player.castT || 0) > (st.castPrev || 0) + .02) { st.castMax = player.castT; st.castMove = ['staffcast', 'staff1', 'staffcast', 'staff2'][(player.castN || 0) % 4]; } st.castPrev = player.castT || 0;
+    if ((player.castT || 0) > (st.castPrev || 0) + .02) { st.castMax = player.castT; st.castMove = castGesture(player.castId, player.castN || 0); } st.castPrev = player.castT || 0;
     st.speed = sp; st.draw = c?.isBow ? Math.min(1, c.t / Math.max(.05, c.dur)) : 0; st.move = null;
     if (fell && !mounted) { st.move = 'die'; st.u = st.uRaw = Math.min(1, player.downT / .95); }
     else if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); st.uRaw = atkU; }
@@ -390,6 +393,7 @@ export function updatePlayer(dt) {
     wantVx = classState.autoMoveDir.x * approachSpd;
     wantVz = classState.autoMoveDir.z * approachSpd;
   }
+  const wd = online.on ? walkDir(dt) : null; if (wd && !(player.rooted > 0)) { const w = Math.max(speed, 13.5) * (inDeepWater ? .65 : 1); wantVx = wd.x * w; wantVz = wd.z * w; } // caminhada até a missão
   // Soft-Lock de câmera suave no alvo travado (Lineage 2) quando não está arrastando a câmera manualmente
   if (classState.autoAttack && tgt.e?.alive && !look && !locked() && !photoMode.on) {
     const wantYaw = Math.atan2(-(tgt.e.pos.x - player.x), -(tgt.e.pos.z - player.z));
@@ -466,7 +470,7 @@ export function updatePlayer(dt) {
   } else if (tp) {
     updateAvatar(dt);
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
-    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), full = innerWidth < innerHeight ? 8.5 : 6; // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
+    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), big = battle.boss?.alive && Math.hypot(battle.boss.pos.x - player.x, battle.boss.pos.z - player.z) < 26 ? 1.9 : 0, full = (innerWidth < innerHeight ? 8.5 : 6) + (player.camBig = (player.camBig || 0) + (big - (player.camBig || 0)) * (1 - Math.exp(-dt * 2))); // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
     // parede atrás do herói: a câmera chega mais perto na hora e volta devagar, em vez de entrar na casa
     const reach = cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, (player.camD ?? full) + dt * 7);
     const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 2.1;

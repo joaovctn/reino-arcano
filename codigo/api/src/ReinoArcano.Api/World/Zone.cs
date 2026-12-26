@@ -16,7 +16,7 @@ public record SellCmd(string Uid) : Cmd;
 public record QuestCmd : Cmd;
 public record StanceCmd(string Stance) : Cmd;
 public record ChatCmd(string Text) : Cmd;
-public record RespawnCmd : Cmd;
+public record RespawnCmd(bool Near = false) : Cmd;
 public record ActCmd(string What, string[] Args) : Cmd; // grupo, forja, mercado, clã… (Zone.Social.cs, Zone.Growth.cs, Zone.Events.cs)
 
 public class Window { public required Skill S; public string? Fx; public bool Counted; public double Until; public int Left; public Dictionary<int, (int N, double T)> Per = []; }
@@ -112,6 +112,7 @@ public partial class Zone
             case StanceCmd c: if (p.C.Cls == "warrior" && c.Stance is "sword_1h" or "dual_sword" or "sword_shield") { p.C.Stance = c.Stance; p.Ver++; p.Dirty = true; } break;
             case ChatCmd c: Chat(p, c.Text); break;
             case ActCmd a: Act(p, a.What ?? "", a.Args ?? []); break;
+            case RespawnCmd { Near: true }: ReviveNear(p); break;
             case RespawnCmd: if (p.Dead && MatchOf(p) is null) { p.Dead = false; if (runs.TryGetValue(p.Inst, out var deep) && deep.Kind == "abismo" && !deep.Done) deep.Left -= AbyssFall; (p.X, p.Z) = Revive(p); p.Hp = p.C.MaxHp; p.Mp = 100; p.InvulnT = 3; p.Budget = MoveCap; p.Say("fix", p.X, p.Z); SendMe(p); } break;
         }
     }

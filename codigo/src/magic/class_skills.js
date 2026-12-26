@@ -34,6 +34,7 @@ import { igniteArea } from '../world/extras.js';
 import { sweepDist } from './targeting.js';
 import { parry, parryPress } from './parry.js';
 import { mageHasPad, magePadHtml, padDown, pressed, syncMageBar } from '../ui/combat_pad.js';
+import { battle } from '../enemies/battle.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -461,7 +462,7 @@ export function castBasicClassAttack(toggleAuto = false) {
     tgt.e = null;
     classState.autoAttack = false;
     classState.autoMoveDir = null;
-    if (!ready || classState.cast) { refreshClassSkillBar(); return true; }
+    if (!ready || classState.cast) { if ((classState.cooldowns[cls.basicAttack.id] || 0) - now < 380) classState.queue = { id: '', until: now + 480 }; refreshClassSkillBar(); return true; }
     if (cls.id === 'warrior') return executeWarriorSwing(null);
     return startL2BasicCast(cls, null);
   }
@@ -524,7 +525,7 @@ export function castClassSkill(skillIdOrIndex) {
 
   const now = performance.now();
   const readyAt = classState.cooldowns[skill.id] || 0;
-  if (now < readyAt) return false;
+  if (now < readyAt) { if (readyAt - now < 380) classState.queue = { id: skill.id, until: now + 480 }; return false; } // apertou um tiquinho antes: guarda e solta na hora
   if (cost > 0 && stats.mp < cost) {
     S.noMana = 0.5;
     banner(`${cls.icon} Sem ${cls.resourceName}!`, 1.1);
@@ -759,8 +760,8 @@ function syncMageSpellBarVisibility(isNonMageActive) {
 // o que o botão mostra: trancada (nível em que abre), reforço ativo (segundos em dourado), recarga ou falta de recurso
 function skillState(cls, sk, now) {
   const lv = lockedAt(cls.id, sk.id); if (lv) return { cls: 'lock', over: `<span class="l2-cd l2-lv">Nv ${lv}</span>` };
-  const hit = pressed(sk.id) ? ' press' : '', rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000), on = buffLeft(sk.id), low = stats.mp < skillCost(sk);
-  return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : '') + hit, over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
+  const hit = pressed(sk.id) ? ' press' : '', rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000), on = buffLeft(sk.id), low = stats.mp < skillCost(sk), at = classState.cooldowns[sk.id] || 0, fresh = at > 0 && now >= at && now - at < 700, open = rem <= 0 && !low && battle.boss?.brokenT > 0;
+  return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : '') + (fresh ? ' fresh' : '') + (open ? ' exec' : '') + hit, over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
 }
 export function refreshClassSkillBar() {
   const el = ensureClassSkillBar();
@@ -862,6 +863,10 @@ export function refreshClassSkillBar() {
   });
 }
 
+function flushQueue() {
+  const q = classState.queue, now = performance.now(); if (!q) return; if (now > q.until || S.paused || online.dead) { classState.queue = null; return; }
+  if (now < (classState.cooldowns[q.id || getActiveHeroClass().basicAttack.id] || 0) || classState.cast) return; classState.queue = null; if (q.id) castClassSkill(q.id); else castBasicClassAttack();
+}
 let barSyncAccum = 0;
 const _aim = new THREE.Vector3();
 export function updateClassSkills(dt) {
@@ -879,7 +884,7 @@ export function updateClassSkills(dt) {
   if (classState.shieldWallT > 0) classState.shieldWallT = Math.max(0, classState.shieldWallT - dt);
   for (const k of ['eagleEyeT', 'rageT', 'oathT', 'gustT', 'soulsT']) if (classState[k] > 0) classState[k] = Math.max(0, classState[k] - dt);
   if (classState.soulsT <= 0) classState.souls = 0;
-  updateGroundWork(dt);
+  updateGroundWork(dt); flushQueue();
 
   const cls = getActiveHeroClass();
   const usesLock = classUsesTargetLock(cls.id);

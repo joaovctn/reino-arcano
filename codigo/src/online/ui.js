@@ -12,6 +12,8 @@ import { drawSets, setLine } from './deeds.js';
 import { drawTale, taleLine } from './tales.js';
 import { TALES_AFTER, chronicle } from './chronicle.js';
 import { tr } from '../ui/i18n.js';
+import { bagTools, gainTag, qolRows, qolTick } from './qol.js';
+import { sortBag } from './qol_calc.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -35,7 +37,7 @@ export function feed(text, who = '') {
 }
 export function setOnlineStatus(t) { if (!statusEl) { statusEl = mkEl('div', 'on-status'); document.body.append(statusEl); } statusEl.hidden = !t; statusEl.textContent = t ? '🌐 ' + t : ''; }
 export function hideOnlineUi() { if (root) root.hidden = true; closePanel(); closeFightCard(); document.getElementById('ondeath')?.remove(); }
-export function tickOnlineUi(dt) { if (logT > 0 && (logT -= dt) <= 0) document.getElementById('onlog').style.opacity = 0; const c = document.getElementById('oncount'), t = `🌐 ${online.count} no reino`; if (c && c.textContent !== t) c.textContent = t; if (!online.dead) document.getElementById('ondeath')?.remove(); tickRealm(dt); }
+export function tickOnlineUi(dt) { qolTick(dt); if (logT > 0 && (logT -= dt) <= 0) document.getElementById('onlog').style.opacity = 0; const c = document.getElementById('oncount'), t = `🌐 ${online.count} no reino`; if (c && c.textContent !== t) c.textContent = t; if (!online.dead) document.getElementById('ondeath')?.remove(); tickRealm(dt); }
 let goalSig = '';
 // a frase e o botão da etapa atual: missão que se resolve num menu ganha o botão ali mesmo
 const goButton = go => { const [k, id] = go.split(':'); return k === 'run' ? mkBtn(id === 'heroica' ? '💀 Escolher a masmorra' : id === 'catedral' ? '🔔 Entrar na Catedral' : id === 'fornalha' ? '🌋 Entrar na Fornalha' : '🕯️ Entrar na Cripta', () => { if (id === 'heroica') { openCrypt(); return; } online.act('Act', 'crypt', ['enter', id]); closePanel(); }, 'on-go') : k === 'frost' ? mkBtn('❄️ Ir aos Picos Gelados', () => { online.act('Act', 'travel', ['picos']); closePanel(); }, 'on-go') : null; };
@@ -43,7 +45,7 @@ export function drawGoal() { const g = online.goal, box = document.getElementByI
 export function renderOnlineUi() {
   ensure(); root.hidden = false; const me = online.me, q = document.getElementById('onquest'); q.replaceChildren();
   if (me.quest) { const d = online.cat.quests[me.quest.id]; q.append(mkEl('b', '', `📜 ${d.name}`), mkEl('span', '', me.quest.n >= 0 && me.quest.n < me.quest.count ? `${me.quest.n} / ${me.quest.count}` : '')); const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; q.append(goal); goalSig = ''; } else q.append(mkEl('b', '', '🏆 Todas as missões cumpridas'));
-  if (me.bounty.mob) q.append(mkEl('span', '', `🎯 ${online.cat.mobs.find(m => m.id === me.bounty.mob)?.name}: ${me.bounty.n >= me.bounty.count ? '✅' : `${me.bounty.n} / ${me.bounty.count}`}`)); const fl = facLine(); drawGoal(); if (fl) q.append(mkEl('span', '', fl)); const tn = trialNow(); if (tn) q.append(mkEl('span', '', tn)); const tl = taleLine(); if (tl) q.append(mkEl('span', '', tl)); const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far);
+  if (me.bounty.mob) q.append(mkEl('span', '', `🎯 ${online.cat.mobs.find(m => m.id === me.bounty.mob)?.name}: ${me.bounty.n >= me.bounty.count ? '✅' : `${me.bounty.n} / ${me.bounty.count}`}`)); const fl = facLine(); drawGoal(); if (fl) q.append(mkEl('span', '', fl)); const tn = trialNow(); if (tn) q.append(mkEl('span', '', tn)); const tl = taleLine(); if (tl) q.append(mkEl('span', '', tl)); const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far); qolRows(q);
   redrawPanel();
 }
 
@@ -59,11 +61,11 @@ export const enchantDefs = () => Object.fromEntries((online.cat?.enchants || [])
 export const withEnc = (row, enc) => { if (enc?.length) row.firstChild.append(...enc.map(e => mkEl('small', 'on-enc', enchantText(e, enchantDefs())))); return row; };
 export function openOnlineBag() {
   if (!online.me) return; openPanel('🎒 Mochila', b => {
-    const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `Nível ${me.lv} · ⚔️ ${me.atk} · 🛡️ ${me.def} · ❤️ ${me.hpMax} · 🪙 ${me.gold}`));
+    const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `Nível ${me.lv} · ⚔️ ${me.atk} · 🛡️ ${me.def} · ❤️ ${me.hpMax} · 🪙 ${me.gold}`)); bagTools(b);
     const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 Mana ×${me.pots[1]}`, () => online.act('Potion', 'mp'))); b.append(pots);
     b.append(mkEl('h4', '', 'Vestido')); const worn = Object.values(me.eq); if (!worn.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.')); for (const [uid, id, plus, enc] of worn) b.append(withEnc(itemRow(cat.items[id], plus, mkBtn('Tirar', () => online.act('Equip', uid))), enc));
     drawSets(b); b.append(mkEl('h4', '', `Guardado (${me.bag.length}/${cat.bag})`)); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.'));
-    for (const [uid, id, plus, enc] of me.bag) { const i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; b.append(withEnc(itemRow(i, plus, e), enc)); }
+    for (const row of sortBag(me.bag, cat)) { const [uid, id, plus, enc] = row, i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; const r = withEnc(itemRow(i, plus, e), enc); r.firstChild.append(gainTag(row)); b.append(r); }
   });
 }
 export function openOnlineShop() {
@@ -93,6 +95,8 @@ export function openOnlineQuest() {
 }
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa
 export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else if (id === 'account_vault') openBank(); else if (id === 'raid_board') openFinder(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
+const deathBar = (...bs) => { const r = mkEl('div', 'on-deadbar'); r.append(...bs); return r; };
+const nearButton = () => { const c = 10 + online.me.lv * 6, x = mkBtn(`Renascer perto daqui · ${c} 🪙`, () => online.act('RespawnNear')); x.disabled = online.me.gold < c; return x; };
 export function showOnlineDeath(by) {
-  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), ...(online.lastFight ? [fightCard(online.lastFight)] : []), mkBtn(online.me?.inst ? 'Renascer na entrada' : online.cat?.post && online.me?.lv >= online.cat.frostLv && player.x < -300 && player.z < -440 ? 'Renascer no Posto da Geada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main')); o.append(b); online.lastFight = null; document.body.append(o);
+  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), ...(online.lastFight ? [fightCard(online.lastFight)] : []), deathBar(mkBtn(online.me?.inst ? 'Renascer na entrada' : online.cat?.post && online.me?.lv >= online.cat.frostLv && player.x < -300 && player.z < -440 ? 'Renascer no Posto da Geada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main'), ...(online.me?.inst || !online.me ? [] : [nearButton()]))); o.append(b); online.lastFight = null; document.body.append(o);
 }

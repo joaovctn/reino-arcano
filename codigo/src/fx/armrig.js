@@ -176,7 +176,7 @@ function buildCape(color, tier) {
 }
 
 // ---------- o esqueleto ----------
-const _qa = new Q4(), _qb = new Q4(), _bh = new Q4(), _bt = new Q4(), _bi = new Q4(), NOB = [0, 0, 0, 0];
+const _qa = new Q4(), _qb = new Q4(), _bh = new Q4(), _bt = new Q4(), _bi = new Q4(), NOB = [0, 0, 0, 0], _s0 = new Q4(), _s1 = new Q4(), _s2 = new Q4();
 const _m = new M4(), _m2 = new M4(), _q = new Q4(), _q2 = new Q4(), _gq = new Q4(), _s = new V3();
 const v = Array.from({ length: 16 }, () => new V3());
 const basis = (x, y, z, out) => out.setFromRotationMatrix(_m.makeBasis(x, y, z));
@@ -295,19 +295,20 @@ export class ArmRig {
     if (!this.ok) return; this.phase += dt * ((st.speed || 0) > .8 ? 5.5 + Math.min(9, st.speed * .45) : 1.1); st.phase = this.phase;
     const target = samplePose(this.style, st), k = 1 - Math.exp(-dt * (st.move ? 60 : st.draw > 0 ? 24 : 13)); for (const f of FIELDS) for (let i = 0; i < this.cur[f].length; i++) this.cur[f][i] = lerp(this.cur[f][i], target[f][i], dt > 0 ? k : 1);
     const c = this.cur, rt = norm(c.rt), lt = norm(c.lt); this.group.updateWorldMatrix(true, false); this.group.getWorldQuaternion(_gq); this.inst.updateMatrixWorld(true);
-    const upW = v.up ||= new V3(); upW.copy(UP).applyQuaternion(_gq); this.strike(dt, st); const W = this.W, F = this.F, calm = 1 - W; this.lower(dt, st, upW); if (W > .002) this.torso(W); this.turnBone(this.b.Spine, upW, c.s[0] * .35 * calm); this.turnBone(this.b.Spine2, upW, c.s[0] * .5 * calm); this.turnBone(this.b.Head, upW, -c.s[0] * .7 * calm - c.b[0] * .9 * this.still);
+    const upW = v.up ||= new V3(); upW.copy(UP).applyQuaternion(_gq); this.strike(dt, st); const W = this.W, F = this.F, calm = 1 - W; this.lower(dt, st, upW); this.settle(dt); if (W > .002) this.torso(W); this.turnBone(this.b.Spine, upW, c.s[0] * .35 * calm); this.turnBone(this.b.Spine2, upW, c.s[0] * .5 * calm); this.turnBone(this.b.Head, upW, -c.s[0] * .7 * calm - c.b[0] * .9 * this.still);
     const bend = c.s[1] * calm + (st.tuck || 0) * .75 + (st.dip || 0) * .28 - (st.flinch || 0) * .3; if (Math.abs(bend) > .001) this.turnBone(this.b.Spine1, v[15].copy(LEFT).applyQuaternion(_gq), bend);
     if (st.look) this.turnBone(this.b.Head, upW, st.look); // parado, a cabeça segue a câmera
     let r = c.r, l = c.l, er = null, el = null, wL = W;
     if (W > .002) {
       const mixv = (a, b, k) => a.map((x, i) => lerp(x, b[i], k)), R = this.reach('Right', 0, []), Rt = norm([F[6], F[7], F[8]]); wL = W * (this.style === 'sword_shield' ? .45 : this.style === 'grimoire_orb' ? .3 : 1); let Lp = this.reach('Left', 9, []), Lt = norm([F[15], F[16], F[17]]);
       const lift = this.def ? liftAt(this.def, this.lastU) : 0; R[1] += lift; if (this.def?.two || this.style === 'dual_sword') Lp[1] += lift; if (lift) { Rt[2] -= lift * 1.6; const n = norm(Rt); for (let i = 0; i < 3; i++) Rt[i] = n[i]; }
-      if (this.def?.two) { this.two = 1; } else if (this.def) this.two = 0; if (this.two && this.style !== 'sword_shield') { Lp = R.map((x, i) => x - Rt[i] * .11 + (i === 0 ? .05 : 0)); Lt = Rt; } // duas mãos no mesmo cabo
+      this.two = lerp(this.two || 0, this.def?.two && this.style !== 'sword_shield' ? 1 : 0, 1 - Math.exp(-dt * 18)); if (this.two > .01) { Lp = mixv(Lp, R.map((x, i) => x - Rt[i] * .11 + (i === 0 ? .05 : 0)), this.two); Lt = norm(mixv(Lt, Rt, this.two)); } // duas mãos no mesmo cabo
       r = mixv(c.r, R, W); l = mixv(c.l, Lp, wL); const a = norm(mixv(rt, Rt, W)), b = norm(mixv(lt, Lt, wL)); for (let i = 0; i < 3; i++) { rt[i] = a[i]; lt[i] = b[i]; } er = [F[3], F[4], F[5]]; el = [F[12], F[13], F[14]];
     }
     // correndo, a mão segue o braço da própria animação: vai e volta no compasso exato das pernas
     const free = st.move && !st.soft || st.draw > 0 || st.tuck || st.foot === null || st.swim ? 0 : clamp01(((st.speed || 0) - .7) / 2.2); this.pump = lerp(this.pump || 0, free, dt > 0 ? 1 - Math.exp(-dt * 10) : 1);
     let pr = 0, pl = 0; if (this.pump * calm > .01) { const w = PUMP[this.style] || PUMP.staff, k = this.pump * calm; pr = w[0] * k; pl = w[1] * k; const a = this.clipArm('Right', r, rt, pr), b = this.clipArm('Left', l, lt, pl); r = a.p; l = b.p; er = er && W > .02 ? er : a.e; el = el && W > .02 ? el : b.e; }
+    r = this.glide('r', r, dt, .16); l = this.glide('l', l, dt, .16); this.lag(rt, 'rt', dt, st.move ? 42 : 26); this.lag(lt, 'lt', dt, st.move ? 42 : 26);
     this.arm('Right', r, rt, er, Math.max(W, pr)); this.arm('Left', l, lt, el, Math.max(wL, pl));
     for (const it of this.items) {
       const S = it.hand === 'R' ? 'Right' : 'Left'; this.grip(S, it.hand === 'R' ? rt : lt, it.obj.position, it.obj.quaternion); const o = it.obj;
@@ -322,6 +323,31 @@ export class ArmRig {
       else if (it.kind === 'sword') { this.base2 ||= new V3(); this.tip2 ||= new V3(); this.base2.set(0, .16, 0).applyQuaternion(o.quaternion).add(o.position); this.tip2.set(0, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base2); this.group.localToWorld(this.tip2); }
     }
     if (this.cape) this.flow(dt, st);
+  }
+  // ---- fluidez: ninguém teleporta um braço ou um pé ----
+  // Quando a pose pedida salta (troca de golpe, começo de corrida, meia-volta), guarda a diferença entre onde o corpo ESTAVA e onde
+  // pediram, e desfaz essa diferença em ~0,16 s. Chama-se inércia: o movimento novo começa na hora, mas parte de onde o corpo está.
+  // Só age no salto; movimento rápido e contínuo (o corte da espada) passa intacto.
+  glide(key, p, dt, lim) {
+    const s = (this.gl ||= {})[key] ||= { t: 9, off: [0, 0, 0], a: null, b: null }, h = Math.max(.5, dt * 60); if (!(dt > 0)) return p;
+    if (s.a) { let d = 0; for (let i = 0; i < 3; i++) d += (p[i] - s.a[i] - (s.a[i] - s.b[i])) ** 2; if (Math.sqrt(d) > lim * h) { const w = this.fade(s.t); for (let i = 0; i < 3; i++) s.off[i] = s.off[i] * w + 2 * s.a[i] - s.b[i] - p[i]; s.t = 0; } } // parte de onde o corpo ESTARIA agora, no embalo que vinha
+    s.b = s.a || p; s.a = p.slice(); const w = this.fade(s.t); s.t += dt; return w > .001 ? p.map((x, i) => x + s.off[i] * w) : p;
+  }
+  fade(t) { const x = Math.min(1, t / .16); return 1 - x * x * (3 - 2 * x); }
+  // a arma tem peso: a ponta chega um instante depois do punho e passa um pouco do ponto antes de assentar
+  lag(th, key, dt, f) {
+    const s = (this.lg ||= {})[key] ||= { p: th.slice(), v: [0, 0, 0] }; if (!(dt > 0) || dt > .2) { s.p = th.slice(); s.v = [0, 0, 0]; return; }
+    const n = Math.ceil(dt * 120), h = dt / n; for (let k = 0; k < n; k++) for (let i = 0; i < 3; i++) { s.v[i] += ((th[i] - s.p[i]) * f * f - s.v[i] * 1.35 * f) * h; s.p[i] += s.v[i] * h; }
+    const q = norm(s.p); for (let i = 0; i < 3; i++) th[i] = q[i];
+  }
+  // a mesma inércia para quadril e pernas, em cima dos ossos já resolvidos
+  settle(dt) {
+    if (!this.legs || !(dt > 0)) return; const H = this.b.Hips, bones = this.sb ||= [H, ...this.legs.flatMap(l => [l.a, l.b, l.c])].map(b => ({ b, t: 9, a: new Q4(), p: new Q4(), off: new Q4(), n: 0 })), h = Math.max(.5, dt * 60); let moved = false;
+    for (const s of bones) {
+      const q = _s0.copy(s.b.quaternion); if (s.n > 1) { _s1.copy(s.p).invert().premultiply(s.a).multiply(s.a); if (_s1.angleTo(q) > .20 * h) { const w = this.fade(s.t); _s2.identity().slerp(s.off, w).multiply(s.a); s.off.copy(_s2).multiply(_s1.copy(q).invert()); s.t = 0; } }
+      s.p.copy(s.n ? s.a : q); s.a.copy(q); s.n++; const w = this.fade(s.t); s.t += dt; if (w > .001) { s.b.quaternion.copy(_s2.identity().slerp(s.off, w).multiply(q)); moved = true; }
+    }
+    if (moved) H.updateMatrixWorld(true);
   }
   // quadril → cintura → peito → cabeça. Andando, o quadril fica com as pernas e o giro dele passa inteiro para a cintura.
   torso(W) {

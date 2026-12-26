@@ -553,3 +553,12 @@ body:has(#onlineui:not([hidden])) #hud{visibility:hidden} /* a classe já está 
 .on-body .on-tell{display:block}
 /* com uma janela aberta o aviso desce para o rodapé: em cima ele tapava o título */
 body:has(.on-ov) #banner{top:auto!important;bottom:12px}
+
+/* v79: técnica que acabou de voltar pisca uma vez; com o chefe sem postura, as prontas pulsam */
+@keyframes skfresh{0%{box-shadow:0 0 0 0 #fff8}60%{box-shadow:0 0 0 9px #fff0}100%{box-shadow:none}}@keyframes skexec{50%{box-shadow:0 0 14px 4px #ffb347}}
+#l2cluster .fresh{animation:skfresh .6s ease-out}#l2cluster .exec{animation:skexec .7s infinite;border-color:#ffd36b!important}
+.on-up{color:#86efac}.on-down{color:#fca5a5}.on-same{color:#a8a29e}
+.on-lvl{position:fixed;left:50%;top:27%;transform:translateX(-50%);z-index:20;pointer-events:none;display:grid;gap:4px;justify-items:center;padding:12px 30px;text-align:center;color:#f4ead2;background:linear-gradient(90deg,#0000,#0b0e18d8 25%,#0b0e18d8 75%,#0000);animation:lvlin 3.6s both}.on-lvl b{font:700 24px Georgia,serif;color:#ffd36b;letter-spacing:.5px}.on-lvl span{font-size:14px}.on-lvl .on-new{color:#86efac}
+@keyframes lvlin{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){#l2cluster .fresh,#l2cluster .exec,.on-lvl{animation:none}}
+.on-deadbar{position:sticky;bottom:-1px;display:flex;gap:8px;padding:8px 0 2px;background:#10131f}.on-deadbar>button{flex:1;min-height:44px;margin:0!important;position:static!important}
