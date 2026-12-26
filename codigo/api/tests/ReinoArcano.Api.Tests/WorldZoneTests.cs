@@ -576,4 +576,13 @@ public class WorldZoneTests
         p.Dead = true; Act(z, p, "crypt", "enter");
         Assert.Equal(0, p.Inst);
     }
+
+    [Fact]
+    public void Renascer_perto_respeita_borda_do_mapa()
+    {
+        var (z, p) = New(); p.C.Gold = 500; p.Dead = true; p.X = Data.Edge - 2; p.Z = Data.Edge - 2;
+        z.Handle(p, new RespawnCmd(true));
+        Assert.False(p.Dead);
+        Assert.True(Math.Abs(p.X) <= Data.Edge && Math.Abs(p.Z) <= Data.Edge, $"Renasceu fora do mapa: ({p.X}, {p.Z})");
+    }
 }

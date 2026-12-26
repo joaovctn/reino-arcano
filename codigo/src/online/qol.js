@@ -44,7 +44,7 @@ export function levelCard(lv) {
 }
 // voltou depois de horas: lembra onde a história parou
 function welcomeBack() {
-  const me = online.me; if (!online.on || !me) return; let t = 0; const k = 'reino-ultima-' + me.id; try { t = +localStorage.getItem(k) || 0; localStorage.setItem(k, Date.now()); } catch { /* sem armazenamento: só não lembra */ }
+  const me = online.me; if (!online.on || !me) return; let t = 0; const k = `reino-ultima-${me.name}-${me.cls}`; try { t = +localStorage.getItem(k) || 0; localStorage.setItem(k, Date.now()); } catch { /* sem armazenamento: só não lembra */ }
   if (!t || Date.now() - t < 3 * 36e5 || me.inst || !me.quest || document.querySelector('.on-ov')) return; const d = online.cat.quests[me.quest.id], old = chronicle(online.cat.quests, me.quest.id).pop();
   openPanel('👋 Bem-vindo de volta', b => { b.append(mkEl('p', 'on-sum', `Nível ${me.lv} · 🪙 ${me.gold}`)); if (old) { const x = mkEl('div', 'on-tell'); x.append(mkEl('small', '', old.name), document.createTextNode(tr(old.text))); b.append(x); } b.append(mkEl('h4', '', d.name), mkEl('p', '', d.text)); if (online.goal?.text) b.append(mkEl('p', 'on-sum', online.goal.text)); b.append(mkBtn('Continuar', closePanel)); });
 }
