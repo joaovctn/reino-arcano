@@ -72,4 +72,29 @@ public class WorldV73Tests
         foreach (var g in Data.Tales.Values.SelectMany(t => t.Steps.Append(t.A.Step).Append(t.B.Step)).Select(s => s.Goal))
             Assert.True(g.Split(':') switch { ["go", _] => true, ["boss", var b] => b == "mundial" || Data.Camps.Any(c => c.Id == b), ["job", var j] => Tactics.Jobs.ContainsKey(j), ["skill", var k] => Data.Skills.ContainsKey(k), ["mat", var m] => Data.Mats.ContainsKey(m), [var sp] => Data.Mobs.Any(m => m.Id == sp), _ => false }, g);
     }
+
+    // ---------- auditoria v71-v76 ----------
+    [Fact]
+    public void Bencaos_do_abismo_sao_limpas_ao_sair()
+    {
+        var z = new Zone(11); var p = Hero(z, 1, "warrior");
+        z.Handle(p, new ActCmd("crypt", ["enter", "abismo"]));
+        p.Bless["furia"] = 3; p.Offer = ["furia", "sede", "pele"];
+        z.Handle(p, new ActCmd("crypt", ["leave"]));
+        Assert.Empty(p.Bless); Assert.Empty(p.Offer);
+    }
+
+    [Fact]
+    public void Monstro_comum_do_heroico_nao_paga_premio_de_cacada_de_elite()
+    {
+        var z = new Zone(12); var p = Hero(z, 1, "warrior");
+        z.Handle(p, new ActCmd("crypt", ["enter", "cripta:h"]));
+        var mob = z.Mobs.First(m => m.Inst == p.Inst && !m.Boss && m.Alive);
+        Assert.NotNull(mob.Affix); // tem afixo heroico
+        mob.Hp = 1; p.X = mob.X; p.Z = mob.Z; p.InvulnT = 9;
+        z.Handle(p, new CastCmd("basic_sword", 0)); z.Handle(p, new HitCmd([mob.Id]));
+        Assert.False(mob.Alive);
+        Assert.Equal(0, p.C.Hunts);
+        Assert.Equal(0, p.C.Mats.GetValueOrDefault("essencia"));
+    }
 }

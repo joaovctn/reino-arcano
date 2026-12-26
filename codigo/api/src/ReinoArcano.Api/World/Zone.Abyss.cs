@@ -8,7 +8,7 @@ public partial class Zone
     public const double AbyssStart = 150, AbyssFloor = 45, AbyssFall = 20;
     private static int WeekOf(int day) => (day + 3) / 7; // a semana vira na segunda-feira (UTC), como a das facções
     private double AbyssK(Player p) => p.Inst != 0 && runs.TryGetValue(p.Inst, out var r) && r.Kind == "abismo" ? .35 : 1; // o prêmio está nos andares, não em cada monstro
-    private int Blessed(Player p, string id) => p.Inst == 0 ? 0 : p.Bless.GetValueOrDefault(id);
+    private int Blessed(Player p, string id) => p.Inst != 0 && runs.TryGetValue(p.Inst, out var r) && r.Kind == "abismo" ? p.Bless.GetValueOrDefault(id) : 0;
     private double BlessV(Player p, string id) => Blessed(p, id) * Data.Blessings.First(b => b.Id == id).V;
 
     private void AbyssOpen(Run r, Player[] team) { r.Left = AbyssStart; r.Floor = 0; r.Boss = ""; foreach (var p in team) { p.Bless.Clear(); p.Offer = []; } AbyssNext(r); }

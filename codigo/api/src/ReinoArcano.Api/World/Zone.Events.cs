@@ -66,7 +66,7 @@ public partial class Zone
             p.Say("crypt", "win", Math.Round(r.T)); SendMe(p); Checkpoint?.Invoke(p);
         }
     }
-    private void Home(Player p) { p.Inst = 0; p.Dead = false; p.X = Data.SpawnX; p.Z = Data.SpawnZ; p.Budget = MoveCap; p.InvulnT = 3; p.Hp = p.C.MaxHp; p.Say("fix", p.X, p.Z); p.Say("crypt", "out"); p.Ver++; SendMe(p); }
+    private void Home(Player p) { p.Inst = 0; p.Dead = false; p.Bless.Clear(); p.Offer = []; p.X = Data.SpawnX; p.Z = Data.SpawnZ; p.Budget = MoveCap; p.InvulnT = 3; p.Hp = p.C.MaxHp; p.Say("fix", p.X, p.Z); p.Say("crypt", "out"); p.Ver++; SendMe(p); }
     private string PlaceOf(Player p) => p.Inst == 0 ? "" : MatchOf(p) is not null ? "arena" : runs.TryGetValue(p.Inst, out var r) ? r.Kind : "";
     private object? RunRow(Player p) => p.Inst != 0 && runs.TryGetValue(p.Inst, out var r) ? new { kind = r.Kind, gate = r.GateZ < 1e8 ? r.GateZ : 0, shield = r.Shield, hero = r.Hero ? 1 : 0, affix = r.Hero ? HeroAffix : "", altar = r.TollT > 0 ? new[] { Altars[r.Altar].X, Altars[r.Altar].Z } : null, seals = r.Plates.Select(s => new object[] { s.X, s.Z, (r.Kind == "catedral" ? s.T >= CandleHold : s.T > 0) ? 1 : 0, r.Kind == "catedral" ? Math.Round(Math.Min(1, s.T / CandleHold), 2) : 0 }), n = r.Stage, total = r.Total, t = Math.Round(r.T), done = r.Done, floor = r.Floor, left = Math.Ceiling(r.Left) } : null;
 

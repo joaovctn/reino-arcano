@@ -227,7 +227,8 @@ public partial class Zone
         // quem causou 10% ou mais do dano recebe a recompensa inteira, e o grupo dele por perto também:
         // ajudar nunca é pior do que caçar sozinho, e o curandeiro do grupo não fica sem nada
         var winners = new HashSet<Player>();
-        foreach (var (pid, thr) in m.Threat) if (Players.TryGetValue(pid, out var c) && thr >= m.MaxHp * (m.Affix is null ? .10 : .03)) { winners.Add(c); if (c.Party is not null) foreach (var f in c.Party.Members) winners.Add(f); }
+        var prey = m.Camp.Id == "presa";
+        foreach (var (pid, thr) in m.Threat) if (Players.TryGetValue(pid, out var c) && thr >= m.MaxHp * (prey ? .03 : .10)) { winners.Add(c); if (c.Party is not null) foreach (var f in c.Party.Members) winners.Add(f); }
         if (m.Poor) winners.Clear(); var big = m.Boss && m.Camp.Id != "gemeo";
         winners.RemoveWhere(w => w.Dead || w.Inst != m.Inst || Dist(w.X, w.Z, m.X, m.Z) > Data.View);
         foreach (var p in winners)
@@ -235,18 +236,18 @@ public partial class Zone
             var gap = p.C.Level - m.Lv; var k = gap <= 4 ? 1 : Math.Max(.15, 1 - (gap - 4) * .17); // monstro fraco demais rende menos
             if (p.Party is { Members.Count: > 1 } pt) k *= 1 + .1 * (pt.Members.Count(winners.Contains) - 1); // caçar junto rende 10% a mais por amigo
             var lvK = Math.Max(1, m.Lv / (double)m.S.Lv);
-            var gold = (int)Math.Max(1, Math.Round(m.S.Gold * lvK * (big ? 14 : m.Affix is null ? 1 : 8) * (1 + Enc(p, "cacador") + SetV(p, "gold")) * AbyssK(p) * Boon(p, "trilha", .04) * (.8 + rng.NextDouble() * .4) * k));
+            var gold = (int)Math.Max(1, Math.Round(m.S.Gold * lvK * (big ? 14 : prey ? 8 : 1) * (1 + Enc(p, "cacador") + SetV(p, "gold")) * AbyssK(p) * Boon(p, "trilha", .04) * (.8 + rng.NextDouble() * .4) * k));
             p.C.Gold += gold; p.C.Kills++; p.Dirty = true; p.Say("gold", gold, m.Id);
-            GiveXp(p, (int)Math.Round(m.S.Xp * lvK * (big ? 9 : m.Affix is null ? 1 : 6) * k * WeekXp(p) * AbyssK(p))); if (SetV(p, "killheal") is > 0 and var kh) Heal(p, p.C.MaxHp * kh); FacKill(p, m, big);
+            GiveXp(p, (int)Math.Round(m.S.Xp * lvK * (big ? 9 : prey ? 6 : 1) * k * WeekXp(p) * AbyssK(p))); if (SetV(p, "killheal") is > 0 and var kh) Heal(p, p.C.MaxHp * kh); FacKill(p, m, big);
             if (big)
             {
                 p.C.Bosses++; ClanScore(p, 10); RankUp(p); if (Data.BossDrop.TryGetValue(m.Camp.Id, out var bd) && rng.NextDouble() < .5) GiveItem(p, bd); p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 2);
             }
             else { foreach (var (mob, item, chance) in Data.Drops) if (mob == m.S.Id && rng.NextDouble() < chance) { GiveItem(p, item); break; } if (rng.NextDouble() < .10) p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 1); }
-            Progress(p, m); SendMe(p); if (big) Report(p, "boss", m.Camp.BossName!); if (m.Affix is not null) PreyReward(p, m);
+            Progress(p, m); SendMe(p); if (big) Report(p, "boss", m.Camp.BossName!); if (prey) PreyReward(p, m);
         }
         if (m.Boss && m.Inst == 0) foreach (var o in Players.Values) o.Say("sys", $"{m.Camp.BossName} caiu!");
-        if (m.Affix is not null) PreyFell(m); Fallen(m); m.Threat.Clear(); // nesta ordem: Fallen precisa saber quem lutou
+        if (prey) PreyFell(m); Fallen(m); m.Threat.Clear(); // nesta ordem: Fallen precisa saber quem lutou
     }
 
     private void Progress(Player p, Mob m)
@@ -471,7 +472,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         foreach (var m in Mobs)
         {
             if (!m.Alive || m.Body is { } bp && (bp == p || MatchOf(p)?.Teams.Any(x => x.Contains(p) && x.Contains(bp)) == true) || m.Inst != p.Inst || Dist(m.X, m.Z, p.X, p.Z) > Data.View) { p.KnownM.Remove(m.Id); continue; }
-            if (p.KnownM.Add(m.Id)) mobs.Add([m.Id, m.S.Id, NameOf(m), m.Lv, m.Scale, m.S.Passive ? 1 : 0, m.Body?.Id ?? 0, m.Affix is not null ? "presa" : m.Camp.Id == "ladrao" ? "ladrao" : m.Broken ? "" : m.Job ?? ""]);
+            if (p.KnownM.Add(m.Id)) mobs.Add([m.Id, m.S.Id, NameOf(m), m.Lv, m.Scale, m.S.Passive ? 1 : 0, m.Body?.Id ?? 0, m.Camp.Id == "presa" ? "presa" : m.Camp.Id == "ladrao" ? "ladrao" : m.Broken ? "" : m.Job ?? ""]);
             ms.Add([m.Id, Math.Round(m.X, 2), Math.Round(m.Z, 2), Math.Round(m.Yaw, 2), Math.Round(m.Hp / m.MaxHp, 3), m.State, FxBits(m)]);
         }
         var ev = p.Ev.ToArray(); p.Ev.Clear(); var me = p.MeChanged ? Me(p) : null; p.MeChanged = false;

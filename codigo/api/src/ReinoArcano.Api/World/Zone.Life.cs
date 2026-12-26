@@ -78,7 +78,7 @@ public partial class Zone
     private void FacKill(Player p, Mob m, bool big)
     {
         if (p.C.Level - m.Lv > 6 && !big) return; // caçar bicho fraco demais não impressiona ninguém
-        foreach (var f in Data.Factions) if (f.Foes.Contains(m.S.Id)) Respect(p, f.Id, (1 + m.Lv / 5) * (big ? 15 : m.Affix is null ? 1 : 8) * (p.C.Fac == f.Id ? 2 : 1));
+        foreach (var f in Data.Factions) if (f.Foes.Contains(m.S.Id)) Respect(p, f.Id, (1 + m.Lv / 5) * (big ? 15 : m.Camp.Id == "presa" ? 8 : 1) * (p.C.Fac == f.Id ? 2 : 1));
         if (p.C.FacMob == m.S.Id && !m.Boss && p.C.FacN < Data.FacNeed && ++p.C.FacN == Data.FacNeed) p.Say("msg", "Tarefa da facção cumprida! Volte a um lugar seguro para receber.");
     }
     private void FacAct(Player p, string what, string arg)

@@ -17,7 +17,7 @@ public partial class Zone
     {
         var here = Players.Values.Where(p => p.Inst == 0).ToArray(); if (rift is not null || here.Length == 0) return false; var lv = here[rng.Next(here.Length)].C.Level; var (x, z) = OpenSpot(lv);
         var r = rift = new Rift { Kind = force ?? new[] { "fenda", "estrela", "ladrao" }[rng.Next(3)], X = x, Z = z, Lv = lv, T = 300 };
-        if (r.Kind == "estrela") { r.Total = 10; for (int i = 0; i < 60 && r.Bits.Count < r.Total; i++) { var a = rng.NextDouble() * Math.Tau; var d = 6 + rng.NextDouble() * 24; double bx = x + Math.Cos(a) * d, bz = z + Math.Sin(a) * d; if (!Walls.Blocked(bx, bz) && r.Bits.All(b => Dist(b.X, b.Z, bx, bz) > 4)) r.Bits.Add((Math.Round(bx, 1), Math.Round(bz, 1))); } r.Total = r.Bits.Count; RiftMobs(r, 4); }
+        if (r.Kind == "estrela") { r.Total = 10; for (int i = 0; i < 60 && r.Bits.Count < r.Total; i++) { var a = rng.NextDouble() * Math.Tau; var d = 6 + rng.NextDouble() * 24; double bx = x + Math.Cos(a) * d, bz = z + Math.Sin(a) * d; if (!Walls.Blocked(bx, bz) && r.Bits.All(b => Dist(b.X, b.Z, bx, bz) > 4)) r.Bits.Add((Math.Round(bx, 1), Math.Round(bz, 1))); } if (r.Bits.Count == 0) r.Bits.Add((Math.Round(x, 1), Math.Round(z, 1))); r.Total = r.Bits.Count; RiftMobs(r, 4); }
         if (r.Kind == "ladrao") { r.T = 150; var m = Spawn("goblin", x, z, lv, 0, Scale(lv, "goblin") * Data.WildHp(lv) * 7, 0, 1.25, null, "ladrao"); m.Title = "Saqueador Real"; r.Thief = m; }
         foreach (var o in Players.Values) o.Say("rift", "start", r.Kind); return true;
     }
