@@ -18,9 +18,12 @@ import { coopPartyCount } from '../net/coop.js';
 import { curClass, renderClassTree, treeNews } from './tree_state.js';
 import { levelPower } from './skill_tree.js';
 import { bindTemplates, dropPlan, followPlan, templatesHtml } from './templates.js';
+import { openHotbarEditor } from '../ui/hotbar.js';
 // @imports-end
 // Derrotar inimigos dá experiência (XP); cada nível dá 1 ponto de magia e 1 ponto de status
 // (Parte B, item 1: os status agora se compram com pontos de nível, com teto por nível).
+const UP = { sdmg: k => `+${Math.round((k - 1) * 100)}% de força`, scd: k => `Recarrega ${Math.round((1 - k) * 100)}% mais rápido`, scost: k => `Custa ${Math.round((1 - k) * 100)}% menos mana` };
+const up = (id, name, field, spell, k) => ({ id, name, desc: UP[field](k), apply: () => { mods[field][spell] = (mods[field][spell] || 1) * k; } });
 export const EVOLUTIONS = {
   meteor: [{ id: 'meteor1', name: 'Meteoro gêmeo', desc: 'Cai um segundo meteoro logo depois', apply: () => { mods.meteors = Math.max(mods.meteors, 2); } }, { id: 'meteor2', name: 'Cratera viva', desc: 'A cratera fica em brasa e queima por mais tempo', apply: () => { mods.craterBurn = 1; } }],
   wave: [{ id: 'wave1', name: 'Onda dupla', desc: 'A onda de choque dispara duas vezes', apply: () => { mods.echo = true; } }, { id: 'wave2', name: 'Onda gélida', desc: 'Quem a onda acerta fica lento', apply: () => { mods.waveChill = 1; } }],
@@ -28,7 +31,16 @@ export const EVOLUTIONS = {
   ice: [{ id: 'ice1', name: 'Frio intenso', desc: 'Congela 40% mais rápido', apply: () => { mods.freeze *= 1.4; } }, { id: 'ice2', name: 'Estilhaços', desc: 'Inimigo congelado explode em gelo ao morrer', apply: () => { mods.shatter = 1; } }],
   tornado: [{ id: 'tornado1', name: 'Olho do furacão', desc: 'Tornados duram 4 s a mais', apply: () => { mods.tornado += 4; } }, { id: 'tornado2', name: 'Tornado elétrico', desc: 'Raios saem do funil e acertam inimigos', apply: () => { mods.tornadoBolt = 1; } }],
   roots: [{ id: 'roots1', name: 'Raízes famintas', desc: 'Raízes sugam vida e curam você', apply: () => { mods.rootLeech = 1; } }, { id: 'roots2', name: 'Floresta', desc: 'O círculo de raízes fica 60% maior', apply: () => { mods.rootSize = 1.6; } }],
-  shield: [{ id: 'shield1', name: 'Espelho', desc: 'Tiros devolvidos causam o dobro', apply: () => { mods.reflect *= 2; } }, { id: 'shield2', name: 'Escudo leve', desc: 'Bloquear gasta metade da mana', apply: () => { mods.shieldCost = .5; } }]
+  shield: [{ id: 'shield1', name: 'Espelho', desc: 'Tiros devolvidos causam o dobro', apply: () => { mods.reflect *= 2; } }, { id: 'shield2', name: 'Escudo leve', desc: 'Bloquear gasta metade da mana', apply: () => { mods.shieldCost = .5; } }],
+  // v82: toda magia do Mago evolui (antes só sete evoluíam)
+  slash: [up('slash1', 'Fio Dimensional', 'sdmg', 'slash', 1.4), up('slash2', 'Corte Final', 'scd', 'slash', .7)],
+  quake: [up('quake1', 'Fenda', 'sdmg', 'quake', 1.4), up('quake2', 'Chão Partido', 'scd', 'quake', .75)],
+  pillar: [up('pillar1', 'Obelisco', 'sdmg', 'pillar', 1.4), up('pillar2', 'Colosso', 'scd', 'pillar', .75)],
+  spikes: [up('spikes1', 'Presas de Granito', 'sdmg', 'spikes', 1.4), up('spikes2', 'Empalar', 'scd', 'spikes', .7)],
+  rockfall: [up('rockfall1', 'Rocha Bruta', 'sdmg', 'rockfall', 1.35), up('rockfall2', 'Soterrar', 'scd', 'rockfall', .75)],
+  horizon: [up('horizon1', 'Linha do Fim', 'sdmg', 'horizon', 1.3), up('horizon2', 'Sem Amanhã', 'scd', 'horizon', .7)],
+  blink: [up('blink1', 'Passo Leve', 'scost', 'blink', .4), up('blink2', 'Dobra Rápida', 'scd', 'blink', .65)],
+  heal: [up('heal1', 'Fonte Profunda', 'sdmg', 'heal', 1.35), up('heal2', 'Reza Curta', 'scd', 'heal', .65)]
 };
 export const XP = { kill: e => Math.round(e.points * .5 + 2) };
 meta.lvl ??= { xp: 0, level: 1, points: 0, statPoints: 0, evo: [] };
@@ -66,7 +78,7 @@ export function renderEvolutions() {
   if (hero) { renderClassTree(hero, $('evolist'), $('evolvl')); return; }
   $('evolvl').innerHTML = `⭐ Nível <b>${lvl.level}</b> · ${lvl.xp}/${xpNeed(lvl.level)} XP · <b class="gold">${lvl.points}</b> ponto(s) de magia · <b class="gold">${lvl.statPoints ?? 0}</b> ponto(s) de status`;
   // grimório: magias básicas + as que se conquistam com nível e pontos
-  const grim = '<h3>📖 Magias</h3><div class="grim">' + Object.keys(SPELL).map(id => {
+  const grim = '<p><button class="alt" id="grimslots">✏️ Escolher as magias dos botões</button></p><h3>📖 Magias</h3><div class="grim">' + Object.keys(SPELL).map(id => {
     const s = SPELL[id], u = UNLOCKS[id], own = owned(id), can = canUnlock(id);
     const tag = own ? (BASIC.includes(id) ? 'básica' : '✅ conquistada') : lvl.level < u.level ? `🔒 nível ${u.level}` : `${u.cost} ponto(s)`;
     return `<button class="${own ? 'own' : ''}" data-u="${id}" ${can ? '' : 'disabled'}><big>${s.icon}</big>${s.name}<small>${tag}</small></button>`;
@@ -87,6 +99,7 @@ export function renderEvolutions() {
       return `<button class="${own ? 'own' : ''}" data-s="${sp}" data-i="${i}" ${can ? '' : 'disabled'}>${own ? '✅' : i ? '②' : '①'} ${e.name}<small>${e.desc}</small></button>`;
     }).join('') + '</div>';
   }).join('');
+  if ($('grimslots')) $('grimslots').onclick = () => openHotbarEditor();
   bindTemplates('mage', $('evolist'), renderEvolutions); for (const b of $('evolist').querySelectorAll('button[data-s]')) b.onclick = () => { if (buyEvo(b.dataset.s, +b.dataset.i)) { dropPlan('mage'); renderEvolutions(); } };
   for (const b of $('evolist').querySelectorAll('button[data-alt]')) b.onclick = () => {
     const id = b.dataset.alt, a = ALTS[id];

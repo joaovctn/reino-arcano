@@ -266,7 +266,7 @@ export function initMenus(actions) {
         banner(next ? '✂️ Modo Corte ligado: risque na tela para cortar!' : '✂️ Modo Corte desligado', 2.2);
         return;
       }
-      if (s.hold || s.id === 'storm' || s.id === 'slash' || s.id === 'grab') { if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash') : 'Telecinese: pinça parada sobre o alvo', 2.5); return; }
+      if (s.hold || s.id === 'storm' || s.id === 'horizon' || s.id === 'slash' || s.id === 'grab') { if (!pressSpell(s.id)) banner(s.id === 'slash' ? selectHint('slash') : 'Telecinese: pinça parada sobre o alvo', 2.5); return; }
       beginCharge(s.id);
     };
     el.onpointerup = () => { if (spellCharge.state.id === s.id) releaseCharge(s.id); else releaseSpell(s.id); };

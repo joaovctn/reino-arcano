@@ -2,7 +2,7 @@
 // @imports-begin
 import { online } from './state.js';
 import { banner } from '../ui/hud.js';
-import { drawBounty, openCrypt, openOnlineForge, openRealmMenu, openSkills, tickRealm } from './realm.js';
+import { drawBounty, openCrypt, openOnlineForge, openRealmMenu, tickRealm } from './realm.js';
 import { closeFightCard, fightCard } from '../ui/fight_card.js';
 import { enchantText } from '../meta/enchant_calc.js';
 import { drawTrial, travelButton, trialNow } from './frost.js';
@@ -14,6 +14,7 @@ import { TALES_AFTER, chronicle } from './chronicle.js';
 import { tr } from '../ui/i18n.js';
 import { bagTools, gainTag, qolRows, qolTick } from './qol.js';
 import { sortBag } from './qol_calc.js';
+import { openSkills } from './skill_board.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };

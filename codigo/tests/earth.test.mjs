@@ -31,7 +31,7 @@ test('as 3 magias de Terra lançam com o elemento terra e chamam a reação', ()
   for (const fn of ['castPillar', 'castRockfall', 'castSpikes']) assert.ok(spells.includes(`export function ${fn}`), `falta ${fn}`);
   assert.ok(spells.includes("withKind('earth',"), 'nenhuma magia de Terra usa withKind(earth)');
   assert.ok(spells.includes("react(e, 'earth', p)"), 'nenhuma magia de Terra chama a reação de terra');
-  assert.ok(spells.includes('spike(p.x, p.z, 3.4, .15, 5); // o pilar fica em pé por 5 s'), 'o pilar não ergue a pedra');
+  assert.ok(spells.includes('spike(p.x, p.z, 2.4, .15, 3); // o pilar fica em pé por 3 s'), 'o pilar não ergue a pedra');
   assert.ok(spells.includes('rockfallAt(p, 14, 14);') || spells.includes('rockfallAt(p);'), 'a chuva não cai em vários pontos');
 });
 

@@ -17,6 +17,7 @@ import { abyssLine, openAbyss, openAchs, openStable, riftLine } from './deeds.js
 import { startGuide } from './guide.js';
 import { leagueOf, seasonLeft } from './season_calc.js';
 import { tr } from '../ui/i18n.js';
+import { openSkills } from './skill_board.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -27,22 +28,12 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('✨ Técnicas', openSkills); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
+    add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
     add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
 
 // ---------- técnicas e caminhos ----------
-export function openSkills() {
-  if (!online.me) return; openPanel('✨ Técnicas', b => {
-    const me = online.me, at = online.cat.rankAt; b.append(el0(`Use a técnica para treinar. No nível 2 ela abre dois caminhos; no nível ${online.cat.masterRank || 4}, com um caminho escolhido, vira forma mestre.`)); drawPlans(b);
-    const mine = me.cls === 'mage' ? ['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots', 'heal', 'shield'] : (c => [...c.skills, ...c.buyableSkills])(HERO_CLASSES.find(c => c.id === me.cls)).map(s => s.id);
-    for (const id of mine) {
-      const uses = me.uses[id] || 0, r = techRank(uses, at), next = at[r - 1], paths = online.cat.paths[id], box = mkEl('div', 'on-skill'), lock = online.locked?.(id), M = online.cat.masters?.[id], mOn = !!online.tech?.(id)?.master; if (lock) { box.append(line(skillName(id), `🔒 abre no nível ${lock}`)); b.append(box); continue; } box.append(line(skillName(id), `Nível ${r}${next ? ` · ${uses} / ${next}` : ' · máximo'} · +${(r - 1) * 5}% de dano`));
-      if (paths) { const row = mkEl('div', 'on-paths'); for (const p of paths) { const on = me.path[id] === p.key, x = mkBtn('', () => act('path', id, p.key), 'on-path' + (on ? ' on' : '')); x.append(mkEl('b', '', (on ? '✔ ' : '') + p.name), mkEl('small', '', p.text)); x.disabled = r < 2 || on; if (me.path[id] && !on) x.append(mkEl('small', '', `Trocar: ${online.cat.swap} 🪙`)); row.append(x); } box.append(row); } if (M) { const x = mkEl('div', 'on-master' + (mOn ? ' on' : '')); x.append(mkEl('b', '', `${mOn ? '👑' : '♛'} ${M.name}`), mkEl('small', '', M.text)); box.append(x); } b.append(box);
-    }
-  });
-}
 const el0 = t => mkEl('p', 'on-sum', t);
 
 // ---------- forja ----------

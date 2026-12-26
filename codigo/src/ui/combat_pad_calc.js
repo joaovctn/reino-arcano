@@ -10,9 +10,19 @@ export function padScale(w, h, want = 1) {
 export function nearestButton(x, y, list, slack = 16) { let best = -1, bd = slack; list.forEach((b, i) => { const d = Math.hypot(x - b.x, y - b.y) - b.r; if (d < bd) { bd = d; best = i; } }); return best; }
 // Mago no celular: todas as magias em páginas de 5 no arco, sem barra embaixo. A ordem é a que ele montou, ou esta
 const FIRST = ['meteor', 'ice', 'wave', 'tornado', 'slash', 'quake', 'roots', 'blink', 'heal', 'shield', 'pillar', 'spikes', 'rockfall', 'horizon', 'grab'];
-export const ONLINE_PAD = ['meteor', 'ice', 'slash', 'heal', 'shield', 'wave', 'tornado', 'quake', 'roots', 'blink', 'horizon']; // no online, só as que o servidor reconhece; cura e escudo já na primeira página, porque são as que salvam a vida
+export const ONLINE_PAD = ['meteor', 'ice', 'slash', 'heal', 'shield', 'wave', 'tornado', 'quake', 'roots', 'blink', 'pillar', 'spikes', 'rockfall', 'horizon']; // no online, só as que o servidor reconhece; cura e escudo já na primeira página, porque são as que salvam a vida
+// A ordem salva vem na frente e TODA magia aberta entra depois. Antes, com algo salvo, o resto sumia: herói novo já nasce com a
+// barra salva só com o Raio, então liberava magia e ela nunca aparecia no arco.
+export function mageOrder(saved, open, on = false, extras = []) {
+  const all = [...(on ? ONLINE_PAD : FIRST), ...(on ? [] : extras.map(id => 'ex:' + id))].filter(id => id.startsWith('ex:') || open(id));
+  return [...new Set([...(saved || []).filter(id => all.includes(id)), ...all])];
+}
 export function magePages(saved, open, on = false, extras = []) {
-  const base = [...new Set([...(saved?.length ? saved : []), ...(saved?.length ? [] : on ? ONLINE_PAD : FIRST)])].filter(id => FIRST.includes(id) && open(id) && (!on || ONLINE_PAD.includes(id))), all = [...base, ...(on ? [] : extras.map(id => 'ex:' + id))], out = [];
+  const all = mageOrder(saved, open, on, extras), out = [];
   for (let i = 0; i < all.length; i += 5) out.push(all.slice(i, i + 5)); return out.length ? out : [[]];
+}
+// põe a magia no espaço; quem estava lá vai para o lugar dela (nada se perde)
+export function placeSpell(order, id, at) {
+  const o = [...order], from = o.indexOf(id); if (from < 0 || at < 0 || at >= o.length) return o; [o[from], o[at]] = [o[at], o[from]]; return o;
 }
 export const BUFFER_MS = 650; // apertou um pouco antes de a recarga acabar? a técnica sai sozinha quando ficar pronta

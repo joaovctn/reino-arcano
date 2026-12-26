@@ -56,6 +56,9 @@ public static partial class Data
         new("slash", "mage", 1.7, .6, 6, 0, 60, 6), new("meteor", "mage", 2.8, 2.6, 26, 0, 90, 12, 1, 4), new("wave", "mage", 1.6, 1.8, 16, 0, 32, 14, 1, 2),
         new("storm", "mage", .55, .30, 3, 0, 90, 4, 1, 1), new("quake", "mage", 2.0, 5, 24, 0, 45, 14, 2, 4, Stun: 1), new("tornado", "mage", .45, 6, 24, 0, 70, 10, 6, 7),
         new("ice", "mage", .35, .30, 2, 0, 40, 8, 2, 1.2, Slow: 2), new("roots", "mage", .8, 6, 18, 0, 60, 10, 2, 5, Stun: 2.5), new("arcane", "mage", 1.0, .9, 8, 0, 70, 10, 3, 5),
+        // a escola de Terra, o Horizonte e o Teleporte contavam todos como "arcane": agora cada um tem dano, recarga e evolução próprios
+        new("pillar", "mage", 2.3, 4, 22, 0, 60, 8, 1, 2, Stun: .8), new("spikes", "mage", 1.9, 3.5, 18, 0, 26, 10, 1, 2, Slow: 2), new("rockfall", "mage", .75, 6, 28, 0, 70, 8, 5, 4),
+        new("horizon", "mage", 4.4, 15, 45, 0, 90, 12, 1, 2), new("blink", "mage", 0, 3, 14, 0, 0, 0),
         new("heal", "mage", 0, 14, 30, 0, 0, 0, Heal: .28), new("shield", "mage", 0, 11, 20, 0, 0, 0, Buff: "ward", BuffT: 3.5), // cura alcança o grupo; escudo corta o dano à metade
     }.ToDictionary(s => s.Id);
 
@@ -219,6 +222,11 @@ public static partial class Data
         new("roots", "a", "Espinhos", "+60% de dano", 1.6), new("roots", "b", "Raiz Antiga", "Prende por mais 1,5 s", Stun: 1.5),
         new("heal", "a", "Fonte Profunda", "Cura mais 10% da vida", Heal: .1), new("heal", "b", "Reza Curta", "Recarrega 35% mais rápido", Cd: .65),
         new("shield", "a", "Casca Densa", "Dura mais 1,5 s", BuffT: 1.5), new("shield", "b", "Refluxo", "Custa 60% menos energia", Cost: .4),
+        new("pillar", "a", "Obelisco", "+40% de dano", 1.4), new("pillar", "b", "Chão Preso", "Atordoa por mais 1,2 s", Stun: 1.2),
+        new("spikes", "a", "Presas de Granito", "+40% de dano", 1.4), new("spikes", "b", "Estrepes", "Deixa sangrando", Fx: "bleed"),
+        new("rockfall", "a", "Rocha Bruta", "+35% de dano", 1.35), new("rockfall", "b", "Pedra em Brasa", "Incendeia quem for atingido", Fx: "burn"),
+        new("horizon", "a", "Linha do Fim", "+30% de dano", 1.3), new("horizon", "b", "Crepúsculo", "Recarrega 30% mais rápido", Cd: .7),
+        new("blink", "a", "Passo Leve", "Custa 60% menos energia", Cost: .4), new("blink", "b", "Dobra Rápida", "Recarrega 35% mais rápido", Cd: .65),
     }.GroupBy(p => p.Skill).ToDictionary(g => g.Key, g => g.ToArray());
     public const int MasterRank = 4;
     public static readonly Dictionary<string, MasterDef> Masters = new MasterDef[]
@@ -239,17 +247,20 @@ public static partial class Data
         new("quake", "Chão Partido", "Quem é atingido leva +20% de dano por 5 s", Fx: "expose"), new("tornado", "Fúria do Vento", "Acerta até 3 vezes a mais", Ticks: 3),
         new("ice", "Fragilidade", "Quem esfria leva +20% de dano por 5 s", Fx: "expose"), new("roots", "Seiva Negra", "As raízes envenenam", Fx: "poison"),
         new("heal", "Purificar", "Tira a lentidão e protege por 2 s"), new("shield", "Rebote", "Cada golpe no escudo volta como contra-ataque"),
+        new("pillar", "Colosso", "+25% de dano", 1.25), new("spikes", "Empalar", "Dano dobrado em quem está com menos de 35% da vida", Exec: true),
+        new("rockfall", "Soterrar", "Quem é atingido causa 30% menos dano por 6 s", Fx: "weak"), new("horizon", "Sem Amanhã", "Dano dobrado em quem está com menos de 35% da vida", Exec: true),
+        new("blink", "Intocável", "Fica 0,8 s sem tomar dano depois do salto"),
     }.ToDictionary(m => m.Skill);
     // nível do herói que abre cada técnica (as mesmas do modo solo: meta/skill_tree.js e meta/grimoire.js)
     public static readonly Dictionary<string, int> OpenLv = new()
     {
         ["heroic_charge"] = 2, ["shield_wall"] = 4, ["whirlwind"] = 6, ["seismic_slam"] = 9, ["evasive_leap"] = 2, ["piercing_arrow"] = 4, ["eagle_eye"] = 6, ["arrow_rain"] = 9,
-        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["shield"] = 2, ["heal"] = 3, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9,
+        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["shield"] = 2, ["heal"] = 3, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9, ["blink"] = 4, ["pillar"] = 6, ["spikes"] = 8, ["rockfall"] = 10, ["horizon"] = 12,
     };
     // quem já usava a técnica antes desta regra continua com ela
     public static bool Open(Character c, string id) => c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id);
     // caem de cima ou nascem do chão: parede não protege
-    public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam"];
+    public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "pillar", "rockfall", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam"];
     public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;
     public const double CryptX = -486, CryptZ = 210, GateX = 0, GateZ = -74;
     public const int HpPotionPrice = 18, MpPotionPrice = 14;

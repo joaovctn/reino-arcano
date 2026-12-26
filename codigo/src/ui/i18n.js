@@ -105,6 +105,8 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^\+(\d+)% de força$/, '+$1% power'], [/^Recarrega (\d+)% mais rápido$/, 'Recharges $1% faster'], [/^Custa (\d+)% menos mana$/, 'Costs $1% less mana'], [/^🔒 Abre quando você chegar ao nível (\d+)\.$/, '🔒 Opens when you reach level $1.'], [/^⚔️ (.+?) de dano(.*)$/, '⚔️ $1 damage$2'], [/^Página (\d+)$/, 'Page $1'], [/^página (\d+)$/, 'page $1'],
+  [/^(.+): agora toque no espaço onde ela vai ficar\.$/, m => `${EN[m[1]] || m[1]}: now tap the slot for it.`], [/^Forma mestre: nível (\d+) da habilidade e um caminho escolhido\.$/, 'Master form: skill level $1 and a chosen path.'],
   [/^🔒 nível (\d+)$/, '🔒 level $1'], [/^(\d+) ponto\(s\)$/, '$1 point(s)'], [/^🔒 (.+): libera no nível (\d+) \(Grimório no menu\)$/, '🔒 $1: unlocks at level $2 (Grimoire in the menu)'], [/^(.+) disponível no Grimório!$/, '$1 available in the Grimoire!'],
   [/^🏆 Novo recorde! \(antes: (\d+)\)$/, '🏆 New record! (was $1)'], [/^Recorde: (\d+) · faltaram (-?\d+)$/, 'Record: $1 · $2 short'], [/^⚙️ Gráfico ajustado \(nível (\d)\)$/, '⚙️ Graphics lowered (level $1)'],
   [/^Onda (\d+) · Inimigos (\d+)$/, 'Wave $1 · Enemies $2'], [/^Onda (\d+)$/, 'Wave $1'], [/^Pontos (\d+)$/, 'Score $1'], [/^Combo x(\d+)$/, 'Combo x$1'], [/^ESTILO (.+)$/, 'STYLE $1'],

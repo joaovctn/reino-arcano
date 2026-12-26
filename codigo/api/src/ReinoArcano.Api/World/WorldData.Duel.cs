@@ -12,7 +12,7 @@ public static partial class Data
         ["basic_sword"] = 1.1, ["heavy_cleave"] = .8, ["heroic_charge"] = 1.05, ["whirlwind"] = .8, ["seismic_slam"] = 1.05, ["war_flame_blade"] = 1.15, ["war_war_cry"] = 1.7,
         ["basic_arrow"] = .8, ["rapid_shot"] = .55, ["piercing_arrow"] = 1.25, ["arrow_rain"] = 2.2, ["arc_poison_arrow"] = 1.3, ["arc_wind_step"] = .9, ["evasive_leap"] = 1.35,
         ["basic_shadow"] = .7, ["shadow_lance"] = .9, ["abyss_pit"] = 1.25, ["shadow_nova"] = 1.75, ["dk_abyss_chains"] = 1.2, ["raise_dead"] = 2.15, ["dk_necro_pact"] = 1.45,
-        ["storm"] = .7, ["slash"] = .9, ["ice"] = .45, ["wave"] = .9, ["meteor"] = 1.7, ["quake"] = 1.25, ["tornado"] = 1.9, ["roots"] = .55,
+        ["storm"] = .7, ["slash"] = .9, ["ice"] = .45, ["wave"] = .9, ["meteor"] = 1.7, ["quake"] = 1.25, ["tornado"] = 1.9, ["roots"] = .55, ["pillar"] = 1, ["spikes"] = .95, ["rockfall"] = .8, ["horizon"] = .8,
     };
     // confronto direto: quanto a primeira classe tira a mais (ou a menos) da segunda. O outro lado recebe o inverso
     public static readonly Dictionary<string, double> DuelVs = new() { ["mage>warrior"] = 1.12, ["dark_mage>mage"] = 0.96 };

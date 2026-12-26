@@ -4,6 +4,8 @@ import { SPELL, SPELLS } from '../magic/spells.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { S } from '../state.js';
 import { bindExtraBarEditor, buildExtraBarEditorHtml, renderExtraHotbarButtons } from '../world/chaos39.js';
+import { mageHasPad } from './combat_pad.js';
+import { openSpellSlots } from './spell_slots.js';
 // @imports-end
 //
 // A barra era fixa: todas as magias, sempre na mesma ordem. Agora você escolhe:
@@ -34,6 +36,7 @@ export function applyHotbar() {
 }
 let el = null, wasPaused = false;
 export function openHotbarEditor() {
+  if (mageHasPad()) { openSpellSlots(); return; } // no celular a barra é o arco de botões
   if (!el) {
     el = document.createElement('div'); el.id = 'hbedit'; document.body.appendChild(el);
     el.style.cssText = 'position:fixed;inset:0;z-index:74;display:grid;place-items:center;background:#05030fd0';

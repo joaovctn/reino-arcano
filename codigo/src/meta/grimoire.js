@@ -33,7 +33,7 @@ const ranked = () => S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 's
 export const owned = id => BASIC.includes(id) || meta.lvl.spells.includes(id) || !UNLOCKS[id];
 // trancada = está numa partida que conta e você ainda não conquistou
 // no mundo online vale o nível do herói de lá, não o do jogo solo
-export const isLocked = id => online.on ? (online.cat?.open?.[id] || UNLOCKS[id]?.level || 0) > (online.me?.lv || 1) : ranked() && !settings.allSpells && !owned(id);
+export const isLocked = id => online.on ? !!online.locked?.(id) : ranked() && !settings.allSpells && !owned(id);
 export function canUnlock(id) { const u = UNLOCKS[id]; return u && !owned(id) && meta.lvl.level >= u.level && meta.lvl.points >= u.cost; }
 export function unlock(id) {
   if (!canUnlock(id)) return false;

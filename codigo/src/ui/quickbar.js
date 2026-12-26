@@ -35,12 +35,13 @@ import { getBossRespawnMap } from '../world/mobs_mmo.js';
 import { openAccountVaultModal, openBestiaryMasteryModal, openGemsModal, openRelicMarketModal, openSubclassModal } from '../world/endgame_systems.js';
 import { online, techRank } from '../online/state.js';
 import { openOnlineBag, openOnlineChat, openOnlineQuest } from '../online/ui.js';
-import { openClan, openMarket, openOnlineForge, openParty, openSkills } from '../online/realm.js';
+import { openClan, openMarket, openOnlineForge, openParty } from '../online/realm.js';
 import { curClass, treePoints } from '../meta/tree_state.js';
 import { parryPress } from '../magic/parry.js';
 import { toggleMarkMenu } from './marks.js';
 import { toggleGestureMenu } from './gestures.js';
 import { openSecrets } from '../world/secrets.js';
+import { openSkills } from '../online/skill_board.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
