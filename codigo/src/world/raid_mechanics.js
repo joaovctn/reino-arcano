@@ -14,6 +14,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { glow } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { RAID_CFG, createSoakState, stepSoakState } from './raid_mechanics_calc.js';
+import { online } from '../online/state.js';
 // @imports-end
 // 1. Runas de Absorção ("Soak Circles"): pise dentro antes de zerar → +40% Dano de Raide por 12 s (ou explosão se falhar!)
 // 2. Pilares de Escudo do Chefe: quebrá-los remove o escudo do chefe e o deixa exposto (2× dano)!
@@ -161,7 +162,7 @@ export function updateRaidMechanics(dt, now) {
   if (!S.playing || S.paused) return;
 
   const boss = activeRaidBoss();
-  if (!boss || boss.mechId) { // chefe do reino tem a mecânica dele: duas ao mesmo tempo viram bagunça
+  if (!boss || boss.mechId || online.on) { // chefe do reino tem a mecânica dele: duas ao mesmo tempo viram bagunça. No online o servidor manda: estas runas apareciam lá sem valer nada
     if (raidMech.soak) clearSoak();
     if (raidMech.pillarE) clearPillar();
     return;

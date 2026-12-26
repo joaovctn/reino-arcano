@@ -27,7 +27,8 @@ public partial class Zone
     private readonly List<Seek> seeks = []; private double seekT;
     private static List<Player> Team(Player p) => p.Party?.Members.ToList() ?? [p];
     private static bool Leads(Player p) => p.Party is null || p.Party.Members[0] == p;
-    private static bool Fits(List<Player> a, List<Player> b) { if (a.Count + b.Count > Data.PartyMax || a.Any(b.Contains)) return false; var lv = a.Concat(b).Select(m => m.C.Level).ToArray(); return lv.Max() - lv.Min() <= Data.FindGap; }
+    private static int Cap(string act) => act == "raide" ? Data.PartyMax : Data.DungeonMax; // masmorra leva 4; a raide, 8
+    private static bool Fits(List<Player> a, List<Player> b, string act) { if (a.Count + b.Count > Cap(act) || a.Any(b.Contains)) return false; var lv = a.Concat(b).Select(m => m.C.Level).ToArray(); return lv.Max() - lv.Min() <= Data.FindGap; }
     private void FindAct(Player p, string what, string arg)
     {
         if (what == "list") { FindList(p); return; }
@@ -38,12 +39,12 @@ public partial class Zone
         if (what == "enter")
         {
             var s = int.TryParse(arg, out var id) ? seeks.FirstOrDefault(x => x.Lead.Id == id && x.Lead != p && x.Lead.Inst == 0 && !Team(x.Lead).Any(m => m.Dead || m.Inst != 0)) : null; if (s is null) { p.Say("msg", "Este grupo já saiu do quadro."); FindList(p); return; }
-            var d0 = Data.Finds.First(f => f.Id == s.Act); if (Low(team, d0) is { } lw) { p.Say("msg", $"{lw.Name} precisa do nível {d0.Lv}."); return; } if (!Fits(Team(s.Lead), team)) { p.Say("msg", $"O grupo não comporta vocês, ou a diferença passa de {Data.FindGap} níveis."); return; } Merge(s, team); return;
+            var d0 = Data.Finds.First(f => f.Id == s.Act); if (Low(team, d0) is { } lw) { p.Say("msg", $"{lw.Name} precisa do nível {d0.Lv}."); return; } if (!Fits(Team(s.Lead), team, s.Act)) { p.Say("msg", $"O grupo não comporta vocês, ou a diferença passa de {Data.FindGap} níveis."); return; } Merge(s, team); return;
         }
         if (what != "join" || Data.Finds.FirstOrDefault(f => f.Id == arg) is not { } d) return; if (Low(team, d) is { } low) { p.Say("msg", $"{low.Name} precisa do nível {d.Lv}."); return; }
         seeks.RemoveAll(s => s.Lead == p); var have = team.Select(m => m.C.Cls).ToHashSet();
         // entre os que servem, prefere quem traz classes que faltam (combos pedem classes diferentes); empatou, quem espera há mais tempo
-        var best = seeks.Where(s => s.Act == d.Id && s.Lead.Inst == 0 && !Team(s.Lead).Any(m => m.Dead || m.Inst != 0) && Fits(Team(s.Lead), team)).OrderByDescending(s => Team(s.Lead).Select(m => m.C.Cls).Where(c => !have.Contains(c)).Distinct().Count()).ThenBy(s => s.Since).FirstOrDefault();
+        var best = seeks.Where(s => s.Act == d.Id && s.Lead.Inst == 0 && !Team(s.Lead).Any(m => m.Dead || m.Inst != 0) && Fits(Team(s.Lead), team, s.Act)).OrderByDescending(s => Team(s.Lead).Select(m => m.C.Cls).Where(c => !have.Contains(c)).Distinct().Count()).ThenBy(s => s.Since).FirstOrDefault();
         if (best is not null) { Merge(best, team); return; }
         seeks.Add(new Seek { Lead = p, Act = d.Id, Since = Now }); foreach (var m in team) SendMe(m); FindList(p);
         if (Now - p.CalledAt > 60) { p.CalledAt = Now; foreach (var o in Players.Values) if (o.Party is null && o != p && o.C.Level >= d.Lv && Math.Abs(o.C.Level - p.C.Level) <= Data.FindGap) o.Say("sys", $"{p.Name} procura grupo: {d.Name}."); }
@@ -52,12 +53,12 @@ public partial class Zone
     private void Merge(Seek s, List<Player> team)
     {
         var host = s.Lead; host.Party ??= new Party { Members = [host] }; if (team[0].Party is { } old) old.Members.Clear();
-        foreach (var m in team) { m.Party = host.Party; host.Party.Members.Add(m); m.InvitedBy = 0; } seeks.RemoveAll(x => x != s && host.Party.Members.Contains(x.Lead)); if (host.Party.Members.Count >= Data.PartyMax) seeks.Remove(s);
+        foreach (var m in team) { m.Party = host.Party; host.Party.Members.Add(m); m.InvitedBy = 0; } seeks.RemoveAll(x => x != s && host.Party.Members.Contains(x.Lead)); if (host.Party.Members.Count >= Cap(s.Act)) seeks.Remove(s);
         foreach (var q in queue.Where(q => q.Any(host.Party.Members.Contains)).ToArray()) Dequeue(q); // na fila da arena com outro time: sai
         var names = string.Join(", ", host.Party.Members.Select(m => m.Name)); foreach (var m in host.Party.Members) { m.Say("found", s.Act, names, host.Party.Members.Count); SendMe(m); }
     }
-    private void TickSeeks(double dt) { if ((seekT -= dt) > 0) return; seekT = 1; TurnWeek(); seeks.RemoveAll(s => { var gone = !Players.ContainsKey(s.Lead.Id) || !Leads(s.Lead) || s.Lead.Inst != 0 || Team(s.Lead).Count >= Data.PartyMax || Now - s.Since > 1800; if (gone) foreach (var m in Team(s.Lead)) SendMe(m); return gone; }); }
-    private void FindList(Player p) => p.Say("finds", seeks.Take(40).Select(s => { var t = Team(s.Lead); return new object[] { s.Lead.Id, s.Act, s.Lead.Name, t.Select(m => m.C.Cls).ToArray(), (int)Math.Round(t.Average(m => m.C.Level)), t.Contains(p) ? 2 : Leads(p) && Fits(t, Team(p)) ? 1 : 0, (int)(Now - s.Since) }; }).ToArray());
+    private void TickSeeks(double dt) { if ((seekT -= dt) > 0) return; seekT = 1; TurnWeek(); seeks.RemoveAll(s => { var gone = !Players.ContainsKey(s.Lead.Id) || !Leads(s.Lead) || s.Lead.Inst != 0 || Team(s.Lead).Count >= Cap(s.Act) || Now - s.Since > 1800; if (gone) foreach (var m in Team(s.Lead)) SendMe(m); return gone; }); }
+    private void FindList(Player p) => p.Say("finds", seeks.Take(40).Select(s => { var t = Team(s.Lead); return new object[] { s.Lead.Id, s.Act, s.Lead.Name, t.Select(m => m.C.Cls).ToArray(), (int)Math.Round(t.Average(m => m.C.Level)), t.Contains(p) ? 2 : Leads(p) && Fits(t, Team(p), s.Act) ? 1 : 0, (int)(Now - s.Since) }; }).ToArray());
     private string? SeekOf(Player p) => seeks.FirstOrDefault(s => Team(s.Lead).Contains(p))?.Act;
 
     // ---------- facções ----------

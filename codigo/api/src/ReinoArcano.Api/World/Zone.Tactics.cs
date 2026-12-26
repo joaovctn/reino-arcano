@@ -86,7 +86,7 @@ public partial class Zone
     private void DropMech(Mob m) { if (m.Mech is null) return; m.Mech = null; Near(m.X, m.Z, m.Inst, o => o.Say("mech", m.Id, "off")); }
     private bool Mechanic(Mob m, double dist, double dt)
     {
-        if (!m.Boss || !Tactics.BossMechs.TryGetValue(m.Camp.Id, out var kind)) return false;
+        if (!m.Boss || !Tactics.BossMechs.TryGetValue(m.Camp.Id, out var kind)) { if (m.Camp.Id != "semana" || !m.Boss) return false; kind = Data.WeekBosses[Math.Abs(WeekOf(Day)) % Data.WeekBosses.Length].Mech; }
         if (m.Mech is not { } r)
         {
             if (m.WindT > 0 || (m.MechCd -= dt) > 0 || dist > Tactics.MechReach) return false; kind = MechOf(m, kind); r = m.Mech = new MechRun { Kind = kind }; m.State = 3; m.WindT = 0; m.Slam = null;

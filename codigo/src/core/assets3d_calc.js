@@ -99,7 +99,9 @@ export const ASSET_ALIASES = {
   mob_drowned: 'mob_zombie',
   mob_hag: 'mob_necromancer',
   mob_kingsguard: 'mob_cursed_knight',
-  mob_nameless: 'mob_cursed_knight'
+  mob_nameless: 'mob_cursed_knight',
+  mob_devourer: 'mob_abyss_demon',
+  mob_lost_soul: 'mob_zombie'
 };
 
 export function resolveAssetId(id) {

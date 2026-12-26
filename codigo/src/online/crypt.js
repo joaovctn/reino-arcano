@@ -15,7 +15,7 @@ import { stumps } from './swamp.js';
 // @imports-end
 // O servidor decide quem está na cripta (me.inst); aqui é só cenário e a parede que segura o herói.
 const HALF_W = 30, HALF_L = 62, RING = 21; let hall = null, gate = null, pulse = 0; const torches = [];
-const LOOK = { cripta: ['#0d0a14', .021, [3.4, 1.4, .35]], fornalha: ['#1c0904', .017, [4.2, 1.1, .15]], catedral: ['#04141a', .026, [.5, 2.4, 2.9]], raiz: ['#172a12', .021, [.9, 2.4, .5]], trono: ['#1c2033', .015, [1.5, 1.9, 3]], arena: ['#2a2230', .0075, [3.4, 1.6, .5]] };
+const LOOK = { cripta: ['#0d0a14', .021, [3.4, 1.4, .35]], fornalha: ['#1c0904', .017, [4.2, 1.1, .15]], catedral: ['#04141a', .026, [.5, 2.4, 2.9]], raide: ['#2a0e10', .012, [3.6, .7, .3]], desafio: ['#1a1626', .017, [2.6, 1.6, 3.2]], raiz: ['#172a12', .021, [.9, 2.4, .5]], trono: ['#1c2033', .015, [1.5, 1.9, 3]], arena: ['#2a2230', .0075, [3.4, 1.6, .5]] };
 // arena: areia em roda, muro baixo, colunas com estandarte e arquibancada na sombra
 function buildRing() {
   const c = online.cat.crypt, cx = c[0] - 14, cz = c[1] + 50, g = new THREE.Group(), R = 34;
@@ -30,19 +30,19 @@ function buildRing() {
 }
 const ALTARS = c => [[c[0] - 25, c[1] + 93], [c[0] - 3, c[1] + 93], [c[0] - 14, c[1] + 107]]; // os mesmos do servidor (Zone.Cathedral.cs)
 function buildHall(place) {
-  if (place === 'arena') return buildRing(); const hot = place === 'fornalha', sea = place === 'catedral', bog = place === 'raiz', king = place === 'trono';
+  if (place === 'arena') return buildRing(); const hot = place === 'fornalha', sea = place === 'catedral', bog = place === 'raiz', king = place === 'trono', maw = place === 'raide';
   const c = online.cat.crypt, cx = c[0] - 14, cz = c[1] + 50, g = new THREE.Group(), base = groundY(cx, cz);
   const fg = new THREE.PlaneGeometry(HALF_W * 2, HALF_L * 2, 30, 62).rotateX(-Math.PI / 2), pos = fg.attributes.position, uv = fg.attributes.uv; // a laje acompanha o terreno: os pés não afundam
   for (let i = 0; i < pos.count; i++) { pos.setY(i, groundY(cx + pos.getX(i), cz + pos.getZ(i)) + .05); uv.setXY(i, pos.getX(i) / 5, pos.getZ(i) / 5); } fg.computeVertexNormals();
   const floor = new THREE.Mesh(fg, M.stone); floor.position.set(cx, 0, cz); floor.receiveShadow = true;
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 2, 24, HALF_L * 2 + 2), new THREE.MeshBasicMaterial({ color: hot ? '#160604' : bog ? '#101d0d' : king ? '#141726' : sea ? '#041218' : '#0b0a10', side: THREE.BackSide })); shell.position.set(cx, base + 6, cz);
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 2, 24, HALF_L * 2 + 2), new THREE.MeshBasicMaterial({ color: hot ? '#160604' : maw ? '#1c080a' : bog ? '#101d0d' : king ? '#141726' : sea ? '#041218' : '#0b0a10', side: THREE.BackSide })); shell.position.set(cx, base + 6, cz);
   const cols = [], wall = []; for (let z = -HALF_L + 6; z <= HALF_L - 4; z += 14) for (const s of [-1, 1]) { cols.push([cx + s * 17, cz + z]); wall.push([cx + s * (HALF_W - .6), cz + z]); }
   const put = (geo, list, y) => { const im = new THREE.InstancedMesh(geo, M.stone, list.length), m = new THREE.Matrix4(); list.forEach(([x, z], i) => im.setMatrixAt(i, m.makeTranslation(x, groundY(x, z) + y, z))); im.frustumCulled = false; g.add(im); };
   put(new THREE.CylinderGeometry(1.05, 1.25, 13, 10), cols, 6); put(new THREE.BoxGeometry(3.4, 1, 3.4), cols, .4); put(new THREE.BoxGeometry(3, .9, 3), cols, 11.6); put(new THREE.BoxGeometry(2, 14, 5), wall, 6);
   // sarcófagos entre as colunas dão a escala do lugar
   put(new THREE.BoxGeometry(2.2, 1.1, 4.4), wall.filter((_, i) => i % 3 === 1).map(([x, z]) => [x + (x > cx ? -4 : 4), z + 7]), .5);
   torches.length = 0; cols.forEach(([x, z], i) => { if (i % 4 < 2) torches.push(V(x + (x > cx ? -1.5 : 1.5), groundY(x, z) + 3.4, z)); });
-  const lit = new THREE.InstancedMesh(new THREE.CircleGeometry(5.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: bog ? new THREE.Color(.25, .6, .12) : king ? new THREE.Color(.3, .42, .8) : sea ? new THREE.Color(.1, .62, .74) : new THREE.Color(hot ? .9 : .55, hot ? .22 : .2, .05), transparent: true, opacity: hot ? .55 : .4, blending: THREE.AdditiveBlending, depthWrite: false }), torches.length), m = new THREE.Matrix4();
+  const lit = new THREE.InstancedMesh(new THREE.CircleGeometry(5.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: maw ? new THREE.Color(.95, .12, .06) : bog ? new THREE.Color(.25, .6, .12) : king ? new THREE.Color(.3, .42, .8) : sea ? new THREE.Color(.1, .62, .74) : new THREE.Color(hot ? .9 : .55, hot ? .22 : .2, .05), transparent: true, opacity: hot ? .55 : .4, blending: THREE.AdditiveBlending, depthWrite: false }), torches.length), m = new THREE.Matrix4();
   torches.forEach((t, i) => lit.setMatrixAt(i, m.makeTranslation(t.x, t.y - 3.2, t.z))); lit.frustumCulled = false;
   if (hot) for (const s of [-1, 1]) { // rios de metal derretido ao longo das paredes
     const lg = new THREE.PlaneGeometry(6, HALF_L * 2, 1, 40).rotateX(-Math.PI / 2), lp = lg.attributes.position; for (let i = 0; i < lp.count; i++) lp.setY(i, groundY(cx + s * 24 + lp.getX(i), cz + lp.getZ(i)) + .12);
@@ -64,6 +64,12 @@ function buildHall(place) {
       for (let i = 0; i < 4; i++) kit.add(new THREE.BoxGeometry(17 - i * 3, .6, 9 - i * 1.6), M.stone, cx, y + .3 + i * .55, cz + 55); kit.add(new THREE.BoxGeometry(3.4, 1, 3), M.dark, cx, y + 2.6, cz + 56); kit.add(new THREE.BoxGeometry(3.4, 8.4, .8), M.dark, cx, y + 6.4, cz + 57.3); for (const s of [-1, 1]) { kit.add(new THREE.BoxGeometry(.7, 1.6, 2.6), M.dark, cx + s * 1.6, y + 3.6, cz + 56); kit.add(new THREE.ConeGeometry(.5, 3.4, 4), M.dark, cx + s * 1.4, y + 12, cz + 57.3); } kit.add(new THREE.ConeGeometry(.6, 5, 4), M.dark, cx, y + 12.6, cz + 57.3);
       for (const s of [-1, 1]) for (let i = 0; i < 6; i++) kit.add(new THREE.BoxGeometry(2.6, 6.4 - i % 3, .07), M.roof, cx + s * 17, H(s * 17, -48 + i * 17) + 8.6, cz - 48 + i * 17 + 1.4, 0, 0, (i % 3 - 1) * .03);
     } g.add(kit.build()); }
+  if (maw) { // montes de coroas e ossos, correntes do teto e a boca no fundo da sala
+    const gold = new THREE.MeshStandardMaterial({ color: '#b8862a', metalness: .95, roughness: .3 }), crown = new THREE.InstancedMesh(new THREE.CylinderGeometry(.42, .34, .34, 9, 1, true), gold, 150), o = new THREE.Object3D(); gold.side = THREE.DoubleSide; let k = 0;
+    for (let i = 0; i < 150; i++) { const s = i % 2 ? 1 : -1, z = -52 + Math.floor(i / 15) * 11.4, r = rv(3.4), q = rv(3), x = s * 23 + r, h = Math.max(0, 1.9 - Math.hypot(r, q) * .55); o.position.set(cx + x, groundY(cx + x, cz + z + q) + h + .12, cz + z + q); o.rotation.set(rv(1.4), rv(3), rv(1.4)); o.scale.setScalar(rand(.7, 1.3)); o.updateMatrix(); crown.setMatrixAt(k++, o.matrix); } crown.frustumCulled = false; g.add(crown);
+    const kit = new Kit(); for (let i = 0; i < 10; i++) { const s = i % 2 ? 1 : -1, z = -52 + i * 11.4; kit.add(new THREE.SphereGeometry(3, 10, 6).scale(1, .5, 1), M.dark, cx + s * 23, groundY(cx + s * 23, cz + z), cz + z); for (let c = 0; c < 9; c++) kit.add(new THREE.TorusGeometry(.42, .13, 5, 9), M.dark, cx + s * (10 + i % 3 * 2), base + 17 - c * .72, cz + z - 4, 0, c % 2 ? 1.57 : 0, 0); }
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI, u = i % 2 ? 1 : .8; for (const d of [-1, 1]) kit.add(new THREE.ConeGeometry(.75 * u, 4.6 * u, 6), M.rock, cx + Math.cos(a) * 19 * (i % 2 ? 1 : .96), base + 7 + d * (Math.sin(a) * 8.4 + 1), cz + 59, 0, 0, d < 0 ? 0 : Math.PI); } g.add(kit.build());
+    const pit = new THREE.Mesh(new THREE.CircleGeometry(17.5, 40).scale(1, .5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .16, .06) })); pit.position.set(cx, base + 7.4, cz + 61.2); pit.rotation.y = Math.PI; g.add(pit); }
   g.add(floor, shell, lit); g.userData = { cx, cz, bell: g.userData0 }; scene.add(g); return g;
 }
 function dropHall() { if (!hall) return; scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && o.material !== M.stone) o.material.dispose?.(); }); hall = gate = null; }

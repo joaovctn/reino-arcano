@@ -22,7 +22,7 @@ export function openFinder() {
     if (!lead) b.append(mkEl('p', 'on-empty', 'Só o líder procura gente para o grupo.'));
     b.append(mkEl('h4', '', 'O que você quer fazer?')); for (const d of online.cat.finds) { const n = finds.filter(f => f[1] === d.id && f[5] !== 2).length, x = mkBtn(me.lv < d.lv ? `Nv ${d.lv}` : 'Procurar', () => act('find', 'join', d.id), n ? 'on-main' : ''); x.disabled = me.lv < d.lv || !lead || me.seek === d.id; b.append(row(`${d.icon} ${d.name}`, `${tr(d.where)}${n ? ` · ${n} no quadro` : ''}`, x)); }
     b.append(mkEl('h4', '', 'No quadro agora')); if (!finds.length) b.append(mkEl('p', 'on-empty', 'Ninguém procurando neste momento. Seja o primeiro.'));
-    for (const [id, a, name, cls, lv, st, sec] of finds) { const d = online.cat.finds.find(f => f.id === a), x = mkBtn(st === 2 ? 'Seu grupo' : 'Entrar', () => act('find', 'enter', id)); x.disabled = st !== 1; b.append(row(`${d.icon} ${name} · ${cls.map(ico).join('')}`, `${tr(d.name)} · ${cls.length}/4 · ${tr('Nível')} ${lv} · ${Math.max(1, Math.round(sec / 60))} min`, x)); }
+    for (const [id, a, name, cls, lv, st, sec] of finds) { const d = online.cat.finds.find(f => f.id === a), x = mkBtn(st === 2 ? 'Seu grupo' : 'Entrar', () => act('find', 'enter', id)); x.disabled = st !== 1; b.append(row(`${d.icon} ${name} · ${cls.map(ico).join('')}`, `${tr(d.name)} · ${cls.length}/${a === 'raide' ? online.cat.partyMax || 8 : 4} · ${tr('Nível')} ${lv} · ${Math.max(1, Math.round(sec / 60))} min`, x)); }
   }, shut); open = 'finds'; askT = 4;
 }
 

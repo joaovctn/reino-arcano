@@ -20,6 +20,7 @@ public static partial class Data
         new("geada", "🧊", "Inverno que Anda", ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"], [new(2, "def", .10, "+10% de defesa"), new(3, "crit", .05, "+5% de crítico"), new(4, "cd", .08, "Técnicas recarregam 8% mais rápido")]),
         new("lodo", "🐍", "Filhos do Lodo", ["presa_hidra", "casco_lodo", "dedos_raiz", "veu_brejo"], [new(2, "hp", .08, "+8% de vida"), new(3, "leech", .03, "3% do dano vira vida"), new(4, "atk", .08, "+8% de ataque")]),
         new("apagada", "👑", "A Casa Apagada", ["lamina_vazia", "couraca_real", "manopla_real", "manto_real"], [new(2, "atk", .07, "+7% de ataque"), new(3, "def", .12, "+12% de defesa"), new(4, "cd", .10, "Técnicas recarregam 10% mais rápido")]),
+        RaidSet,
         new("vigilia", "🛡️", "Farda da Vigília", ["fac_manto_vigilia", "fac_bastiao"], [new(2, "def", .15, "+15% de defesa")]),
         new("cinza", "🌑", "Luto da Cinza", ["fac_luvas_cinza", "fac_sudario"], [new(2, "atk", .07, "+7% de ataque")]),
         new("trilha", "🐾", "Pele da Trilha", ["fac_capuz", "fac_garras"], [new(2, "leech", .02, "2% do dano vira vida")]),
@@ -45,7 +46,7 @@ public static partial class Data
         new("combo1", "💥", "Grupo", "Dois é Melhor", "Descubra 5 combos com outras classes", 5, c => c.Combos.Count, 400), new("combo2", "🎼", "Grupo", "Orquestra", "Descubra os 15 combos", 15, c => c.Combos.Count, 2000), new("final", "🔗", "Grupo", "Golpe Final", "Solte 5 golpes finais em grupo", 5, c => D(c, "final"), 800),
         new("evento1", "🌠", "Mundo", "Lugar Certo, Hora Certa", "Ajude em um evento do mapa", 1, c => D(c, "evento"), 200), new("evento2", "🌌", "Mundo", "Sempre Presente", "Ajude em 25 eventos do mapa", 25, c => D(c, "evento"), 2000), new("segredo", "🗝️", "Mundo", "Olho Curioso", "Encontre 3 segredos", 3, c => c.Secrets.Count, 400), new("segredos", "🔮", "Mundo", "Nada Escondido", "Encontre os 12 segredos", 12, c => c.Secrets.Count, 2000),
         new("coleta", "🌿", "Mundo", "Mãos Sujas", "Colha 100 vezes", 100, c => c.Prof.Values.Sum(v => (long)v), 500), new("conjunto", "🧥", "Mundo", "Bem Vestido", "Vista um conjunto completo", 1, c => Sets.Any(s => c.SetCount(s) == s.Items.Length) ? 1 : 0, 800), new("forja", "🔨", "Mundo", "Aço que Canta", "Vista um item forjado até +7", 7, c => c.Eq.Values.Select(b => (long)b.Plus).DefaultIfEmpty(0).Max(), 1500),
-        new("abismo1", "🕳️", "Abismo", "Olhando para Baixo", "Chegue ao andar 5 do Abismo", 5, c => c.Abyss, 500), new("abismo2", "🌑", "Abismo", "Ele Olha de Volta", "Chegue ao andar 10 do Abismo", 10, c => c.Abyss, 1500), new("abismo3", "⚫", "Abismo", "Sem Fundo", "Chegue ao andar 20 do Abismo", 20, c => c.Abyss, 5000),
+        new("raide1", "👹", "Grupo", "As Coroas de Volta", "Vença a raide do Devorador com 4 ou mais heróis", 1, c => D(c, "raide"), 5000), new("abismo1", "🕳️", "Abismo", "Olhando para Baixo", "Chegue ao andar 5 do Abismo", 5, c => c.Abyss, 500), new("abismo2", "🌑", "Abismo", "Ele Olha de Volta", "Chegue ao andar 10 do Abismo", 10, c => c.Abyss, 1500), new("abismo3", "⚫", "Abismo", "Sem Fundo", "Chegue ao andar 20 do Abismo", 20, c => c.Abyss, 5000),
     ];
 
     public const int AbyssLv = 10; public static readonly int[] AbyssPrize = [3000, 2000, 1000];

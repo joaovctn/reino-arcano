@@ -61,6 +61,7 @@ public partial class Zone
             case "title": Title(p, A(0)); break;
             case "gest": Gesture(p, N(0)); break;
             case "find": FindAct(p, A(0), A(1)); break;
+            case "week": WeekAct(p); break;
             case "abyss": AbyssAct(p, A(0), A(1)); break;
             case "stable": StableAct(p, A(0), A(1)); break;
             case "charge": Charge(p); break;

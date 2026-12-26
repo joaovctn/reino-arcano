@@ -721,7 +721,7 @@ function drawOverlay(dt) {
     if (!e.alive || e.cloak || distE > (e.elite || e.worldBoss ? 90 : 48)) continue;
     let plate = null; // placa desenhada? então os ícones ficam logo acima dela, sem cobrir o nome
     // Nameplate 2D leve (zero DOM extra!) estilo Lineage II / WoW: [Nv X] Nome + mini barra de HP
-    if (distE < (e.worldBoss ? 80 : 46) && !e.dummy) {
+    if (distE < (e.worldBoss ? 80 : 46) && !e.dummy && !(e.online && e === battle.boss)) { // o nome do chefe já está na barra do topo
       const topS = toScreen(e.pos.clone().setY(e.pos.y + e.height + 0.55));
       if (topS.front) {
         const mLv = e.mobLevel || Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));

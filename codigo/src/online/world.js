@@ -62,6 +62,7 @@ import { onBeast } from './bestiary.js';
 import { lookOf, onGem } from './jewels.js';
 import { isSupreme } from '../magic/supreme.js';
 import { onFate, onHydra, onKing } from './swamp.js';
+import { onRaid, onWeek, tickRaid } from './raid.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -131,7 +132,7 @@ function snapshot(d) {
 }
 function addMob([id, sp, name, lv, scale, passive, pid, job]) {
   if (mobs.has(id)) return; online.spawning = true; let e; try { e = spawnEnemy(pid ? 'bandit' : sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
-  if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5 || sp === 'hydra' || sp === 'nameless', buf: [], hp: 100, maxHp: 100, elite: null });
+  if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5 || sp === 'hydra' || sp === 'nameless' || sp === 'devourer', buf: [], hp: 100, maxHp: 100, elite: null });
   if (scale > 1) { e.g.scale.multiplyScalar(scale); e.height *= scale; e.radius *= scale; e.huge = true; }
   if (pid) { e.rival = pid; e.g.scale.setScalar(.0001); e.height = 1.9; } // arena: o corpo que se mira é invisível; quem aparece é o herói do outro jogador
   if (job === 'presa') { e.prey = true; e.elite = 'presa'; e.affix = online.hunt?.af || []; } // presa da caçada
@@ -212,9 +213,10 @@ function event(ev) {
   else if (k === 'friends') onFriends(a); else if (k === 'tell') onTell(a, b, c, by); else if (k === 'city') { banner(`🏛️ Valdória mudou: ${online.cat.choices[a][b]}`, 4.5); sound.win(); }
   else if (k === 'gather') onGather(a, b, c); else if (k === 'craft') onCraft(a);
   else if (k === 'titan') { banner({ start: '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!', win: '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.', gone: 'O Titã de Ferro foi embora sem ser vencido.' }[a], 4.6); (a === 'win' ? sound.win : a === 'start' ? sound.warCry : sound.crumble)(); }
+  else if (k === 'raid') onRaid(a, b, c, by); else if (k === 'week') onWeek(a, b, c, by, ev[5], ev[6], ev[7]);
   else if (k === 'hydra') onHydra(a, b, c); else if (k === 'king') onKing(); else if (k === 'fate') onFate(a);
   else if (k === 'bell') onBell(a, b, c, by, ev[5]); else if (k === 'tale') onTale(a, b, c);
-  else if (k === 'crypt') { if (a === 'in') { sound.abyss(); if (b !== 'abismo') banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : b === 'catedral' ? '🔔 A Catedral Submersa' : b === 'raiz' ? '🐍 A Raiz Afogada' : b === 'trono' ? '👑 A Sala do Trono' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
+  else if (k === 'crypt') { if (a === 'in') { sound.abyss(); if (b !== 'abismo') banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : b === 'catedral' ? '🔔 A Catedral Submersa' : b === 'raiz' ? '🐍 A Raiz Afogada' : b === 'trono' ? '👑 A Sala do Trono' : b === 'raide' ? '👹 O salão do Devorador' : b === 'desafio' ? '⏱️ O tempo está correndo!' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
   else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a);
   else if (k === 'full') banner('🎒 Mochila cheia! Venda algo na praça.', 2.6);
 }
@@ -290,7 +292,7 @@ export function questGoal() {
 export function questSpot() { const g = online.goal = questGoal(); return g ? { x: g.x, z: g.z } : null; }
 const foeShots = []; let goalT = 0;
 export function updateOnline(dt) {
-  tickFoeShots(dt); updateGhosts(dt); tickTrain(dt);
+  tickFoeShots(dt); updateGhosts(dt); tickTrain(dt); tickRaid(dt, id => (id === online.pid ? player : others.get(id)?.g.position));
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
   if (!online.on) return;
   if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) mission.marker = questSpot(); else { online.goal = online.run && !online.run.done && online.run.kind !== 'abismo' ? { text: 'Avance até o fim e derrote o chefe' } : null; mission.marker = null; } drawGoal(); } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha

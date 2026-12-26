@@ -15,6 +15,7 @@ public class WorldDocs
     public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = [];
     public Dictionary<string, Ballot> City { get; set; } = []; public Dictionary<int, Dictionary<int, string>> Friends { get; set; } = []; public Dictionary<int, List<Letter>> Letters { get; set; } = [];
     public int ArenaSeason { get; set; } public List<PodiumRow> Podium { get; set; } = []; public int AbyssWeek { get; set; } public List<AbyssRow> Abyss { get; set; } = []; public AbyssRow? AbyssKing { get; set; }
+    public int WeekNo { get; set; } public string WeekKing { get; set; } = ""; public List<WeekRow> WeekSolo { get; set; } = []; public List<WeekRow> WeekTeam { get; set; } = []; public HashSet<int> WeekCrown { get; set; } = [];
     public string ToJson() => JsonSerializer.Serialize(this);
 }
 

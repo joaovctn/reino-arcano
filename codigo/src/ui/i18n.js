@@ -105,6 +105,12 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^Seu grupo tem (\d+)\. Com menos de 4 é ensaio: o chefe tem menos vida, dá para aprender a luta, e o prêmio é pela metade\.$/, 'Your group has $1. With fewer than 4 it is a rehearsal: the boss has less health, you can learn the fight, and the reward is halved.'],
+  [/^Os três primeiros de cada placar ganham ([\d, ]+) de ouro\. Faltam (\d+) dia\(s\)\.$/, 'The top three of each board earn $1 gold. $2 day(s) left.'],
+  [/^Chefe da semana: (.+)$/, m => `Boss of the week: ${EN[m[1]] || m[1]}`],
+  [/^⏱️ Desafio vencido em ([\d:]+)( · seu melhor tempo!)? · (\d+)º lugar$/, m => `⏱️ Challenge beaten in ${m[1]}${m[2] ? ' · your best time!' : ''} · #${m[3]}`],
+  [/^🎯 O Esmagar vai cair em (.+)!$/, '🎯 The Crush will fall on $1!'], [/^🛡️ (.+) segurou o golpe! Ataquem!$/, '🛡️ $1 stopped the blow! Attack!'], [/^💥 (.+) rachou a casca! Ataquem!$/, '💥 $1 cracked the shell! Attack!'],
+  [/^Você ficou em (\d+)º no Desafio da Semana \((sozinho|em grupo)\)\. Prêmio: (\d+) de ouro\.$/, m => `You placed #${m[1]} in the Weekly Challenge (${m[2] === 'sozinho' ? 'solo' : 'group'}). Reward: ${m[3]} gold.`],
   [/^🐸 Pântano Sombrio \(Nv (\d+)\)$/, '🐸 Shadow Swamp (Lv $1)'],
   [/^❤️‍🔥 O coração está aberto! (\d+) segundos: ataquem tudo!$/, '❤️‍🔥 The heart is open! $1 seconds: attack with everything!'],
   [/^Sombra de (.+)$/, 'Shadow of $1'],

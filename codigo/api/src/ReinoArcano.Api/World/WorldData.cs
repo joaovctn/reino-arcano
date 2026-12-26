@@ -77,7 +77,7 @@ public static partial class Data
         new("spider", "Aranha Sombria", 10, 420, 22, 6.4, 82, 34, false, 24, 62, .9), new("orc", "Orc Brutamontes", 12, 600, 27, 5.2, 110, 46, false, 26, 65, 1),
         new("cursed_knight", "Cavaleiro Amaldiçoado", 15, 850, 33, 5.2, 150, 62, false, 28, 68, .8),
     ];
-    public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).Concat(DeepMobs).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
+    public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).Concat(DeepMobs).Concat(RaidMobs).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
     // Monstro solto no mundo, do nível 4 em diante: mais vida e golpe mais pesado. Chefes, cripta e invasão têm a conta deles.
     // Antes, três do seu nível tiravam uns 10% da vida de quem nem desviava.
     public static double WildHp(int lv) => lv < 4 ? 1 : 1.25 + .015 * (lv - 4);
@@ -137,7 +137,7 @@ public static partial class Data
         new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
         new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
         new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
-    }.Concat(FrostItems).Concat(SwampItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
+    }.Concat(FrostItems).Concat(SwampItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
     public static readonly (string Mob, string Item, double P)[] Drops =
@@ -272,7 +272,7 @@ public static partial class Data
     public static bool Open(Character c, string id) => c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id);
     // caem de cima ou nascem do chão: parede não protege
     public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "pillar", "rockfall", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam", "war_judgment", "arc_hunt", "cataclysm"];
-    public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 4, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;
+    public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 8, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;
     public const double CryptX = -486, CryptZ = 210, GateX = 0, GateZ = -74;
     public const int HpPotionPrice = 18, MpPotionPrice = 14;
     public static int XpNeed(int lv) => (int)(60 * Math.Pow(lv, 1.55));
