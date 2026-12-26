@@ -141,7 +141,7 @@ export function updateDuel(dt, now) {
     m.t -= dt;
     if (m.phase === 'between') { if (m.t <= 0) placeRound(); return; }
     const n = Math.ceil(m.t - .2);
-    if (n < D.said && n >= 0) { D.said = n; banner(n > 0 ? String(n) : '⚔️ Lutem!', .8); if (n === 0) { m.phase = 'fight'; if (D.e?.alive) tgt.e = D.e; } }
+    if (n < D.said && n >= 0) { D.said = n; banner(n > 0 ? String(n) : '⚔️ Lutem!', .8); if (n === 0) { m.phase = 'fight'; } }
     rivalPose(dt, 0);
     return;
   }

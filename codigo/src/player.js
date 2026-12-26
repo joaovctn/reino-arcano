@@ -321,7 +321,7 @@ function updateAvatar(dt) {
   const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
   if (myAvatar.__glbAnim) {
     const st = myAvatar.__rigState ||= {}, c = classState.cast, now = performance.now(), aim = player.yaw + Math.PI; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
-    if (player.attackAnimT > 0 || player.castT > 0 || c || classState.autoAttack || tgt.e?.alive && Math.hypot(tgt.e.pos.x - player.x, tgt.e.pos.z - player.z) < 24 || stats.shield) player.fightUntil = now + 1400; // em luta o peito encara a mira; fora dela o corpo vai para onde anda
+    if (player.attackAnimT > 0 || player.castT > 0 || c || tgt.e?.alive && Math.hypot(tgt.e.pos.x - player.x, tgt.e.pos.z - player.z) < 24 || stats.shield) player.fightUntil = now + 1400; // em luta o peito encara a mira; fora dela o corpo vai para onde anda
     const fight = now < (player.fightUntil || 0) || photoMode.on, g = stepGait(gait, { vx: mounted ? 0 : player.vx, vz: mounted ? 0 : player.vz, aim, fight: fight || mounted, dt });
     const rolling = player.rollT > 0, air = airH > .35 && !mounted; if (rolling) player.rollT -= dt; const ru = rolling ? 1 - Math.max(0, player.rollT) / ROLL_S : 0;
     myAvatar.rotation.set(0, g.face + spin, 0, 'YXZ'); if (rolling) { g.face = player.rollYaw; myAvatar.rotation.y = g.face; const a = rollAngle(ru), h = .95 - tuck(ru) * .4; myAvatar.rotation.x = a; myAvatar.position.y += h - Math.cos(a) * h; myAvatar.position.x -= Math.sin(a) * h * Math.sin(g.face); myAvatar.position.z -= Math.sin(a) * h * Math.cos(g.face); }
@@ -387,18 +387,6 @@ export function updatePlayer(dt) {
   let wantVx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed * (inDeepWater ? .65 : 1);
   let wantVz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed * (inDeepWater ? .65 : 1);
   player.wish = player.manualMoving && Math.hypot(wantVx, wantVz) > .5 ? { x: wantVx, z: wantVz } : null; // o rolamento vai para onde você está andando
-  if (!player.manualMoving && !(player.rooted > 0) && classState.autoMoveDir) {
-    const approachSpd = Math.max(speed, 13.5) * (inDeepWater ? .65 : 1);
-    wantVx = classState.autoMoveDir.x * approachSpd;
-    wantVz = classState.autoMoveDir.z * approachSpd;
-  }
-  // Soft-Lock de câmera suave no alvo travado (Lineage 2) quando não está arrastando a câmera manualmente
-  if (classState.autoAttack && tgt.e?.alive && !look && !locked() && !photoMode.on) {
-    const wantYaw = Math.atan2(-(tgt.e.pos.x - player.x), -(tgt.e.pos.z - player.z));
-    let diff = wantYaw - player.yaw;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    player.yaw += diff * Math.min(1, dt * 5.5);
-  }
   // #3: inércia e peso real (arrancada/frenagem suaves; derrapa no gelo e arrasta na água)
   player.mx = playerAccel(player.mx || 0, wantVx, dt, traction);
   player.mz = playerAccel(player.mz || 0, wantVz, dt, traction);

@@ -13,8 +13,7 @@ test('v57.0 Onda 1: Cluster ergonomico no polegar direito, hitstop, GLB hit-flas
   assert.match(csk, /sound\.swordHit/);
   assert.match(csk, /sound\.bowRelease/);
   assert.match(csk, /sound\.darkCast/);
-  assert.match(csk, /distXZ\(player, tgt\.e\.pos\)/);
-  assert.match(csk, /distXZ\(player, t\.pos\)/);
+  assert.match(csk, /distXZ\(player, tgt\.e\.pos\) < 42/);
 
   const css = read('../src/style.css');
   assert.match(css, /#l2cluster\{/);
@@ -34,7 +33,6 @@ test('v57.0 Onda 1: Cluster ergonomico no polegar direito, hitstop, GLB hit-flas
   assert.match(en, /e\.g\.__glbInstance\.rotation\.x/);
 
   const pl = read('../src/player.js');
-  assert.match(pl, /Soft-Lock de câmera/);
 
   assert.match(read('../src/config.js'), /VERSION = 'v\d+\.\d+'/);
   assert.match(read('../public/sw.js'), /CACHE = 'reino-v\d+'/);

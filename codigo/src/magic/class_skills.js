@@ -15,7 +15,7 @@ import { V, distXZ } from '../core/util.js';
 import { attachGlbToGroup, syncHeroClassAvatar } from '../core/assets3d.js';
 import { strikeTime } from '../fx/strikes.js';
 import { calcClassSkillDamage, classSkillById, classSkillMul, heroAvatarAssetForClass, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
-import { classUsesTargetLock, l2ProfileForClass, stepL2AutoAttack } from '../meta/l2_combat_calc.js';
+import { classUsesTargetLock, l2ProfileForClass } from '../meta/l2_combat_calc.js';
 import { aimPoint } from '../aim.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
 import { toast } from '../meta/achievements.js';
@@ -54,8 +54,6 @@ export const classState = {
   pits: [],
   projectiles: [],
   trailColor: '#ffd9a8',
-  autoAttack: false,
-  autoMoveDir: null,
   comboStep: 0,
   cast: null // { label, color, t, dur, target, skillId, baseDmg, kind }
 };
@@ -241,8 +239,6 @@ export function clearClassEntities() {
   clearClassFx();
   classState.shieldWallT = 0;
   classState.eagleEyeT = 0;
-  classState.autoAttack = false;
-  classState.autoMoveDir = null;
   classState.cast = null;
   if (targetRingMesh) targetRingMesh.visible = false;
   if (castCircleMesh) castCircleMesh.visible = false;
@@ -296,8 +292,9 @@ function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = 
 // ---------- mira ----------
 // Sem travar ninguém: entre os inimigos à frente, o que está mais perto da direção em que você olha.
 // O Mago das Trevas atirava reto na horizontal: qualquer morro engolia a magia e qualquer descida fazia passar por cima.
+const AIM_CONE = .94; // Arqueiro: ~20° para cada lado. Mais fechado que o das outras classes, porque a graça dele é mirar
 function softTarget(range = 34, cone = .86) {
-  if (classUsesTargetLock(meta.heroClass) && tgt.e?.alive) return tgt.e;
+  if (classUsesTargetLock(meta.heroClass) && tgt.e?.alive && distXZ(player, tgt.e.pos) < 42) return tgt.e;
   const f = flatForward(); let best = null, bs = Infinity;
   for (const e of enemies) {
     if (!e.alive || e.cloak) continue; const dx = e.pos.x - player.x, dz = e.pos.z - player.z, d = Math.hypot(dx, dz) || .01; if (d > range + (e.radius || 1)) continue;
@@ -422,7 +419,7 @@ function finishL2BasicCast(c) {
 
   const gy = groundY(player.x, player.z);
   const origin = V(player.x, gy + 1.48, player.z);
-  const locked = c.target?.alive ? c.target : (tgt.e?.alive ? tgt.e : null), target = locked || softTarget(32);
+  const locked = c.target?.alive ? c.target : null, target = locked || softTarget(32, c.isBow ? AIM_CONE : .86);
   let dir = flatForward();
   if (target) {
     if (locked) facePoint(target.pos.x, target.pos.z);
@@ -447,51 +444,17 @@ function finishL2BasicCast(c) {
   refreshClassSkillBar();
 }
 
-export function castBasicClassAttack(toggleAuto = false) {
+// Um aperto, um ataque; segurar repete, soltar para (ui/combat_pad.js). Ninguém escolhe alvo, anda nem gira a câmera pelo jogador:
+// o golpe sai para onde ele mira. O alvo do 🎯 só vale quando o próprio jogador travou.
+export function castBasicClassAttack() {
   if (!S.playing || S.paused || online.dead) return false;
   const cls = getActiveHeroClass();
   if (cls.id === 'mage') return false;
-
-  const usesLock = classUsesTargetLock(cls.id);
-  const prof = l2ProfileForClass(cls.id);
-  const now = performance.now();
-  const ready = now >= (classState.cooldowns[cls.basicAttack.id] || 0);
-
-  // Guerreiro golpeia livremente à frente sem travar alvo nem correr sozinho; Mago das Trevas conjura à frente
-  if (!usesLock) {
-    tgt.e = null;
-    classState.autoAttack = false;
-    classState.autoMoveDir = null;
-    if (!ready || classState.cast) { if ((classState.cooldowns[cls.basicAttack.id] || 0) - now < 380) classState.queue = { id: '', until: now + 480 }; refreshClassSkillBar(); return true; }
-    if (cls.id === 'warrior') return executeWarriorSwing(null);
-    return startL2BasicCast(cls, null);
-  }
-
-  // Arqueiro: trava alvo automaticamente se não houver alvo vivo (estilo Lineage 2!)
-  if (!tgt.e || !tgt.e.alive) {
-    const nearest = findNearestAliveEnemy(38);
-    if (nearest) tgt.e = nearest;
-  }
-
-  if (toggleAuto) {
-    classState.autoAttack = !classState.autoAttack;
-    if (!classState.autoAttack) {
-      classState.autoMoveDir = null;
-      refreshClassSkillBar();
-      return true;
-    }
-  } else if (tgt.e?.alive) {
-    classState.autoAttack = true;
-  }
-
-  if (!ready || classState.cast) { refreshClassSkillBar(); return true; }
-
-  const dist = tgt.e?.alive ? distXZ(player, tgt.e.pos) : 0;
-  if (!tgt.e?.alive || dist <= prof.range) {
-    return startL2BasicCast(cls, tgt.e);
-  }
-  refreshClassSkillBar();
-  return true;
+  const now = performance.now(), left = (classState.cooldowns[cls.basicAttack.id] || 0) - now, lock = classUsesTargetLock(cls.id);
+  if (!lock) tgt.e = null;
+  if (left > 0 || classState.cast) { if (left < 380) classState.queue = { id: '', until: now + 480 }; refreshClassSkillBar(); return true; }
+  if (cls.id === 'warrior') return executeWarriorSwing(null);
+  return startL2BasicCast(cls, lock && tgt.e?.alive && distXZ(player, tgt.e.pos) < 42 ? tgt.e : null);
 }
 
 const healSelf = (k, color) => { if (online.on) return; /* online a cura e o número vêm do servidor */ const was = stats.hp, max = stats.maxHp || 100; stats.hp = Math.min(max, stats.hp + Math.round(max * k)); if (stats.hp - was >= 1) popNumber(V(player.x, groundY(player.x, player.z) + 2.5, player.z), `+${Math.round(stats.hp - was)} HP`, color); };
@@ -823,10 +786,10 @@ export function refreshClassSkillBar() {
   const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots;
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
-  const autoCls = usesLock && classState.autoAttack ? 'l2-atk active' : `l2-atk${pressed('atk') ? ' press' : ''}`;
+  const autoCls = `l2-atk${pressed('atk') ? ' press' : ''}`;
   const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1" title="${atk.name}: ${atk.desc}">
     <span class="l2-ico">${atk.icon}</span>
-    <span class="l2-lab">${usesLock && classState.autoAttack ? 'AUTO' : 'ATK'}</span>
+    <span class="l2-lab">ATK</span>
     ${atkRem > 0.05 ? `<span class="l2-cd">${atkRem.toFixed(1)}</span>` : ''}
   </button>` : '';
 
@@ -876,7 +839,6 @@ export function updateClassSkills(dt) {
     if (castBarEl) castBarEl.hidden = true;
     if (targetRingMesh) targetRingMesh.visible = false;
     if (castCircleMesh) castCircleMesh.visible = false;
-    classState.autoMoveDir = null;
     syncMageSpellBarVisibility(false);
     return;
   }
@@ -889,17 +851,13 @@ export function updateClassSkills(dt) {
   const cls = getActiveHeroClass();
   const usesLock = classUsesTargetLock(cls.id);
 
-  // 1) Anel de Seleção de Alvo 3D (exclusivo do Arqueiro: prende no inimigo atacado ou mais próximo)
-  if (usesLock && !S.paused && (!tgt.e || !tgt.e.alive || distXZ(player, tgt.e.pos) > 42)) {
-    const nearest = findNearestAliveEnemy(38);
-    if (nearest) tgt.e = nearest;
-  }
-  const tr = ensureTargetRing();
-  if (usesLock && tgt.e?.alive) {
+  // 1) Anel no chão do Arqueiro: mostra em quem a flecha vai — quem está na mira, ou o alvo que o jogador travou no 🎯
+  const tr = ensureTargetRing(), aimed = usesLock && !S.paused ? softTarget(32, AIM_CONE) : null;
+  if (aimed) {
     tr.visible = true;
-    const sc = Math.max(0.85, (tgt.e.radius || 1) * 1.15);
+    const sc = Math.max(0.85, (aimed.radius || 1) * 1.15);
     tr.scale.setScalar(sc);
-    tr.position.set(tgt.e.pos.x, groundY(tgt.e.pos.x, tgt.e.pos.z) + 0.14, tgt.e.pos.z);
+    tr.position.set(aimed.pos.x, groundY(aimed.pos.x, aimed.pos.z) + 0.14, aimed.pos.z);
     tr.rotation.y += dt * 2.2;
   } else {
     tr.visible = false;
@@ -933,35 +891,6 @@ export function updateClassSkills(dt) {
   } else {
     cb.hidden = true;
     cc.visible = false;
-  }
-
-  // 3) Loop de Auto-Ataque + Auto-Approach (exclusivo do Arqueiro)
-  classState.autoMoveDir = null;
-  if (classState.autoAttack && usesLock && !S.paused) {
-    const t = tgt.e?.alive ? tgt.e : null;
-    const dist = t ? distXZ(player, t.pos) : Infinity;
-    const now = performance.now();
-    const atkReady = now >= (classState.cooldowns[cls.basicAttack?.id] || 0);
-    const step = stepL2AutoAttack({
-      classId: cls.id,
-      distToTarget: t ? Math.max(0, dist - (t.radius || 0.9)) : Infinity,
-      targetAlive: Boolean(t),
-      hasManualMove: Boolean(player.manualMoving),
-      casting: Boolean(classState.cast),
-      atkReady
-    });
-    if (step.action === 'stop') {
-      classState.autoAttack = false;
-    } else if (step.action === 'approach' && t) {
-      const dx = t.pos.x - player.x, dz = t.pos.z - player.z;
-      const d = Math.hypot(dx, dz) || 1;
-      facePoint(t.pos.x, t.pos.z);
-      classState.autoMoveDir = { x: dx / d, z: dz / d };
-    } else if (step.action === 'melee_swing') {
-      executeWarriorSwing(t);
-    } else if (step.action === 'start_cast') {
-      startL2BasicCast(cls, t);
-    }
   }
 
   // 4) Projéteis: flechas de verdade e magia negra (teleguiados quando há alvo)

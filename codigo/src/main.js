@@ -189,6 +189,7 @@ import { tickQuestPath } from './meta/quest_path.js';
 import { tickGates } from './online/gates.js';
 import { strikeTime } from './fx/strikes.js';
 import { heroAvatarAssetForClass, starterWeaponForClass } from './meta/classes_calc.js';
+import { initTapGuard } from './ui/tap_guard.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -654,7 +655,7 @@ async function boot() {
   buildMapBase(); applyCosmetics(); initDialog(); initAccountUi(); setupPostFx(); initAssets3D();
   // primeira abertura com "reduzir movimento" no sistema: o modo calmo já nasce ligado (item 15)
   if (shouldAutoCalm(settings.calm, matchMedia('(prefers-reduced-motion: reduce)').matches)) { settings.calm = true; saveSettings(); toast('🕶️ Modo calmo ativado', 'seu sistema pede menos movimento — dá para desligar em Configurações'); }
-  applyAccess(); wrapCaptions(); initPad(); initHud(); if (!CAMERA_DISABLED) prefetchTracking();
+  applyAccess(); wrapCaptions(); initTapGuard(); initPad(); initHud(); if (!CAMERA_DISABLED) prefetchTracking();
   rebuildBatches(); updatePlayer(0); updateTerrain(); updateTrees(); updateGrass(true); updateDayNight(0);
   initSfxPack(); initVisPhys38(); warmUp(); setTimeout(warmEnemies, 1200); // depois que o menu aparece
   console.log('mundo gerado em', Math.round(performance.now() - t0), 'ms');

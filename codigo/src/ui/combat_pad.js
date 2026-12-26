@@ -5,7 +5,6 @@ import { S, stats } from '../state.js';
 import { castBasicClassAttack, castClassSkill, classState, getActiveHeroClass, refreshClassSkillBar } from '../magic/class_skills.js';
 import { BUFFER_MS, magePages, nearestButton, padScale } from './combat_pad_calc.js';
 import { clampTouchScale, settings } from '../core/settings.js';
-import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
 import { online } from '../online/state.js';
 import { SPELL, SPELLS, cdFrac, cdLeft, costOf, forced, tapSlash, tryCast } from '../magic/spells.js';
 import { meta } from '../meta/talents.js';
@@ -25,7 +24,7 @@ export const pressed = id => (flash[id] || 0) > performance.now();
 const mark = id => { flash[id] = performance.now() + 140; };
 function run(b, e) {
   const d = b.dataset; if (d.mpage) { page++; sound.pickup?.(); holdT = setTimeout(openHotbarEditor, 600); return; } if (d.mex) { mark(d.mex); castExtraSpell(d.mex.slice(3)); return; } if (d.msp === 'slash') { mark('slash'); tryCast('slash', tapSlash); return; } if (d.msp) { mark(d.msp); mageDown = { id: d.msp, pid: e.pointerId }; document.getElementById('sp-' + d.msp)?.onpointerdown(e); return; }
-  if (d.cbasic) { mark('atk'); const lock = classUsesTargetLock(getActiveHeroClass().id); castBasicClassAttack(lock); if (!lock) hold = { pid: e.pointerId }; return; }
+  if (d.cbasic) { mark('atk'); castBasicClassAttack(); hold = { pid: e.pointerId }; return; }
   const cls = getActiveHeroClass(), sk = d.csk !== undefined ? cls.skills[+d.csk] : cls.buyableSkills?.find(s => s.id === d.cskId); if (!sk) return; mark(sk.id); const left = (classState.cooldowns[sk.id] || 0) - performance.now();
   if (left > 0 && left <= BUFFER_MS || classState.cast) wait = { id: sk.id, until: performance.now() + BUFFER_MS + 250 }; else castClassSkill(sk.id);
 }
@@ -35,7 +34,7 @@ let page = 0, holdT = 0; const pages = () => magePages(meta.hotbar, id => !isLoc
 function up(e) { clearTimeout(holdT); if (hold?.pid === e.pointerId) hold = null; if (mageDown?.pid === e.pointerId) { const m = mageDown; mageDown = null; document.getElementById('sp-' + m.id)?.onpointerup(e); } }
 export function tickPad() {
   if (!S.playing || S.paused || online.dead) { hold = wait = null; if (mageDown) { document.getElementById('sp-' + mageDown.id)?.onpointerleave(); mageDown = null; } return; }
-  const now = performance.now(), cls = getActiveHeroClass(); if (hold && cls.id !== 'mage' && !classState.cast && now >= (classState.cooldowns[cls.basicAttack.id] || 0)) castBasicClassAttack(false); // segurar = continuar batendo
+  const now = performance.now(), cls = getActiveHeroClass(); if (hold && cls.id !== 'mage' && !classState.cast && now >= (classState.cooldowns[cls.basicAttack.id] || 0)) castBasicClassAttack(); // segurar = continuar batendo
   if (wait) { if (now > wait.until) wait = null; else if (!classState.cast && now >= (classState.cooldowns[wait.id] || 0)) { const id = wait.id; wait = null; castClassSkill(id); } }
 }
 export function initPad() {
