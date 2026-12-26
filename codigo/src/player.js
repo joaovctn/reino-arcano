@@ -74,7 +74,6 @@ import { placeMark } from './ui/marks.js';
 import { hudSwap } from './ui/hud_edit.js';
 import { landDip, rollAngle, stepGait, tuck, wrap } from './fx/gait_calc.js';
 import { castGesture } from './fx/strikes.js';
-import { walkDir } from './online/qol.js';
 import { battle } from './enemies/battle.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
@@ -393,7 +392,6 @@ export function updatePlayer(dt) {
     wantVx = classState.autoMoveDir.x * approachSpd;
     wantVz = classState.autoMoveDir.z * approachSpd;
   }
-  const wd = online.on ? walkDir(dt) : null; if (wd && !(player.rooted > 0)) { const w = Math.max(speed, 13.5) * (inDeepWater ? .65 : 1); wantVx = wd.x * w; wantVz = wd.z * w; } // caminhada até a missão
   // Soft-Lock de câmera suave no alvo travado (Lineage 2) quando não está arrastando a câmera manualmente
   if (classState.autoAttack && tgt.e?.alive && !look && !locked() && !photoMode.on) {
     const wantYaw = Math.atan2(-(tgt.e.pos.x - player.x), -(tgt.e.pos.z - player.z));

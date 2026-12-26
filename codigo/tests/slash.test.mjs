@@ -49,7 +49,7 @@ test('hud.js: o traço do gesto tem miolo branco e halo', () => {
 
 test('spells.js: o corte ganha clarão e faíscas no ponto médio', () => {
   const spells = src('magic/spells.js');
-  assert.ok(spells.includes("flashLight(hitP, '#ffd97a', 900, .25)"), 'o corte devia dar um clarão no ponto médio');
+  assert.ok(spells.includes("flashLight(hitP, '#ffd97a', 380, .2)"), 'o corte devia dar um clarão no ponto médio');
   assert.ok(spells.includes('sparks(hitP, 24, SPARK, 12)'), 'o corte devia soltar faíscas');
   assert.ok(spells.includes('slashK(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(innerWidth, innerHeight), cuts)'), 'a encenação devia usar o slashK');
   assert.ok(!spells.includes('k = Math.min(1, .25 + len * .9 + cuts * .2)'), 'a conta inline antiga não devia restar');

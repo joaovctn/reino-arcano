@@ -392,7 +392,7 @@ let quitAction = null;
 export const onGameOver = fn => quitAction = fn;
 export function gameOver() { S.playing = false; quitAction?.(); }
 export function banner(text, t = 2.5) { $('banner').textContent = text; $('banner').style.opacity = 1; bannerT = t; }
-export function popNumber(p, value, color) { if (nums.length < 40) nums.push({ p: p.clone(), value: typeof value === 'string' ? tr(value) : value, color, t: 1 }); } // desenhado no canvas: o tradutor da página não enxerga, então traduz aqui
+export function popNumber(p, value, color) { if (nums.length < 40) nums.push({ p: p.clone(), value: typeof value === 'string' ? tr(value) : Math.round(value * 10) / 10, color, t: 1 }); } // desenhado no canvas: o tradutor da página não enxerga, então traduz aqui
 
 // ---------- cartas de melhoria ----------
 let perkPick = null, perkCards = [], perkHold = { g: null, t: 0 };

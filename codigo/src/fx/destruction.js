@@ -41,7 +41,7 @@ export function shatter(t, from, force = 1, burning = false) {
   if (t.kind === 'tree') { for (let i = 0; i < 12; i++) smk.add(c.x + rv(2), c.y + rv(2), c.z + rv(2), rv(5), rand(0, 6), rv(5), rand(1, 2), .35, .3, [.12, .3, .06], [.1, .2, .05], 1, 1, 6); sound.wood(c); }
   else if (t.kind === 'building') sound.collapse(c, Math.min(2, t.height / 9));
   else sound.crumble(c);
-  if (burning) { fire(c, 10, 2, 4, 2); emitters.push({ p: V(t.pos.x, t.pos.y + .5, t.pos.z), life: rand(4, 8), spread: 2 }); }
+  if (burning) { fire(c, 10, 2, 4, 2); emitters.push({ p: V(t.pos.x, t.pos.y + .5, t.pos.z), life: rand(2.5, 4), spread: 1.6, gen: 1 }); }
 }
 // libera da placa de vídeo só as geometrias exclusivas (baked) de um grupo que saiu da cena
 export function freeGroup(g) { g.traverse(o => { if (o.geometry?.userData.baked) o.geometry.dispose(); }); }

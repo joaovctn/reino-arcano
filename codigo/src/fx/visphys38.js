@@ -1,4 +1,8 @@
 // v38.0 — 5 Melhorias Gráficas (Espuma/Brilho na Água, Luzes Dinâmicas nas Magias, Aurora & Estrelas Cadentes,
+// @imports-begin
+import { flagAt } from '../world/terrain.js';
+import { F_WATER } from '../world/mapdata.js';
+// @imports-end
 // Névoa Baixa nos Vales, Vaga-lumes/Pólen/Cinzas) + 5 Melhorias Físicas (Incêndio em Cadeia pelo Vento,
 // Avalanche em Morros, Ondas Concêntricas na Água, Dano Progressivo em Construções, Bandeiras com Vento Real)
 import * as THREE from 'three';
@@ -99,7 +103,8 @@ export function spawnWaterImpact(pos, power = 1) {
   if (!pos) return;
   const wy = waterLevelAt(pos.x, pos.z);
   const gy = heightAt(pos.x, pos.z);
-  if (gy > wy + 1.5) return; // só sobre água
+  if (!(flagAt(pos.x, pos.z) & F_WATER) || gy > wy + 1.5) return; // só onde há água mesmo: na margem de um rio alto, os anéis nasciam no céu
+
   for (let i = 0; i < WATER_RIPPLE_CFG.rings; i++) {
     const mat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(1.4, 3.2, 4.5), transparent: true, opacity: 0.75,
@@ -230,7 +235,7 @@ export function updateVisPhys38(dt) {
     const lx = player.x + rv(26), lz = player.z + rv(26);
     const gy = heightAt(lx, lz), wy = waterLevelAt(lx, lz);
     const depth = wy - gy;
-    if (depth > 0.02 && depth < 0.95) {
+    if (!(flagAt(lx, lz) & F_WATER)) { /* margem seca */ } else if (depth > 0.02 && depth < 0.95) {
       // espuma na margem
       glow.add(lx, wy + 0.06, lz, rv(0.3), 0.15, rv(0.3), rand(0.4, 0.9), 0.7, 0.1, [1.5, 1.9, 2.2], [0.9, 1.2, 1.5], 0.65, 0, 0);
     } else if (depth >= 0.95 && glitter > 0.25) {
@@ -263,12 +268,12 @@ export function updateVisPhys38(dt) {
   } else if ((fireSpreadT -= dt) <= 0 && canSpreadFire(rain, emitters.length)) {
     fireSpreadT = 2.6;
     const src = emitters[Math.floor(Math.random() * emitters.length)];
-    if (src?.p) {
+    if (src?.p && !(src.gen > 0)) { // o vento leva o fogo uma vez só
       const tgt = fireSpreadTarget(src.p, windField.x || 1, windField.z || 0.5, 9);
       for (const t of near(tgt.x, tgt.z, 7)) {
         if (!t.dead && (t.kind === 'tree' || t.kind === 'building')) {
           fire(t.pos.clone().setY(t.pos.y + 1.5), 14, 2.5, 5, 2.2, 1.0);
-          emitters.push({ p: V(t.pos.x, t.pos.y + 0.5, t.pos.z), life: rand(5, 9), spread: 2.2 });
+          emitters.push({ p: V(t.pos.x, t.pos.y + 0.5, t.pos.z), life: rand(2.5, 4), spread: 1.6, gen: 1 });
           if (t.kind === 'tree' && Math.random() < 0.35) shatter(t, src.p, 0.5, true);
           break;
         }

@@ -10,6 +10,7 @@ import { S } from '../state.js';
 // @exported
 export const PVERT = `attribute float size; attribute vec4 pcolor; varying vec4 vColor; uniform float scale; uniform float maxPx;
 void main() { vColor = pcolor; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vColor.a *= smoothstep(1.2, 5.5, -mv.z); // a menos de 5 m da lente some aos poucos: fogo e fumaça não podem tapar a luta
   gl_PointSize = min(size * scale / max(0.1, -mv.z), maxPx); gl_Position = projectionMatrix * mv; }`;
 export const PFRAG = `uniform sampler2D map; varying vec4 vColor;
 void main() { float a = texture2D(map, gl_PointCoord).a * vColor.a; if (a < 0.004) discard;
@@ -73,7 +74,7 @@ export const glow = new Particles(Q.parts, true, scene, TEX.dot);
 export const smk = new Particles(Q.parts >> 1, false, scene, TEX.puff);
 export const FIRE0 = [4, 1.7, .45], FIRE1 = [1.1, .18, .04], SPARK = [9, 5, 2], ICE = [1.8, 3.6, 5], ELEC = [3.5, 3.8, 9], CUT = [1.5, 5, 7];
 export function fire(p, n, spread, speed, size = 3, life = 1) {
-  for (let i = 0; i < n; i++) glow.add(p.x + rv(spread), p.y + rv(spread * .5), p.z + rv(spread), rv(speed), rand(0, speed) + 2, rv(speed), life * rand(.5, 1), size * rand(.6, 1), size * rand(1.4, 2.2), FIRE0, FIRE1, .65, 1.8, -3);
+  for (let i = 0; i < n; i++) glow.add(p.x + rv(spread), p.y + rv(spread * .5), p.z + rv(spread), rv(speed), rand(0, speed) + 2, rv(speed), life * rand(.5, 1), size * rand(.5, .85), size * rand(1, 1.6), FIRE0, FIRE1, .42, 1.8, -3);
 }
 export function sparks(p, n, color, speed, life = .9) {
   for (let i = 0; i < n; i++) glow.add(p.x, p.y, p.z, rv(speed), rand(0, speed * 1.2), rv(speed), life * rand(.4, 1), .35, .1, color, color.map(c => c * .3), 1, .4, 16);
@@ -98,5 +99,5 @@ export function resizeParticles(ratio, camera, handCam, handFx) {
   const sc = cam => innerHeight * ratio / 2 / Math.tan(cam.fov * Math.PI / 360);
   glow.mat.uniforms.scale.value = smk.mat.uniforms.scale.value = sc(camera);
   handFx.mat.uniforms.scale.value = sc(handCam);
-  for (const p of [glow, smk, handFx]) p.mat.uniforms.maxPx.value = innerHeight * ratio * .3;
+  for (const p of [glow, smk, handFx]) p.mat.uniforms.maxPx.value = innerHeight * ratio * .2;
 }

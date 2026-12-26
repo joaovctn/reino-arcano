@@ -562,3 +562,5 @@ body:has(.on-ov) #banner{top:auto!important;bottom:12px}
 @keyframes lvlin{0%{opacity:0;transform:translate(-50%,10px)}10%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){#l2cluster .fresh,#l2cluster .exec,.on-lvl{animation:none}}
 .on-deadbar{position:sticky;bottom:-1px;display:flex;gap:8px;padding:8px 0 2px;background:#10131f}.on-deadbar>button{flex:1;min-height:44px;margin:0!important;position:static!important}
+#l2cluster .l2-sec{position:absolute;inset:0;display:grid;place-items:center;font:800 17px system-ui;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}
+#l2cluster .low{filter:saturate(.25) brightness(.7)}

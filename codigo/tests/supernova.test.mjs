@@ -27,7 +27,7 @@ test('visual da supernova: cúpula de luz + segundo clarão + anel branco enorme
 
 test('visual da supernova: brasas e fogo mais densos, cratera com brasa duradoura', () => {
   assert.ok(spells.includes('embers(p, nova ? 200 : 60, 8)'), 'brasas da supernova: 200 (antes: 140)');
-  assert.ok(spells.includes('fire(p, nova ? 220 : 80, 5, 16, 3.5, 1.3)'), 'fogo da supernova: 220 (antes: 160)');
+  assert.ok(spells.includes('fire(p, nova ? 220 : 44, 5, 16, 3, 1)'), 'fogo da supernova: 220 (antes: 160)');
   assert.ok(spells.includes('mods.craterBurn ? 60 : 24'), 'brasa da cratera mais duradoura (antes: 40/16)');
   assert.ok(spells.includes('max: nova ? 140 : 45'), 'onda de choque no chão maior na supernova (antes: 110)');
 });

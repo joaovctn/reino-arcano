@@ -1,7 +1,7 @@
 // Efeitos visuais das classes de arma: rastro da lâmina, crescentes, flechas, selos no chão, correntes… (v59.8)
 // @imports-begin
 import * as THREE from 'three';
-import { scene } from '../core/engine.js';
+import { camera, scene } from '../core/engine.js';
 import { player } from '../state.js';
 import { groundY } from '../world/buildings.js';
 import { buildArrow } from './armrig.js';
@@ -69,7 +69,7 @@ export function decal(kind, pos, r, life, color, follow = false) {
 // ---------- redoma / explosão esférica ----------
 const sph = new THREE.SphereGeometry(1, 32, 20);
 const domes = pool(3, () => new THREE.Mesh(sph, mk(`uniform float mode,fade; void main(){ vec3 e=normalize(cameraPosition-vW); float f=pow(1.-abs(dot(normalize(vN),e)),mode>.5?2.:2.6); vec2 q=vec2(vUv.x*26.,vUv.y*13.); vec2 h=vec2(q.x+mod(floor(q.y),2.)*.5,q.y); vec2 c=abs(fract(h)-.5); float hex=smoothstep(.42,.5,max(c.x,c.y)); float n=fbm(vUv*vec2(9.,6.)+t*.7); float a=f*(.8+.5*n)+hex*.22*(.35+.65*smoothstep(.45,.75,n)); if(mode>.5) a=f*1.2+smoothstep(.45,.7,fbm(vUv*vec2(12.,8.)-t*2.))*.55; gl_FragColor=vec4(color*a*fade,1.); }`, { mode: { value: 0 }, fade: { value: 1 } })));
-export function dome(pos, r, life, color, { follow = false, burst = false } = {}) { const d = take(domes); d.life = d.max = life; d.follow = follow; d.burst = burst; d.r = r; d.m.position.set(pos.x, pos.y + (burst ? .8 : .9), pos.z); d.m.scale.setScalar(burst ? .2 : r); d.m.visible = true; const u = d.m.material.uniforms; u.color.value.set(color); u.mode.value = burst ? 1 : 0; return d; }
+export function dome(pos, r, life, color, { follow = false, burst = false } = {}) { const d = take(domes); d.life = d.max = life; d.follow = follow; d.burst = burst; d.r = r; d.m.position.set(pos.x, pos.y + (burst ? .8 : .9), pos.z); d.m.scale.setScalar(burst ? .2 : r); d.m.visible = true; const u = d.m.material.uniforms; u.color.value.set(color); if (burst && camera.position.distanceTo(pos) < r * 1.2) u.color.value.multiplyScalar(.16); /* a lente vai ficar dentro dela: cheia, pintava a tela toda */ u.mode.value = burst ? 1 : 0; return d; }
 
 // ---------- projéteis ----------
 const streakGeo = new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2).translate(0, 0, -.5);

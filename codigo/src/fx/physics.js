@@ -1,11 +1,11 @@
 // Física de verdade para os pedaços (Rapier, motor de física em WebAssembly, gratuito).
 // @imports-begin
 import * as THREE from 'three';
-import { heightAt } from '../world/terrain.js';
+import { flagAt, heightAt } from '../world/terrain.js';
 import { near } from '../world/things.js';
 import { V, prune } from '../core/util.js';
 import { buoyancyForce, debrisHitDamage, splashPower, windVector } from './physicscalc.js';
-import { waterLevelAt } from '../world/mapdata.js';
+import { F_WATER, waterLevelAt } from '../world/mapdata.js';
 import { dust, glow } from './particles.js';
 import { weather } from '../core/weather.js';
 import { damageEnemy, enemies } from '../enemies/enemies.js';
@@ -123,7 +123,7 @@ export function applyVortex(pos, radius, strength, dt) {
 // #8: Impacto físico na água (respingos + onda radial que empurra objetos boiando)
 export function waterSplash(x, z, mass = 1, vy = -10) {
   const sp = splashPower(mass, vy);
-  if (!sp.count) return;
+  if (!sp.count || !(flagAt(x, z) & F_WATER)) return; // terra perto de rio não espirra
   const wy = waterLevelAt(x, z);
   spawnWaterImpact(V(x, wy, z), Math.min(2, mass * .6));
   for (let i = 0; i < sp.count; i++) {

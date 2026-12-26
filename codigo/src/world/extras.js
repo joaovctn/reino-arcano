@@ -247,15 +247,17 @@ function updateDecals(dt) {
 // ======================= fogo que se espalha =======================
 // O chão é dividido em células de 3 m. Cada célula queima ~6 s, machuca quem está em cima
 // e tenta passar o fogo para vizinhas com grama. Célula queimada não pega fogo de novo por 60 s.
-const fires = [], burnt = new Map(), CELL = 3, MAXF = 70;
+const fires = [], burnt = new Map(), CELL = 3, MAXF = 18;
 const key = (i, j) => i * 100003 + j;
-export function ignite(x, z) {
+// gen: quantas vezes este fogo já pulou de um tufo para outro. Sem esse limite cada chama gerava quase três filhas: um raio
+// acendia um incêndio que não acabava mais e escondia a luta inteira.
+export function ignite(x, z, gen = 0) {
   const i = Math.round(x / CELL), j = Math.round(z / CELL), k = key(i, j), now = performance.now();
   if (fires.length >= MAXF || (burnt.get(k) || 0) > now) return;
   const cx = i * CELL, cz = j * CELL;
   if (flagAt(cx, cz) & (F_WATER | F_ROAD | F_BUILD) || cx < -EDGE || cx > EDGE || cz < -EDGE || cz > EDGE) return;
   burnt.set(k, now + 60000); stat('burned', 1);
-  fires.push({ x: cx, z: cz, life: rand(5, 7), spread: rand(.6, 1.2), hurt: 0 });
+  fires.push({ x: cx, z: cz, life: gen ? rand(1.6, 2.6) : rand(2.4, 3.6), spread: gen < 2 ? rand(.6, 1.2) : 1e9, gen, hurt: 0 });
 }
 export function igniteArea(p, r, n) { for (let i = 0; i < n; i++) { const a = rand(0, 7), d = Math.sqrt(Math.random()) * r; ignite(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d); } }
 function updateFires(dt) {
@@ -263,7 +265,7 @@ function updateFires(dt) {
   for (const f of fires) {
     f.life -= dt * (wet ? 3 : 1);
     const y = heightAt(f.x, f.z), p = V(f.x, y, f.z);
-    if (Math.random() < .7) fire(p, 1, 1.3, 1.6, 1.8, .8);
+    if (Math.random() < .45) fire(p, 1, 1.1, 1.4, 1.2, .7);
     if (Math.random() < .12) smoke(p.clone().add(V(0, 2, 0)), 1, 1, 2.5, 4, .1);
     if ((f.hurt -= dt) <= 0) {
       f.hurt = .5;
@@ -271,7 +273,7 @@ function updateFires(dt) {
       if (Math.hypot(player.x - f.x, player.z - f.z) < 2) damagePlayer(2);
       for (const t of near(f.x, f.z, 3)) if (!t.dead && t.kind === 'tree' && !t.burning) { t.burning = 4; burningTrees.push(t); }
     }
-    if (!wet && (f.spread -= dt) <= 0) { f.spread = rand(.8, 1.6); if (Math.random() < .55) { const a = rand(0, 7); ignite(f.x + Math.cos(a) * CELL, f.z + Math.sin(a) * CELL); } }
+    if (!wet && (f.spread -= dt) <= 0) { f.spread = rand(.8, 1.6); if (Math.random() < .35) { const a = rand(0, 7); ignite(f.x + Math.cos(a) * CELL, f.z + Math.sin(a) * CELL, f.gen + 1); } }
     if (f.life <= 0) { mark(p, 1.6); f.done = true; }
   }
   prune(fires, f => !f.done);

@@ -13,9 +13,3 @@ export const junkGold = (rows, cat) => rows.reduce((s, r) => s + Math.floor(cat.
 export const sortBag = (rows, cat) => rows.slice().sort((a, b) => cat.items[b[1]].rar - cat.items[a[1]].rar || worth(b, cat) - worth(a, cat) || (a[0] < b[0] ? -1 : 1));
 // ritmo da sessão: minutos até o próximo nível, ou null enquanto não dá para saber
 export function eta(xp, need, gained, secs) { if (secs < 60 || gained <= 0) return null; return Math.max(1, Math.ceil((need - xp) / (gained / secs) / 60)); }
-// caminhada até a missão: se emperrou numa parede, contorna por um lado e, se não der, pelo outro
-export function steer(s, dx, dz, moved, dt) {
-  const L = Math.hypot(dx, dz) || 1; s.t = (s.t || 0) + dt; s.gone = (s.gone || 0) + moved;
-  if (s.t > .5) { if (s.gone / s.t < 3 && !(s.side > 0)) { s.sign = -(s.sign || -1); s.side = 1.1 + (s.tries = (s.tries || 0) + 1) * .35; } else if (s.gone / s.t > 6) s.tries = 0; s.t = s.gone = 0; }
-  s.side = Math.max(0, (s.side || 0) - dt); const a = s.side > 0 ? 1.25 * s.sign : 0, c = Math.cos(a), n = Math.sin(a), x = dx / L, z = dz / L; return { x: x * c - z * n, z: x * n + z * c, stuck: (s.tries || 0) > 7 };
-}

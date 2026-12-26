@@ -34,5 +34,5 @@ test('toque ao lado vale o botão mais perto, e longe não vale nenhum', () => {
 });
 test('arco do mago: páginas de 5, sem repetir, sem trancada, e no online só o que funciona lá', () => {
   const a = magePages(null, () => true); assert.ok(a.every(p => p.length <= 5)); assert.equal(new Set(a.flat()).size, a.flat().length); assert.deepEqual(a[0], ['meteor', 'ice', 'wave', 'tornado', 'slash']); assert.deepEqual(magePages(['storm', 'roots', 'ice'], () => true), [['roots', 'ice']]);
-  const on = magePages(null, () => true, true, ['bow']); assert.equal(on.length, 3); for (const id of ['heal', 'shield']) assert.ok(on.flat().includes(id), id); for (const id of ['pillar', 'grab', 'ex:bow']) assert.ok(!on.flat().includes(id), id); assert.ok(magePages(null, () => true, false, ['bow']).flat().includes('ex:bow')); assert.deepEqual(magePages([], () => false), [[]]);
+  const on = magePages(null, () => true, true, ['bow']); assert.equal(on.length, 3); for (const id of ['heal', 'shield']) assert.ok(on[0].includes(id), id + ' na primeira página'); for (const id of ['heal', 'shield']) assert.ok(on.flat().includes(id), id); for (const id of ['pillar', 'grab', 'ex:bow']) assert.ok(!on.flat().includes(id), id); assert.ok(magePages(null, () => true, false, ['bow']).flat().includes('ex:bow')); assert.deepEqual(magePages([], () => false), [[]]);
 });
