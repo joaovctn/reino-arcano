@@ -11,7 +11,7 @@ public static partial class Walls
     private static int I(double v) => (int)Math.Floor((v + Half) / Cell);
     private static double C(int i) => (i + .5) * Cell - Half;
     private static bool Cellblocked(int i, int j) { if (i < 0 || j < 0 || i >= N || j >= N) return false; var k = j * N + i; return (Bits[k >> 3] >> (k & 7) & 1) != 0; }
-    public static bool Blocked(double x, double z) => Cellblocked(I(x), I(z));
+    public static bool Blocked(double x, double z) => Data.InSky(x) ? !Data.OnSky(x, z) : Cellblocked(I(x), I(z)); // no céu, o que não é ilha é queda
 
     // linha reta livre? Anda de meio em meio quadrado
     public static bool Clear(double ax, double az, double bx, double bz)

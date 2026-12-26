@@ -2,11 +2,12 @@
 // #1 Ilha Flutuante + 2 Finais · #2 Poderes Supremos · #3 Fusão Elemental · #4 Torre Evoluível · #5 Modo Foto
 
 // ---------- #1 A Ilha Flutuante da Pedra das Marés ----------
-export const SKY_ISLAND = { x: -20, y: 112, z: -135, r: 24 };
+export const SKY_ISLAND = { x: -60, y: 235, z: -430, r: 24, k: 3.6 }; // só paisagem
 export const SKY_PORTAL = { x: -72, z: -135 };
 
-export function skyIslandReached(px, py, pz) {
-  return Math.hypot(px - SKY_ISLAND.x, pz - SKY_ISLAND.z) < 12 && Math.abs(py - (SKY_ISLAND.y + 3)) < 14;
+export const TIDE_STONE = { x: 1301, z: -1298 }; // a pedra fica no Cais do Vento
+export function skyIslandReached(px, pz) {
+  return Math.hypot(px - TIDE_STONE.x, pz - TIDE_STONE.z) < 4;
 }
 
 export const SPARK_ENDINGS = {

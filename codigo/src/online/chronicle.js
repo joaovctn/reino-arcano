@@ -28,7 +28,13 @@ export const TALES_AFTER = {
   raiz: 'Embaixo dos tocos havia tábuas de chamada, como as de um quartel. Riscaram nome por nome. A hidra comia os riscos.',
   guarda: 'Doze homens guardaram uma porta por duzentos anos porque ninguém veio dizer que acabou. Hoje você foi dizer.',
   trono: 'Ele caiu perguntando quem era. Você trouxe um livro molhado. Eu li a primeira página e fechei. Meu sobrenome está lá.',
-  nomes: 'Está feito, e não tem volta. Vou dizer uma coisa que não digo a ninguém: eu também teria demorado para decidir.'
+  nomes: 'Está feito, e não tem volta. Vou dizer uma coisa que não digo a ninguém: eu também teria demorado para decidir.',
+  vento: 'Meu pai dizia que o anel do lago era enfeite. Ele nunca chegou perto depois que escurecia. Agora eu sei que ele sabia.',
+  pedras: 'Em cada pedra tinha um nome riscado por dentro. Pedreiros. Fizeram a muralha e ficaram nela.',
+  asas: 'As serpes empurravam a noite para longe de nós. A gente matou doze. Espero que você saiba o que está fazendo.',
+  cinzas: 'Contei as estrelas com a Íris. Faltam quarenta e uma. Ela disse que faltavam trinta na semana passada.',
+  serafins: 'De noite ouvi cantarem. Baixo, desafinado, como quem reaprende. Foi a primeira noite que dormi inteira em anos.',
+  azhurel: 'Olhe para cima. Não, sério. Olhe. Eu tinha esquecido que eram tantas.'
 };
 // o que já foi contado até a missão atual, na ordem da história
 // quests: o catálogo do servidor { id: {name, chapter} }, que vem na ordem; now: a missão atual (sem ela, a história acabou)

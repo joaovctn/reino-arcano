@@ -10,7 +10,7 @@ public static partial class Data
     // ---------- Pântano Sombrio: a capital que afundou ----------
     public const double BogX = 522, BogZ = 652, BogR = 16; public const int SwampLv = 20, RootLv = 23, ThroneLv = 26;
     public static bool InBog(double x, double z) => (x - BogX) * (x - BogX) + (z - BogZ) * (z - BogZ) < BogR * BogR;
-    public static bool InHaven(double x, double z) => InPost(x, z) || InBog(x, z); // os dois refúgios fora da cidade
+    public static bool InHaven(double x, double z) => InPost(x, z) || InBog(x, z) || InDock(x, z); // os dois refúgios fora da cidade
     private static Species[] SwampMobs =>
     [
         new("drowned", "Afogado da Capital", 21, 2250, 64, 5.0, 280, 108, false, 27, 66, .6), new("bogtoad", "Sapo do Lodo", 23, 3300, 70, 5.4, 330, 122, false, 26, 66, 1.2),

@@ -27,7 +27,7 @@ public record Recipe(string Id, string Name, string Icon, Dictionary<string, int
 public static partial class Data
 {
     public const double SafeR = 68, Edge = 940, SpawnX = 0, SpawnZ = 14, View = 95;
-    public const int MaxLevel = 30, BagSize = 24, MaxPlayers = 60, MaxPotions = 20;
+    public const int MaxLevel = 100, BagSize = 24, MaxPlayers = 60, MaxPotions = 20;
 
     public static readonly Dictionary<string, ClassDef> Classes = new ClassDef[]
     {
@@ -67,7 +67,7 @@ public static partial class Data
 
     public static readonly Species[] Mobs =
     [
-        .. OldMobs, .. FrostMobs, .. SwampMobs,
+        .. OldMobs, .. FrostMobs, .. SwampMobs, .. SkyMobs,
     ];
     private static Species[] OldMobs =>
     [
@@ -77,7 +77,7 @@ public static partial class Data
         new("spider", "Aranha Sombria", 10, 420, 22, 6.4, 82, 34, false, 24, 62, .9), new("orc", "Orc Brutamontes", 12, 600, 27, 5.2, 110, 46, false, 26, 65, 1),
         new("cursed_knight", "Cavaleiro Amaldiçoado", 15, 850, 33, 5.2, 150, 62, false, 28, 68, .8),
     ];
-    public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).Concat(DeepMobs).Concat(RaidMobs).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
+    public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).Concat(DeepMobs).Concat(RaidMobs).Concat(SkyBoss).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
     // Monstro solto no mundo, do nível 4 em diante: mais vida e golpe mais pesado. Chefes, cripta e invasão têm a conta deles.
     // Antes, três do seu nível tiravam uns 10% da vida de quem nem desviava.
     public static double WildHp(int lv) => lv < 4 ? 1 : 1.25 + .015 * (lv - 4);
@@ -105,7 +105,7 @@ public static partial class Data
     // mesmos lugares do mapa offline (src/world/mobs_mmo_calc.js), com mais monstros: agora são vários jogadores
     public static readonly Camp[] Camps =
     [
-        .. OldCamps, .. FrostCamps, .. SwampCamps, .. DummyCamps,
+        .. OldCamps, .. FrostCamps, .. SwampCamps, .. SkyCamps, .. DummyCamps,
     ];
     private static Camp[] OldCamps =>
     [
@@ -137,16 +137,16 @@ public static partial class Data
         new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
         new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
         new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
-    }.Concat(FrostItems).Concat(SwampItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
+    }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
     public static readonly (string Mob, string Item, double P)[] Drops =
     [
         ("wolf", "manto_lobo", .07), ("boar", "arma_ferro", .06), ("acid_slime", "gibao_couro", .05), ("goblin", "arma_ferro", .06), ("goblin", "gibao_couro", .05),
         ("bandit", "manoplas", .05), ("skeleton", "manoplas", .06), ("skeleton", "arma_runica", .025), ("spider", "couraca_aco", .025), ("orc", "arma_runica", .04), ("cursed_knight", "couraca_aco", .05),
-        ("necro", "manto_nevasca", .03), ("necro", "arma_gelo", .02), ("troll", "couraca_troll", .035), ("gargoyle", "luvas_basalto", .035), ("gargoyle", "arma_gelo", .02), .. SwampDrops,
+        ("necro", "manto_nevasca", .03), ("necro", "arma_gelo", .02), ("troll", "couraca_troll", .035), ("gargoyle", "luvas_basalto", .035), ("gargoyle", "arma_gelo", .02), .. SwampDrops, .. SkyDrops,
     ];
-    public static readonly Dictionary<string, string> BossDrop = new() { ["krag"] = "coroa_krag", ["malakor"] = "lamina_malakor", ["glacius"] = "arma_gelo", ["morvane"] = "presa_hidra" };
+    public static readonly Dictionary<string, string> BossDrop = new() { ["krag"] = "coroa_krag", ["malakor"] = "lamina_malakor", ["glacius"] = "arma_gelo", ["morvane"] = "presa_hidra", ["azhurel"] = "arma_ultimo_ceu" };
 
     public static readonly Quest[] Quests =
     [
@@ -175,9 +175,9 @@ public static partial class Data
         // capítulo 5 · O Sino Sem Badalo (no fim da lista: o progresso salvo é a posição)
         new("sino", "O sino sem badalo", "No alto dos Picos há um sino que toca sozinho quando alguém morre. O badalo dele está na Catedral Submersa, na mão de quem nunca parou de tocar.", "run:catedral", 1, 16000, 5500, "badalo_partido", 5, 17),
         new("heroi", "De novo, e pior", "Quem volta de uma masmorra fala mais baixo. Entre em qualquer uma no modo heroico e volte falando alto.", "run:heroica", 1, 18000, 6500, Chapter: 5, MinLv: 17),
-        .. SwampQuests,
+        .. SwampQuests, .. SkyQuests,
     ];
-    public static readonly string[] Chapters = ["Tambores ao Norte", "Ferro e Cinza", "O Titã de Ferro", "O Inverno que Anda", "O Sino Sem Badalo", "A Água que Lembra"];
+    public static readonly string[] Chapters = ["Tambores ao Norte", "Ferro e Cinza", "O Titã de Ferro", "O Inverno que Anda", "O Sino Sem Badalo", "A Água que Lembra", "O Que Engoliu o Céu"];
     public static readonly Dictionary<string, Choice> Choices = new()
     {
         ["refugiados"] = new("Abrir os portões", "As famílias acampam na cidade e o comércio cresce: a taxa do mercado cai de 5% para 2%.", "Reforçar a muralha", "As famílias seguem para o sul e o muro sobe: o portão aguenta 40% mais nas invasões."),
@@ -275,5 +275,5 @@ public static partial class Data
     public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 8, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;
     public const double CryptX = -486, CryptZ = 210, GateX = 0, GateZ = -74;
     public const int HpPotionPrice = 18, MpPotionPrice = 14;
-    public static int XpNeed(int lv) => (int)(60 * Math.Pow(lv, 1.55));
+    public static int XpNeed(int lv) => (int)(60 * Math.Pow(lv, 1.55) * LongRoad(lv));
 }

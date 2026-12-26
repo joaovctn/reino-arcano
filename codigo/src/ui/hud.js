@@ -86,6 +86,8 @@ import { askHudEdit, openHudEdit } from './hud_edit.js';
 import { riftSpot } from '../online/deeds.js';
 import { poiseOf } from '../online/poise.js';
 import { swampZone } from '../online/swamp.js';
+import { skyZone } from '../online/sky_isles.js';
+import { ISLES, SKY_BRIDGES, inSky } from '../world/sky_isles_calc.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -461,6 +463,9 @@ function drawMap(dt) {
   const cv = $('map'), g = cv.getContext('2d'), W = cv.width, view = 520, k = W / view, src = view / SIZE * 256;
   g.clearRect(0, 0, W, W); g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, 7); g.clip();
   g.drawImage(mapBase, (player.x + HALF) / SIZE * 256 - src / 2, (player.z + HALF) / SIZE * 256 - src / 2, src, src, 0, 0, W, W);
+  if (inSky(player.x)) { // lá em cima o mapa é o das ilhas
+    g.fillStyle = '#3a4058'; g.fillRect(0, 0, W, W); const at = ([x, z]) => [W / 2 + (x - player.x) * k, W / 2 + (z - player.z) * k]; g.strokeStyle = '#8f8a9c'; g.lineWidth = 5; for (const [a, b] of SKY_BRIDGES) { g.beginPath(); g.moveTo(...at(ISLES[a])); g.lineTo(...at(ISLES[b])); g.stroke(); } ISLES.forEach((i, n) => { g.fillStyle = n === 0 ? '#5f8a6a' : n === 6 ? '#3c2a5a' : '#77738a'; g.beginPath(); g.arc(...at(i), i[2] * k, 0, 7); g.fill(); });
+  }
   if (day.night > .3) { g.fillStyle = `rgba(5,10,30,${day.night * .5})`; g.fillRect(0, 0, W, W); }
   for (const o of orbs) { g.fillStyle = o.kind === 'hp' ? '#4ade80' : '#60a5fa'; g.fillRect(W / 2 + (o.m.position.x - player.x) * k - 2, W / 2 + (o.m.position.z - player.z) * k - 2, 4, 4); }
   for (const e of enemies) if (e.alive) {
@@ -564,7 +569,7 @@ export function updateHud(dt, now) {
     }
     if ($('ufzone')) {
       const rlm = getActiveRealm();
-      const fz = frostZone() || swampZone(); $('ufzone').textContent = fz ? fz : S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
+      const fz = frostZone() || swampZone() || skyZone(); $('ufzone').textContent = fz ? fz : S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
     }
     if ($('ufgold')) $('ufgold').textContent = `🪙 ${om ? om.gold : meta.gold || 0}`;
     if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;

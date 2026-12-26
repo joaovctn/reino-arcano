@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { online } from '../online/state.js';
 import { glow } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
+import { SKY_COAT, SKY_TYPES, skyCoat, skyModel } from './sky_models.js';
 // @imports-end
 export const DEEP_TYPES = {
   drowned:    { hp: 60, speed: 5, dmg: 30, reach: 2.2, cd: 1.1, points: 150, role: 'melee', dodge: .1, height: 2.0, radius: .55 },
@@ -15,7 +16,8 @@ export const DEEP_TYPES = {
   devourer:   { hp: 900, speed: 4, dmg: 60, reach: 4, cd: 1.4, points: 3000, role: 'melee', dodge: 0, height: 3.5, radius: 1.2 },
   watcher:    { hp: 60, speed: 3, dmg: 30, reach: 20, cd: 2, points: 60, role: 'melee', dodge: 0, height: 4.6, radius: .9 },
   lost_soul:  { hp: 40, speed: 3, dmg: 0, reach: 1, cd: 9, points: 30, role: 'melee', dodge: 0, height: 2.2, radius: .6 },
-  nameless:   { hp: 400, speed: 5, dmg: 50, reach: 3, cd: 1.2, points: 1200, role: 'melee', dodge: .2, height: 3.4, radius: .9 }
+  nameless:   { hp: 400, speed: 5, dmg: 50, reach: 3, cd: 1.2, points: 1200, role: 'melee', dodge: .2, height: 3.4, radius: .9 },
+  ...SKY_TYPES
 };
 const glowOf = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
 // casca com relevo: cor por vértice (barriga clara, dorso escuro) e verrugas ou escamas empurradas para fora
@@ -80,7 +82,7 @@ function hydra(H) { // o corpo meio enterrado: três tocos de pescoço, crista e
   const heart = P(new THREE.IcosahedronGeometry(.72, 2), glowOf(3.6, .5, .25), 0, 1.35, 2.55, body); heart.castShadow = false;
   H.g.userData.live = (e, dt, t) => { const open = online.run?.open > 0 ? 1 : 0; e.openK = (e.openK || 0) + (open - (e.openK || 0)) * Math.min(1, dt * 3); const b = 1 + Math.max(0, Math.sin(t * (open ? 7 : 2.6))) * .16; heart.scale.setScalar((.25 + e.openK * 1.05) * b); for (const r of ribs) { r.position.x = r.userData.s * (.42 + e.openK * .75); r.rotation.y = r.userData.s * e.openK * .7; } body.scale.set(1, 1 + Math.sin(t * 1.5) * .025, 1); body.rotation.x = e.swing > 0 ? Math.sin(e.swing * 4.5) * .06 : 0; if (e.openK > .4 && Math.random() < .5) glow.add(e.pos.x + rv(.6), e.pos.y + 1.4 + rv(.6), e.pos.z + rv(.6), rv(1.5), rand(1, 3), rv(1.5), .6, .5, .08, [3.4, .5, .2], [.4, 0, 0], 1, 0, 0); };
 }
-export function deepModel(type, H) { if (type === 'bogtoad') toad(H); else if (type === 'hydra_head') hydraHead(H); else if (type === 'hydra') hydra(H); else if (type === 'watcher') watcher(H); }
+export function deepModel(type, H) { if (type === 'bogtoad') toad(H); else if (type === 'hydra_head') hydraHead(H); else if (type === 'hydra') hydra(H); else if (type === 'watcher') watcher(H); else skyModel(type, H); }
 function watcher(H) { // um olho do tamanho de uma pessoa, preso por nervos, boiando no ar
   const { part, own } = H, b = new THREE.Group(), P = (g, m, x, y, z, p) => part(g, m, x, y, z, p || b), c = document.createElement('canvas'); H.g.add(b); c.width = 512; c.height = 256; const g = c.getContext('2d'); { const w = g.createRadialGradient(384, 128, 50, 384, 128, 260); w.addColorStop(0, '#b8a27c'); w.addColorStop(.4, '#8a5a46'); w.addColorStop(1, '#4a1a1a'); g.fillStyle = w; g.fillRect(0, 0, 512, 256); } g.lineCap = 'round';
   for (let i = 0; i < 70; i++) { const a = i * 2.399, R = 150 + (i * 17) % 60; g.strokeStyle = i % 3 ? '#a01a1e' : '#5a0a10'; g.beginPath(); for (let k = 0; k < 9; k++) { const q = R - k * (R - 58) / 8, b = a + Math.sin(i * 3 + k * 1.9) * .09, x = 384 + Math.cos(b) * q, y = 128 + Math.sin(b) * q * .8; g.lineWidth = 3.4 - k * .35; k ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } // veias que correm para a íris
@@ -91,11 +93,11 @@ function watcher(H) { // um olho do tamanho de uma pessoa, preso por nervos, boi
   H.g.userData.live = (e, dt, t2) => { b.position.y = 3.4 + Math.sin(t2 * 1.5 + e.phase) * .35; const w = e.swing > 0 ? 1 : 0; lid.rotation.x = .18 - w * .6 + (Math.sin(t2 * .9 + e.phase * 3) > .97 ? .6 : 0); ball.rotation.y = Math.sin(t2 * .8 + e.phase) * .18; ball.rotation.x = .12; for (const n of nerves) n.list.forEach((s, k) => { s.position.x = Math.sin(t2 * 2 + n.a * 2 + k * .7) * .06 * k + Math.cos(n.a) * .05 * k; s.position.z = Math.cos(t2 * 1.7 + n.a + k * .6) * .06 * k + Math.sin(n.a) * .05 * k; }); };
 }
 // ---------- pele dos modelos .glb ----------
-const COAT = { drowned: [[1.5, 2, 1.9], '#1d5a5a', .3, .28], hag: [[1.25, 1.5, .85], '#2a4a12', .25, .7], kingsguard: [[1.9, 1.8, 1.55], '#2a2a3a', .2, .3], nameless: [[.62, .58, .72], '#1a1030', .5, .24], devourer: [[.5, .34, .36], '#6a1406', .2, .42] };
+const COAT = { drowned: [[1.5, 2, 1.9], '#1d5a5a', .3, .28], hag: [[1.25, 1.5, .85], '#2a4a12', .25, .7], kingsguard: [[1.9, 1.8, 1.55], '#2a2a3a', .2, .3], nameless: [[.62, .58, .72], '#1a1030', .5, .24], devourer: [[.5, .34, .36], '#6a1406', .2, .42], ...SKY_COAT };
 export function coat(type, inst, g) {
   if (type === 'lost_soul') { const m = new THREE.MeshStandardMaterial({ color: '#8fd8e8', emissive: '#1f7a92', emissiveIntensity: .9, transparent: true, opacity: .46, roughness: .4 }); inst.traverse(o => { if (o.isMesh) { o.material = m; o.castShadow = false; } }); g.userData.live = (e, dt, t) => { m.opacity = .36 + .16 * Math.sin(t * 3 + e.phase); if (Math.random() < .4) glow.add(e.pos.x + rv(.4), e.pos.y + rand(0, 2), e.pos.z + rv(.4), rv(.2), rand(.4, 1.2), rv(.2), rand(.6, 1.1), .34, .05, [.6, 1.8, 2.4], [.05, .3, .4], .8, 0, 0); }; return; } // o mesmo corpo do afogado, feito de luz fria
   const c = COAT[type]; if (!c) return; const tint = new THREE.Color(...c[0]); inst.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const k = m.clone(); k.color?.multiply(tint); if (k.emissive) { k.emissive.set(c[1]); k.emissiveIntensity = c[2]; } if ('roughness' in k) k.roughness = c[3]; return k; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); });
-  const h = (g.userData.tall || 2) / 2;
+  const h = (g.userData.tall || 2) / 2; if (type in SKY_COAT) { skyCoat(type, g, h); return; }
   const head = g.__glbSockets?.head, hand = g.__glbSockets?.rightHand, sc = o => { const w = new THREE.Vector3(); o.updateWorldMatrix(true, false); o.getWorldScale(w); const gw = new THREE.Vector3(); g.getWorldScale(gw); return h * gw.x / (w.x || 1); };
   const steel = c2 => new THREE.MeshStandardMaterial({ color: c2, metalness: .92, roughness: .28 }), hold = (bone, o) => { if (!bone) return; o.scale.setScalar(sc(bone)); bone.add(o); o.traverse(m => { m.castShadow = true; }); };
   if (type === 'devourer') { // sete coroas roubadas giram em volta dele, e a barriga tem uma boca

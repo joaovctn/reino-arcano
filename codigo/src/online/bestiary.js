@@ -24,7 +24,14 @@ export const LORE = {
   drowned: ['🌊', 'Anda devagar porque ainda sente a correnteza.', 'Usa a roupa do dia em que a cidade afundou: era feriado.', 'Bate nas portas. Quer saber por que ninguém abriu os portões.'],
   bogtoad: ['🐸', 'O que ele não consegue digerir vira pedra na barriga.', 'Cresce enquanto houver o que engolir. Ninguém viu um velho.', 'Um deles engoliu o sinete do rei, e desde então não coaxa.'],
   hag: ['🧹', 'Ferve água do pântano e escuta o que ela diz ao borbulhar.', 'Eram as lavadeiras do palácio. Lavaram a roupa daquela noite.', 'Sabem o nome do rei. Quem tenta dizer, engasga com água.'],
-  kingsguard: ['🗡️', 'Não tem rosto porque ninguém se lembra dele.', 'Jurou guardar a porta. Ninguém voltou para dispensar.', 'Quando cai, por um instante o elmo mostra alguém. Aí some.']
+  kingsguard: ['🗡️', 'Não tem rosto porque ninguém se lembra dele.', 'Jurou guardar a porta. Ninguém voltou para dispensar.', 'Quando cai, por um instante o elmo mostra alguém. Aí some.'],
+  storm_wolf: ['🌩️', 'O pelo estala antes do trovão. É ele que chama.', 'Subiram atrás da lua e ninguém avisou que ela tinha dono.', 'Uivam para baixo. Têm saudade do chão.'],
+  sky_golem: ['🗿', 'Cada pedra dele tem o nome de um pedreiro.', 'Foram a muralha da primeira Valdória. A cidade caiu, eles não.', 'A última ordem foi: ninguém desce. Por isso batem em quem sobe.'],
+  high_wyvern: ['🐲', 'Dorme voando. Só pousa para morrer.', 'Põe os ovos no osso de outra serpe.', 'Não caça por fome: empurra alguma coisa para longe da ilha grande.'],
+  ash_lord: ['🔥', 'Onde ele pisa, a noite fica com um buraco.', 'Era o acendedor das estrelas. Trocou de lado no serviço.', 'Sopra as velas em Valdória quando venta do norte.'],
+  broken_seraph: ['🎭', 'Tinha rosto. Foi arrancado para que não dissesse um nome.', 'Seis asas, e nenhuma serve mais para voar.', 'Os olhos do halo não piscam juntos. Um deles está olhando para você agora.'],
+  star_eater: ['🌌', 'Corre com braços porque comeu quem tinha pernas.', 'O brilho dentro da boca é tudo o que falta no céu.', 'Quando morre, por um segundo, a noite fica com uma estrela a mais.'],
+  hollow_giant: ['🗽', 'Não há ninguém dentro da armadura. Ela continua andando.', 'As luzes no peito já foram gente. Ainda conversam entre si.', 'Carregou o sino do coro nas costas até o sino cair.']
 };
 const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : id === 'minotaur' ? ['Minotauro de Tarkan', 14] : null; };
 export const beastRank = (n, at) => { let r = 0; while (r < at.length && n >= at[r]) r++; return r; };

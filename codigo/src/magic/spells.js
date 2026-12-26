@@ -76,6 +76,8 @@ import { guideDodge } from '../online/guide.js';
 import { castGesture, strikeTime } from '../fx/strikes.js';
 import { formFx, formOf, tornadoForm } from './mage_forms.js';
 import { supremeFx } from './supreme.js';
+import { keepIn } from '../ui/hud_calc.js';
+import { inSky } from '../world/sky_isles_calc.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -651,7 +653,7 @@ export function castBlink(pt) {
   let to = groundHit(rayAt(pt.x, pt.y), 32 * chargeCtx.k); // carregado: teleporta mais longe
   const from = V(player.x, camera.position.y - 1, player.z);
   if (!to || distXZ(to, player) > 30) { const f = flatForward(); to = V(player.x + f.x * 24 * chargeCtx.k, 0, player.z + f.z * 24 * chargeCtx.k); }
-  to.x = clamp(to.x, -EDGE, EDGE); to.z = clamp(to.z, -EDGE, EDGE);
+  keepIn(to, player, EDGE);
   for (let i = 0; i < 40; i++) { const p = from.clone().lerp(V(to.x, groundY(to.x, to.z) + 1, to.z), i / 40); glow.add(p.x + rv(.4), p.y + rv(.4), p.z + rv(.4), rv(1), rv(1), rv(1), rand(.4, .9), 1.2, .1, [3, 1.2, 5], [.5, .2, 1], 1, 1, 0); }
   if (combo?.id === 'nova') nova(V(player.x, groundY(player.x, player.z), player.z));
   { const o = V(player.x, groundY(player.x, player.z), player.z); implode(o.clone().setY(o.y + .4), [3, 1.2, 5], 28, 3.5, .3, .25); beam(o, [3, 1.2, 5], 25, 1.4, .5); } // coluna fica no lugar de onde você saiu // origem: tudo é puxado para dentro
@@ -922,7 +924,7 @@ export function updateSpells(dt, now) {
     } else {
       t.vel.applyAxisAngle(UP, Math.sin(now / 900) * .4 * dt);
     }
-    t.pos.addScaledVector(t.vel, dt); t.pos.x = clamp(t.pos.x, -EDGE, EDGE); t.pos.z = clamp(t.pos.z, -EDGE, EDGE);
+    t.pos.addScaledVector(t.vel, dt); if (!inSky(t.pos.x)) keepIn(t.pos, t.pos, EDGE);
     t.pos.y = groundY(t.pos.x, t.pos.z);
     const k = Math.min(1, t.life, t.max - t.life);
     t.mesh.position.copy(t.pos); t.mesh.rotation.y += dt * 5.5; t.mesh.material.uniforms.time.value = now / 1000; t.mesh.material.uniforms.opacity.value = k;

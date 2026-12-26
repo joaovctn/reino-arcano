@@ -105,6 +105,8 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^🌌 Ilhas do Céu \(Nv (\d+)\)$/, '🌌 Sky Isles (Lv $1)'],
+  [/^(?:🌬️ )?O vento só carrega quem tem nível (\d+)\.?$/, '🌬️ The wind only carries those of level $1'],
   [/^Seu grupo tem (\d+)\. Com menos de 4 é ensaio: o chefe tem menos vida, dá para aprender a luta, e o prêmio é pela metade\.$/, 'Your group has $1. With fewer than 4 it is a rehearsal: the boss has less health, you can learn the fight, and the reward is halved.'],
   [/^Os três primeiros de cada placar ganham ([\d, ]+) de ouro\. Faltam (\d+) dia\(s\)\.$/, 'The top three of each board earn $1 gold. $2 day(s) left.'],
   [/^Chefe da semana: (.+)$/, m => `Boss of the week: ${EN[m[1]] || m[1]}`],

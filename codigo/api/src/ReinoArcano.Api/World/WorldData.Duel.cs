@@ -5,7 +5,7 @@ public static partial class Data
 {
     // quanto o kit da classe rende em cada fase: técnica nova entra e a conta muda. Entre dois níveis, o valor caminha em linha reta
     public static readonly int[] DuelLv = [5, 10, 20];
-    public static readonly Dictionary<string, double[]> DuelK = new() { ["mage"] = [1.45, 1.46, 1.47], ["warrior"] = [0.58, 0.46, 0.44], ["archer"] = [1.35, 1.23, 1.20], ["dark_mage"] = [0.71, 0.99, 1.06] };
+    public static readonly Dictionary<string, double[]> DuelK = new() { ["mage"] = [1.45, 1.46, 1.47], ["warrior"] = [0.60, 0.46, 0.44], ["archer"] = [1.35, 1.23, 1.20], ["dark_mage"] = [0.71, 0.99, 1.06] };
     // ajuste de cada técnica
     public static readonly Dictionary<string, double> DuelSkill = new()
     {

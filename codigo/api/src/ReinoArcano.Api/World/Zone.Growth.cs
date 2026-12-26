@@ -119,7 +119,7 @@ public partial class Zone
         else
         {
             if (c.BountyDone >= Data.BountiesPerDay) { p.Say("msg", "Sem contratos novos hoje. Volte amanhã."); return; }
-            var fit = Data.Mobs.Where(m => m.Lv <= c.Level + 2 && m.Lv >= c.Level - 6).ToArray(); if (fit.Length == 0) fit = [Data.Mobs[^1]];
+            var fit = Data.Near(c.Level, 6, 2);
             c.BountyMob = fit[rng.Next(fit.Length)].Id; c.BountyN = 0; c.BountyCount = 12; p.Say("msg", $"Contrato aceito: 12 × {Data.MobById[c.BountyMob].Name}.");
         }
         p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);

@@ -1,5 +1,6 @@
 // Para onde ir em CADA etapa das missões principais, no online e no solo. Puro, testado no Node: nenhuma etapa pode ficar sem direção.
 import { gateOf } from '../online/gates_calc.js';
+import { RETURN_GATE, SKY_GATE, inSky } from '../world/sky_isles_calc.js';
 // Devolve { x, z, text, go }: o lugar da estrela, a frase do quadro e, quando é um menu que resolve, qual botão mostrar.
 export const VAREK = { x: 10, z: -8 }, SELENE = { x: 0, z: -13 };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), near = (list, me) => list.slice().sort((a, b) => far(a, me) - far(b, me))[0], at = (p, text, go) => ({ x: p.x, z: p.z, text, ...(go ? { go } : {}) });
@@ -7,10 +8,12 @@ const inFrost = p => p.x < -300 && p.z < -380, safe = p => Math.hypot(p.x, p.z) 
 // melhor lugar para subir de nível: o acampamento mais forte que ainda não passa do herói
 const huntFor = (camps, lvOf, lv) => { const ok = camps.filter(c => lvOf(c) <= lv + 1); return (ok.length ? ok : camps).reduce((a, b) => ok.length ? lvOf(b) > lvOf(a) ? b : a : lvOf(b) < lvOf(a) ? b : a); };
 export const titanWait = min => (min < 15 ? 15 - min : min < 45 ? 45 - min : 75 - min); // Astério aparece aos 15 e aos 45 de cada hora
-export function onlineGoal(q, cat, c) { // c = { me, lv, titan, free(i), minute, bossUp(id) }
+// quem está lá em cima e precisa descer vai primeiro ao anel de volta
+export function onlineGoal(q, cat, c) { const g = goalOf(q, cat, c); return g && inSky(c.me.x) && !inSky(g.x) ? { ...at(RETURN_GATE, 'Fica lá embaixo: desça pelo anel do Cais do Vento') } : g; }
+function goalOf(q, cat, c) { // c = { me, lv, titan, free(i), minute, bossUp(id) }
   const mob = id => cat.mobs.find(m => m.id === id), camps = cat.camps.filter(k => !k.boss), lvOf = k => mob(k.mob)?.lv || 1; if (!q) return null;
   const def = cat.quests[q.id] || {}, min = def.minLv || 1;
-  if (q.n < 0) { if (c.lv >= min) return at(VAREK, 'Missão nova: toque em 📜 para aceitar'); const h = huntFor(camps, lvOf, c.lv); return at(h, `Chegue ao nível ${min} para continuar. Bom lugar para caçar: siga a estrela`); }
+  if (q.n < 0) { if (c.lv >= min) return at(VAREK, 'Missão nova: toque em 📜 para aceitar'); const h = huntFor(camps, k => k.lv || lvOf(k), c.lv); return at(inSky(h.x) && !inSky(c.me.x) ? SKY_GATE : h, `Chegue ao nível ${min} para continuar. Bom lugar para caçar: siga a estrela`); }
   if (q.n >= q.count) return at(VAREK, '✅ Pronta: toque em 📜 e receba o prêmio');
   const [kind, id] = q.mob.includes(':') ? q.mob.split(':') : ['mob', q.mob];
   if (kind === 'choice') return at(VAREK, 'Fale com o Capitão Varek e escolha um lado');
@@ -18,6 +21,7 @@ export function onlineGoal(q, cat, c) { // c = { me, lv, titan, free(i), minute,
   if (kind === 'mat') { const all = cat.nodes.map(([x, z, k], i) => ({ x, z, k, i })).filter(n => n.k === id), up = all.filter(n => c.free(n.i)); return at(near(up.length ? up : all, c.me), 'Chegue perto da pedra e toque em Colher'); }
   if (id === 'mundial') return c.titan ? at(c.titan, 'O Titã está no reino! Siga a estrela') : at(VAREK, `O Titã aparece de meia em meia hora. Próximo em ${titanWait(c.minute)} min`);
   const camp = kind === 'boss' ? cat.camps.find(k => k.id === id) : near(camps.filter(k => k.mob === id), c.me); if (!camp) return at(VAREK, 'Fale com o Capitão Varek, na praça');
+  if (inSky(camp.x) && !inSky(c.me.x)) return at(SKY_GATE, 'Fica nas Ilhas do Céu. Entre no anel de pedra, na beira do lago: siga a estrela', safe(c.me) ? 'sky' : '');
   const wet = camp.x > 420 && camp.z > 560 && !(c.me.x > 420 && c.me.z > 520); if (wet) return at(camp, 'Fica no Pântano Sombrio. Da praça, vá pelo botão abaixo', safe(c.me) ? 'bog' : '');
   const cold = camp.x < -300 && camp.z < -440 && !inFrost(c.me); if (cold) return at(camp, 'Fica nos Picos Gelados. Da praça, vá pelo botão abaixo', safe(c.me) ? 'frost' : '');
   if (kind === 'boss' && far(camp, c.me) < 45 && !c.bossUp(id)) return at(camp, 'O chefe caiu há pouco. Ele volta aqui em até 5 min');

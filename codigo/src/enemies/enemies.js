@@ -80,6 +80,7 @@ import { riposteMul, strikeCue } from '../magic/parry.js';
 import { lensGuard, mobLunge } from '../fx/gait_calc.js';
 import { DEEP_TYPES, coat } from './deep_models.js';
 import { PIERCERS } from './tactics_calc.js';
+import { keepIn } from '../ui/hud_calc.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -868,7 +869,7 @@ export function updateEnemies(dt, now) {
       const sd = wallSlamDamage(knockSp);
       if (sd > 0) { damageEnemy(e, sd, V(preX, e.pos.y, preZ), 0, true); e.knock.multiplyScalar(-.25); dust(e.pos, 6, 1.8, 2.5); S.shake = Math.max(S.shake, .18); }
     }
-    e.pos.x = clamp(e.pos.x, -EDGE, EDGE); e.pos.z = clamp(e.pos.z, -EDGE, EDGE);
+    keepIn(e.pos, player, EDGE);
     // #2: arco vertical no ar + quique com poeira ao cair
     if (!e.fly && ((e.airY || 0) > 0 || (e.airVy || 0) > 0)) {
       e.airVy = (e.airVy || 0) - 26 * dt;

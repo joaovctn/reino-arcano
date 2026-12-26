@@ -28,6 +28,7 @@ import { rewindState } from '../magic/rewind33.js';
 import { igniteArea, mark } from './extras.js';
 import { detonateBarrelsNear } from '../magic/combat29.js';
 import { pulseHeatWave } from '../fx/graphics30.js';
+import { online } from '../online/state.js';
 // @imports-end
 // #1 Ilha Flutuante da Pedra das Marés + Escolha Final da Centelha (2 Finais)
 // #2 Poderes Supremos (Expansão de Domínio · Mil Lâminas · Asteroide das Estrelas)
@@ -81,7 +82,7 @@ function buildSkyIsland() {
     m.userData = { a, r: SKY_ISLAND.r + 7 + (i % 3) * 4, y0: -2 + (i % 4) * 3 };
     g.add(m); satRocks.push(m);
   }
-  g.position.set(SKY_ISLAND.x, SKY_ISLAND.y, SKY_ISLAND.z);
+  g.position.set(SKY_ISLAND.x, SKY_ISLAND.y, SKY_ISLAND.z); g.scale.setScalar(SKY_ISLAND.k); // vista de baixo: a ilha grande, bem maior e mais longe. Pisar é lá em cima (online/sky_isles.js)
   scene.add(g);
 
   // Portal de feixe de luz na margem do lago para subir até a Ilha Flutuante
@@ -89,9 +90,9 @@ function buildSkyIsland() {
   const portalG = new THREE.Group();
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.7, 120, 12, 1, true),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.4, 5.0), transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  beam.position.y = 60; portalG.add(beam); beam.onBeforeRender = (r, s, c) => { beam.material.opacity = .035 * Math.max(0, Math.min(1, (150 - Math.hypot(c.position.x - SKY_PORTAL.x, c.position.z - SKY_PORTAL.z)) / 70)); }; // de longe era mais um risco branco no horizonte
-  skyPortalRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 8, 28).rotateX(Math.PI / 2), goldMat);
-  skyPortalRing.position.y = 0.25; portalG.add(skyPortalRing);
+  beam.position.y = 60; portalG.add(beam); beam.onBeforeRender = (r, s, c) => { beam.material.opacity = .035 * Math.max(0, Math.min(1, (260 - Math.hypot(c.position.x - SKY_PORTAL.x, c.position.z - SKY_PORTAL.z)) / 70)); }; // de longe era mais um risco branco no horizonte
+  skyPortalRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.2, 9, 36), goldMat); // anel de pé: dá para ver de longe e entrar nele
+  skyPortalRing.position.y = 2.6; portalG.add(skyPortalRing);
   portalG.position.set(SKY_PORTAL.x, py, SKY_PORTAL.z);
   scene.add(portalG);
 }
@@ -462,17 +463,8 @@ export function updateGrand35(dt) {
       r.rotation.y += dt * 0.4;
     }
     if (skyPortalRing) skyPortalRing.rotation.z += dt * 1.4;
-    // Portal na margem do lago sobe você direto para a Ilha Flutuante!
-    if (S.playing && !S.paused && !S.dungeon && Math.hypot(player.x - SKY_PORTAL.x, player.z - SKY_PORTAL.z) < 3.4 && player.jump < 10) {
-      player.x = SKY_ISLAND.x; player.z = SKY_ISLAND.z + 12;
-      player.jump = SKY_ISLAND.y - groundY(player.x, player.z) + 2;
-      player.vy = 0;
-      sound.blink?.();
-      banner('🌌 Você ascendeu à Ilha Flutuante da Pedra das Marés!', 3.5);
-    }
     // Chegar perto da Pedra das Marés lá em cima abre a Escolha da Centelha
-    const py = groundY(player.x, player.z) + player.jump;
-    if (S.playing && !S.paused && skyIslandReached(player.x, py, player.z)) {
+    if (S.playing && !S.paused && !online.on && skyIslandReached(player.x, player.z)) {
       if (!endingModalShown) { endingModalShown = true; openSparkEndingModal(); }
     } else {
       endingModalShown = false;

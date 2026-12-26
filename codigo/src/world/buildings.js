@@ -13,6 +13,7 @@ import { SKY_ISLAND } from './grand35calc.js';
 import { player } from '../state.js';
 import { bloodCastleGround } from './blood_castle.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
+import { inSky, skyY } from './sky_isles_calc.js';
 // @imports-end
 // @exported
 export const chimneys = [], spinners = [], boats = [];
@@ -214,6 +215,7 @@ export const walkSurfaces = [];
 // lago fundo: monstro de terra contorna (rio é raso, dá para atravessar)
 export const deepWater = (x, z) => nearLake(x, z) > .92 && groundY(x, z) < WATER - .5;
 export function groundY(x, z) {
+  if (inSky(x)) return skyY(x, z); // Ilhas do Céu Partido: o chão é o delas
   const bc = bloodCastleGround(x, z); if (bc !== null) return bc; // ponte do Castelo de Sangue
   const dg = dungeonGround(x, z); if (dg !== null) return dg; // chão da masmorra
   let h = heightAt(x, z);
@@ -223,7 +225,6 @@ export function groundY(x, z) {
     const dx = x - s.x, dz = z - s.z, c = Math.cos(s.rot), sn = Math.sin(s.rot);
     if (Math.abs(dx * c - dz * sn) < s.hw && Math.abs(dx * sn + dz * c) < s.hd) h = Math.max(h, s.y);
   }
-  if (Math.hypot(x - SKY_ISLAND.x, z - SKY_ISLAND.z) < SKY_ISLAND.r - 1 && (player.jump || 0) > 65) h = Math.max(h, SKY_ISLAND.y + .3);
   return h;
 }
 

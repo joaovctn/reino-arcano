@@ -12,7 +12,7 @@ public class BalanceTests
     [Theory, InlineData(5), InlineData(10), InlineData(20)]
     public void Nenhuma_classe_domina_a_arena(int lv)
     {
-        var r = Report(lv, 80); foreach (var (c, v) in r.Mean) Assert.True(v is > .40 and < .60, $"nível {lv}: {c} {v:P0}");
+        var r = Report(lv, 160); foreach (var (c, v) in r.Mean) Assert.True(v is > .40 and < .60, $"nível {lv}: {c} {v:P0}");
         foreach (var (k, v) in r.Pair) Assert.True(v is > .30 and < .70, $"nível {lv}: {k} {v:P0}");
     }
     // o robô: técnicas em ordem de prioridade, distância que a classe procura, distância mínima que aceita

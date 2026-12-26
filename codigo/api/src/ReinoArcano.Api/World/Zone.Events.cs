@@ -19,8 +19,8 @@ public partial class Zone
     {
         if (m.Camp.Id == "gemeo") return; if (m.Camp.Id == "raide") { if (runs.TryGetValue(m.Inst, out var rr)) RaidPhase(rr, m); return; } var k = m.Hp / m.MaxHp; var next = k < .25 ? 3 : k < .55 ? 2 : 1; if (next <= m.Phase) return; m.Phase = next;
         Near(m.X, m.Z, m.Inst, o => o.Say("phase", m.Id, next, m.Camp.Id)); Encase(m);
-        if (next != 2) { m.SpecialT = 1; return; } // fúria: mais rápido e golpes no chão sem descanso
-        if (m.Camp.Id == "rei") { Shades(m); return; } if (m.Camp.Id == "hidra") return; var sp = m.S.Id is "hag" or "bogtoad" ? "drowned" : m.S.Id == "orc" ? "goblin" : "skeleton"; var who = m.Threat.Keys.FirstOrDefault(Players.ContainsKey);
+        if (next != 2) { m.SpecialT = 1; if (m.Camp.Id == "azhurel") SkyKing(m); return; } // fúria: mais rápido e golpes no chão sem descanso
+        if (m.Camp.Id == "azhurel") { SkyKing(m); return; } if (m.Camp.Id == "rei") { Shades(m); return; } if (m.Camp.Id == "hidra") return; var sp = m.S.Id is "hag" or "bogtoad" ? "drowned" : m.S.Id == "orc" ? "goblin" : "skeleton"; var who = m.Threat.Keys.FirstOrDefault(Players.ContainsKey);
         for (int i = 0; i < 4; i++) { var a = i * Math.PI / 2 + .6; var h = Spawn(sp, m.X + Math.Cos(a) * 7, m.Z + Math.Sin(a) * 7, Math.Max(1, m.Lv - 2), m.Inst, Math.Max(1, m.Lv / (double)Data.MobById[sp].Lv) * .7, m.Inst == 0 ? 1 : .9); if (who != 0) h.Threat[who] = 1; }
     }
     private void Fallen(Mob m)

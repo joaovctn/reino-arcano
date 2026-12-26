@@ -9,8 +9,8 @@ import {
 } from '../src/world/grand35calc.js';
 
 test('v35.0 #1 Ilha Flutuante da Pedra das Marés e 2 Finais da Centelha', () => {
-  assert.equal(skyIslandReached(SKY_ISLAND.x, SKY_ISLAND.y + 3, SKY_ISLAND.z), true);
-  assert.equal(skyIslandReached(SKY_ISLAND.x, 10, SKY_ISLAND.z), false);
+  assert.equal(skyIslandReached(1301, -1298), true);
+  assert.equal(skyIslandReached(SKY_ISLAND.x, SKY_ISLAND.z), false);
   assert.equal(Object.keys(SPARK_ENDINGS).length, 2);
   assert.equal(endingBonuses('seal').manaMul, 1.25);
   assert.equal(endingBonuses('free').dmgMul, 1.2);

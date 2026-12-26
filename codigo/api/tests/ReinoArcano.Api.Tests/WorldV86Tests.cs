@@ -18,9 +18,9 @@ public class WorldV86Tests
         var (z, p) = Hero(19); z.Handle(p, new CastCmd("war_judgment", 0)); Assert.Equal("lv", (string)Ev(p, "no")[0][2]);
         var (y, q) = Hero(20); y.Handle(q, new CastCmd("war_judgment", 0)); Assert.True(q.Windows.Count == 1); y.Handle(q, new CastCmd("war_judgment", 0)); Assert.Equal("cd", (string)Ev(q, "no")[0][2]);
     }
-    [Fact] public void NivelVaiAteTrinta()
+    [Fact] public void NivelVaiAteCem()
     {
-        var (z, p) = Hero(20); z.GiveXp(p, 2_000_000); Assert.Equal(30, p.C.Level); Assert.Equal(0, p.C.Xp);
+        var (z, p) = Hero(20); z.GiveXp(p, 20_000_000); Assert.Equal(100, p.C.Level); Assert.Equal(0, p.C.Xp);
     }
     [Fact] public void ViagemAoPantanoPedeNivelEDeixaEmLugarSeguro()
     {
@@ -52,7 +52,7 @@ public class WorldV86Tests
     }
     [Fact] public void EscolhaDoLivroEPessoalEMudaOPreco()
     {
-        var i = Array.FindIndex(Data.Quests, q => q.Id == "nomes"); Assert.Equal(Data.Quests.Length - 1, i);
+        var i = Array.FindIndex(Data.Quests, q => q.Id == "nomes"); Assert.True(i > 0);
         var (z, p) = Hero(28); p.C.Gold = 1000; p.C.Quest = i; p.C.QuestN = 0; var q2 = new Player(2, 2, "Outro", new Character { Cls = "mage", Level = 28, Gold = 1000 }); z.Join(q2); z.Tick(.1); p.C.Gold = q2.C.Gold = 1000; p.C.HpPots = q2.C.HpPots = 0;
         z.Handle(p, new ActCmd("choose", ["nomes", "a"])); Assert.Equal("a", Data.FateOf(p.C)); Assert.Equal("", Data.FateOf(q2.C)); Assert.Equal(1, p.C.QuestN);
         z.Handle(p, new ActCmd("choose", ["nomes", "b"])); Assert.Equal("a", Data.FateOf(p.C)); // não volta atrás

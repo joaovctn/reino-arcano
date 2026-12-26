@@ -75,6 +75,7 @@ import { hudSwap } from './ui/hud_edit.js';
 import { landDip, rollAngle, stepGait, tuck, wrap } from './fx/gait_calc.js';
 import { castGesture } from './fx/strikes.js';
 import { battle } from './enemies/battle.js';
+import { holdSky, inSky } from './world/sky_isles_calc.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -402,7 +403,7 @@ export function updatePlayer(dt) {
   player.x += (player.mx + (player.pushX || 0)) * dt;
   player.z += (player.mz + (player.pushZ || 0)) * dt;
   const decay = Math.pow(.02, dt); player.pushX = (player.pushX || 0) * decay; player.pushZ = (player.pushZ || 0) * decay;
-  player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE);
+  if (inSky(ox)) [player.x, player.z] = holdSky(player.x, player.z, ox, oz); else { player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE); }
   if (dungeon.on) clampInsideDungeon(player, .5); // Parte B, item 2 (M29): rede de segurança — dentro da masmorra, o jogador nunca sai do retângulo, nem voando
   if (!bloodCastle.on) { if (!(player.fly > 4)) pushOut(player, .5); } // voando ou na ponte do Castelo de Sangue, ignora casas lá embaixo
   // velocidade real (os arqueiros usam para mirar na frente de quem corre)

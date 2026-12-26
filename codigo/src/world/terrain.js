@@ -5,6 +5,7 @@ import { S } from '../state.js';
 import { snowU } from '../core/weather.js';
 import { CLOUD_GLSL, cloudTime } from './cloudshadow.js';
 import { online } from '../online/state.js';
+import { inSky, skyY } from './sky_isles_calc.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
@@ -79,6 +80,7 @@ export async function generateTerrainCompat(progress) {
 }
 
 export function heightAt(x, z) {
+  if (inSky(x)) return skyY(x, z); // Ilhas do Céu Partido
   const gx = clamp((x + HALF) / STEP, 0, G - .001), gz = clamp((z + HALF) / STEP, 0, G - .001);
   const i = Math.floor(gx), j = Math.floor(gz), fx = gx - i, fz = gz - j, k = j * G1 + i;
   const a = heights[k], b = heights[k + 1], c = heights[k + G1], d = heights[k + G1 + 1];

@@ -13,6 +13,8 @@ public static class Tactics
         ["spider"] = new("salto", 5, 16, .45, .48, 4.5, 2.4, 1.10), ["orc"] = new("investida", 6, 16, .65, .50, 6.0, 2.5, 1.25), ["cursed_knight"] = new("investida", 6, 16, .55, .42, 5.5, 2.4, 1.20),
         ["minotaur"] = new("investida", 7, 20, .65, .52, 6.0, 2.9, 1.35), ["troll"] = new("salto", 6, 17, .75, .62, 7.0, 3.4, 1.30), ["gargoyle"] = new("salto", 6, 18, .50, .50, 5.0, 2.7, 1.20),
         ["drowned"] = new("investida", 5, 13, .65, .45, 6.5, 2.2, 1.10), ["bogtoad"] = new("salto", 6, 20, .60, .62, 4.5, 3.2, 1.25), ["kingsguard"] = new("investida", 6, 18, .50, .42, 5.0, 2.5, 1.25), ["nameless"] = new("investida", 7, 20, .55, .42, 5.5, 2.8, 1.25),
+        ["storm_wolf"] = new("salto", 6, 20, .45, .42, 4.2, 2.5, 1.20), ["sky_golem"] = new("investida", 6, 16, .80, .60, 6.5, 3.4, 1.45), ["high_wyvern"] = new("salto", 7, 24, .55, .55, 4.6, 3.6, 1.30), ["ash_lord"] = new("investida", 6, 18, .60, .45, 5.4, 2.9, 1.30),
+        ["broken_seraph"] = new("salto", 8, 26, .50, .50, 4.0, 3.2, 1.35), ["star_eater"] = new("investida", 7, 24, .55, .45, 4.4, 3.6, 1.45), ["hollow_giant"] = new("salto", 7, 20, .95, .70, 6.0, 5.2, 1.60), ["sky_king"] = new("investida", 9, 24, .80, .55, 6.0, 4.6, 1.40),
     };
     public const double LeapGap = 1.1;
     private static readonly (double T, double Side)[] Cut = [(.25, 0), (1.1, -3), (1.1, 3), (1.9, 0), (1.5, -5), (1.5, 5)];
@@ -37,13 +39,13 @@ public static class Tactics
     public static readonly Dictionary<string, string[]> PackJobs = new()
     {
         ["goblin"] = ["atirador", "curandeiro"], ["bandit"] = ["escudeiro", "atirador"], ["skeleton"] = ["escudeiro", "atirador", "curandeiro"], ["orc"] = ["escudeiro", "curandeiro"], ["cursed_knight"] = ["escudeiro", "atirador", "curandeiro"],
-        ["necro"] = ["conjurador", "curandeiro", "conjurador", "conjurador", "curandeiro", "conjurador"], ["drowned"] = ["escudeiro", "atirador"], ["hag"] = ["conjurador", "curandeiro", "conjurador", "conjurador", "curandeiro"], ["kingsguard"] = ["escudeiro", "atirador"],
+        ["necro"] = ["conjurador", "curandeiro", "conjurador", "conjurador", "curandeiro", "conjurador"], ["drowned"] = ["escudeiro", "atirador"], ["hag"] = ["conjurador", "curandeiro", "conjurador", "conjurador", "curandeiro"], ["kingsguard"] = ["escudeiro", "atirador"], ["ash_lord"] = ["conjurador", "conjurador", "curandeiro"], ["broken_seraph"] = ["conjurador", "curandeiro", "conjurador"],
     };
     public const double HealCd = 5, HealCast = 1.4, HealR = 18, HealPct = .12, HealBreak = .15; // aqui também se corta a cura com dano: 15% da vida dele durante o canto
     public const double GuardFront = 1.05, GuardBlock = .3, GuardArea = .7, GuardBack = 1.25, GuardBreak = .4, GuardStun = 2.4;
     public const double ShotCd = 2.6, ShotWind = .7, ShotSpeed = 24, ShotNear = 11, ShotFar = 24, ShotR = 1.3;
 
-    public static readonly Dictionary<string, string> BossMechs = new() { ["krag"] = "escudo", ["malakor"] = "fuga", ["mundial"] = "ondas", ["guardiao"] = "abrigo", ["glacius"] = "abrigo", ["morvane"] = "ondas", ["rei"] = "ciclo" };
+    public static readonly Dictionary<string, string> BossMechs = new() { ["krag"] = "escudo", ["malakor"] = "fuga", ["mundial"] = "ondas", ["guardiao"] = "abrigo", ["glacius"] = "abrigo", ["morvane"] = "ondas", ["rei"] = "ciclo", ["azhurel"] = "ciclo" };
     public const double MechFirst = 9, MechEvery = 19, MechFury = 14, MechReach = 34;
     public const double ShieldDur = 9, ShieldPct = .07, ShieldMul = 2.4, ShieldR = 24, ShieldOpen = 4;
     public static readonly Dictionary<string, (double Dur, MechZone[] Zones)> Mechs = new()

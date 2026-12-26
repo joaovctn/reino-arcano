@@ -64,6 +64,8 @@ import { isSupreme } from '../magic/supreme.js';
 import { onFate, onHydra, onKing } from './swamp.js';
 import { onRaid, onWeek, tickRaid } from './raid.js';
 import { classShow, isShown } from '../magic/class_show.js';
+import { onGulp } from './sky_isles.js';
+import { SKY_GATE, inSky } from '../world/sky_isles_calc.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -133,7 +135,7 @@ function snapshot(d) {
 }
 function addMob([id, sp, name, lv, scale, passive, pid, job]) {
   if (mobs.has(id)) return; online.spawning = true; let e; try { e = spawnEnemy(pid ? 'bandit' : sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
-  if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5 || sp === 'hydra' || sp === 'nameless' || sp === 'devourer', buf: [], hp: 100, maxHp: 100, elite: null });
+  if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5 || sp === 'hydra' || sp === 'nameless' || sp === 'sky_king' || sp === 'devourer', buf: [], hp: 100, maxHp: 100, elite: null });
   if (scale > 1) { e.g.scale.multiplyScalar(scale); e.height *= scale; e.radius *= scale; e.huge = true; }
   if (pid) { e.rival = pid; e.g.scale.setScalar(.0001); e.height = 1.9; } // arena: o corpo que se mira é invisível; quem aparece é o herói do outro jogador
   if (job === 'presa') { e.prey = true; e.elite = 'presa'; e.affix = online.hunt?.af || []; } // presa da caçada
@@ -199,7 +201,7 @@ function event(ev) {
   else if (k === 'finds') onFinds(a); else if (k === 'found') onFound(a, b, c);
   else if (k === 'fac') onFac(a, b, c); else if (k === 'facup') onFacUp(a, b);
   else if (k === 'bank') onBank(a, b, c, by);
-  else if (k === 'travel') { sound.gust?.(); banner(a === 'picos' ? '❄️ Posto da Geada · Picos Gelados' : a === 'pantano' ? '🐸 Palafitas · Pântano Sombrio' : '🏰 Valdória', 3); }
+  else if (k === 'travel') { sound.gust?.(); banner(a === 'picos' ? '❄️ Posto da Geada · Picos Gelados' : a === 'pantano' ? '🐸 Palafitas · Pântano Sombrio' : a === 'ceu' ? '🌌 Cais do Vento · Ilhas do Céu Partido' : '🏰 Valdória', 3); }
   else if (k === 'trial') { const t = TRIALS[online.me?.cls]; if (a === 'done') { sound.win(); banner(`⚜️ ${b}: o juramento está cumprido`, 4); } else { sound.perk(); banner(`⚜️ ${t?.name || ''}: ${a === 'ready' ? 'volte ao Capitão Varek' : a === 'step' ? b : t?.steps[0][0]}`, 3.6); } }
   else if (k === 'phase') { if (e) { sound.roar(e.pos); dome(e.pos, 14, .8, b === 3 ? '#e0452a' : '#8a35e0', { burst: true }); S.shake = Math.max(S.shake, 1.2); } if (c !== 'krag') impact.darkT = Math.max(impact.darkT, b === 2 ? 14 : 5); banner(b === 3 ? '🔥 O chefe entrou em fúria!' : c === 'krag' ? '📯 Krag chama seus guerreiros!' : '🌑 As luzes se apagam… os mortos se erguem!', 3.4); }
   else if (k === 'inv') { banner({ start: '🥁 Tambores ao norte! Defendam o portão de Valdória!', next: `⚔️ Onda ${b} a caminho do portão!`, win: '🏰 Valdória resistiu! Os defensores foram recompensados.', lose: '🔥 O portão caiu… Reagrupem-se para a próxima.' }[a], 4.2); (a === 'win' ? sound.win : a === 'lose' ? sound.collapse : sound.warCry)(); }
@@ -215,7 +217,7 @@ function event(ev) {
   else if (k === 'gather') onGather(a, b, c); else if (k === 'craft') onCraft(a);
   else if (k === 'titan') { banner({ start: '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!', win: '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.', gone: 'O Titã de Ferro foi embora sem ser vencido.' }[a], 4.6); (a === 'win' ? sound.win : a === 'start' ? sound.warCry : sound.crumble)(); }
   else if (k === 'raid') onRaid(a, b, c, by); else if (k === 'week') onWeek(a, b, c, by, ev[5], ev[6], ev[7]);
-  else if (k === 'hydra') onHydra(a, b, c); else if (k === 'king') onKing(); else if (k === 'fate') onFate(a);
+  else if (k === 'gulp') onGulp(a, b); else if (k === 'hydra') onHydra(a, b, c); else if (k === 'king') onKing(); else if (k === 'fate') onFate(a);
   else if (k === 'bell') onBell(a, b, c, by, ev[5]); else if (k === 'tale') onTale(a, b, c);
   else if (k === 'crypt') { if (a === 'in') { sound.abyss(); if (b !== 'abismo') banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : b === 'catedral' ? '🔔 A Catedral Submersa' : b === 'raiz' ? '🐍 A Raiz Afogada' : b === 'trono' ? '👑 A Sala do Trono' : b === 'raide' ? '👹 O salão do Devorador' : b === 'desafio' ? '⏱️ O tempo está correndo!' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
   else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a);
@@ -289,7 +291,7 @@ export function questGoal() {
   const me = online.me; if (!me || me.inst || !online.cat) return null; const q = me.quest, up = id => { const c = online.cat.camps.find(k => k.id === id); for (const e of mobs.values()) if (e.alive && e.worldBoss && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 90) return true; return false; };
   const tg = taleGoal(); if (tg) return tg;
   if (q) return onlineGoal(q, online.cat, { me: player, lv: me.lv, titan: online.titan, free: i => !(online.nd || []).includes(i), minute: new Date().getUTCMinutes(), bossUp: up });
-  const b = me.bounty, camps = online.cat.camps.filter(c => !c.boss && c.mob === b.mob).sort((a, z) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(z.x - player.x, z.z - player.z)); return b.mob && b.n < b.count && camps[0] ? { x: camps[0].x, z: camps[0].z, text: '' } : { x: 10, z: -8, text: '' };
+  const b = me.bounty, camps = online.cat.camps.filter(c => !c.boss && c.mob === b.mob).sort((a, z) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(z.x - player.x, z.z - player.z)); return b.mob && b.n < b.count && camps[0] ? { ...(inSky(camps[0].x) && !inSky(player.x) ? SKY_GATE : { x: camps[0].x, z: camps[0].z }), text: '' } : { x: 10, z: -8, text: '' };
 }
 export function questSpot() { const g = online.goal = questGoal(); return g ? { x: g.x, z: g.z } : null; }
 const foeShots = []; let goalT = 0;

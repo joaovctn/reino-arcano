@@ -7,7 +7,7 @@ import { closePanel, mkBtn } from './ui.js';
 import { groundY } from '../world/buildings.js';
 import { Kit, M } from '../core/materials.js';
 import { scene } from '../core/engine.js';
-import { fire, glow, smoke, sparks } from '../fx/particles.js';
+import { fire, glow, smk, smoke, sparks } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { V } from '../core/util.js';
 import { banner, popNumber } from '../ui/hud.js';
@@ -53,7 +53,7 @@ export function tickSwamp() {
   const c = online.on && !online.me?.inst ? online.cat?.bog : null, d = c ? Math.hypot(player.x - c[0], player.z - c[1]) : 1e9, r = c ? Math.hypot(player.x - 700, player.z - 700) : 1e9;
   if (d < 170 && !post) buildPost(c[0], c[1]); else if (d > 200 && post) { post.userData.ring.material.dispose(); wipe(post); post = null; } if (r < 340 && !ruins) buildRuins(); else if (r > 380 && ruins) { wipe(ruins); ruins = null; }
   if (post) { post.userData.ring.material.opacity = .45 + Math.sin(performance.now() / 700) * .2; if (d < 90) for (const [x, y, z] of lamps) if (Math.random() < .3) glow.add(x + rv(.1), y, z + rv(.1), 0, rand(.3, .8), 0, rand(.5, 1), .4, .1, [.7, 2.6, .8], [.1, .5, .1], 1, 0, 0); }
-  if (ruins && inSwamp() && Math.random() < .5) { const a = rand(0, 6.283), q = rand(6, 26), x = player.x + Math.cos(a) * q, z = player.z + Math.sin(a) * q; if (Math.random() < .75) glow.add(x, groundY(x, z) + rand(.3, 2.4), z, rv(.4), rv(.3), rv(.4), rand(1.6, 3), .11, .02, [1.4, 2.6, .5], [.2, .5, .05], 1, 0, 0); else smoke.add(x, groundY(x, z) + .5, z, rv(.5), .15, rv(.5), 4, 1.6, 4.5, [.13, .18, .11], [.08, .11, .07], .16, 0, 0); }
+  if (ruins && inSwamp() && Math.random() < .5) { const a = rand(0, 6.283), q = rand(6, 26), x = player.x + Math.cos(a) * q, z = player.z + Math.sin(a) * q; if (Math.random() < .75) glow.add(x, groundY(x, z) + rand(.3, 2.4), z, rv(.4), rv(.3), rv(.4), rand(1.6, 3), .11, .02, [1.4, 2.6, .5], [.2, .5, .05], 1, 0, 0); else smk.add(x, groundY(x, z) + .5, z, rv(.5), .15, rv(.5), 4, 1.6, 4.5, [.13, .18, .11], [.08, .11, .07], .16, 0, 0); }
 }
 // ---------- a Hidra ----------
 export function onHydra(what, x, z) {
