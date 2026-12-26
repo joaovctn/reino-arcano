@@ -154,7 +154,7 @@ public partial class Zone
         if (s.Heal > 0) Heal(p, p.C.MaxHp * s.Heal);
         if (s.Id == "heal") foreach (var o in Mates(p)) { Heal(o, o.C.MaxHp * s.Heal * .7); o.Say("healed", p.Name); } // cura em área: o grupo perto recebe 70%
         if (s.Mult > 0) { var left = s.Ticks >= 20 ? s.Ticks * (ms is not null && s.Id == "raise_dead" ? 3 : 2) : Math.Max(s.Targets, 1) * s.Ticks; p.Windows.Add(new Window { S = s, Fx = Leaves(p, s, path), Until = Now + s.Window, Left = left }); if (p.Windows.Count > 24) p.Windows.RemoveAt(0); }
-        Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("cast", p.Id, s.Id, Math.Round(p.Yaw, 2), path?.Key ?? ""); });
+        Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("cast", p.Id, s.Id, Math.Round(p.Yaw, 2), (path?.Key ?? "") + (ms is not null ? "m" : "")); }); // "am" = caminho a com a forma mestre: os outros veem o mesmo desenho
     }
 
     private IEnumerable<Player> Mates(Player p) => (MatchOf(p) is { } m ? m.Teams.First(t => t.Contains(p)) : p.Party?.Members ?? []).Where(o => o != p && !o.Dead && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < HealR);

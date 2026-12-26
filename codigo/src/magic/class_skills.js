@@ -35,6 +35,8 @@ import { sweepDist } from './targeting.js';
 import { parry, parryPress } from './parry.js';
 import { mageHasPad, magePadHtml, padDown, pressed, syncMageBar } from '../ui/combat_pad.js';
 import { battle } from '../enemies/battle.js';
+import { AIMED } from './mage_forms.js';
+import { classForm } from './class_forms.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -77,6 +79,7 @@ export function getWarriorStance() {
 // atributos, talentos e equipamento (mods.dmg, que já traz o bônus da classe), a maestria, a árvore e os reforços ativos.
 const HIT = 7.5;
 const NEUTRAL = evolved('', '', null, 0); // no mundo online quem aplica caminho e nível é o servidor
+const MELEE_FORM = new Set(['heavy_cleave', 'seismic_slam', 'war_flame_blade']); // o desenho espera a lâmina chegar
 const techNow = id => { if (!online.on) return tech(meta.heroClass, id); const o = online.tech?.(id), l = online.legend?.(id); let v = o ? { ...NEUTRAL, path: o.key, dur: o.buffT || 0, master: o.master } : NEUTRAL; if (l) v = { ...v, echo: l.echo || 0, cdMul: l.cd || 1 }; return v; }; // lendário online: dano e efeito são do servidor; daqui saem só a recarga e o segundo golpe
 // 0 = aberta; senão, o nível em que abre
 const lockedAt = (cls, id) => (online.on ? online.locked?.(id) || 0 : techLocked(cls, id) ? treeSkill(cls, id).lv : 0);
@@ -505,6 +508,7 @@ export function castClassSkill(skillIdOrIndex) {
   const f = flatForward();
   const baseDmg = 1;
 
+  if (v.path || v.master) { const at0 = AIMED.has(skill.id) ? groundAim(skill.id === 'abyss_pit' ? 24 : 26) : pos.clone(); later(MELEE_FORM.has(skill.id) ? .24 : .04, () => classForm(skill.id, v, at0, f)); } // caminho e forma mestre no desenho (class_forms.js)
   // ===== GUERREIRO =====
   const mouth = pos.clone().add(V(0, 1.35, 0)), right = V(-f.z, 0, f.x);
   const inFront = (reach, cone) => enemies.filter(e => { if (!e.alive || distXZ(e.pos, player) > reach + (e.radius || .9)) return false; const d = V(e.pos.x - player.x, 0, e.pos.z - player.z); return d.lengthSq() < .01 || d.normalize().dot(f) >= cone; });

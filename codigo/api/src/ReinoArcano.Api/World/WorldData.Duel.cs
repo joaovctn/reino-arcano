@@ -5,7 +5,7 @@ public static partial class Data
 {
     // quanto o kit da classe rende em cada fase: técnica nova entra e a conta muda. Entre dois níveis, o valor caminha em linha reta
     public static readonly int[] DuelLv = [5, 10, 20];
-    public static readonly Dictionary<string, double[]> DuelK = new() { ["mage"] = [1.46, 1.58, 1.46], ["warrior"] = [0.55, 0.45, 0.41], ["archer"] = [1.12, 1.16, 1.16], ["dark_mage"] = [0.91, 0.95, 1.04] };
+    public static readonly Dictionary<string, double[]> DuelK = new() { ["mage"] = [1.45, 1.46, 1.47], ["warrior"] = [0.58, 0.46, 0.44], ["archer"] = [1.35, 1.23, 1.20], ["dark_mage"] = [0.71, 0.99, 1.06] };
     // ajuste de cada técnica
     public static readonly Dictionary<string, double> DuelSkill = new()
     {
@@ -15,7 +15,7 @@ public static partial class Data
         ["storm"] = .7, ["slash"] = .9, ["ice"] = .45, ["wave"] = .9, ["meteor"] = 1.7, ["quake"] = 1.25, ["tornado"] = 1.9, ["roots"] = .55, ["pillar"] = 1, ["spikes"] = .95, ["rockfall"] = .8, ["horizon"] = .8,
     };
     // confronto direto: quanto a primeira classe tira a mais (ou a menos) da segunda. O outro lado recebe o inverso
-    public static readonly Dictionary<string, double> DuelVs = new() { ["mage>warrior"] = 1.12, ["dark_mage>mage"] = 0.96 };
+    public static readonly Dictionary<string, double> DuelVs = new() { ["mage>warrior"] = 1.16, ["dark_mage>mage"] = 0.87 };
     public static double DuelAgainst(string a, string b) => DuelVs.TryGetValue(a + ">" + b, out var v) ? v : DuelVs.TryGetValue(b + ">" + a, out v) ? 1 / v : 1;
     public static double DuelMul(string cls, int lv, string by)
     {

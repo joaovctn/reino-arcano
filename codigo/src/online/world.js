@@ -56,6 +56,7 @@ import { castGesture, strikeTime } from '../fx/strikes.js';
 import { execution, poiseBreak, poiseTick } from './poise.js';
 import { levelCard, qolEvent, qolStart } from './qol.js';
 import { triggerFovPunch } from '../fx/cinema34.js';
+import { remoteForm, updateGhosts } from '../magic/mage_forms.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -97,7 +98,7 @@ function clearWorld() { clearMechFx(); dropBossShow(); for (const s of foeShots)
 const call = (m, ...a) => { if (hub?.state === 'Connected') hub.send(m, ...a).catch(() => { /* a próxima foto corrige */ }); };
 
 // ---------- o que o combate avisa ----------
-online.cast = id => { if (online.dead || !hub) return; const c = online.me?.cls === 'mage' ? mageSkill(id) : id; guideCast(c === 'storm' || String(c).startsWith('basic_')); autoCast[c] = performance.now(); if (online.me?.path[c]) pathMark(V(player.x, 0, player.z), online.me.path[c]); call('Cast', c, +player.yaw.toFixed(3)); };
+online.cast = id => { if (online.dead || !hub) return; const c = online.me?.cls === 'mage' ? mageSkill(id) : id; guideCast(c === 'storm' || String(c).startsWith('basic_')); autoCast[c] = performance.now(); call('Cast', c, +player.yaw.toFixed(3)); };
 online.hit = (e, kind) => {
   if (online.dead || !e.netId) return;
   if (online.me?.cls === 'mage') { const s = { bolt: 'storm', ice: 'ice' }[kind], now = performance.now(); if (s && now - (autoCast[s] || 0) > 330) online.cast(s); } // raio e nevasca são canais: cada pulso é um lançamento
@@ -246,14 +247,14 @@ function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento
   if (!o) return; const step = o.step = ((o.step ?? -1) + 1) % 3, dual = o.eq.staff.weaponStyle === 'dual_sword', p = o.g.position.clone(), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V(0, 1.5, 0);
   if (o.cls === 'warrior' && !MOVE[id] && step === 0) o.run = (o.run || 0) + 1; const alt = !dual && step < 2 && o.run % 2 === 0;
   const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [castGesture(id, step), .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
-  if (distXZ(p, player) > 60) return; if (path) pathMark(p, path);
+  if (distXZ(p, player) > 60) return; const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values());
   if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
   else if (o.cls === 'archer' || o.cls === 'dark_mage') {
     if (id === 'shadow_nova') { later(.3, () => { dome(p, 16, .6, '#5b1fb0', { burst: true }); decal('crack', p, 12, 3, '#8a35e0'); }); return; } if (id === 'soul_drain' || id === 'dk_necro_pact') { decal('rune', p, 2.8, 1.3, '#8b3fd6'); return; }
     if (id === 'arrow_rain') { const c = p.clone().addScaledVector(f, 16); arrowRain(c, 12, 36, .85); decal('mark', c, 13, 1.4, '#a9c45a'); return; } if (id === 'eagle_eye' || id === 'evasive_leap' || id === 'raise_dead' || id === 'dk_abyss_chains') { decal(id === 'evasive_leap' ? 'ice' : 'rune', p, 4, 2, id === 'evasive_leap' ? '#4f94ba' : '#8b3fd6'); return; }
     if (id === 'abyss_pit') { decal('vortex', p.clone().addScaledVector(f, 14), 9, 6, '#8a35e0'); return; }
     ghostShot(p.add(up).addScaledVector(f, .8), f, o.cls === 'archer', id); sound[o.cls === 'archer' ? 'bowRelease' : 'darkCast'](p);
-  } else { flashLight(p.clone().add(V(0, 2.4, 0)), '#8fc6ff', 160, .3); glow.add(p.x, p.y + 2, p.z, 0, 1, 0, .4, .9, .1, [1.6, 2.4, 4], [.2, .4, 1], 1, 0, 0); sound.cast(p); if (id === 'wave') shockRing(p, [1.6, 2.6, 4], 1, 18, .6, .4); if (id === 'heal') { shockRing(p, [.6, 2.2, .6], 2, 18, .8, .3); decal('rune', p, 4, 1.4, '#4ade80'); } if (id === 'shield') dome(p, 2.6, 3.4, '#7dd3fc'); }
+  } else { flashLight(p.clone().add(V(0, 2.4, 0)), '#8fc6ff', 160, .3); glow.add(p.x, p.y + 2, p.z, 0, 1, 0, .4, .9, .1, [1.6, 2.4, 4], [.2, .4, 1], 1, 0, 0); sound.cast(p); }
 }
 
 // ---------- a cada quadro ----------
@@ -270,7 +271,6 @@ export function onlineMobTick(e, dt) {
 function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = e.pos.x + rv(r), z = e.pos.z + rv(r), y = e.pos.y + rand(.2, h); e.frozen = f & 1 ? .2 : 0; if (Math.random() > .5) return;
   if (f & 1) glow.add(x, y, z, 0, .3, 0, .6, .12, .02, [1.4, 2.4, 3.2], [.2, .5, .9], 1, 0, 0); if (f & 2) glow.add(x, y, z, rv(.3), .9, rv(.3), .7, .16, .03, [.8, 1.9, .3], [.1, .3, 0], .9, 0, 0); if (f & 4) glow.add(x, y, z, rv(.4), 1.8, rv(.4), .5, .16, .02, [3.4, 1.3, .3], [.6, .1, 0], 1, 0, -1); if (f & 8) glow.add(x, y, z, 0, -.5, 0, .7, .16, .03, [1.6, .4, 2.6], [.2, 0, .4], .9, 0, 0); if (f & 16) glow.add(x, e.pos.y + .2, z, 0, .5, 0, .6, .14, .03, [.6, 1.7, .4], [.1, .3, 0], .9, 0, 0);
   if (f & 128) glow.add(x, y, z, 0, -1.4, 0, .5, .12, .03, [2.4, .25, .2], [.5, 0, 0], .95, 0, 3); if (f & 64 && Math.random() < .5) glow.add(x, e.pos.y + h, z, 0, .4, 0, .5, .14, .03, [3, 2.4, .6], [.6, .4, 0], .9, 0, 0); }
-const pathMark = (p, k) => decal('rune', p, 1.7, .7, k === 'a' ? '#ff8a3a' : '#5ab8e8'); // técnica evoluída deixa um selo: laranja (força) ou azul (controle)
 export function skillName(id) { for (const c of HERO_CLASSES) for (const s of [c.basicAttack, ...c.skills, ...(c.buyableSkills || [])]) if (s?.id === id) return `${s.icon} ${s.name}`; return { slash: '⚔️ Corte Arcano', meteor: '☄️ Meteoro', wave: '🌊 Onda de Força', storm: '⚡ Relâmpago', quake: '🌋 Terremoto', tornado: '🌪️ Tornado', ice: '❄️ Nevasca', roots: '🌿 Raízes', arcane: '✨ Magia arcana' }[id] || id; }
 // para onde a missão manda: vira a estrela da bússola e a distância no quadro da missão
 export function questGoal() {
@@ -282,7 +282,7 @@ export function questGoal() {
 export function questSpot() { const g = online.goal = questGoal(); return g ? { x: g.x, z: g.z } : null; }
 const foeShots = []; let goalT = 0;
 export function updateOnline(dt) {
-  tickFoeShots(dt);
+  tickFoeShots(dt); updateGhosts(dt);
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
   if (!online.on) return;
   if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) mission.marker = questSpot(); else { online.goal = online.run && !online.run.done && online.run.kind !== 'abismo' ? { text: 'Avance até o fim e derrote o chefe' } : null; mission.marker = null; } drawGoal(); } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha

@@ -10,6 +10,7 @@ import { SPELL } from '../magic/spells.js';
 import { S } from '../state.js';
 import { applyHotbar } from './hotbar.js';
 import { sound } from '../core/audio.js';
+import { guideOpen } from '../online/guide.js';
 // @imports-end
 // Só guarda a ORDEM (meta.hotbar): nenhuma magia aberta some, a que saiu do espaço vai para o lugar da que entrou.
 export const MAGE_TREE = ['storm', 'wave', 'shield', 'heal', 'ice', 'slash', 'roots', 'blink', 'tornado', 'pillar', 'quake', 'spikes', 'meteor', 'rockfall', 'horizon'];
@@ -24,7 +25,7 @@ const order = () => mageOrder(meta.hotbar, id => !isLocked(id), online.on, onlin
 const info = id => (id.startsWith('ex:') ? EXTRA_SPELLS.find(e => e.id === id.slice(3)) : SPELL[id]);
 export function openSpellSlots({ page = 0, pick = null } = {}) {
   if (!ov) { ov = document.createElement('div'); ov.id = 'slotov'; document.body.append(ov); ov.onclick = e => { if (e.target === ov) closeSpellSlots(); }; }
-  const n = Math.max(1, Math.ceil(order().length / 5)); tab = ((page % n) + n) % n; slot = -1; spell = pick; paused = S.paused; if (S.playing && !online.on) S.paused = true; ov.hidden = false; draw();
+  const n = Math.max(1, Math.ceil(order().length / 5)); guideOpen('slots'); tab = ((page % n) + n) % n; slot = -1; spell = pick; paused = S.paused; if (S.playing && !online.on) S.paused = true; ov.hidden = false; draw();
 }
 export function closeSpellSlots() { if (!ov || ov.hidden) return; ov.hidden = true; if (S.playing && !online.on) S.paused = paused; applyHotbar(); }
 function put() {

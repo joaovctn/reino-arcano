@@ -6,6 +6,7 @@ import { MAGE_TEXT, MAGE_TREE, openSpellSlots } from '../ui/spell_slots.js';
 import { SPELL } from '../magic/spells.js';
 import { closePanel, mkBtn, mkEl, openPanel, redrawPanel } from './ui.js';
 import { drawPlans } from './frost.js';
+import { guideOpen } from './guide.js';
 // @imports-end
 // Aqui só se mostra e se pede: quem conta os acertos, cobra o ouro e aplica o dano é o servidor (Zone.Growth.cs).
 let sel = null;
@@ -20,7 +21,7 @@ const waiting = id => { const t = state(id); return !t.lock && t.r >= 2 && !t.pa
 // dano de um acerto, com o ataque de agora (a defesa do monstro ainda desconta)
 export function hitPower(atk, mult, rank, path, master) { return Math.round(atk * mult * (1 + .05 * (rank - 1)) * (path?.mult || 1) * (master?.mult || 1)); }
 export function openSkills(pick) {
-  if (!online.me) return; const l = listOf(); if (typeof pick === 'string') sel = pick; if (!l.some(s => s.id === sel)) sel = (l.find(s => waiting(s.id)) || l[0]).id;
+  if (!online.me) return; guideOpen('tree'); const l = listOf(); if (typeof pick === 'string') sel = pick; if (!l.some(s => s.id === sel)) sel = (l.find(s => waiting(s.id)) || l[0]).id;
   openPanel('🌳 Árvore de habilidades', b => { b.parentNode.classList.add('on-tree'); draw(b); });
 }
 function draw(b) {

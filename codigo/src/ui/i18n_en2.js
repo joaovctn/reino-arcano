@@ -2849,4 +2849,12 @@ export const EN2 = {
   'Agora toque na magia que vai nesse espaço.': 'Now tap the spell for this slot.',
   'Toque num espaço e depois na magia. A que estava lá troca de lugar.': 'Tap a slot, then a spell. The one that was there swaps places.',
   '↺ Voltar à ordem do jogo': '↺ Back to the game\'s order',
+  // v83
+  'Deixar como está': 'Leave it as it is',
+  'Veja como evoluir': 'See how to evolve',
+  'Toque em 🌳. Cada habilidade sobe de nível com o uso e no nível 2 você escolhe um caminho.': 'Tap 🌳. Each skill levels up with use, and at level 2 you choose a path.',
+  'Clique em 🌳. Cada habilidade sobe de nível com o uso e no nível 2 você escolhe um caminho.': 'Click 🌳. Each skill levels up with use, and at level 2 you choose a path.',
+  'Escolha suas magias': 'Choose your spells',
+  'Toque em ✏️. Depois toque num espaço e na magia que vai nele.': 'Tap ✏️. Then tap a slot and the spell for it.',
+  'Aperte , (vírgula) para arrumar a barra de magias.': 'Press , (comma) to arrange the spell bar.',
 };

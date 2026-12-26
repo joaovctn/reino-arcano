@@ -11,6 +11,7 @@ import { crescent, decal, dome, later } from '../fx/classfx.js';
 import { enemies } from '../enemies/enemies.js';
 import { player } from '../state.js';
 import { WARD_MS, spawnRoot } from './spells.js';
+import { sound } from '../core/audio.js';
 // @imports-end
 // Regras do desenho: tudo nasce no chão ou no alvo, dura menos de 2 s (fora marcas no chão) e nunca cobre a câmera.
 const NONE = { path: null, master: false };
@@ -21,11 +22,11 @@ export function formOf(id) {
   if (online.on) { const t = online.tech?.(id); return t ? { path: t.key, master: !!t.master } : NONE; }
   const e = meta.lvl?.evo; return e?.length ? { path: e.includes(id + '1') ? 'a' : null, master: e.includes(id + '2') } : NONE;
 }
-const at = (p, a, r) => { const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; return V(x, groundY(x, z), z); };
-const around = (p, n, r, f) => { for (let i = 0; i < n; i++) f(at(p, i / n * Math.PI * 2, r), i); };
-const ahead = (p, d, r, s = 0) => { const x = p.x + d.x * r - d.z * s, z = p.z + d.z * r + d.x * s; return V(x, groundY(x, z), z); };
-const motes = (p, n, r, col, up = 4) => { for (let i = 0; i < n; i++) glow.add(p.x + rv(r), p.y + rand(.1, 1), p.z + rv(r), rv(.8), rand(up * .4, up), rv(.8), rand(.6, 1.2), .28, .05, col, col.map(c => c * .25), 1, .5, 0); };
-const yawOf = d => Math.atan2(-d.x, -d.z);
+export const at = (p, a, r) => { const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; return V(x, groundY(x, z), z); };
+export const around = (p, n, r, f) => { for (let i = 0; i < n; i++) f(at(p, i / n * Math.PI * 2, r), i); };
+export const ahead = (p, d, r, s = 0) => { const x = p.x + d.x * r - d.z * s, z = p.z + d.z * r + d.x * s; return V(x, groundY(x, z), z); };
+export const motes = (p, n, r, col, up = 4) => { for (let i = 0; i < n; i++) glow.add(p.x + rv(r), p.y + rand(.1, 1), p.z + rv(r), rv(.8), rand(up * .4, up), rv(.8), rand(.6, 1.2), .28, .05, col, col.map(c => c * .25), 1, .5, 0); };
+export const yawOf = d => Math.atan2(-d.x, -d.z);
 
 const DRAW = {
   storm: {
@@ -65,7 +66,7 @@ const DRAW = {
   },
   ice: {
     a: (o, d) => { const q = ahead(o, d, rand(8, 16), rv(3)); frostMark(q, rand(1.6, 2.6)); for (let k = 0; k < 6; k++) glow.add(o.x, o.y, o.z, d.x * 40 + rv(3), d.y * 40 + rv(3), d.z * 40 + rv(3), .4, .16, .9, [2.6, 3.4, 4.4], [.8, 1.4, 2], .8, 0, 0); },
-    b: () => { for (let k = 0; k < 5; k++) { const a = rand(0, 7); glow.add(player.x + Math.cos(a) * 1.6, groundY(player.x, player.z) + rand(.2, 1.6), player.z + Math.sin(a) * 1.6, -Math.cos(a) * 1.4, 1.2, -Math.sin(a) * 1.4, .8, .24, .05, [.5, 3, 1.6], [.1, .8, .4], 1, 0, 0); } },
+    b: (o, d) => { const c = ahead(o, d, -1.1); for (let k = 0; k < 5; k++) { const a = rand(0, 7); glow.add(c.x + Math.cos(a) * 1.6, c.y + rand(.2, 1.6), c.z + Math.sin(a) * 1.6, -Math.cos(a) * 1.4, 1.2, -Math.sin(a) * 1.4, .8, .24, .05, [.5, 3, 1.6], [.1, .8, .4], 1, 0, 0); } },
     m: (o, d) => { const q = ahead(o, d, rand(9, 18), rv(4)); decal('ice', q, 2.6, 2.2, '#bfe9ff'); }
   },
   tornado: {},
@@ -87,26 +88,63 @@ const DRAW = {
   heal: {
     a: p => { beam(p, [.3, 1.1, .4], 8, .5, .9); decal('rune', p, 4, 2, '#4ade80'); motes(p, 26, 2.4, [.6, 3, .9], 6); },
     b: p => { for (const t of [0, .14, .28]) later(t, () => shockRing(p, [3, 2.4, 1], .6, 3.6, .3, .3)); },
-    m: p => { dome(p, 2.2, 1.6, '#e8fff0', { follow: true }); motes(p, 16, 1.6, [3, 3.2, 3], 5); }
+    m: (p, d, mine) => { dome(p, 2.2, 1.6, '#e8fff0', mine ? { follow: true } : {}); motes(p, 16, 1.6, [3, 3.2, 3], 5); }
   },
   shield: {
-    a: p => { dome(p, 2.1, WARD_MS / 1000 + 1.5, '#ffb03a', { follow: true }); decal('rune', p, 3, WARD_MS / 1000 + 1.5, '#e5b94c', true); },
+    a: (p, d, mine) => { dome(p, 2.1, WARD_MS / 1000 + 1.5, '#ffb03a', mine ? { follow: true } : {}); decal('rune', p, 3, WARD_MS / 1000 + 1.5, '#e5b94c', mine); },
     b: p => { shockRing(p, [.6, 1.8, 3.6], 5, 1, .4, .5); motes(p, 18, 1.8, [.6, 2, 4], 5); },
-    m: p => { decal('rune', p, 2.2, WARD_MS / 1000, '#ff5a3a', true); around(p, 8, 1.9, q => sparks(q.setY(q.y + 1), 3, [4, 1.6, .5], 4, .5)); }
+    m: (p, d, mine) => { decal('rune', p, 2.2, WARD_MS / 1000, '#ff5a3a', mine); around(p, 8, 1.9, q => sparks(q.setY(q.y + 1), 3, [4, 1.6, .5], 4, .5)); }
   },
   blink: {
     a: p => motes(p, 22, 1.4, [2.8, 2.6, 3.4], 3),
     b: p => { shockRing(p, [2.6, .8, 4], 4, .5, .28, .5); implode(p.clone().setY(p.y + 1), [2.2, .7, 4], 14, 2.4, .22, .16); },
-    m: p => dome(p, 1.9, .8, '#c9a0ff', { follow: true })
+    m: (p, d, mine) => dome(p, 1.9, .8, '#c9a0ff', mine ? { follow: true } : {})
   }
 };
 // arco fino do raio até o próximo alvo
 function arc(p, q) { const from = p.clone().setY(p.y + 1); for (let i = 0; i <= 12; i++) { const k = i / 12, w = from.clone().lerp(q, k); const j = Math.sin(k * Math.PI) * .7; glow.add(w.x + rv(j), w.y + rv(j) + Math.sin(k * Math.PI) * 1.2, w.z + rv(j), 0, 0, 0, rand(.16, .28), .34, .05, [2, 2.8, 6], [.4, .5, 1.6], 1, 0, 0); } }
 
 export const FORMS = DRAW;
-export function formFx(id, p, d) {
-  const f = formOf(id), k = DRAW[id]; if (!k || !p || !f.path && !f.master) return;
-  try { if (f.path) k[f.path]?.(p.clone(), d); if (f.master) k.m?.(p.clone(), d); } catch (e) { console.warn('[forma]', id, e); } // enfeite nunca derruba a magia
+// form: { path: 'a' | 'b' | null, master }. mine = o herói desta tela; os outros jogadores chegam por remoteForm
+export function drawForm(id, f, p, d, mine = false) {
+  const k = DRAW[id]; if (!k || !p || !f || !f.path && !f.master) return;
+  try { if (f.path) k[f.path]?.(p.clone(), d, mine); if (f.master) k.m?.(p.clone(), d, mine); } catch (e) { console.warn('[forma]', id, e); } // enfeite nunca derruba a magia
+}
+export const formFx = (id, p, d) => drawForm(id, formOf(id), p, d, true);
+// ---------- a magia do amigo ----------
+// O servidor manda quem lançou, qual e a forma ("a", "b", "am"…), não o ponto da mira. O alvo sai do monstro mais alinhado com a frente dele.
+export const parseForm = k => { const t = String(k || ''); return { path: t[0] === 'a' || t[0] === 'b' ? t[0] : null, master: t.includes('m') }; };
+export function aimedSpot(p, f, foes, far = 40) {
+  let best = null, sc = .8; for (const e of foes) { if (!e.alive) continue; const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > far) continue; const c = (dx * f.x + dz * f.z) / d - d * .002; if (c > sc) { sc = c; best = e; } }
+  return best ? V(best.pos.x, groundY(best.pos.x, best.pos.z), best.pos.z) : ahead(p, f, 14);
+}
+export const AIMED = new Set(['storm', 'meteor', 'pillar', 'rockfall', 'roots', 'tornado', 'slash', 'arrow_rain', 'abyss_pit']);
+const ghosts = [];
+// a magia em si, mais leve que a de quem lança: aqui ela informa, não enche a tela
+const BASE = {
+  storm: q => { beam(q, [1.4, 2.2, 4.8], 22, .4, .18); sparks(q, 8, [2, 3, 6], 8, .4); },
+  meteor: q => { for (let i = 0; i < 12; i++) later(i * .05, () => { const h = 26 * (1 - i / 12); glow.add(q.x + h * .3, q.y + h, q.z, -6, -20, 0, .4, 1.5, .4, [4, 1.5, .3], [.8, .15, 0], 1, 0, 0); }); later(.6, () => { shockRing(q, [4, 1.8, .4], 1, 11, .55, .35); decal('crack', q, 7, 2.6, '#ff6a1a'); sparks(q, 20, [4, 1.5, .3], 12, .6); sound.meteorHit?.(q); }); },
+  wave: p => shockRing(p, [1.6, 2.6, 4], 1, 18, .6, .4),
+  quake: (p, d) => { for (let i = 0; i < 6; i++) later(i * .08, () => { const q = ahead(p, d, 5 + i * 5); decal('crack', q, 6, 2.6, '#ff8a3a'); dust(q, 3, 2, 2); }); },
+  pillar: q => { spike(q.x, q.z, 2.2, .12, 2.6); dust(q, 5, 2, 2); }, spikes: (p, d) => { for (let i = 0; i < 6; i++) later(i * .05, () => { const q = ahead(p, d, 4 + i * 3); spike(q.x, q.z, .9, .2, 2); }); },
+  rockfall: q => { for (let i = 0; i < 4; i++) later(i * .26, () => { const k = at(q, rand(0, 7), rand(0, 5)); dust(k, 4, 2, 2); decal('crack', k, 2.6, 2, '#a08a60'); }); },
+  tornado: (q, d, f) => ghosts.push({ p: q.clone(), t: 0, f, vx: rv(3), vz: rv(3) }),
+  roots: q => { around(q, 6, 5, (k, i) => spawnRoot(k.x, k.z, 1.8, .2, i / 6 * 6.283 + 1.57)); decal('crack', q, 6, 2, '#5a7a3a'); },
+  ice: (p, d) => { for (let i = 0; i < 18; i++) glow.add(p.x + d.x, p.y + 1.4, p.z + d.z, d.x * 26 + rv(5), rv(2), d.z * 26 + rv(5), .6, .3, .9, [2, 2.8, 3.6], [.5, 1, 1.6], .8, 0, 0); },
+  slash: (q, d) => crescent(q, yawOf(d), { r: 3.6, color: '#e9d5ff', tilt: rv(.7), life: .3, grow: .3 }),
+  horizon: (p, d) => crescent(ahead(p, d, 3), yawOf(d), { r: 9, color: '#e9d5ff', life: .5, fly: 40, y: 1.2 }),
+  heal: p => { shockRing(p, [.6, 2.2, .6], 1, 8, .8, .3); decal('rune', p, 4, 1.4, '#4ade80'); }, shield: p => dome(p, 2.6, 3.4, '#7dd3fc'), blink: p => motes(p, 14, 1, [2.2, .8, 4], 3)
+};
+export function remoteForm(id, key, p, d, foes) {
+  const f = parseForm(key), q = AIMED.has(id) ? aimedSpot(p, d, foes) : p; BASE[id]?.(q.clone(), d, f); if (id !== 'tornado') drawForm(id, f, q, d, false);
+}
+// tornado do amigo: só partículas girando, por 4 s
+export function updateGhosts(dt) {
+  for (let i = ghosts.length - 1; i >= 0; i--) {
+    const g = ghosts[i]; g.t += dt; if (g.t > 4) { ghosts.splice(i, 1); continue; } g.p.x += g.vx * dt; g.p.z += g.vz * dt; g.p.y = groundY(g.p.x, g.p.z);
+    const hot = g.f.path === 'b', big = g.f.path === 'a' ? 1.4 : 1; for (let k = 0; k < 2; k++) if (Math.random() < dt * 50) { const y = rand(0, 9), a = rand(0, 7), r = (.8 + y * .3) * big; glow.add(g.p.x + Math.cos(a) * r, g.p.y + y, g.p.z + Math.sin(a) * r, -Math.sin(a) * 10, 2, Math.cos(a) * 10, .5, .95, .35, hot ? [4, 1.4, .3] : [1.3, 1.5, 1.4], hot ? [.8, .15, 0] : [.3, .35, .33], .7, 0, 0); }
+    if (g.f.master || g.f.path === 'a') tornadoForm({ pos: g.p, form: g.f }, performance.now(), dt);
+  }
 }
 // tornado: muda enquanto anda
 export function tornadoForm(t, now, dt) {

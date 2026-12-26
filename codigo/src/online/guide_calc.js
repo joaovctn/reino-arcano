@@ -9,7 +9,10 @@ export const GUIDE = [
   { id: 'rolar', icon: '💨', title: 'Role para escapar', touch: 'Toque em 💨 quando o monstro levantar o braço.', pc: 'Aperte Shift ou Q quando o monstro levantar o braço.', glow: '#dashbtn', ok: s => s.dodges >= 1 },
   { id: 'missao', icon: '🎯', title: 'Termine a missão', touch: 'O contador da missão fica no canto da tela.', pc: 'O contador da missão fica no canto da tela.', ok: s => s.quest >= s.need || s.done > 0 },
   { id: 'voltar', icon: '🏰', title: 'Volte e receba o prêmio', touch: 'Siga a estrela até o Capitão Varek.', pc: 'Siga a estrela até o Capitão Varek.', at: 'varek', ok: s => s.done > 0 },
-  { id: 'vestir', icon: '🎒', title: 'Vista o que você ganhou', touch: 'Toque em ⚜️, abra a Mochila e toque em Vestir.', pc: 'Clique em ⚜️, abra a Mochila e clique em Vestir.', glow: '#onlineui .on-chatbtn:last-child', ok: s => s.worn > 0 }
+  { id: 'vestir', icon: '🎒', title: 'Vista o que você ganhou', touch: 'Toque em ⚜️, abra a Mochila e toque em Vestir.', pc: 'Clique em ⚜️, abra a Mochila e clique em Vestir.', glow: '#onlineui .on-chatbtn:last-child', ok: s => s.worn > 0 },
+  { id: 'arvore', icon: '🌳', title: 'Veja como evoluir', touch: 'Toque em 🌳. Cada habilidade sobe de nível com o uso e no nível 2 você escolhe um caminho.', pc: 'Clique em 🌳. Cada habilidade sobe de nível com o uso e no nível 2 você escolhe um caminho.', glow: '#quickbar [data-q="books"]', ok: s => s.tree > 0 },
+  { id: 'trocar', only: 'mage', icon: '✏️', title: 'Escolha suas magias', touch: 'Toque em ✏️. Depois toque num espaço e na magia que vai nele.', pc: 'Aperte , (vírgula) para arrumar a barra de magias.', glow: '#mageed', ok: s => s.slots > 0 }
 ];
-export const guideStep = (i, s) => { while (i < GUIDE.length && GUIDE[i].ok(s)) i++; return i; }; // quem já fez o passo seguinte não repete
+export const forMe = (g, s) => !g?.only || g.only === 'mage' && !!s.mage; // passo que só serve para uma classe
+export const guideStep = (i, s) => { while (i < GUIDE.length && (!forMe(GUIDE[i], s) || GUIDE[i].ok(s))) i++; return i; }; // quem já fez o passo seguinte não repete
 export const wantsGuide = (saved, me) => saved === null && !!me && me.lv <= 2 && !me.questsDone; // só herói novo, e só até a pessoa fechar
