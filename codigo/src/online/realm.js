@@ -18,6 +18,8 @@ import { startGuide } from './guide.js';
 import { leagueOf, seasonLeft } from './season_calc.js';
 import { tr } from '../ui/i18n.js';
 import { openSkills } from './skill_board.js';
+import { openBeasts } from './bestiary.js';
+import { ELEM } from './react.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -28,7 +30,7 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
+    add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('📖 Bestiário', openBeasts); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
     add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
@@ -53,6 +55,8 @@ export function openCombos() {
   if (!online.me) return; openPanel('💥 Combos em grupo', b => {
     const done = online.me.combos || {}, list = online.cat.combos || [], me = online.me; b.append(el0(`${Object.keys(done).length} de ${list.length} descobertos. Um herói deixa o efeito, outro de classe diferente acerta uma técnica.`), el0('Três combos do seu grupo em 12 segundos soltam o golpe final, que fere todos em volta e cura o grupo.'));
     for (const c of [...list].sort((x, y) => (y.cls === me.cls) - (x.cls === me.cls))) { const n = done[c.id] || 0, r = line(n ? c.name : '???', `${FX_NAME[c.fx]} + ${clsIcon(c.cls)} ${CLS_NAME[c.cls]}${n ? ` · ${c.text} · feito ${n}×` : ' · descubra: +60 🪙'}`); r.classList.add('on-combo', n ? 'on' : 'off'); b.append(r); }
+    const rs = online.cat.reactions || [], known = me.reacts || {}; b.append(mkEl('h4', '', `Reações · ${Object.keys(known).length} de ${rs.length}`), el0('Dois elementos diferentes no mesmo monstro reagem. Vale sozinho e em grupo. Na chuva todo monstro está molhado.'));
+    for (const x of rs) { const n = known[x.id] || 0, pair = `${ELEM[x.a][0]} ${ELEM[x.a][1]} + ${ELEM[x.b][0]} ${ELEM[x.b][1]}`, r = line(n ? x.name : '???', n ? `${pair} · ${x.text} · feito ${n}×` : `${pair} · descubra: +30 🪙`); r.classList.add('on-combo', n ? 'on' : 'off'); b.append(r); }
   });
 }
 

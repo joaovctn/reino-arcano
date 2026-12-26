@@ -15,9 +15,11 @@ import { scene } from '../core/engine.js';
 import { bolts } from '../fx/destruction.js';
 import { flagAt } from '../world/terrain.js';
 import { F_WATER } from '../world/mapdata.js';
-import { shockRing } from '../fx/spellfx.js';
+import { beam, shockRing } from '../fx/spellfx.js';
 import { damagePlayer } from '../player.js';
 import { elemMulRain, reactionOf } from './reactions.js';
+import { online } from '../online/state.js';
+import { decal } from '../fx/classfx.js';
 // @imports-end
 //   gelo + fogo   → VAPOR: descongela com dano e a nuvem cega quem está perto
 //   água + raio   → ELETROCUTADO: dano extra e o choque pula para todos os molhados perto
@@ -74,6 +76,7 @@ export function updateElements(dt) {
 
 // raio da tempestade (clima): aviso no chão por 1 s e depois cai — acerta inimigos e você
 export function stormBolt(p) {
+  if (online.on) { decal('crack', p, 3, 1, '#6f9bff'); beam(p, [1.4, 2.2, 4.8], 30, .5, .2); return; } // no online é só paisagem: o dano é do servidor
   shockRing(p, [3, 3.5, 6], 6, 1, 1, .3);
   setTimeout(() => {
     if (!S.playing) return;

@@ -15,6 +15,7 @@ import { tr } from '../ui/i18n.js';
 import { bagTools, gainTag, qolRows, qolTick } from './qol.js';
 import { sortBag } from './qol_calc.js';
 import { openSkills } from './skill_board.js';
+import { skyIcon } from './react.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -38,7 +39,7 @@ export function feed(text, who = '') {
 }
 export function setOnlineStatus(t) { if (!statusEl) { statusEl = mkEl('div', 'on-status'); document.body.append(statusEl); } statusEl.hidden = !t; statusEl.textContent = t ? '🌐 ' + t : ''; }
 export function hideOnlineUi() { if (root) root.hidden = true; closePanel(); closeFightCard(); document.getElementById('ondeath')?.remove(); }
-export function tickOnlineUi(dt) { qolTick(dt); if (logT > 0 && (logT -= dt) <= 0) document.getElementById('onlog').style.opacity = 0; const c = document.getElementById('oncount'), t = `🌐 ${online.count} no reino`; if (c && c.textContent !== t) c.textContent = t; if (!online.dead) document.getElementById('ondeath')?.remove(); tickRealm(dt); }
+export function tickOnlineUi(dt) { qolTick(dt); if (logT > 0 && (logT -= dt) <= 0) document.getElementById('onlog').style.opacity = 0; const c = document.getElementById('oncount'), t = `${skyIcon()} 🌐 ${online.count} no reino`.trim(); if (c && c.textContent !== t) c.textContent = t; if (!online.dead) document.getElementById('ondeath')?.remove(); tickRealm(dt); }
 let goalSig = '';
 // a frase e o botão da etapa atual: missão que se resolve num menu ganha o botão ali mesmo
 const goButton = go => { const [k, id] = go.split(':'); return k === 'run' ? mkBtn(id === 'heroica' ? '💀 Escolher a masmorra' : id === 'catedral' ? '🔔 Entrar na Catedral' : id === 'fornalha' ? '🌋 Entrar na Fornalha' : '🕯️ Entrar na Cripta', () => { if (id === 'heroica') { openCrypt(); return; } online.act('Act', 'crypt', ['enter', id]); closePanel(); }, 'on-go') : k === 'frost' ? mkBtn('❄️ Ir aos Picos Gelados', () => { online.act('Act', 'travel', ['picos']); closePanel(); }, 'on-go') : null; };

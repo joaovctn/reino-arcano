@@ -9,7 +9,7 @@ public partial class Zone
     // lugar aberto ao redor de um acampamento do nível pedido: nunca na cidade nem dentro de parede
     private (double, double) OpenSpot(int lv)
     {
-        var fit = Data.Camps.Where(c => c.BossName is null && Data.MobById[c.Mob].Lv <= lv + 1 && Data.MobById[c.Mob].Lv >= lv - 7).ToArray(); var camp = fit.Length > 0 ? fit[rng.Next(fit.Length)] : Data.Camps.First(c => c.Mob == "wolf");
+        var fit = Data.Camps.Where(c => c.BossName is null && c.Mob != Data.Dummy && Data.MobById[c.Mob].Lv <= lv + 1 && Data.MobById[c.Mob].Lv >= lv - 7).ToArray(); var camp = fit.Length > 0 ? fit[rng.Next(fit.Length)] : Data.Camps.First(c => c.Mob == "wolf");
         for (int i = 0; i < 40; i++) { var a = rng.NextDouble() * Math.Tau; var r = camp.R + 26 + rng.NextDouble() * 30; double x = camp.X + Math.Cos(a) * r, z = camp.Z + Math.Sin(a) * r; if (x * x + z * z < (Data.SafeR + 34) * (Data.SafeR + 34) || Data.InPost(x, z) || Walls.Blocked(x, z) || !Walls.Clear(x - 9, z, x + 9, z) || !Walls.Clear(x, z - 9, x, z + 9)) continue; return (x, z); }
         return (camp.X, camp.Z);
     }

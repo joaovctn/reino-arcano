@@ -105,6 +105,14 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^(\d+) de (\d+) criaturas conhecidas\. Cada marco dá mais dano contra ela, para sempre\.$/, '$1 of $2 creatures known. Each milestone gives more damage against it, forever.'],
+  [/^(.+) de dano contra essa criatura$/, '$1 damage against this creature'],
+  [/^(\d+) de dano em (.+) s · (\d+) acertos · maior golpe (\d+)$/, '$1 damage in $2 s · $3 hits · biggest hit $4'],
+  [/^Reações · (\d+) de (\d+)$/, 'Reactions · $1 of $2'],
+  [/^(\S*) ?🌐 (\d+) no reino$/, '$1 🌐 $2 in the realm'],
+  [/^🎯 (\d+) por segundo$/, '🎯 $1 per second'],
+  [/^(▲ \+|▼ )(-?\d+)% contra o treino anterior$/, '$1$2% vs. the previous session'],
+  [/^Nível (\d+) · (\d+) abatidos(.*)$/, 'Level $1 · $2 defeated$3'],
   [/^O jogo está folgado no seu aparelho: (\d+) quadros por segundo\. Quer um gráfico mais bonito\?$/, 'The game runs smoothly on your device: $1 frames per second. Want nicer graphics?'], [/^O jogo está pesado no seu aparelho: (\d+) quadros por segundo\. Quer deixar mais leve\?$/, 'The game is heavy for your device: $1 frames per second. Want to make it lighter?'], [/^Trocar para (.+)$/, m => `Switch to ${EN[m[1]] || m[1]}`],
   [/^\+(\d+)% de força$/, '+$1% power'], [/^Recarrega (\d+)% mais rápido$/, 'Recharges $1% faster'], [/^Custa (\d+)% menos mana$/, 'Costs $1% less mana'], [/^🔒 Abre quando você chegar ao nível (\d+)\.$/, '🔒 Opens when you reach level $1.'], [/^⚔️ (.+?) de dano(.*)$/, '⚔️ $1 damage$2'], [/^Página (\d+)$/, 'Page $1'], [/^página (\d+)$/, 'page $1'],
   [/^(.+): agora toque no espaço onde ela vai ficar\.$/, m => `${EN[m[1]] || m[1]}: now tap the slot for it.`], [/^Forma mestre: nível (\d+) da habilidade e um caminho escolhido\.$/, 'Master form: skill level $1 and a chosen path.'],

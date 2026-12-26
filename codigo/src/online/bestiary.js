@@ -1,0 +1,38 @@
+// Bestiário do mundo online: abates por espécie, bônus de dano e a história de cada uma, liberada aos poucos.
+// @imports-begin
+import { online } from './state.js';
+import { mkEl, openPanel } from './ui.js';
+import { toast } from '../meta/achievements.js';
+import { sound } from '../core/audio.js';
+// @imports-end
+const BONUS = ['', '+2%', '+4%', '+6%', '+10%'];
+// três trechos por criatura: abrem no 1º, no 2º e no 3º marco
+export const LORE = {
+  wolf: ['🐺', 'Anda em bando e respeita a cidade: nunca cruzou o portão.', 'Os pastores juram que eles uivam para o norte, nunca para a lua.', 'Quando o sino da Catedral tocava, os lobos desciam e deitavam na praça. Pararam no ano em que o sino calou.'],
+  boar: ['🐗', 'Cego de raiva e quase cego de verdade. Avança no barulho.', 'As presas crescem a vida inteira. As maiores viraram cabo de espada.', 'Antes da guerra eram criados soltos nos campos do leste. Ninguém voltou para buscar.'],
+  acid_slime: ['🟢', 'Não tem olhos, não tem fome. Só segue o calor.', 'Os alquimistas guardam uma gota em vidro grosso. O vidro fino não dura a noite.', 'A primeira saiu do poço velho, na semana em que a água ficou doce demais.'],
+  goblin: ['👺', 'Rouba o que brilha e enterra. Depois esquece onde.', 'Contam até quatro. O quinto é sempre “muitos”.', 'Krag foi o primeiro a contar até cem. Foi assim que virou rei.'],
+  bandit: ['🗡️', 'Gente comum numa estrada ruim.', 'Metade ainda usa o cinto da guarda real, com o brasão raspado.', 'O soldo parou de chegar um inverno antes de eles pararem de obedecer.'],
+  skeleton: ['💀', 'Luta com a postura do soldado que foi.', 'Se você disser a senha antiga do portão, ele hesita. Ninguém vivo lembra a senha.', 'Foram enterrados de armadura porque alguém já sabia que iam precisar dela.'],
+  spider: ['🕷️', 'Espera. É só o que ela faz, e faz melhor que todo mundo.', 'A seda não queima. As bandeiras do castelo eram feitas dela.', 'As mais velhas tecem sempre o mesmo desenho: uma torre com sete janelas.'],
+  orc: ['👹', 'Grande, lento e paciente. Os três juntos são o problema.', 'Marcam um risco no braço por inverno sem guerra. São poucos riscos.', 'Vieram fugindo de alguma coisa no sul. Nunca disseram do quê.'],
+  cursed_knight: ['⚔️', 'Não ataca pelas costas. É a única coisa que sobrou dele.', 'O elmo não sai. Os que tentaram abrir acharam outro elmo por dentro.', 'Juraram servir ao rei até o fim. Malakor só mudou quem era o rei.'],
+  necro: ['🧙', 'Fala baixo com quem já morreu e grita com quem está vivo.', 'Aprenderam a arte para se despedir. Alguns não quiseram parar.', 'O primeiro deles ergueu a própria filha. Ela não o reconheceu.'],
+  troll: ['🧌', 'O frio fecha as feridas dele. O fogo, não.', 'Dorme de pé, encostado na montanha, e a neve cobre.', 'Há picos nos mapas antigos que hoje não estão mais lá.'],
+  gargoyle: ['🗿', 'De dia, uma pedra feia. De noite, uma pedra feia que voa.', 'Foram postas nos telhados para vigiar. Continuam vigiando.', 'Olham todas para o mesmo lado. É o lado da Catedral.'],
+  minotaur: ['🐂', 'Nunca se perdeu. Quem se perde são os outros.', 'As correntes que arrasta não prendem nada. São troféus.', 'Astério tinha um nome antes do labirinto, e ainda responde por ele.']
+};
+const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : id === 'minotaur' ? ['Minotauro de Tarkan', 14] : null; };
+export const beastRank = (n, at) => { let r = 0; while (r < at.length && n >= at[r]) r++; return r; };
+export function openBeasts() {
+  if (!online.me) return; openPanel('📖 Bestiário', b => {
+    const at = online.cat.beastAt || [], seen = online.me.beast || {}, all = Object.keys(LORE).filter(mobOf), got = all.filter(id => seen[id]);
+    b.append(mkEl('p', 'on-sum', `${got.length} de ${all.length} criaturas conhecidas. Cada marco dá mais dano contra ela, para sempre.`));
+    for (const id of all) {
+      const n = seen[id] || 0, r = beastRank(n, at), [icon, ...txt] = LORE[id], [name, lv] = mobOf(id), row = mkEl('div', `on-item on-beast${n ? '' : ' off'}`), t = mkEl('div', 'on-it');
+      t.append(mkEl('b', '', n ? `${icon} ${name}` : '❔ ???'), mkEl('small', '', `Nível ${lv} · ${n} abatidos${r ? ` · ${BONUS[r]} de dano contra ela` : ''}`)); for (let i = 0; i < Math.min(3, r); i++) t.append(mkEl('p', 'on-lore', txt[i]));
+      if (r < at.length) { const bar = mkEl('div', 'tr-bar'), f = mkEl('i'), from = at[r - 1] || 0; f.style.width = `${Math.min(100, (n - from) / (at[r] - from) * 100)}%`; bar.append(f, mkEl('span', '', `${n} / ${at[r]} → ${BONUS[r + 1]}`)); t.append(bar); } row.append(t); b.append(row);
+    }
+  });
+}
+export function onBeast(id, r) { const m = mobOf(id); if (!m) return; toast(`📖 ${m[0]}: marco ${r}`, `${BONUS[r]} de dano contra essa criatura`); sound.perk(); }

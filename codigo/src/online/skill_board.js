@@ -31,7 +31,7 @@ function draw(b) {
     const t = state(s.id), n = mkBtn('', () => { sel = s.id; redrawPanel(); }, `tr-node${s.id === sel ? ' sel' : ''}${t.lock ? ' lock' : ''}${t.path ? ' p-' + t.path : ''}${t.master ? ' top' : ''}${waiting(s.id) ? ' wait' : ''}`);
     n.title = s.name; n.append(mkEl('i', '', s.icon), mkEl('small', '', t.lock ? '🔒' : '●'.repeat(t.r) + '○'.repeat(t.max - t.r))); row.append(n);
   }
-  wrap.append(map, detail(l.find(s => s.id === sel))); b.append(wrap); drawPlans(b);
+  wrap.append(map, detail(l.find(s => s.id === sel))); b.append(wrap); b.append(mkEl('p', 'on-empty', '🎯 Quer comparar? Bata no boneco de treino, dentro da cidade, ao sul da praça.')); drawPlans(b);
 }
 function detail(s) {
   const d = mkEl('div', 'tr-info'), t = state(s.id), cat = online.cat, k = cat.skills?.[s.id], paths = cat.paths[s.id] || [], M = cat.masters?.[s.id], on = paths.find(p => p.key === t.path);

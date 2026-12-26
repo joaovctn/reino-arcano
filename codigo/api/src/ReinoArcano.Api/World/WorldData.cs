@@ -102,7 +102,7 @@ public static partial class Data
     // mesmos lugares do mapa offline (src/world/mobs_mmo_calc.js), com mais monstros: agora são vários jogadores
     public static readonly Camp[] Camps =
     [
-        .. OldCamps, .. FrostCamps,
+        .. OldCamps, .. FrostCamps, .. DummyCamps,
     ];
     private static Camp[] OldCamps =>
     [

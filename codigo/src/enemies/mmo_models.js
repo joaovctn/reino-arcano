@@ -11,6 +11,7 @@ import { M } from '../core/materials.js';
 // Minotauro de Tarkan, Elemental de Magma, Demônio Abissal e Wyvern Ancião.
 
 export const MMO_ENEMY_TYPES = {
+  boneco:        { hp: 9e5, speed: 0,   dmg: 0,  reach: 0,   cd: 9,    points: 0,   role: 'melee', dodge: 0,    height: 2.0, radius: 0.5 }, // boneco de treino da cidade (online)
   wolf:          { hp: 4,   speed: 5.4, dmg: 5,  reach: 1.7, cd: 0.9,  points: 10,  role: 'melee', dodge: 0.15, height: 1.1, radius: 0.55 },
   boar:          { hp: 6,   speed: 4.9, dmg: 6,  reach: 1.8, cd: 1.0,  points: 14,  role: 'melee', dodge: 0.05, height: 1.1, radius: 0.6 },
   acid_slime:    { hp: 7,   speed: 3.6, dmg: 7,  reach: 1.7, cd: 0.95, points: 16,  role: 'melee', dodge: 0,    height: 1.3, radius: 0.75 },
@@ -37,7 +38,13 @@ export function mmoEnemyModel(type) {
   let legs = [], arms = [], R = null;
   const H = { g, own, part };
 
-  if (type === 'wolf' || type === 'boar') {
+  if (type === 'boneco') {
+    const wood = std({ color: '#5b4028', roughness: .92 }), straw = std({ color: '#a88a52', roughness: 1 }), iron = std({ color: '#5a606b', roughness: .5, metalness: .8 }), cloth = std({ color: '#6b1f22', roughness: .95 });
+    part(new THREE.CylinderGeometry(.08, .1, 1.9, 8), wood, 0, .95, 0); part(new THREE.CylinderGeometry(.42, .5, .12, 10), wood, 0, .06, 0); const bar = part(new THREE.CylinderGeometry(.055, .055, 1.35, 7), wood, 0, 1.38, 0); bar.rotation.z = Math.PI / 2;
+    part(new THREE.CylinderGeometry(.3, .24, .78, 10), straw, 0, 1.12, 0); for (const y of [.86, 1.12, 1.38]) part(new THREE.TorusGeometry(.29, .025, 5, 14), wood, 0, y, 0).rotation.x = Math.PI / 2;
+    part(new THREE.SphereGeometry(.2, 12, 9), straw, 0, 1.72, 0); part(new THREE.SphereGeometry(.23, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), iron, 0, 1.74, 0); part(new THREE.BoxGeometry(.05, .2, .05), iron, 0, 1.68, .2);
+    part(new THREE.BoxGeometry(.4, .5, .03), cloth, 0, 1.12, .29); part(new THREE.CylinderGeometry(.33, .33, .05, 12), iron, .62, 1.3, .1).rotation.x = Math.PI / 2;
+  } else if (type === 'wolf' || type === 'boar') {
     const isBoar = type === 'boar';
     const fur = std({ color: isBoar ? '#4a3225' : '#4a5059', roughness: 0.88 });
     const dark = std({ color: isBoar ? '#291b14' : '#262b33', roughness: 0.9 });
