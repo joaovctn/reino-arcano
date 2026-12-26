@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ReinoArcano.Api.World;
 
 // O personagem que vale: nível, ouro e mochila moram aqui, no servidor. O navegador só mostra.
-public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } } // Enc: "forca:2" (encantamento e grau)
+public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } public string? Gem { get; set; } } // Enc: "forca:2" (encantamento e grau)
 
 public class Character
 {
@@ -31,6 +31,7 @@ public class Character
     public int Elo { get; set; } = 1000; public int ArenaW { get; set; } public int ArenaL { get; set; } public int Season { get; set; }
     public int ArenaDay { get; set; } public int ArenaPaid { get; set; }
     public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
+    public Dictionary<string, int> Gems { get; set; } = []; public List<string> Ward { get; set; } = []; public Dictionary<string, string> Look { get; set; } = []; // estojo de gemas, guarda-roupa e visual por lugar do corpo
     public Dictionary<string, int> Reacts { get; set; } = []; public Dictionary<string, int> Beast { get; set; } = []; // reações descobertas e abates por espécie
     public Dictionary<string, int> Combos { get; set; } = []; public int Hunts { get; set; } public int Tale { get; set; } public int TaleN { get; set; } public string TaleSide { get; set; } = ""; public int HeroDay { get; set; } public List<string> HeroDone { get; set; } = []; public int LastLaurel { get; set; } public int Trial { get; set; } public int TrialN { get; set; } public List<string> Secrets { get; set; } = []; public Dictionary<string, int> Deeds { get; set; } = []; public string Title { get; set; } = "";   // combos já feitos em grupo e caçadas vencidas
     public string Fac { get; set; } = ""; public Dictionary<string, int> Rep { get; set; } = []; public string FacMob { get; set; } = ""; public int FacN { get; set; } public int FacDay { get; set; } public int FacDone { get; set; } // facção jurada, respeito em cada uma e tarefa do dia
@@ -50,7 +51,9 @@ public class Character
         c.HpPots = Math.Clamp(c.HpPots, 0, Data.MaxPotions); c.MpPots = Math.Clamp(c.MpPots, 0, Data.MaxPotions);
         c.Bag = (c.Bag ?? []).Where(i => i is not null && Data.Items.ContainsKey(i.Id ?? "")).Take(Data.BagSize).ToList();
         c.Eq = (c.Eq ?? []).Where(e => e.Value is not null && Data.Items.TryGetValue(e.Value.Id ?? "", out var it) && it.Slot.ToString() == e.Key).ToDictionary(e => e.Key, e => e.Value);
-        foreach (var b in c.Bag.Concat(c.Eq.Values)) { b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length); b.Enc = Enchants.Clean(Data.Items[b.Id], b.Enc); }
+        foreach (var b in c.Bag.Concat(c.Eq.Values)) { b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length); b.Enc = Enchants.Clean(Data.Items[b.Id], b.Enc); if (b.Gem is not null && (World.Gems.Parse(b.Gem) is null || !World.Gems.Fits(Data.Items[b.Id]))) b.Gem = null; }
+        c.Gems = (c.Gems ?? []).Where(u => World.Gems.Parse(u.Key) is not null && u.Value > 0).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 999)); c.Ward = (c.Ward ?? []).Where(i => Data.Items.ContainsKey(i ?? "")).Distinct().ToList();
+        c.Look = (c.Look ?? []).Where(u => c.Ward.Contains(u.Value) && Data.Items[u.Value].Slot.ToString() == u.Key).ToDictionary(u => u.Key, u => u.Value);
         c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         c.Path = (c.Path ?? []).Where(u => Data.Paths.ContainsKey(u.Key) && u.Value is "a" or "b").ToDictionary(u => u.Key, u => u.Value);
         c.Reacts = (c.Reacts ?? []).Where(u => Data.Reacts.Any(x => x.Id == u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 100_000)); c.Beast = (c.Beast ?? []).Where(u => Data.MobById.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 1_000_000));
@@ -70,9 +73,9 @@ public class Character
     private IEnumerable<(Item I, double K, int P)> Worn => Eq.Values.Select(b => (Data.Items[b.Id], 1 + b.Plus * .08, b.Plus)); // forja: +8% por nível
     public bool Has(string perk) => Eq.Values.Any(b => Data.Items[b.Id].Perk == perk);
     public ClassDef Def => Data.Classes[Cls];
-    public double MaxHp => Math.Round(((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K))) * (1 + Enchants.Sum(Eq.Values, "vigor") + SetB("hp")));
-    public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul * (1 + Enchants.Sum(Eq.Values, "forca") + SetB("atk"));
-    public double Armor => Def.Def + ((Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K)) * (1 + Enchants.Sum(Eq.Values, "muralha") + SetB("def"));
+    public double MaxHp => Math.Round(((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K))) * (1 + Enchants.Sum(Eq.Values, "vigor") + World.Gems.Sum(Eq.Values, "esmeralda") + SetB("hp")));
+    public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul * (1 + Enchants.Sum(Eq.Values, "forca") + World.Gems.Sum(Eq.Values, "rubi") + SetB("atk"));
+    public double Armor => Def.Def + ((Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K)) * (1 + Enchants.Sum(Eq.Values, "muralha") + World.Gems.Sum(Eq.Values, "diamante") + SetB("def"));
     public int SetCount(SetDef s) => Eq.Values.Count(b => s.Items.Contains(b.Id));
     public double SetB(string key) { double t = 0; if (Eq.Count > 1) foreach (var s in Data.Sets) { var n = SetCount(s); if (n > 1) foreach (var q in s.Tiers) if (q.Key == key && n >= q.N) t += q.V; } return t; }
     public double TakenMul => 60 / (60 + Armor); // 60 de defesa = metade do dano; nunca chega a zero

@@ -52,6 +52,6 @@ public partial class Zone
         if (p.Dead || p.Trade is not null) return; if (!NearShop(p)) { p.Say("msg", "A forja fica na praça de Valdória."); return; }
         var b = p.C.Bag.FirstOrDefault(i => i.Uid == uid); if (b is null) return; // só da mochila: item vestido não se recicla sem querer
         if (p.C.Mats.GetValueOrDefault("essencia") >= Data.MatMax) { p.Say("msg", "Você já carrega o máximo desse material."); return; }
-        p.C.Bag.Remove(b); var n = Enchants.Yield(Data.Items[b.Id], b); AddMat(p.C, "essencia", n); p.Say("gather", "done", "essencia", n); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
+        KeepGem(p, b); p.C.Bag.Remove(b); var n = Enchants.Yield(Data.Items[b.Id], b); AddMat(p.C, "essencia", n); p.Say("gather", "done", "essencia", n); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }
 }

@@ -25,16 +25,16 @@ public partial class Zone
         if (Data.ReactOf(aura, e) is not { } r) { m.Aura = e; m.AuraT = Now + AuraT; return dmg; }
         m.Aura = null; m.AuraT = 0; m.ReactAt = Now + ReactCd; Near(m.X, m.Z, m.Inst, o => o.Say("react", m.Id, r.Id, p.Id)); FirstReact(p, r);
         if (r.Fx is not null) Mark(p, m, r.Fx); if (m.S.Id != Data.Dummy) Unbalance(p, m, 10);
-        switch (r.Kind)
+        var gk = 1 + Gem(p, "ametista"); switch (r.Kind)
         {
             case "prende": if (!m.Boss) m.StunT = Math.Max(m.StunT, m.Affix is null ? 1.8 : .9); else m.SlowT = Math.Max(m.SlowT, 2); return dmg * r.Mult;
             case "lento": m.SlowT = Math.Max(m.SlowT, 4); return dmg * r.Mult;
             case "cura": Heal(p, p.C.MaxHp * .06); return dmg * r.Mult;
             case "area":
                 // o golpe em volta usa o ataque do herói, não o golpe que acendeu: raio fraco e meteoro espalham parecido
-                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && o.State != 4 && Dist(o.X, o.Z, m.X, m.Z) < ReactR) { if (r.Fx is not null) Mark(p, o, r.Fx); Strike(p, o, p.C.Atk * r.Mult * 1.6, 1, "reacao"); }
-                return dmg + p.C.Atk * r.Mult;
-            default: return dmg + Math.Min(dmg * (r.Mult - 1), p.C.Atk * 2.2) + p.C.Atk * .35; // teto: o golpe gigante não vira o dobro de graça
+                foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && o.State != 4 && Dist(o.X, o.Z, m.X, m.Z) < ReactR) { if (r.Fx is not null) Mark(p, o, r.Fx); Strike(p, o, p.C.Atk * r.Mult * 1.6 * gk, 1, "reacao"); }
+                return dmg + p.C.Atk * r.Mult * gk;
+            default: return dmg + (Math.Min(dmg * (r.Mult - 1), p.C.Atk * 2.2) + p.C.Atk * .35) * gk; // teto: o golpe gigante não vira o dobro de graça
         }
     }
     private void FirstReact(Player p, ReactDef r)

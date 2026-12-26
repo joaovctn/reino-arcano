@@ -94,7 +94,7 @@ public partial class Zone
         if (what == "sell")
         {
             var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
-            p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, Price = price, Day = Day }); Settle(p);
+            KeepGem(p, b); p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, Price = price, Day = Day }); Settle(p);
         }
         else if (what is "buy" or "cancel")
         {

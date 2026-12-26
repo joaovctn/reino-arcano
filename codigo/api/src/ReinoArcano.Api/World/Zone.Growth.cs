@@ -54,6 +54,7 @@ public partial class Zone
             case "bounty": Bounty(p); break;
             case "parry": Parry(p); break;
             case "enchant": Enchant(p, A(0), N(1)); break;
+            case "gem": GemAct(p, A(0), A(1), A(2)); break; case "look": LookAct(p, A(0), A(1)); break;
             case "recycle": Recycle(p, A(0)); break;
             case "travel": Travel(p, A(0)); break;
             case "trial": TrialAct(p); break; case "tale": TaleAct(p, A(0)); break;

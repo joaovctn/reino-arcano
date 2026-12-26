@@ -105,6 +105,10 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^Juntar (\d+) iguais em uma (I+) · (\d+) 🪙$/, 'Join $1 equal into one $2 · $3 🪙'],
+  [/^Comprar grau I · (\d+) 🪙$/, 'Buy grade I · $1 🪙'],
+  [/^🪙 (\d+) · Toque numa gema e depois no item\. Cada item raro ou melhor aceita uma\.$/, '🪙 $1 · Tap a gem and then the item. Each rare or better item takes one.'],
+  [/^Trocar · (\d+) 🪙$/, 'Swap · $1 🪙'], [/^Tirar · (\d+) 🪙$/, 'Remove · $1 🪙'],
   [/^(\d+) de (\d+) criaturas conhecidas\. Cada marco dá mais dano contra ela, para sempre\.$/, '$1 of $2 creatures known. Each milestone gives more damage against it, forever.'],
   [/^(.+) de dano contra essa criatura$/, '$1 damage against this creature'],
   [/^(\d+) de dano em (.+) s · (\d+) acertos · maior golpe (\d+)$/, '$1 damage in $2 s · $3 hits · biggest hit $4'],
