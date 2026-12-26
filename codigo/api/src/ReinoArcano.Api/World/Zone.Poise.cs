@@ -6,7 +6,7 @@ namespace ReinoArcano.Api.World;
 public partial class Zone
 {
     public const double PoiseBoss = 360, PoiseWorld = 720, PoiseElite = 160, BreakBoss = 3.5, BreakElite = 3, BrokenMul = 1.2, ExecMul = 1.7;
-    public static bool HasPoise(Mob m) => m.Body is null && m.Camp.Id != "ladrao" && (m.Boss || m.Affix is not null);
+    public static bool HasPoise(Mob m) => m.Body is null && m.Camp.Id != "ladrao" && (m.Boss || m.Camp.Id == "presa");
     private static double PoiseMax(Mob m) => (m.Camp.Id == "mundial" ? PoiseWorld : m.Boss ? PoiseBoss : PoiseElite) * Math.Min(2, 1 + .25 * m.Breaks); // cada queda ensina: a próxima demora mais
     private bool Broken(Mob m) => m.BrokenT > Now;
     private double Opening(Player p, Mob m, Skill s, double dmg, int nth)

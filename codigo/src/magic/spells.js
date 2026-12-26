@@ -1162,7 +1162,7 @@ const tideMat = new THREE.ShaderMaterial({
   fragmentShader: `uniform float time; uniform float opacity; varying vec2 vUv;
     void main(){ float foam = smoothstep(.75, 1.0, vUv.y) + .25 * sin(vUv.x * 60.0 + time * 6.0) * smoothstep(.5, 1.0, vUv.y);
       vec3 col = mix(vec3(.05, .25, .45), vec3(.9, .97, 1.0), clamp(foam, 0., 1.));
-      gl_FragColor = vec4(col, (.55 + foam * .4) * opacity * smoothstep(0., .08, vUv.x) * smoothstep(1., .92, vUv.x));
+      gl_FragColor = vec4(col, (.55 + foam * .4) * opacity * smoothstep(0., .08, vUv.x) * (1. - smoothstep(.92, 1., vUv.x)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,

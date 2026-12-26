@@ -228,7 +228,7 @@ const GradeShader = {
       if (ink > .5) { // quadro de impacto: cada pixel vira uma de duas cores pelo brilho (borda serrilhada de tinta)
         float l2 = dot(col, vec3(.299, .587, .114)), n = fract(sin(dot(floor(vUv * vec2(220., 124.)), vec2(12.9898, 78.233))) * 43758.5453);
         gl_FragColor = vec4(l2 > .8 + (n - .5) * .08 ? inkB : inkA, 1.0); return; }
-      col *= mix(1.0, smoothstep(.95, .3, length((vUv - .5) * vec2(1.25, 1.0))), vig); // vinheta: bordas um pouco mais escuras
+      col *= mix(1.0, (1. - smoothstep(.3, .95, length((vUv - .5) * vec2(1.25, 1.0)))), vig); // vinheta: bordas um pouco mais escuras
       col += (fract(sin(dot(vUv * 1000.0 + time, vec2(12.9898, 78.233))) * 43758.5453) - .5) * grain; // granulação de filme
       gl_FragColor = vec4(clamp(col, 0., 1.), c.a); }`
 };

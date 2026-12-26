@@ -50,7 +50,7 @@ export function buildAncient() {
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.6, 1.6, 120, 12, 1, true).translate(0, 60, 0), new THREE.ShaderMaterial({
       uniforms: { col: { value: col.clone().multiplyScalar(.5) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
       vertexShader: 'varying float vY; varying float vD; void main() { vY = uv.y; vD = distance(cameraPosition.xz, modelMatrix[3].xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'uniform vec3 col; varying float vY; varying float vD; void main() { gl_FragColor = vec4(col * pow(1.0 - vY, 2.0) * smoothstep(240.0, 90.0, vD), 1.0); }' }));
+      fragmentShader: 'uniform vec3 col; varying float vY; varying float vD; void main() { gl_FragColor = vec4(col * pow(1.0 - vY, 2.0) * (1.0 - smoothstep(90.0, 240.0, vD)), 1.0); }' }));
     beam.frustumCulled = false; g.add(beam);
     mergeStatic(g, [glyph, beam]); // base + 8 pilares = 1 chamada de desenho
     scene.add(g); Object.assign(a, { g, glyph, beam, y });
