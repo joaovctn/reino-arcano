@@ -24,7 +24,8 @@ export const UNLOCKS = {
   spikes: { level: 8, cost: 1 }, // escola de Terra (item 29)
   meteor: { level: 9, cost: 2 },
   rockfall: { level: 10, cost: 2 }, // escola de Terra (item 29)
-  grab: { level: 11, cost: 1 }
+  grab: { level: 11, cost: 1 },
+  cataclysm: { level: 20, cost: 3 } // suprema
 };
 meta.lvl ??= { xp: 0, level: 1, points: 0, evo: [] };
 // quem já jogava antes do grimório existir não perde nada: ganha de graça o que o nível já permite

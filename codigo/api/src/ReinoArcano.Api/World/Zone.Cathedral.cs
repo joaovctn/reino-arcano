@@ -9,7 +9,7 @@ public partial class Zone
     public static readonly string[] HeroAffixes = ["veloz", "vampira", "espinhosa", "blindada"];
     public string HeroAffix => HeroAffixes[Math.Abs(WeekOf(Day)) % HeroAffixes.Length]; // muda toda segunda-feira, junto com o Abismo
     private void Harden(Mob m) { if (!runs.TryGetValue(m.Inst, out var r) || !r.Hero || m.Body is not null) return; m.MaxHp = m.Hp = Math.Round(m.MaxHp * HeroHp); m.Dmg *= HeroDmg; m.Affix = [HeroAffix]; if (Has(m, "veloz")) m.S = m.S with { Speed = m.S.Speed * 1.2 }; }
-    private static int NeedLv(string kind, bool hero) => (kind switch { "fornalha" => Data.FurnaceLv, "catedral" => Data.CathedralLv, "abismo" => Data.AbyssLv, _ => Data.CryptLv }) + (hero ? HeroUp : 0);
+    private static int NeedLv(string kind, bool hero) => (kind switch { "fornalha" => Data.FurnaceLv, "catedral" => Data.CathedralLv, "raiz" => Data.RootLv, "trono" => Data.ThroneLv, "abismo" => Data.AbyssLv, _ => Data.CryptLv }) + (hero ? HeroUp : 0);
     // prêmio do heroico: o dobro de ouro, essência e, na primeira vez do dia em cada masmorra, uma peça já encantada
     private void HeroReward(Player p, Run r, int gold, string[] pool)
     {

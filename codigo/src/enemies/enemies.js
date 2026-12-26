@@ -78,6 +78,7 @@ import { bossFightCard } from '../ui/fight_card.js';
 import { preyArmor, preyDeath, preyHit, preyStruck } from '../world/hunts.js';
 import { riposteMul, strikeCue } from '../magic/parry.js';
 import { lensGuard, mobLunge } from '../fx/gait_calc.js';
+import { DEEP_TYPES, coat } from './deep_models.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -405,7 +406,7 @@ export function spawnEnemy(type, at) {
       e.contactShadow = cs;
       e.mats.push(cs.material);
     }
-    attachGlbToGroup(e.g, type === 'boss' || BOSS_TYPES[type] ? 'boss_world' : 'mob_' + type);
+    attachGlbToGroup(e.g, type === 'boss' || BOSS_TYPES[type] ? 'boss_world' : 'mob_' + type, DEEP_TYPES[type] ? { targetHeight: e.height, onReady: ({ inst }) => { e.g.userData.tall = e.height; coat(type, inst, e.g); } } : undefined);
     dust(e.pos, type === 'boss' ? 30 : 6, type === 'boss' ? 6 : 2, type === 'boss' ? 6 : 2);
     if (BOSS_NAMES[type]) setTimeout(() => e.alive && bossIntro(e), 400); // apresentação de chefe (fx/cinema.js)
     return e;

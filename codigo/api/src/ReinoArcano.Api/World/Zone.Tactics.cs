@@ -89,7 +89,7 @@ public partial class Zone
         if (!m.Boss || !Tactics.BossMechs.TryGetValue(m.Camp.Id, out var kind)) return false;
         if (m.Mech is not { } r)
         {
-            if (m.WindT > 0 || (m.MechCd -= dt) > 0 || dist > Tactics.MechReach) return false; r = m.Mech = new MechRun { Kind = kind }; m.State = 3; m.WindT = 0; m.Slam = null;
+            if (m.WindT > 0 || (m.MechCd -= dt) > 0 || dist > Tactics.MechReach) return false; kind = MechOf(m, kind); r = m.Mech = new MechRun { Kind = kind }; m.State = 3; m.WindT = 0; m.Slam = null;
             if (kind == "escudo") r.Shield = r.Max = Math.Round(m.MaxHp * Tactics.ShieldPct); else r.Zones = Tactics.Mechs[kind].Zones.Select(z => new MechCircle { D = z }).ToList();
             Near(m.X, m.Z, m.Inst, o => o.Say("mech", m.Id, kind)); return true;
         }
@@ -102,11 +102,11 @@ public partial class Zone
         foreach (var z in r.Zones)
         {
             if (z.Done || r.T < z.D.At) continue;
-            if (!z.On) { z.On = true; z.X = m.X; z.Z = m.Z; Near(m.X, m.Z, m.Inst, o => o.Say("ring", Math.Round(z.X, 1), Math.Round(z.Z, 1), z.D.R0, z.D.R1, z.D.Fuse, kind == "abrigo" ? 1 : 0)); }
+            if (!z.On) { z.On = true; z.X = m.X; z.Z = m.Z; Near(m.X, m.Z, m.Inst, o => o.Say("ring", Math.Round(z.X, 1), Math.Round(z.Z, 1), z.D.R0, z.D.R1, z.D.Fuse, r.Kind == "abrigo" ? 1 : 0)); }
             if (r.T < z.D.At + z.D.Fuse) continue; z.Done = true;
-            foreach (var p in Players.Values.ToArray()) if (p.Inst == m.Inst && Dist(p.X, p.Z, z.X, z.Z) is var d && d >= z.D.R0 && d <= z.D.R1) Hurt(p, m, m.Dmg * z.D.Mul, kind);
+            foreach (var p in Players.Values.ToArray()) if (p.Inst == m.Inst && Dist(p.X, p.Z, z.X, z.Z) is var d && d >= z.D.R0 && d <= z.D.R1) Hurt(p, m, m.Dmg * z.D.Mul, r.Kind);
         }
-        if (r.T >= Tactics.Mechs[kind].Dur + .05) End(); return true;
+        if (r.T >= Tactics.Mechs[r.Kind].Dur + .05) End(); return true;
         void End() { m.Mech = null; m.MechCd = m.Phase >= 3 ? Tactics.MechFury : Tactics.MechEvery; m.State = 2; m.AtkCd = Math.Max(m.AtkCd, .8); }
     }
     // o golpe bate no escudo antes da vida; true = parou nele

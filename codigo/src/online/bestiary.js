@@ -20,7 +20,11 @@ export const LORE = {
   necro: ['🧙', 'Fala baixo com quem já morreu e grita com quem está vivo.', 'Aprenderam a arte para se despedir. Alguns não quiseram parar.', 'O primeiro deles ergueu a própria filha. Ela não o reconheceu.'],
   troll: ['🧌', 'O frio fecha as feridas dele. O fogo, não.', 'Dorme de pé, encostado na montanha, e a neve cobre.', 'Há picos nos mapas antigos que hoje não estão mais lá.'],
   gargoyle: ['🗿', 'De dia, uma pedra feia. De noite, uma pedra feia que voa.', 'Foram postas nos telhados para vigiar. Continuam vigiando.', 'Olham todas para o mesmo lado. É o lado da Catedral.'],
-  minotaur: ['🐂', 'Nunca se perdeu. Quem se perde são os outros.', 'As correntes que arrasta não prendem nada. São troféus.', 'Astério tinha um nome antes do labirinto, e ainda responde por ele.']
+  minotaur: ['🐂', 'Nunca se perdeu. Quem se perde são os outros.', 'As correntes que arrasta não prendem nada. São troféus.', 'Astério tinha um nome antes do labirinto, e ainda responde por ele.'],
+  drowned: ['🌊', 'Anda devagar porque ainda sente a correnteza.', 'Usa a roupa do dia em que a cidade afundou: era feriado.', 'Bate nas portas. Quer saber por que ninguém abriu os portões.'],
+  bogtoad: ['🐸', 'O que ele não consegue digerir vira pedra na barriga.', 'Cresce enquanto houver o que engolir. Ninguém viu um velho.', 'Um deles engoliu o sinete do rei, e desde então não coaxa.'],
+  hag: ['🧹', 'Ferve água do pântano e escuta o que ela diz ao borbulhar.', 'Eram as lavadeiras do palácio. Lavaram a roupa daquela noite.', 'Sabem o nome do rei. Quem tenta dizer, engasga com água.'],
+  kingsguard: ['🗡️', 'Não tem rosto porque ninguém se lembra dele.', 'Jurou guardar a porta. Ninguém voltou para dispensar.', 'Quando cai, por um instante o elmo mostra alguém. Aí some.']
 };
 const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : id === 'minotaur' ? ['Minotauro de Tarkan', 14] : null; };
 export const beastRank = (n, at) => { let r = 0; while (r < at.length && n >= at[r]) r++; return r; };

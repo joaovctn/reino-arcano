@@ -1,6 +1,6 @@
 namespace ReinoArcano.Api.World;
 
-public class Plate { public double X, Z, T; } // T: segundos em que o selo ainda fica aceso
+public class Plate { public double X, Z, T, Back; public int Id; } // T: segundos em que o selo ainda fica aceso
 
 // Fornalha Profunda: a masmorra que pede combinação. Dois selos ao mesmo tempo, gêmeos que se levantam
 // e um golpe que o time divide. Sozinho dá: os tempos ficam maiores e o golpe, menor.
@@ -56,6 +56,6 @@ public partial class Zone
         if (m == r.Core) { r.Stage = 3; Reward(r); }
     }
     // na troca de fase, Vulkar se cobre de rocha: só os dois selos quebram o escudo
-    private void Encase(Mob m) { if (runs.TryGetValue(m.Inst, out var r) && m == r.Core && !r.Shield) { r.Shield = true; r.ShareT = 0; Seals(r, Data.CryptZ + 92); Tell(r, "furnace", "shield"); } }
+    private void Encase(Mob m) { if (runs.TryGetValue(m.Inst, out var r) && r.Kind == "fornalha" && m == r.Core && !r.Shield) { r.Shield = true; r.ShareT = 0; Seals(r, Data.CryptZ + 92); Tell(r, "furnace", "shield"); } }
     private bool Shielded(Mob m) => m.Inst != 0 && runs.TryGetValue(m.Inst, out var r) && r.Shield && m == r.Core;
 }

@@ -6,7 +6,7 @@ import { S } from '../state.js';
 import { masteryLvl } from '../magic/power.js';
 import { sound } from '../core/audio.js';
 import { refreshLiveStats } from './gear.js';
-import { classSkillById, heroClassById } from './classes_calc.js';
+import { allSkills, classSkillById, heroClassById } from './classes_calc.js';
 import { withLegend, wornLegend } from './legends_calc.js';
 import { bindTemplates, dropPlan, templatesHtml } from './templates.js';
 // @imports-end
@@ -48,7 +48,7 @@ const btn = (cls, attrs, on, can, html) => `<button class="${on ? 'own' : ''}" $
 export function renderClassTree(cls, box, head) {
   const C = heroClassById(cls), T = CLASS_TREE[cls], t = treeOf(cls), lv = heroLv(), pts = freePoints(t, lv), spent = spentPoints(t);
   head.innerHTML = `${C.icon} <b>${C.name}</b> · Nível <b>${lv}</b> · <b class="gold">${pts}</b> ponto(s) de técnica`;
-  const at = k => (T.skills[k.id]?.shop ? 99 : T.skills[k.id]?.lv || 0), order = [...C.skills, ...(C.buyableSkills || [])].sort((x, y) => at(x) - at(y)); // de baixo para cima no nível; exclusivas no fim
+  const at = k => (T.skills[k.id]?.shop ? 99 : T.skills[k.id]?.lv || 0), order = allSkills(C).sort((x, y) => at(x) - at(y)); // de baixo para cima no nível; exclusivas no fim
   const cards = order.map(sk => {
     const s = T.skills[sk.id]; if (!s) return '';
     const lock = skillLocked(cls, sk.id, lv, t), m = masteryLvl(sk.id), v = evolved(cls, sk.id, t, m), mlv = masterLv(s.lv), mOn = t.master.includes(sk.id);

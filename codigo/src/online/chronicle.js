@@ -21,7 +21,14 @@ export const TALES_AFTER = {
   vigias: 'Todas olhavam para o pico mais alto. Quando a última quebrou, eu ouvi daqui: uma badalada, e não havia vento.',
   glacius: 'Ele caiu a um passo do rio. Nas costas havia marcas de corrente. Até um Titã pode ser chamado de volta.',
   sino: 'O badalo está mudo na minha mesa. Ontem morreu um velho na cidade, e nada tocou. Foi a primeira morte tranquila em anos.',
-  heroi: 'Agora você também fala baixo. É assim que eu sei que posso contar o resto. Sente. A noite é longa.'
+  heroi: 'Agora você também fala baixo. É assim que eu sei que posso contar o resto. Sente. A noite é longa.',
+  agua: 'O poço passou uma noite calado. Na outra, voltou a falar mais baixo, como quem percebeu que alguém escuta.',
+  ventre: 'O selo é o mesmo da moeda do poço. O mesmo rosto. Alguém raspou o nome dos dois com a mesma faca.',
+  bruxas: 'Elas disseram a mesma frase, todas: a água não subiu, ela foi chamada. E uma riu quando ouviu o nome Valdória.',
+  raiz: 'Embaixo dos tocos havia tábuas de chamada, como as de um quartel. Riscaram nome por nome. A hidra comia os riscos.',
+  guarda: 'Doze homens guardaram uma porta por duzentos anos porque ninguém veio dizer que acabou. Hoje você foi dizer.',
+  trono: 'Ele caiu perguntando quem era. Você trouxe um livro molhado. Eu li a primeira página e fechei. Meu sobrenome está lá.',
+  nomes: 'Está feito, e não tem volta. Vou dizer uma coisa que não digo a ninguém: eu também teria demorado para decidir.'
 };
 // o que já foi contado até a missão atual, na ordem da história
 // quests: o catálogo do servidor { id: {name, chapter} }, que vem na ordem; now: a missão atual (sem ela, a história acabou)

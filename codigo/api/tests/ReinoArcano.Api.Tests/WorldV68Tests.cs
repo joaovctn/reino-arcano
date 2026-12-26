@@ -43,7 +43,7 @@ public class WorldV68Tests
     public void Lendario_deixa_o_efeito_e_so_serve_para_a_propria_classe()
     {
         foreach (var l in Data.Legends.Values.Where(l => l.Fx is not null)) { var (z, p) = New(l.Cls, 20); var m = Lone(z, "orc"); p.X = 98; p.Z = 25.5; Wear(p, l.Perk); Hits(z, p, m, l.Skill, 1); Assert.True(m.Fx.ContainsKey(l.Fx!), l.Perk); var other = Data.Classes.Keys.First(c => c != l.Cls); Assert.True(Data.Skills[l.Skill].Cls != other); }
-        Assert.Equal(8, Data.Legends.Count); foreach (var l in Data.Legends.Values) { Assert.Equal(l.Perk, Data.Items[l.Perk].Perk); Assert.Equal(5, Data.Items[l.Perk].Rar); }
+        Assert.Equal(12, Data.Legends.Count); foreach (var l in Data.Legends.Values) { Assert.Equal(l.Perk, Data.Items[l.Perk].Perk); Assert.Equal(5, Data.Items[l.Perk].Rar); }
     }
 
     [Fact]

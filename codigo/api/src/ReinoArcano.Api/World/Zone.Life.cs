@@ -124,6 +124,6 @@ public partial class Zone
         }
         v.Used = true; p.Dirty = true; SendMe(p); BankShow(p); Checkpoint?.Invoke(p);
     }
-    private static bool NearBank(Player p) => p.Inst == 0 && (NearShop(p) || Data.InPost(p.X, p.Z));
+    private static bool NearBank(Player p) => p.Inst == 0 && (NearShop(p) || Data.InHaven(p.X, p.Z));
     private static void BankShow(Player p) => p.Say("bank", p.Vault.Items.Select(b => new object[] { b.Uid, b.Id, b.Plus, b.Enc ?? [] }).ToArray(), p.Vault.Gold, p.Vault.Size, p.Vault.Grown < Data.VaultCost.Length ? Data.VaultCost[p.Vault.Grown] : 0);
 }

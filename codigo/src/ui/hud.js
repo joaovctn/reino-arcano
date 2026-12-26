@@ -85,6 +85,7 @@ import { frostZone } from '../online/frost.js';
 import { askHudEdit, openHudEdit } from './hud_edit.js';
 import { riftSpot } from '../online/deeds.js';
 import { poiseOf } from '../online/poise.js';
+import { swampZone } from '../online/swamp.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -563,7 +564,7 @@ export function updateHud(dt, now) {
     }
     if ($('ufzone')) {
       const rlm = getActiveRealm();
-      const fz = frostZone(); $('ufzone').textContent = fz ? fz : S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
+      const fz = frostZone() || swampZone(); $('ufzone').textContent = fz ? fz : S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
     }
     if ($('ufgold')) $('ufgold').textContent = `🪙 ${om ? om.gold : meta.gold || 0}`;
     if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;

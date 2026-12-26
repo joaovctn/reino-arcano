@@ -12,6 +12,7 @@ import { enemies } from '../enemies/enemies.js';
 import { player } from '../state.js';
 import { WARD_MS, spawnRoot } from './spells.js';
 import { sound } from '../core/audio.js';
+import { isSupreme, supremeFx } from './supreme.js';
 // @imports-end
 // Regras do desenho: tudo nasce no chão ou no alvo, dura menos de 2 s (fora marcas no chão) e nunca cobre a câmera.
 const NONE = { path: null, master: false };
@@ -99,6 +100,11 @@ const DRAW = {
     a: p => motes(p, 22, 1.4, [2.8, 2.6, 3.4], 3),
     b: p => { shockRing(p, [2.6, .8, 4], 4, .5, .28, .5); implode(p.clone().setY(p.y + 1), [2.2, .7, 4], 14, 2.4, .22, .16); },
     m: (p, d, mine) => dome(p, 1.9, .8, '#c9a0ff', mine ? { follow: true } : {})
+  },
+  cataclysm: {
+    a: p => { later(.4, () => around(p, 8, 11, q => beam(q, [4, 1.2, .2], 9, .6, .7))); },
+    b: p => { decal('ice', p, 13, 4.5, '#2a5a8a'); later(1, () => around(p, 10, 8, q => spike(q.x, q.z, .6, .5, 2.4))); },
+    m: p => decal('rune', p, 15, 4, '#ff3a1a')
   }
 };
 // arco fino do raio até o próximo alvo
@@ -118,7 +124,7 @@ export function aimedSpot(p, f, foes, far = 40) {
   let best = null, sc = .8; for (const e of foes) { if (!e.alive) continue; const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > far) continue; const c = (dx * f.x + dz * f.z) / d - d * .002; if (c > sc) { sc = c; best = e; } }
   return best ? V(best.pos.x, groundY(best.pos.x, best.pos.z), best.pos.z) : ahead(p, f, 14);
 }
-export const AIMED = new Set(['storm', 'meteor', 'pillar', 'rockfall', 'roots', 'tornado', 'slash', 'arrow_rain', 'abyss_pit']);
+export const AIMED = new Set(['storm', 'meteor', 'pillar', 'rockfall', 'roots', 'tornado', 'slash', 'arrow_rain', 'abyss_pit', 'war_judgment', 'arc_hunt', 'cataclysm']);
 const ghosts = [];
 // a magia em si, mais leve que a de quem lança: aqui ela informa, não enche a tela
 const BASE = {
@@ -136,7 +142,7 @@ const BASE = {
   heal: p => { shockRing(p, [.6, 2.2, .6], 1, 8, .8, .3); decal('rune', p, 4, 1.4, '#4ade80'); }, shield: p => dome(p, 2.6, 3.4, '#7dd3fc'), blink: p => motes(p, 14, 1, [2.2, .8, 4], 3)
 };
 export function remoteForm(id, key, p, d, foes) {
-  const f = parseForm(key), q = AIMED.has(id) ? aimedSpot(p, d, foes) : p; BASE[id]?.(q.clone(), d, f); if (id !== 'tornado') drawForm(id, f, q, d, false);
+  const f = parseForm(key), q = id === 'dk_reaper' ? ahead(p, d, 7) : AIMED.has(id) ? aimedSpot(p, d, foes) : p; if (isSupreme(id)) { const list = [...foes]; supremeFx(id, q, d, f, { p, mine: false, foes: () => list.filter(e => e.alive && Math.hypot(e.pos.x - q.x, e.pos.z - q.z) < 13) }); } BASE[id]?.(q.clone(), d, f); if (id !== 'tornado') drawForm(id, f, q, d, false);
 }
 // tornado do amigo: só partículas girando, por 4 s
 export function updateGhosts(dt) {

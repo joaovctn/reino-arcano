@@ -10,7 +10,7 @@ public partial class Zone
     private (double, double) OpenSpot(int lv)
     {
         var fit = Data.Camps.Where(c => c.BossName is null && c.Mob != Data.Dummy && Data.MobById[c.Mob].Lv <= lv + 1 && Data.MobById[c.Mob].Lv >= lv - 7).ToArray(); var camp = fit.Length > 0 ? fit[rng.Next(fit.Length)] : Data.Camps.First(c => c.Mob == "wolf");
-        for (int i = 0; i < 40; i++) { var a = rng.NextDouble() * Math.Tau; var r = camp.R + 26 + rng.NextDouble() * 30; double x = camp.X + Math.Cos(a) * r, z = camp.Z + Math.Sin(a) * r; if (x * x + z * z < (Data.SafeR + 34) * (Data.SafeR + 34) || Data.InPost(x, z) || Walls.Blocked(x, z) || !Walls.Clear(x - 9, z, x + 9, z) || !Walls.Clear(x, z - 9, x, z + 9)) continue; return (x, z); }
+        for (int i = 0; i < 40; i++) { var a = rng.NextDouble() * Math.Tau; var r = camp.R + 26 + rng.NextDouble() * 30; double x = camp.X + Math.Cos(a) * r, z = camp.Z + Math.Sin(a) * r; if (x * x + z * z < (Data.SafeR + 34) * (Data.SafeR + 34) || Data.InHaven(x, z) || Walls.Blocked(x, z) || !Walls.Clear(x - 9, z, x + 9, z) || !Walls.Clear(x, z - 9, x, z + 9)) continue; return (x, z); }
         return (camp.X, camp.Z);
     }
     public bool StartRift(string? force = null)
@@ -61,7 +61,7 @@ public partial class Zone
     }
     private void RiftHit(Player p, Mob m, double dmg) { if (rift is { } r && m.Inst == 0 && m.Camp.Id is "fenda" or "ladrao" && r.Kind != "estrela") r.Heroes[p.Id] = r.Heroes.GetValueOrDefault(p.Id) + dmg; }
     private object? RiftRow() => rift is not { } r ? null : new { k = r.Kind, x = Math.Round(r.X, 1), z = Math.Round(r.Z, 1), lv = r.Lv, t = Math.Ceiling(r.T), wave = r.Wave, left = r.Kind == "fenda" ? Mobs.Count(m => m.Camp.Id == "fenda" && m.Alive) : r.Bits.Count, total = r.Total, hp = r.Thief is { } t ? Math.Ceiling(t.Hp / t.MaxHp * 100) : 0, bits = r.Bits.Select(b => new[] { b.X, b.Z }) };
-    private static string[] PreyPool(int lv) => lv >= 17 ? ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"] : lv >= 11 ? ["peitoral_ossos", "garras_cripta", "veu_cripta", "arma_runica", "couraca_aco"] : lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : lv >= 5 ? ["manoplas", "arma_ferro", "gibao_couro"] : ["arma_ferro", "gibao_couro", "manto_lobo"];
+    private static string[] PreyPool(int lv) => lv >= 26 ? Data.ThroneLoot : lv >= 22 ? Data.RootLoot : lv >= 17 ? ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"] : lv >= 11 ? ["peitoral_ossos", "garras_cripta", "veu_cripta", "arma_runica", "couraca_aco"] : lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : lv >= 5 ? ["manoplas", "arma_ferro", "gibao_couro"] : ["arma_ferro", "gibao_couro", "manto_lobo"];
 
     // ---------- conquistas e estábulo ----------
     private double achT; private double SetV(Player p, string key) => MatchOf(p) is null ? p.C.SetB(key) : 0; // na arena os conjuntos não contam

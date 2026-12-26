@@ -45,7 +45,7 @@ Object.assign(STRIKES, {
   msweep: { clip: 'slice2', dur: .72, hit: .2, two: 1, map: [[0, 6], [.1, 9.6], [.2, 12], [.32, 14.4], [1, 33]] },
   mcut: { clip: 'horizontal', dur: .6, hit: .2, map: [[0, 13], [.1, 10.6], [.2, 8], [.32, 5.6], [1, 1]] }
 });
-const GESTURE = { meteor: 'mraise', rockfall: 'mraise', pillar: 'mraise', heal: 'mraise', storm: 'mraise', wave: 'mpush', ice: 'mpush', blink: 'staffcast', quake: 'staff2', spikes: 'staff2', roots: 'staff2', rune: 'staff2', tornado: 'msweep', horizon: 'msweep' };
+const GESTURE = { meteor: 'mraise', cataclysm: 'mraise', rockfall: 'mraise', pillar: 'mraise', heal: 'mraise', storm: 'mraise', wave: 'mpush', ice: 'mpush', blink: 'staffcast', quake: 'staff2', spikes: 'staff2', roots: 'staff2', rune: 'staff2', tornado: 'msweep', horizon: 'msweep' };
 // n: quantas magias já saíram, para a mesma magia repetida não sair duas vezes igual
 export const castGesture = (id, n = 0) => GESTURE[id] || ['staff1', 'mcut', 'staffcast'][n % 3];
 export const strikeOf = (move, style) => STRIKES[style + ':' + move] || STRIKES[move] || null;

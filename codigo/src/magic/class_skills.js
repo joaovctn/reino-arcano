@@ -37,6 +37,8 @@ import { mageHasPad, magePadHtml, padDown, pressed, syncMageBar } from '../ui/co
 import { battle } from '../enemies/battle.js';
 import { AIMED } from './mage_forms.js';
 import { classForm } from './class_forms.js';
+import { clearSupreme, isSupreme, supremeFx, updateSupreme } from './supreme.js';
+import { lvl } from '../meta/progress.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -239,7 +241,7 @@ export function clearClassEntities() {
   classState.rageT = classState.oathT = classState.gustT = classState.soulsT = classState.souls = 0;
   for (const pr of classState.projectiles) freeShot(pr.mesh);
   classState.projectiles.length = 0;
-  clearClassFx();
+  clearClassFx(); clearSupreme();
   classState.shieldWallT = 0;
   classState.eagleEyeT = 0;
   classState.cast = null;
@@ -267,13 +269,13 @@ function legendEcho(e, skillId, k, kind, color, frac) {
 }
 const stunFor = (e, t) => { if (t > 0 && !e.online) e.stun = Math.max(e.stun || 0, t); };
 
-const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_pit', 'shadow_nova', 'dk_abyss_chains', 'war_war_cry', 'raise_dead', 'dk_necro_pact']);
+const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_pit', 'shadow_nova', 'dk_abyss_chains', 'war_war_cry', 'raise_dead', 'dk_necro_pact', 'war_judgment', 'arc_hunt', 'dk_reaper']);
 // baseDmg: força do golpe em relação a 1 (as frações vêm de cada técnica: 3 flechas de 0,55, 2 giros de 0,5…)
 function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false, echoed = false) {
   if (!e || !e.alive) return 0;
   const cls = getActiveHeroClass(), v = techNow(skillId), basic = skillId.startsWith('basic_');
   let dmg = hitPower() * k * classSkillMul(skillId) * v.dmgMul * (cls.id === 'warrior' ? getWarriorStance().dmgMul : 1);
-  if (skillId === 'heavy_cleave' && v.master && e.hp < (e.maxHp || 1) * .35) dmg *= 2; // Decapitar
+  if ((skillId === 'heavy_cleave' || skillId === 'war_judgment') && v.master && e.hp < (e.maxHp || 1) * .35) dmg *= 2; // Decapitar
   const origin = V(player.x, groundY(player.x, player.z), player.z), wasBasic = hitKind.basic;
   hitKind.basic = basic; hitKind.name = skillId; hitKind.wide = WIDE_SKILLS.has(skillId); skillCrit = skillId === 'piercing_arrow' ? .15 : skillId === 'rapid_shot' ? .15 : 0;
   try { withKind(kind, () => damageEnemy(e, dmg, origin, e.huge ? 0 : knock)); } finally { hitKind.basic = wasBasic; hitKind.name = ''; hitKind.wide = false; skillCrit = 0; }
@@ -513,7 +515,12 @@ export function castClassSkill(skillIdOrIndex) {
   const mouth = pos.clone().add(V(0, 1.35, 0)), right = V(-f.z, 0, f.x);
   const inFront = (reach, cone) => enemies.filter(e => { if (!e.alive || distXZ(e.pos, player) > reach + (e.radius || .9)) return false; const d = V(e.pos.x - player.x, 0, e.pos.z - player.z); return d.lengthSq() < .01 || d.normalize().dot(f) >= cone; });
   const around = (c, r) => enemies.filter(e => e.alive && distXZ(e.pos, c) <= r);
-  if (skill.id === 'heavy_cleave') {
+  if (isSupreme(skill.id)) { // suprema: o desenho é de supreme.js; o dano sai na hora em que cada golpe toca o chão
+    const R = { war_judgment: 9, arc_hunt: 13, dk_reaper: 14 }[skill.id], spot = skill.id === 'dk_reaper' ? pos.clone().addScaledVector(f, 7).setY(gy) : groundAim(skill.id === 'war_judgment' ? 18 : 26);
+    if (skill.id === 'war_judgment') playStrike('slam'); else playMove(skill.id === 'arc_hunt' ? 'rain' : 'raise', 1); if (skill.id === 'arc_hunt') sound.bowRelease?.(true);
+    const foes = () => around(spot, R), kind = { war_judgment: 'blade', arc_hunt: 'blade', dk_reaper: 'shadow' }[skill.id], col = { war_judgment: '#ff8a3a', arc_hunt: '#9bd0ff', dk_reaper: '#c084fc' }[skill.id];
+    supremeFx(skill.id, spot, f, v, { p: pos, mine: true, foes, echo: v.echo, fx: online.legend?.(skill.id)?.fx || v.legFx, hit: n => { const k = v.echo && n >= { war_judgment: 1, arc_hunt: 99, dk_reaper: 2 }[skill.id] ? v.echo : 1; for (const e of foes()) { dealClassDmg(e, skill.id, k, skill.id === 'war_judgment' ? 14 : 3, kind, col, true, true); if (skill.id === 'war_judgment') stunFor(e, 1.6 + v.stun); if (v.master && skill.id === 'dk_reaper') inflict(e, 'expose'); } } });
+  } else if (skill.id === 'heavy_cleave') {
     const T = playStrike(weaponMove(1)); lunge(T.step); sound.cleave?.(); classState.trailColor = '#ffab5e';
     later(T.hit, () => {
       crescent(pos, player.yaw, { r: 3.1, color: '#ff9a45', tilt: .16, life: .34, grow: .25 }); crescent(pos.clone().addScaledVector(f, 1.2), player.yaw, { r: 2.5, color: '#ffc27a', tilt: .16, life: .42, fly: 13 });
@@ -777,6 +784,8 @@ export function refreshClassSkillBar() {
     </button>`;
   }).join('');
 
+  const sup = cls.supreme && (online.on ? online.me?.lv || 1 : lvl.level || 1) >= 15 ? cls.supreme : null, sst = sup && skillState(cls, sup, now); // aparece no nível 15, trancada, para você ver o que vem
+  const supBtn = sup ? `<button data-csk-id="${sup.id}" class="sup ${sst.cls}" title="${sup.name}: ${sup.desc}"><span>${sup.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPREMA</span>${sst.over}</button>` : '';
   const dodgeBtn = `<button data-cdodge="1" title="Rolamento tático com invulnerabilidade (Shift)" style="border:1.5px solid #38bdf8aa;background:linear-gradient(160deg,#0f2536,#0a101d)">
     <span>💨</span>
     <span style="font-size:8px;color:#7dd3fc;margin-top:-2px">ROLAR</span>
@@ -787,7 +796,7 @@ export function refreshClassSkillBar() {
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">APARAR</span>
   </button>`;
 
-  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots;
+  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots + supBtn;
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
   const autoCls = `l2-atk${pressed('atk') ? ' press' : ''}`;
@@ -846,7 +855,7 @@ export function updateClassSkills(dt) {
     syncMageSpellBarVisibility(false);
     return;
   }
-  updateClassFx(dt);
+  updateClassFx(dt); updateSupreme(dt);
   if (classState.shieldWallT > 0) classState.shieldWallT = Math.max(0, classState.shieldWallT - dt);
   for (const k of ['eagleEyeT', 'rageT', 'oathT', 'gustT', 'soulsT']) if (classState[k] > 0) classState[k] = Math.max(0, classState[k] - dt);
   if (classState.soulsT <= 0) classState.souls = 0;

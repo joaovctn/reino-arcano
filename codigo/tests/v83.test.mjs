@@ -5,7 +5,7 @@ const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 test('todo caminho do servidor tem desenho nas outras três classes', () => {
   const srv = read('api/src/ReinoArcano.Api/World/WorldData.cs'), src = read('src/magic/class_forms.js'), draw = src.slice(src.indexOf('Object.assign(FORMS')); let n = 0;
   for (const m of srv.matchAll(/new\("([a-z_]+)", "(?:warrior|archer|dark_mage)"/g)) { const id = m[1]; if (id.startsWith('basic_') || !srv.includes(`new("${id}", "a"`)) continue; n++; const i = draw.indexOf(`\n  ${id}: {`); assert.ok(i > 0, id); const body = draw.slice(i, draw.indexOf('\n  }', i)); for (const k of ['a', 'b', 'm']) assert.match(body, new RegExp(`\\n    ${k}: `), id + '.' + k); }
-  assert.equal(n, 21);
+  assert.equal(n, 24);
 });
 test('a sugestão de gráfico só aparece quando muda alguma coisa', () => {
   const f = v => Array(NEED).fill(v); assert.equal(perfAdvice(f(20), 1, false).to, 0); assert.equal(perfAdvice(f(60), 1, true).to, 2); assert.equal(perfAdvice(f(60), 1, false), null); assert.equal(perfAdvice(f(45), 1, true), null); assert.equal(perfAdvice(f(15), 0, false), null); assert.equal(perfAdvice([10, 10], 1, false), null);

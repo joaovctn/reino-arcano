@@ -105,6 +105,11 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^🐸 Pântano Sombrio \(Nv (\d+)\)$/, '🐸 Shadow Swamp (Lv $1)'],
+  [/^❤️‍🔥 O coração está aberto! (\d+) segundos: ataquem tudo!$/, '❤️‍🔥 The heart is open! $1 seconds: attack with everything!'],
+  [/^Sombra de (.+)$/, 'Shadow of $1'],
+  [/^(.+) leu os nomes dos afogados em voz alta na praça\.$/, '$1 read the names of the drowned aloud in the square.'],
+  [/^(.+) queimou o livro do rei\.$/, "$1 burned the king's book."],
   [/^Juntar (\d+) iguais em uma (I+) · (\d+) 🪙$/, 'Join $1 equal into one $2 · $3 🪙'],
   [/^Comprar grau I · (\d+) 🪙$/, 'Buy grade I · $1 🪙'],
   [/^🪙 (\d+) · Toque numa gema e depois no item\. Cada item raro ou melhor aceita uma\.$/, '🪙 $1 · Tap a gem and then the item. Each rare or better item takes one.'],

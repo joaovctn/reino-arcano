@@ -15,6 +15,7 @@ import { EXTRA_SPELLS } from '../world/chaos39calc.js';
 import { mount } from '../world/mount.js';
 import { battle } from '../enemies/battle.js';
 import { openSpellSlots } from './spell_slots.js';
+import { allSkills } from '../meta/classes_calc.js';
 // @imports-end
 // O desenho é de class_skills.js (refreshClassSkillBar); aqui fica o que faz o botão ser fácil de acertar.
 let hold = null, wait = null, mageDown = null; const flash = {};
@@ -25,7 +26,7 @@ const mark = id => { flash[id] = performance.now() + 140; };
 function run(b, e) {
   const d = b.dataset; if (d.mpage === 'edit') { sound.pickup?.(); openSpellSlots({ page }); return; } if (d.mpage) { page++; sound.pickup?.(); return; } if (d.mex) { mark(d.mex); castExtraSpell(d.mex.slice(3)); return; } if (d.msp === 'slash') { mark('slash'); tryCast('slash', tapSlash); return; } if (d.msp) { mark(d.msp); mageDown = { id: d.msp, pid: e.pointerId }; document.getElementById('sp-' + d.msp)?.onpointerdown(e); return; }
   if (d.cbasic) { mark('atk'); castBasicClassAttack(); hold = { pid: e.pointerId }; return; }
-  const cls = getActiveHeroClass(), sk = d.csk !== undefined ? cls.skills[+d.csk] : cls.buyableSkills?.find(s => s.id === d.cskId); if (!sk) return; mark(sk.id); const left = (classState.cooldowns[sk.id] || 0) - performance.now();
+  const cls = getActiveHeroClass(), sk = d.csk !== undefined ? cls.skills[+d.csk] : allSkills(cls).find(s => s.id === d.cskId); if (!sk) return; mark(sk.id); const left = (classState.cooldowns[sk.id] || 0) - performance.now();
   if (left > 0 && left <= BUFFER_MS || classState.cast) wait = { id: sk.id, until: performance.now() + BUFFER_MS + 250 }; else castClassSkill(sk.id);
 }
 export function padDown(e) { e.preventDefault(); e.stopPropagation(); run(e.currentTarget, e); refreshClassSkillBar(); }

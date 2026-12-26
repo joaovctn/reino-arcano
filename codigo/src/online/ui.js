@@ -17,6 +17,7 @@ import { sortBag } from './qol_calc.js';
 import { openSkills } from './skill_board.js';
 import { skyIcon } from './react.js';
 import { gemTag, openGems, openLooks } from './jewels.js';
+import { bogButton, fateOf } from './swamp.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -43,7 +44,7 @@ export function hideOnlineUi() { if (root) root.hidden = true; closePanel(); clo
 export function tickOnlineUi(dt) { qolTick(dt); if (logT > 0 && (logT -= dt) <= 0) document.getElementById('onlog').style.opacity = 0; const c = document.getElementById('oncount'), t = `${skyIcon()} 🌐 ${online.count} no reino`.trim(); if (c && c.textContent !== t) c.textContent = t; if (!online.dead) document.getElementById('ondeath')?.remove(); tickRealm(dt); }
 let goalSig = '';
 // a frase e o botão da etapa atual: missão que se resolve num menu ganha o botão ali mesmo
-const goButton = go => { const [k, id] = go.split(':'); return k === 'run' ? mkBtn(id === 'heroica' ? '💀 Escolher a masmorra' : id === 'catedral' ? '🔔 Entrar na Catedral' : id === 'fornalha' ? '🌋 Entrar na Fornalha' : '🕯️ Entrar na Cripta', () => { if (id === 'heroica') { openCrypt(); return; } online.act('Act', 'crypt', ['enter', id]); closePanel(); }, 'on-go') : k === 'frost' ? mkBtn('❄️ Ir aos Picos Gelados', () => { online.act('Act', 'travel', ['picos']); closePanel(); }, 'on-go') : null; };
+const goButton = go => { const [k, id] = go.split(':'); return k === 'run' ? mkBtn(id === 'heroica' ? '💀 Escolher a masmorra' : id === 'catedral' ? '🔔 Entrar na Catedral' : id === 'raiz' ? '🐍 Entrar na Raiz Afogada' : id === 'trono' ? '👑 Entrar na Sala do Trono' : id === 'fornalha' ? '🌋 Entrar na Fornalha' : '🕯️ Entrar na Cripta', () => { if (id === 'heroica') { openCrypt(); return; } online.act('Act', 'crypt', ['enter', id]); closePanel(); }, 'on-go') : k === 'frost' ? mkBtn('❄️ Ir aos Picos Gelados', () => { online.act('Act', 'travel', ['picos']); closePanel(); }, 'on-go') : k === 'bog' ? mkBtn('🐸 Ir ao Pântano Sombrio', () => { online.act('Act', 'travel', ['pantano']); closePanel(); }, 'on-go') : null; };
 export function drawGoal() { const g = online.goal, box = document.getElementById('ongoal'); if (!box) return; const s = g ? g.text + '|' + (g.go || '') : ''; if (s === goalSig && box.firstChild) return; goalSig = s; box.replaceChildren(); if (!g) return; box.append(mkEl('span', '', g.text)); const b = g.go && goButton(g.go); if (b) box.append(b); }
 export function renderOnlineUi() {
   ensure(); root.hidden = false; const me = online.me, q = document.getElementById('onquest'); q.replaceChildren();
@@ -71,9 +72,10 @@ export function openOnlineBag() {
     for (const row of sortBag(me.bag, cat)) { const [uid, id, plus, enc] = row, i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; const r = withEnc(itemRow(i, plus, e), enc); r.firstChild.append(gainTag(row), row[4] ? gemTag(row) : ''); b.append(r); }
   });
 }
+const potCost = i => Math.ceil(online.cat.potions[i] * (online.city?.[1] === 'b' ? .7 : 1) * (fateOf() === 'a' ? .7 : 1)); // a mesma conta do servidor
 export function openOnlineShop() {
   if (!online.me) return; openPanel('⚒️ Mercado de Valdória', b => {
-    const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `🪙 ${me.gold} de ouro`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida · ${cat.potions[0]} 🪙 (${me.pots[0]})`, () => online.act('Buy', 'hp')), mkBtn(`💧 Mana · ${cat.potions[1]} 🪙 (${me.pots[1]})`, () => online.act('Buy', 'mp'))); b.append(pots);
+    const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `🪙 ${me.gold} de ouro`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida · ${potCost(0)} 🪙 (${me.pots[0]})`, () => online.act('Buy', 'hp')), mkBtn(`💧 Mana · ${potCost(1)} 🪙 (${me.pots[1]})`, () => online.act('Buy', 'mp'))); b.append(pots);
     b.append(mkEl('h4', '', 'Comprar')); for (const i of Object.values(cat.items)) if (i.rar <= 2) { const e = mkBtn(`${i.price * 2} 🪙`, () => online.act('Buy', i.id)); e.disabled = me.gold < i.price * 2; b.append(itemRow(i, 0, e)); }
     b.append(mkEl('h4', '', 'Vender')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.')); for (const [uid, id, plus, enc] of me.bag) { const i = cat.items[id]; b.append(withEnc(itemRow(i, plus, mkBtn(`Vender · ${Math.floor(i.price / 2)} 🪙`, () => online.act('Sell', uid))), enc)); }
   });
@@ -91,9 +93,9 @@ export function openOnlineQuest() {
     if (d.chapter) b.append(mkEl('p', 'on-chap', `Capítulo ${d.chapter} · ${online.cat.chapters?.[d.chapter - 1] || ''}`)); b.append(mkEl('h4', '', d.name), mkEl('p', '', d.text), mkEl('p', 'on-sum', `Prêmio: ${d.xp} XP · ${d.gold} 🪙${d.item ? ' · ' + online.cat.items[d.item].icon + ' ' + online.cat.items[d.item].name : ''}`));
     if (q.n < 0) { const low = online.me.lv < (d.minLv || 1); if (low && online.goal?.text) b.append(mkEl('p', 'on-sum', online.goal.text)); const x = mkBtn(low ? `Começa no nível ${d.minLv}` : 'Aceitar missão', () => online.act('Quest'), 'on-main'); x.disabled = low; b.append(x); }
     else if (q.n >= q.count) b.append(mkBtn('Receber prêmio', () => online.act('Quest'), 'on-main'));
-    else if (ask) { const key = q.mob.slice(7), row = mkEl('div', 'on-paths'); for (const [k, name, text] of [['a', ch.a, ch.aText], ['b', ch.b, ch.bText]]) { const x = mkBtn('', () => { if (x.dataset.sure) online.act('Act', 'choose', [key, k]); else { x.dataset.sure = 1; x.append(mkEl('small', 'on-perk', 'Toque de novo para confirmar. Não dá para voltar atrás.')); } }, 'on-path'); x.append(mkEl('b', '', name), mkEl('small', '', text)); row.append(x); } b.append(row, mkEl('p', 'on-empty', 'A cidade segue a maioria dos heróis do reino.')); }
+    else if (ask) { const key = q.mob.slice(7), row = mkEl('div', 'on-paths'); for (const [k, name, text] of [['a', ch.a, ch.aText], ['b', ch.b, ch.bText]]) { const x = mkBtn('', () => { if (x.dataset.sure) online.act('Act', 'choose', [key, k]); else { x.dataset.sure = 1; x.append(mkEl('small', 'on-perk', 'Toque de novo para confirmar. Não dá para voltar atrás.')); } }, 'on-path'); x.append(mkEl('b', '', name), mkEl('small', '', text)); row.append(x); } b.append(row, mkEl('p', 'on-empty', key === 'nomes' ? 'Esta escolha é só sua. Ela muda como a cidade trata você, para sempre.' : 'A cidade segue a maioria dos heróis do reino.')); }
     else { b.append(mkEl('p', 'on-empty', `Progresso: ${q.n} de ${q.count}`)); const g = online.goal; if (g?.text) b.append(mkEl('p', 'on-sum', g.text)); const x = g?.go && goButton(g.go); if (x) b.append(x); }
-    if (d.chapter === 4 || online.me.lv >= online.cat.frostLv) { const x = travelButton(); if (x) b.append(x); } drawTrial(b); drawTale(b); drawBounty(b);
+    if (d.chapter === 4 || online.me.lv >= online.cat.frostLv) { const x = travelButton(); if (x) b.append(x); } if (online.me.lv >= (online.cat.swampLv || 99)) { const x = bogButton(); if (x) b.append(x); } drawTrial(b); drawTale(b); drawBounty(b);
   });
 }
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa

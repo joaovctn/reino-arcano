@@ -50,6 +50,11 @@ Object.assign(FORMS, {
     b: p => { for (const t of [0, .15, .3]) later(t, () => shockRing(p, VIOLET, 11, 2, .5, .8)); decal('vortex', p, 3.4, 1.2, '#5a3a7a'); },
     m: p => around(p, 6, 3, q => beam(q, GOLD, 6, .3, .6))
   },
+  war_judgment: {
+    a: p => later(.6, () => around(p, 8, 8, q => beam(q, FIRE, 8, .5, .6))),
+    b: p => later(.6, () => { decal('rune', p, 9, 2.6, '#ffd27a'); around(p, 6, 6, q => decal('vortex', q, 1.6, 2, '#c9a14a')); }),
+    m: p => decal('crack', p, 14, 5, '#ff2a1a')
+  },
   // ===== ARQUEIRO =====
   rapid_shot: {
     a: (p, d) => { for (const s of [-.8, 0, .8]) { const q = ahead(p, d, 1.4, s); q.y += 1.4; sparks(q, 7, GOLD, 9, .3); } cut(p, d, { r: 1.8, color: '#ffd27a', tilt: Math.PI / 2, life: .22, fly: 20, y: 1.4 }); },
@@ -86,6 +91,11 @@ Object.assign(FORMS, {
     b: (p, d) => { motes(p, 24, 1.8, WIND, 3); shockRing(p, WIND, .5, 5, .45, .3); },
     m: (p, d, mine) => { decal('rune', p, 2.4, mine ? 6 : 1.6, '#bfe8d0', mine); }
   },
+  arc_hunt: {
+    a: p => { decal('rune', p, 13, 3.6, '#ffd27a'); later(.7, () => around(p, 6, 9, q => beam(q, GOLD, 16, .25, .5))); },
+    b: p => { for (const t of [.6, 1.4, 2.2]) later(t, () => shockRing(p, GREEN, 13, 2, .6, .4)); motes(p, 20, 9, GREEN, 5); },
+    m: p => decal('rune', p, 9, 5, '#dfeaff')
+  },
   // ===== MAGO DAS TREVAS =====
   shadow_lance: {
     a: (p, d) => { line(6, 3, (i, r) => { const q = ahead(p, d, r); q.y += 1.3; shockRing(q, VIOLET, 1.6, .3, .3, 0); }); later(.3, () => decal('vortex', ahead(p, d, 15), 4, 1.6, '#3a0a6a')); },
@@ -121,6 +131,11 @@ Object.assign(FORMS, {
     a: p => { beam(p, RED, 9, .8, .8); motes(p, 26, 2, RED, 6); },
     b: (p, d) => { for (const s of [-1.5, 1.5]) decal('rune', ahead(p, d, 3, s), 2.4, 2, '#b45cff'); shockRing(p, VIOLET, 1, 6, .6, .3); },
     m: (p, d, mine) => decal('rune', p, 2.6, mine ? 8 : 2, '#ff4a7a', mine)
+  },
+  dk_reaper: {
+    a: p => { decal('crack', p, 12, 3.4, '#b45cff'); later(.86, () => shockRing(p, VIOLET, 3, 16, .5, .6)); },
+    b: p => { decal('vortex', p, 8, 2.8, '#8a1a2a'); motes(p, 26, 8, RED, 4); },
+    m: p => later(.86, () => around(p, 8, 9, q => decal('rune', q, 1.8, 2, '#c79bff')))
   }
 });
 // estas a própria técnica já desenha no herói desta tela; para os outros o desenho vem daqui

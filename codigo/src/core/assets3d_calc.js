@@ -95,7 +95,11 @@ export const ASSET_ALIASES = {
   mob_boss: 'boss_world',
   mob_lich: 'mob_necromancer',
   mob_titan: 'boss_world',
-  mob_acid_slime: 'mob_slime'
+  mob_acid_slime: 'mob_slime',
+  mob_drowned: 'mob_zombie',
+  mob_hag: 'mob_necromancer',
+  mob_kingsguard: 'mob_cursed_knight',
+  mob_nameless: 'mob_cursed_knight'
 };
 
 export function resolveAssetId(id) {

@@ -22,7 +22,7 @@ import { groundY } from '../world/buildings.js';
 import { toast } from '../meta/achievements.js';
 import { arrowRain, crescent, decal, dome, freeShot, later, shotMesh } from '../fx/classfx.js';
 import { beam, shockRing } from '../fx/spellfx.js';
-import { HERO_CLASSES, heroAvatarAssetForClass } from '../meta/classes_calc.js';
+import { HERO_CLASSES, allSkills, heroAvatarAssetForClass } from '../meta/classes_calc.js';
 import { createContactShadow } from '../world/contact_shadows.js';
 import { attachGlbToGroup, syncHeroGlbWeapons } from '../core/assets3d.js';
 import { toScreen } from '../aim.js';
@@ -60,6 +60,8 @@ import { remoteForm, updateGhosts } from '../magic/mage_forms.js';
 import { onReact, onSky, onTrain, tickTrain } from './react.js';
 import { onBeast } from './bestiary.js';
 import { lookOf, onGem } from './jewels.js';
+import { isSupreme } from '../magic/supreme.js';
+import { onFate, onHydra, onKing } from './swamp.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -129,7 +131,7 @@ function snapshot(d) {
 }
 function addMob([id, sp, name, lv, scale, passive, pid, job]) {
   if (mobs.has(id)) return; online.spawning = true; let e; try { e = spawnEnemy(pid ? 'bandit' : sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
-  if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5, buf: [], hp: 100, maxHp: 100, elite: null });
+  if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5 || sp === 'hydra' || sp === 'nameless', buf: [], hp: 100, maxHp: 100, elite: null });
   if (scale > 1) { e.g.scale.multiplyScalar(scale); e.height *= scale; e.radius *= scale; e.huge = true; }
   if (pid) { e.rival = pid; e.g.scale.setScalar(.0001); e.height = 1.9; } // arena: o corpo que se mira é invisível; quem aparece é o herói do outro jogador
   if (job === 'presa') { e.prey = true; e.elite = 'presa'; e.affix = online.hunt?.af || []; } // presa da caçada
@@ -161,7 +163,7 @@ function event(ev) {
   else if (k === 'cast') remoteCast(others.get(a), b, c, by);
   else if (k === 'fall') { const o = others.get(a); if (o) feed(`${o.name} caiu em combate`); }
   else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }
-  else if (k === 'no') { if (b === 'mp') S.noMana = .4; else if (b === 'lv') banner(`🔒 ${skillName(a)} abre no nível ${online.cat.open?.[a] || '?'}`, 1.8); }
+  else if (k === 'no') { if (b === 'mp') S.noMana = .4; else if (b === 'arena') banner('⚔️ No X1 a técnica suprema não vale', 2); else if (b === 'lv') banner(`🔒 ${skillName(a)} abre no nível ${online.cat.open?.[a] || '?'}`, 1.8); }
   else if (k === 'tele') { const p = V(a, groundY(a, b), b); fillRing(a, b, c, by, '#e0452a'); later(by, () => { decal('crack', p, c, 3, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.2, .5, .3); dust(p, 18, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, .9); }); }
   else if (k === 'leap' && e) { const [, , lx, lz, r, wind, air, up] = ev, p = V(lx, groundY(lx, lz), lz); e.hop = { t: -(DELAY / 1000), wind, air, up }; decal('mark', p, r, wind + air + .1, '#ff6a2a'); sound.mobSwing(e, e.pos); later(wind + air, () => { dust(p, 8, 1.8, 3); decal('crack', p, r * .9, 1.2, '#7a4a2a'); }); }
   else if (k === 'shot' && e) { const [, , x, z, fly, kind] = ev; enemyShot(e, V(x, groundY(x, z) + 1.2, z), fly, kind); }
@@ -195,7 +197,7 @@ function event(ev) {
   else if (k === 'finds') onFinds(a); else if (k === 'found') onFound(a, b, c);
   else if (k === 'fac') onFac(a, b, c); else if (k === 'facup') onFacUp(a, b);
   else if (k === 'bank') onBank(a, b, c, by);
-  else if (k === 'travel') { sound.gust?.(); banner(a === 'picos' ? '❄️ Posto da Geada · Picos Gelados' : '🏰 Valdória', 3); }
+  else if (k === 'travel') { sound.gust?.(); banner(a === 'picos' ? '❄️ Posto da Geada · Picos Gelados' : a === 'pantano' ? '🐸 Palafitas · Pântano Sombrio' : '🏰 Valdória', 3); }
   else if (k === 'trial') { const t = TRIALS[online.me?.cls]; if (a === 'done') { sound.win(); banner(`⚜️ ${b}: o juramento está cumprido`, 4); } else { sound.perk(); banner(`⚜️ ${t?.name || ''}: ${a === 'ready' ? 'volte ao Capitão Varek' : a === 'step' ? b : t?.steps[0][0]}`, 3.6); } }
   else if (k === 'phase') { if (e) { sound.roar(e.pos); dome(e.pos, 14, .8, b === 3 ? '#e0452a' : '#8a35e0', { burst: true }); S.shake = Math.max(S.shake, 1.2); } if (c !== 'krag') impact.darkT = Math.max(impact.darkT, b === 2 ? 14 : 5); banner(b === 3 ? '🔥 O chefe entrou em fúria!' : c === 'krag' ? '📯 Krag chama seus guerreiros!' : '🌑 As luzes se apagam… os mortos se erguem!', 3.4); }
   else if (k === 'inv') { banner({ start: '🥁 Tambores ao norte! Defendam o portão de Valdória!', next: `⚔️ Onda ${b} a caminho do portão!`, win: '🏰 Valdória resistiu! Os defensores foram recompensados.', lose: '🔥 O portão caiu… Reagrupem-se para a próxima.' }[a], 4.2); (a === 'win' ? sound.win : a === 'lose' ? sound.collapse : sound.warCry)(); }
@@ -210,8 +212,9 @@ function event(ev) {
   else if (k === 'friends') onFriends(a); else if (k === 'tell') onTell(a, b, c, by); else if (k === 'city') { banner(`🏛️ Valdória mudou: ${online.cat.choices[a][b]}`, 4.5); sound.win(); }
   else if (k === 'gather') onGather(a, b, c); else if (k === 'craft') onCraft(a);
   else if (k === 'titan') { banner({ start: '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!', win: '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.', gone: 'O Titã de Ferro foi embora sem ser vencido.' }[a], 4.6); (a === 'win' ? sound.win : a === 'start' ? sound.warCry : sound.crumble)(); }
+  else if (k === 'hydra') onHydra(a, b, c); else if (k === 'king') onKing(); else if (k === 'fate') onFate(a);
   else if (k === 'bell') onBell(a, b, c, by, ev[5]); else if (k === 'tale') onTale(a, b, c);
-  else if (k === 'crypt') { if (a === 'in') { sound.abyss(); if (b !== 'abismo') banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : b === 'catedral' ? '🔔 A Catedral Submersa' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
+  else if (k === 'crypt') { if (a === 'in') { sound.abyss(); if (b !== 'abismo') banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : b === 'catedral' ? '🔔 A Catedral Submersa' : b === 'raiz' ? '🐍 A Raiz Afogada' : b === 'trono' ? '👑 A Sala do Trono' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
   else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a);
   else if (k === 'full') banner('🎒 Mochila cheia! Venda algo na praça.', 2.6);
 }
@@ -246,12 +249,12 @@ function addOther([id, name, cls, lv, stance, eq, tag, mounted, title]) {
   if (o.asset !== asset) { o.asset = asset; o.g.__glbAssetId = asset; attachGlbToGroup(o.g, asset, { targetHeight: 1.98, onReady: () => syncHeroGlbWeapons(o.g, o.eq) }); } else syncHeroGlbWeapons(o.g, o.eq);
 }
 function dropOther(o) { o.horse?.__glbAnim?.dispose?.(); o.g.__armRig?.dispose(); o.g.__glbAnim?.dispose?.(); scene.remove(o.g); o.tag.remove(); }
-const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroic_charge: ['charge', .62], whirlwind: ['spin', .78], shield_wall: ['guard', .8], seismic_slam: ['slam', .72], war_flame_blade: ['swing2', .56], war_war_cry: ['shout', 1], arrow_rain: ['rain', .8], soul_drain: ['channel', .95], raise_dead: ['raise', 1.1], abyss_pit: ['raise', .9], shadow_nova: ['raise', .95], dk_abyss_chains: ['raise', .9], dk_necro_pact: ['channel', 1] };
+const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroic_charge: ['charge', .62], whirlwind: ['spin', .78], shield_wall: ['guard', .8], seismic_slam: ['slam', .72], war_flame_blade: ['swing2', .56], war_war_cry: ['shout', 1], arrow_rain: ['rain', .8], soul_drain: ['channel', .95], raise_dead: ['raise', 1.1], abyss_pit: ['raise', .9], shadow_nova: ['raise', .95], dk_abyss_chains: ['raise', .9], dk_necro_pact: ['channel', 1], war_judgment: ['slam', .72], arc_hunt: ['rain', .8], dk_reaper: ['raise', 1.1] };
 function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento + efeito principal + som
   if (!o) return; const step = o.step = ((o.step ?? -1) + 1) % 3, dual = o.eq.staff.weaponStyle === 'dual_sword', p = o.g.position.clone(), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V(0, 1.5, 0);
   if (o.cls === 'warrior' && !MOVE[id] && step === 0) o.run = (o.run || 0) + 1; const alt = !dual && step < 2 && o.run % 2 === 0;
   const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [castGesture(id, step), .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
-  if (distXZ(p, player) > 60) return; const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values());
+  if (distXZ(p, player) > 60) return; const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values()); if (isSupreme(id)) return;
   if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
   else if (o.cls === 'archer' || o.cls === 'dark_mage') {
     if (id === 'shadow_nova') { later(.3, () => { dome(p, 16, .6, '#5b1fb0', { burst: true }); decal('crack', p, 12, 3, '#8a35e0'); }); return; } if (id === 'soul_drain' || id === 'dk_necro_pact') { decal('rune', p, 2.8, 1.3, '#8b3fd6'); return; }
@@ -268,6 +271,7 @@ export function onlineMobTick(e, dt) {
   const vx = s.x - e.pos.x, vz = s.z - e.pos.z, v = Math.hypot(vx, vz) / Math.max(dt, .001); e.pos.set(s.x, groundY(s.x, s.z), s.z); let dr = Math.atan2(Math.sin(s.r - e.g.rotation.y), Math.cos(s.r - e.g.rotation.y)); e.g.rotation.y += dr * Math.min(1, dt * 12);
   e.spd = (e.spd || 0) + (v - (e.spd || 0)) * Math.min(1, dt * 8); if (s.st === 2 && e.was !== 2 && e.was !== 3) sound.mobAggro(e, e.pos); if (s.st === 3 && e.was !== 3) { e.swing = .7; sound.mobSwing(e, e.pos); } e.was = s.st; e.swing = Math.max(0, e.swing - dt);
   if (e.hop) { const h = e.hop; h.t += dt; const u = (h.t - h.wind) / h.air; if (u >= 1) e.hop = null; else if (u > 0) { if (h.up) e.pos.y += Math.sin(u * Math.PI) * 2; e.swing = Math.max(e.swing, .1); } } e.guardDome?.follow();
+  e.g.userData.live?.(e, dt, performance.now() / 1000);
   if (e.swing > 0) e.g.__glbAnim?.play('attack'); else e.g.__glbAnim?.move(e.spd);
   e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16; lensGuard(e.g, camera.position, e.height || 2); poiseTick(e, dt); mobLunge(e.g, e.swing > 0 ? 1 - e.swing / .7 : 0, e.boss || e.huge); // o corpo acusa o golpe
 }
@@ -275,7 +279,7 @@ export function onlineMobTick(e, dt) {
 function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = e.pos.x + rv(r), z = e.pos.z + rv(r), y = e.pos.y + rand(.2, h); e.frozen = f & 1 ? .2 : 0; if (Math.random() > .5) return;
   if (f & 1) glow.add(x, y, z, 0, .3, 0, .6, .12, .02, [1.4, 2.4, 3.2], [.2, .5, .9], 1, 0, 0); if (f & 2) glow.add(x, y, z, rv(.3), .9, rv(.3), .7, .16, .03, [.8, 1.9, .3], [.1, .3, 0], .9, 0, 0); if (f & 4) glow.add(x, y, z, rv(.4), 1.8, rv(.4), .5, .16, .02, [3.4, 1.3, .3], [.6, .1, 0], 1, 0, -1); if (f & 8) glow.add(x, y, z, 0, -.5, 0, .7, .16, .03, [1.6, .4, 2.6], [.2, 0, .4], .9, 0, 0); if (f & 16) glow.add(x, e.pos.y + .2, z, 0, .5, 0, .6, .14, .03, [.6, 1.7, .4], [.1, .3, 0], .9, 0, 0);
   if (f & 128) glow.add(x, y, z, 0, -1.4, 0, .5, .12, .03, [2.4, .25, .2], [.5, 0, 0], .95, 0, 3); if (f & 64 && Math.random() < .5) glow.add(x, e.pos.y + h, z, 0, .4, 0, .5, .14, .03, [3, 2.4, .6], [.6, .4, 0], .9, 0, 0); }
-export function skillName(id) { for (const c of HERO_CLASSES) for (const s of [c.basicAttack, ...c.skills, ...(c.buyableSkills || [])]) if (s?.id === id) return `${s.icon} ${s.name}`; return { slash: '⚔️ Corte Arcano', meteor: '☄️ Meteoro', wave: '🌊 Onda de Força', storm: '⚡ Relâmpago', quake: '🌋 Terremoto', tornado: '🌪️ Tornado', ice: '❄️ Nevasca', roots: '🌿 Raízes', arcane: '✨ Magia arcana' }[id] || id; }
+export function skillName(id) { for (const c of HERO_CLASSES) for (const s of [c.basicAttack, ...allSkills(c)]) if (s?.id === id) return `${s.icon} ${s.name}`; return { slash: '⚔️ Corte Arcano', meteor: '☄️ Meteoro', wave: '🌊 Onda de Força', storm: '⚡ Relâmpago', quake: '🌋 Terremoto', tornado: '🌪️ Tornado', ice: '❄️ Nevasca', roots: '🌿 Raízes', arcane: '✨ Magia arcana' }[id] || id; }
 // para onde a missão manda: vira a estrela da bússola e a distância no quadro da missão
 export function questGoal() {
   const me = online.me; if (!me || me.inst || !online.cat) return null; const q = me.quest, up = id => { const c = online.cat.camps.find(k => k.id === id); for (const e of mobs.values()) if (e.alive && e.worldBoss && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 90) return true; return false; };

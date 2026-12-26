@@ -17,7 +17,7 @@ public partial class Zone
     private static string? Leaves(Player p, Skill s, PathDef? d) => d?.Fx ?? Data.Leaves.GetValueOrDefault(s.Id);
     private void Practice(Player p, string id)
     {
-        var was = p.C.Uses.GetValueOrDefault(id); p.C.Uses[id] = was + 1; p.Dirty = true; Trial(p, "skill:" + id); var r = Data.Rank(was + 1);
+        var was = p.C.Uses.GetValueOrDefault(id); var n = Data.Supreme.Contains(id) ? 6 : 1; p.C.Uses[id] = was + n; p.Dirty = true; Trial(p, "skill:" + id); var r = Data.Rank(was + n); // a suprema recarrega em 32 s: cada uso vale por seis
         if (r > Data.Rank(was)) { p.Say("rank", id, r); SendMe(p); }
     }
 
@@ -99,7 +99,7 @@ public partial class Zone
     {
         if (p.Dead) return; if (!NearShop(p)) { p.Say("msg", "A forja fica na praça de Valdória."); return; }
         var b = p.C.Bag.Concat(p.C.Eq.Values).FirstOrDefault(i => i.Uid == uid); if (b is null || b.Plus >= Data.ForgeOdds.Length || p.Trade is not null) return;
-        var cost = ForgePrice(Data.Items[b.Id], b.Plus); if (p.C.Gold < cost) { p.Say("msg", "Ouro insuficiente."); return; }
+        var cost = ForgePrice(Data.Items[b.Id], b.Plus, p); if (p.C.Gold < cost) { p.Say("msg", "Ouro insuficiente."); return; }
         if (stone && p.C.Mats.GetValueOrDefault("pedra") < 1) { p.Say("msg", "Você não tem pedra de forja."); return; } if (stone) p.C.Mats["pedra"]--;
         p.C.Gold -= cost; var ok = rng.NextDouble() < Data.ForgeOdds[b.Plus] + (stone ? .2 : 0); if (ok) { b.Plus++; p.Ver++; } // falhou: perde o ouro, nunca o item nem o nível
         p.Say("forge", ok ? 1 : 0, b.Id, b.Plus); if (ok && b.Plus >= 7) foreach (var o in Players.Values) o.Say("sys", $"{p.Name} forjou {Data.Items[b.Id].Name} +{b.Plus}!");

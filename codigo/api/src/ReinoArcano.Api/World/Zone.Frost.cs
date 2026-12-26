@@ -6,11 +6,11 @@ public partial class Zone
     // ---------- viagem: só entre lugares seguros, e nunca para fugir de uma luta ----------
     private void Travel(Player p, string to)
     {
-        if (p.Dead || p.Inst != 0 || p.Trade is not null || p.StunT > 0) return; if (!p.Safe) { p.Say("msg", "Só dá para viajar da praça ou do Posto da Geada."); return; } if (p.HurtT < 4) { p.Say("msg", "Não dá para viajar no meio da luta."); return; }
-        var (x, z) = to == "picos" ? (Data.PostX, Data.PostZ) : (Data.SpawnX, Data.SpawnZ); if (to == "picos" && p.C.Level < Data.FrostLv) { p.Say("msg", $"Os Picos Gelados pedem nível {Data.FrostLv}."); return; } if (Dist(p.X, p.Z, x, z) < 30) return;
-        Mount(p, false); p.X = x; p.Z = z; p.LX = x; p.LZ = z; p.Budget = MoveCap; p.InvulnT = 3; p.Say("fix", x, z); p.Say("travel", to == "picos" ? "picos" : "cidade"); p.Ver++;
+        if (p.Dead || p.Inst != 0 || p.Trade is not null || p.StunT > 0) return; if (!p.Safe) { p.Say("msg", "Só dá para viajar da praça, do Posto da Geada ou das Palafitas."); return; } if (p.HurtT < 4) { p.Say("msg", "Não dá para viajar no meio da luta."); return; }
+        if (to is not ("picos" or "pantano")) to = "cidade"; var (x, z) = to == "picos" ? (Data.PostX, Data.PostZ) : to == "pantano" ? (Data.BogX, Data.BogZ) : (Data.SpawnX, Data.SpawnZ); if (to == "pantano" && p.C.Level < Data.SwampLv) { p.Say("msg", $"O Pântano Sombrio pede nível {Data.SwampLv}."); return; } if (to == "picos" && p.C.Level < Data.FrostLv) { p.Say("msg", $"Os Picos Gelados pedem nível {Data.FrostLv}."); return; } if (Dist(p.X, p.Z, x, z) < 30) return;
+        Mount(p, false); p.X = x; p.Z = z; p.LX = x; p.LZ = z; p.Budget = MoveCap; p.InvulnT = 3; p.Say("fix", x, z); p.Say("travel", to); p.Ver++;
     }
-    public static (double X, double Z) Revive(Player p) => p.Inst != 0 ? (Data.CryptX, Data.CryptZ) : p.C.Level >= Data.FrostLv && p.X < -300 && p.Z < -440 ? (Data.PostX, Data.PostZ) : (Data.SpawnX, Data.SpawnZ); // caiu nos Picos: acorda no posto
+    public static (double X, double Z) Revive(Player p) => p.Inst != 0 ? (Data.CryptX, Data.CryptZ) : p.C.Level >= Data.FrostLv && p.X < -300 && p.Z < -440 ? (Data.PostX, Data.PostZ) : p.C.Level >= Data.SwampLv && p.X > 420 && p.Z > 560 ? (Data.BogX, Data.BogZ) : (Data.SpawnX, Data.SpawnZ); // caiu nos Picos: acorda no posto
 
     // ---------- lendários ----------
     private LegendDef? LegendFor(Player p, string skill) { if (MatchOf(p) is not null) return null; foreach (var b in p.C.Eq.Values) if (Data.Items[b.Id].Perk is { } k && Data.Legends.TryGetValue(k, out var l) && l.Skill == skill && l.Cls == p.C.Cls) return l; return null; }

@@ -1,6 +1,6 @@
 // Resumo da luta na tela: ao cair, dentro da tela de derrota; ao vencer um chefe, um cartão que fecha sozinho.
 // @imports-begin
-import { HERO_CLASSES } from '../meta/classes_calc.js';
+import { HERO_CLASSES, allSkills } from '../meta/classes_calc.js';
 import { KIND_NAME, fmtDur } from '../meta/matchstats.js';
 import { SPELL } from '../magic/spells.js';
 import { FIGHT_TIPS, HOW_NAME, fightReport, whoIs } from '../meta/fight_log.js';
@@ -10,7 +10,7 @@ const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) 
 const EXTRA = { poison: 'Veneno', burn: 'Queimadura', bleed: 'Sangramento', curse: 'Maldição', combo: 'Combo', espinhos: 'Espinhos', aparo: 'Tiro devolvido', corrente: 'Golpe final do grupo', shadow: 'Sombra', storm: 'Tempestade', arrow: 'Flecha', reacao: 'Reação' };
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' mi' : n >= 1e4 ? Math.round(n / 1e3) + ' mil' : String(Math.round(n));
 export function hitName(id) {
-  for (const c of HERO_CLASSES) { const s = [c.basicAttack, ...c.skills, ...(c.buyableSkills || [])].find(k => k?.id === id); if (s) return s.name; }
+  for (const c of HERO_CLASSES) { const s = [c.basicAttack, ...allSkills(c)].find(k => k?.id === id); if (s) return s.name; }
   return id.startsWith('basic_') ? 'Golpe básico' : EXTRA[id] || KIND_NAME[id] || SPELL[id]?.name || HOW_NAME[id] || 'Outros';
 }
 function bars(title, rows, cls) {

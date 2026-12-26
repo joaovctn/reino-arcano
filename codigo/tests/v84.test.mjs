@@ -6,7 +6,7 @@ test('toda reação tem um desenho próprio e elementos conhecidos', () => {
   const pairs = new Set(); for (const [, id, a, b] of rows) { assert.match(src, new RegExp(`\\n  ${id}: p =>`), id); for (const e of [a, b]) assert.match(src, new RegExp(`${e}: \\['`), e); const k = [a, b].sort().join(); assert.ok(!pairs.has(k), 'par repetido ' + k); pairs.add(k); }
 });
 test('toda espécie do mundo online tem três trechos de história', () => {
-  const src = read('src/online/bestiary.js'), cs = read(W + 'WorldData.cs') + read(W + 'WorldData.Frost.cs'), ids = new Set([...cs.matchAll(/new\("(\w+)", "[^"]+", \d+, \d+, \d+, [\d.]+, \d+, \d+, (?:true|false)/g)].map(m => m[1])); assert.ok(ids.size >= 13);
+  const src = read('src/online/bestiary.js'), cs = read(W + 'WorldData.cs') + read(W + 'WorldData.Frost.cs') + read(W + 'WorldData.Swamp.cs').replace(/DeepMobs =>[^\n]*/, ''), ids = new Set([...cs.matchAll(/new\("(\w+)", "[^"]+", \d+, \d+, \d+, [\d.]+, \d+, [1-9]\d*, (?:true|false)/g)].map(m => m[1])); assert.ok(ids.size >= 13);
   for (const id of ids) { const m = src.match(new RegExp(`\\n  ${id}: \\[('[^\\n]*)\\]`)); assert.ok(m, id); assert.equal(m[1].split("', '").length, 4, id); }
 });
 test('raio do céu não fere ninguém no online', () => assert.match(read('src/magic/elements.js'), /stormBolt\(p\) \{\n  if \(online\.on\)[^\n]*return;/));

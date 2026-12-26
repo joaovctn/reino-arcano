@@ -5,6 +5,7 @@ import { humanoid } from './rig.js';
 import { addRim } from './enemies.js';
 import { Q } from '../config.js';
 import { M } from '../core/materials.js';
+import { DEEP_TYPES, deepModel } from './deep_models.js';
 // @imports-end
 // Lobo Cinzento, Javali Selvagem, Gosma Ácida, Goblin, Bandido, Aranha Sombria (8 patas),
 // Orc Brutamontes, Cavaleiro Amaldiçoado, Troll de Gelo, Gárgula de Basalto,
@@ -25,7 +26,8 @@ export const MMO_ENEMY_TYPES = {
   minotaur:      { hp: 88,  speed: 4.6, dmg: 38, reach: 3.0, cd: 1.3,  points: 220, role: 'melee', dodge: 0.15, height: 3.2, radius: 1.0 },
   magma_elem:    { hp: 115, speed: 4.0, dmg: 44, reach: 2.7, cd: 1.25, points: 280, role: 'melee', dodge: 0.2,  height: 2.9, radius: 0.9, element: 'fire' },
   abyss_demon:   { hp: 165, speed: 5.0, dmg: 54, reach: 3.1, cd: 1.2,  points: 420, role: 'melee', dodge: 0.3,  height: 3.3, radius: 0.95 },
-  elder_wyvern:  { hp: 230, speed: 6.5, dmg: 65, reach: 3.6, cd: 1.4,  points: 600, role: 'melee', dodge: 0.25, height: 3.4, radius: 1.35 }
+  elder_wyvern:  { hp: 230, speed: 6.5, dmg: 65, reach: 3.6, cd: 1.4,  points: 600, role: 'melee', dodge: 0.25, height: 3.4, radius: 1.35 },
+  ...DEEP_TYPES
 };
 
 export function mmoEnemyModel(type) {
@@ -38,6 +40,7 @@ export function mmoEnemyModel(type) {
   let legs = [], arms = [], R = null;
   const H = { g, own, part };
 
+  if (DEEP_TYPES[type]) { deepModel(type, H); return { g, mats, legs, arms, rig: null }; }
   if (type === 'boneco') {
     const wood = std({ color: '#5b4028', roughness: .92 }), straw = std({ color: '#a88a52', roughness: 1 }), iron = std({ color: '#5a606b', roughness: .5, metalness: .8 }), cloth = std({ color: '#6b1f22', roughness: .95 });
     part(new THREE.CylinderGeometry(.08, .1, 1.9, 8), wood, 0, .95, 0); part(new THREE.CylinderGeometry(.42, .5, .12, 10), wood, 0, .06, 0); const bar = part(new THREE.CylinderGeometry(.055, .055, 1.35, 7), wood, 0, 1.38, 0); bar.rotation.z = Math.PI / 2;

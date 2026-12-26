@@ -1,6 +1,6 @@
 // Árvore de habilidades do mundo online (as quatro classes): níveis, dois caminhos e forma mestre de cada técnica.
 // @imports-begin
-import { HERO_CLASSES } from '../meta/classes_calc.js';
+import { HERO_CLASSES, allSkills } from '../meta/classes_calc.js';
 import { online, techRank } from './state.js';
 import { MAGE_TEXT, MAGE_TREE, openSpellSlots } from '../ui/spell_slots.js';
 import { SPELL } from '../magic/spells.js';
@@ -13,7 +13,7 @@ let sel = null;
 const heroOf = () => HERO_CLASSES.find(c => c.id === online.me.cls);
 function listOf() {
   const cat = online.cat, h = heroOf(), lv = id => cat.open?.[id] || 1;
-  const all = online.me.cls === 'mage' ? MAGE_TREE.filter(id => cat.paths[id]).map(id => ({ id, icon: SPELL[id].icon, name: SPELL[id].name, desc: MAGE_TEXT[id] })) : [...h.skills, ...h.buyableSkills].map(s => ({ id: s.id, icon: s.icon, name: s.name, desc: s.desc }));
+  const all = online.me.cls === 'mage' ? MAGE_TREE.filter(id => cat.paths[id]).map(id => ({ id, icon: SPELL[id].icon, name: SPELL[id].name, desc: MAGE_TEXT[id] })) : allSkills(h).map(s => ({ id: s.id, icon: s.icon, name: s.name, desc: s.desc }));
   return all.map(s => ({ ...s, lv: lv(s.id) })).sort((a, b) => a.lv - b.lv);
 }
 const state = id => { const me = online.me, at = online.cat.rankAt, uses = me.uses[id] || 0, r = techRank(uses, at); return { uses, r, max: at.length + 1, next: at[r - 1], prev: at[r - 2] || 0, lock: online.locked?.(id) || 0, path: me.path[id], master: !!online.tech?.(id)?.master }; };

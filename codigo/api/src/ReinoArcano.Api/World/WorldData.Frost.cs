@@ -46,7 +46,7 @@ public static partial class Data
         new("leg_ultima", "archer", "piercing_arrow", "Última Flecha", "Flecha Perfurante volta, com 70% da força", Echo: .7), new("leg_geada", "archer", "rapid_shot", "Dedos de Geada", "Tiro Rápido congela o alvo", Fx: "chill"),
         new("leg_cometa", "mage", "meteor", "Cometa Preso", "O Meteoro congela e causa 25% mais dano", Mult: 1.25, Fx: "chill"), new("leg_tempestade", "mage", "storm", "Véu da Tempestade", "Relâmpago expõe o alvo", Fx: "expose"),
         new("leg_nome", "dark_mage", "soul_drain", "O Nome Esquecido", "Drenar Almas amaldiçoa e pega mais 6 alvos", Targets: 6, Fx: "curse"), new("leg_coveiro", "dark_mage", "raise_dead", "Mãos do Coveiro", "Esqueletos 40% mais fortes, que fazem sangrar", Mult: 1.4, Fx: "bleed"),
-    }.ToDictionary(l => l.Perk);
+    }.Concat(KingLegends).ToDictionary(l => l.Perk);
     public static readonly Dictionary<string, string> LegendOfBoss = new() { ["warrior"] = "leg_urso", ["archer"] = "leg_geada", ["mage"] = "leg_tempestade", ["dark_mage"] = "leg_coveiro" };
 
     public static readonly Dictionary<string, TrialDef> Trials = new TrialDef[]
@@ -87,7 +87,7 @@ public static partial class Data
         new("fundo", "Quem Voltou do Fundo", "Chegue ao andar 15 do Abismo", c => c.Abyss >= 15), new("rei_abismo", "Rei do Abismo", "Termine uma semana em 1º no Abismo", c => c.Deeds.GetValueOrDefault("rei_abismo") >= 1), new("prestativo", "Mão Amiga", "Ajude em 10 eventos do mapa", c => c.Deeds.GetValueOrDefault("evento") >= 10),
         new("campeao", "Campeão da Arena", "Termine uma temporada da arena em 1º", c => c.Deeds.GetValueOrDefault("campeao") >= 1), new("podio", "Sangue no Pódio", "Termine uma temporada da arena em 2º ou 3º", c => c.Deeds.GetValueOrDefault("podio") >= 1),
         new("heroico", "o Heroico", "Vença 10 masmorras heroicas", c => c.Deeds.GetValueOrDefault("heroi") >= 10), new("sineiro", "Quem Calou o Sino", "Vença a Catedral no modo heroico", c => c.Deeds.GetValueOrDefault("hero_catedral") >= 1),
-        .. TaleTitles,
+        .. TaleTitles, .. SwampTitles,
     ];
     public const int Gestures = 8;
 }

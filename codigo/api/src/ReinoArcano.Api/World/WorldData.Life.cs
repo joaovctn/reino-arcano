@@ -9,7 +9,7 @@ public static partial class Data
 {
     public static readonly FindDef[] Finds =
     [
-        new("cripta", "🕯️", "Cripta dos Esquecidos", CryptLv, "O líder abre a porta na praça"), new("fornalha", "🌋", "Fornalha Profunda", FurnaceLv, "O líder abre a porta na praça"), new("abismo", "🕳️", "Abismo", AbyssLv, "O líder abre a porta na praça"), new("glacius", "❄️", "Glacius, nos Picos", 16, "Encontro no Posto da Geada"),
+        new("cripta", "🕯️", "Cripta dos Esquecidos", CryptLv, "O líder abre a porta na praça"), new("fornalha", "🌋", "Fornalha Profunda", FurnaceLv, "O líder abre a porta na praça"), new("abismo", "🕳️", "Abismo", AbyssLv, "O líder abre a porta na praça"), new("raiz", "🐍", "Raiz Afogada", RootLv, "O líder abre a porta na praça"), new("trono", "👑", "Sala do Trono", ThroneLv, "O líder abre a porta na praça"), new("glacius", "❄️", "Glacius, nos Picos", 16, "Encontro no Posto da Geada"),
         new("mundial", "👹", "Chefe do reino", 8, "Siga a estrela no mapa quando ele aparecer"), new("caca", "🐾", "Caçada de elite", 8, "A região da presa aparece no mapa"), new("mundo", "⚔️", "Caçar juntos", 1, "Combinem o lugar pelo grupo"),
     ];
     public const int FindGap = 6; // diferença máxima de nível num grupo montado pelo quadro
@@ -27,9 +27,9 @@ public static partial class Data
     ];
     public static readonly FactionDef[] Factions =
     [
-        new("vigilia", "🛡️", "Vigília de Valdória", "#7ea6ff", "Sargento Ivo", "Enquanto um de nós estiver de pé, o portão não cai.", "Você recebe 1,5% menos dano por posto", ["goblin", "bandit", "orc"], "fac_manto_vigilia", "fac_bastiao", "escudo_valdoria"),
-        new("cinza", "🌑", "Ordem da Cinza", "#b79cff", "Tobias, o Coveiro", "Todo morto que anda é uma promessa quebrada.", "Você causa 1,5% mais dano por posto", ["skeleton", "cursed_knight", "necro"], "fac_luvas_cinza", "fac_sudario", "voz_cinza"),
-        new("trilha", "🐾", "Irmãos da Trilha", "#9fd27a", "Bento, o Mateiro", "A mata cobra. Nós só recolhemos.", "Monstros deixam 4% mais ouro por posto", ["wolf", "boar", "acid_slime", "spider", "troll", "gargoyle"], "fac_capuz", "fac_garras", "senhor_trilha"),
+        new("vigilia", "🛡️", "Vigília de Valdória", "#7ea6ff", "Sargento Ivo", "Enquanto um de nós estiver de pé, o portão não cai.", "Você recebe 1,5% menos dano por posto", ["goblin", "bandit", "orc", "hag", "kingsguard"], "fac_manto_vigilia", "fac_bastiao", "escudo_valdoria"),
+        new("cinza", "🌑", "Ordem da Cinza", "#b79cff", "Tobias, o Coveiro", "Todo morto que anda é uma promessa quebrada.", "Você causa 1,5% mais dano por posto", ["skeleton", "cursed_knight", "necro", "drowned"], "fac_luvas_cinza", "fac_sudario", "voz_cinza"),
+        new("trilha", "🐾", "Irmãos da Trilha", "#9fd27a", "Bento, o Mateiro", "A mata cobra. Nós só recolhemos.", "Monstros deixam 4% mais ouro por posto", ["wolf", "boar", "acid_slime", "spider", "troll", "gargoyle", "bogtoad"], "fac_capuz", "fac_garras", "senhor_trilha"),
     ];
     public static FactionDef? Fac(string? id) => Factions.FirstOrDefault(f => f.Id == id);
 

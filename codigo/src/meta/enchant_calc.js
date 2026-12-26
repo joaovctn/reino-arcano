@@ -34,7 +34,7 @@ export const canParry = how => !how || how === 'salto' || how === 'investida' ||
 
 // ---------- caçada ----------
 export const HUNT = { every: 200, first: 90, see: 42, r: 55, hpMul: 8, dmgMul: 1.25, scale: 1.4 };
-export const PREY_NAMES = { wolf: 'Garra-Cinza', boar: 'Presa de Ferro', acid_slime: 'Poço Vivo', goblin: 'Zik, Ladrão de Reis', bandit: 'Mão Cortada', skeleton: 'Osso-Rei', spider: 'Viúva das Cinzas', orc: 'Urgash', cursed_knight: 'Sir Valen, o Perjuro', necro: 'Mãe dos Ossos', troll: 'Vô Geada', gargoyle: 'Asa de Basalto', minotaur: 'Chifre Rubro', magma_elem: 'Coração de Escória', abyss_demon: 'Azhul, o Faminto', elder_wyvern: 'Rainha das Tempestades' };
+export const PREY_NAMES = { wolf: 'Garra-Cinza', boar: 'Presa de Ferro', acid_slime: 'Poço Vivo', goblin: 'Zik, Ladrão de Reis', bandit: 'Mão Cortada', skeleton: 'Osso-Rei', spider: 'Viúva das Cinzas', orc: 'Urgash', cursed_knight: 'Sir Valen, o Perjuro', necro: 'Mãe dos Ossos', troll: 'Vô Geada', gargoyle: 'Asa de Basalto', minotaur: 'Chifre Rubro', magma_elem: 'Coração de Escória', abyss_demon: 'Azhul, o Faminto', elder_wyvern: 'Rainha das Tempestades', drowned: 'O Sineiro da Capital', bogtoad: 'Goela', hag: 'Tia Agnes', kingsguard: 'O Primeiro Juramento' };
 export const AFFIXES = {
   veloz: { icon: '💨', name: 'Veloz', text: 'corre mais e salta duas vezes mais' }, vampira: { icon: '🩸', name: 'Vampira', text: 'se cura quando acerta você' }, espinhosa: { icon: '🌵', name: 'Espinhosa', text: 'devolve parte do seu golpe' },
   explosiva: { icon: '💥', name: 'Explosiva', text: 'explode ao cair: afaste-se' }, blindada: { icon: '🪨', name: 'Blindada', text: 'leva 30% menos dano; apare para abrir a guarda' }

@@ -8,7 +8,7 @@ public partial class Zone
     public const double HuntEvery = 240, HuntSee = 42, HuntR = 55;
     public static readonly Dictionary<string, string> PreyNames = new()
     {
-        ["wolf"] = "Garra-Cinza", ["boar"] = "Presa de Ferro", ["acid_slime"] = "Poço Vivo", ["goblin"] = "Zik, Ladrão de Reis", ["bandit"] = "Mão Cortada", ["skeleton"] = "Osso-Rei", ["spider"] = "Viúva das Cinzas", ["orc"] = "Urgash", ["cursed_knight"] = "Sir Valen, o Perjuro", ["necro"] = "Mãe dos Ossos", ["troll"] = "Vô Geada", ["gargoyle"] = "Asa de Basalto",
+        ["wolf"] = "Garra-Cinza", ["boar"] = "Presa de Ferro", ["acid_slime"] = "Poço Vivo", ["goblin"] = "Zik, Ladrão de Reis", ["bandit"] = "Mão Cortada", ["skeleton"] = "Osso-Rei", ["spider"] = "Viúva das Cinzas", ["orc"] = "Urgash", ["cursed_knight"] = "Sir Valen, o Perjuro", ["necro"] = "Mãe dos Ossos", ["troll"] = "Vô Geada", ["gargoyle"] = "Asa de Basalto", ["drowned"] = "O Sineiro da Capital", ["bogtoad"] = "Goela", ["hag"] = "Tia Agnes", ["kingsguard"] = "O Primeiro Juramento",
     };
     public static readonly string[] Affixes = ["veloz", "vampira", "espinhosa", "explosiva", "blindada"];
     private Hunt? hunt; private double huntT = 60; public Hunt? CurrentHunt => hunt;

@@ -18,6 +18,7 @@ export function onlineGoal(q, cat, c) { // c = { me, lv, titan, free(i), minute,
   if (kind === 'mat') { const all = cat.nodes.map(([x, z, k], i) => ({ x, z, k, i })).filter(n => n.k === id), up = all.filter(n => c.free(n.i)); return at(near(up.length ? up : all, c.me), 'Chegue perto da pedra e toque em Colher'); }
   if (id === 'mundial') return c.titan ? at(c.titan, 'O Titã está no reino! Siga a estrela') : at(VAREK, `O Titã aparece de meia em meia hora. Próximo em ${titanWait(c.minute)} min`);
   const camp = kind === 'boss' ? cat.camps.find(k => k.id === id) : near(camps.filter(k => k.mob === id), c.me); if (!camp) return at(VAREK, 'Fale com o Capitão Varek, na praça');
+  const wet = camp.x > 420 && camp.z > 560 && !(c.me.x > 420 && c.me.z > 520); if (wet) return at(camp, 'Fica no Pântano Sombrio. Da praça, vá pelo botão abaixo', safe(c.me) ? 'bog' : '');
   const cold = camp.x < -300 && camp.z < -440 && !inFrost(c.me); if (cold) return at(camp, 'Fica nos Picos Gelados. Da praça, vá pelo botão abaixo', safe(c.me) ? 'frost' : '');
   if (kind === 'boss' && far(camp, c.me) < 45 && !c.bossUp(id)) return at(camp, 'O chefe caiu há pouco. Ele volta aqui em até 5 min');
   return at(camp, kind === 'boss' ? 'Derrote o chefe: siga a estrela' : 'Siga a estrela até o acampamento');

@@ -141,6 +141,7 @@ addEventListener('keydown', e => {
   if (curCls.id !== 'mage') {
     const clsIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
     if (clsIdx >= 0) { castClassSkill(clsIdx); return; }
+    if (e.code === 'Digit8' && curCls.supreme) { castClassSkill(curCls.supreme.id); return; }
     const extraIdx = ['Digit6', 'Digit7'].indexOf(e.code);
     if (extraIdx >= 0) {
       const skId = meta.classSlots?.[curCls.id]?.[extraIdx];
