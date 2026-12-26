@@ -16,7 +16,7 @@ public partial class Zone
         Near(p.X, p.Z, p.Inst, o => o.Say("parry", p.Id, m.Id, how == "tiro" ? 1 : 0)); if (!m.Alive) return true;
         if (how == "tiro") { Strike(p, m, p.C.Atk * 1.4, 0, "aparo"); return true; } // devolve o tiro
         if (m.Boss) { m.SlowT = Math.Max(m.SlowT, 2); m.AtkCd += .8; } else { m.StunT = Math.Max(m.StunT, m.Affix is null ? 1.4 : .8); m.WindT = 0; }
-        m.Fx["expose"] = (Now + 3, p.Id, p.C.Cls, 0, Now + 99); return true;
+        m.Fx["expose"] = (Now + 3, p.Id, p.C.Cls, 0, Now + 99); Unbalance(p, m, 25); return true;
     }
 
     // ---------- combos ----------
@@ -44,7 +44,7 @@ public partial class Zone
                 foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (c.Fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1, "combo"); }
             if (c.Kind == "atordoa") { if (m.Body is not null) Daze(m, 1); else if (!m.Boss) m.StunT = Math.Max(m.StunT, m.Affix is null ? 2 : 1); else m.SlowT = Math.Max(m.SlowT, 2); }
             if (c.Kind == "cura") { Heal(p, p.C.MaxHp * .10); if (mate is not null && mate.Inst == p.Inst) Heal(mate, mate.C.MaxHp * .10); }
-            if (m.Body is null) { Learn(p, c); if (mate is not null) { Learn(mate, c); Chain(p, mate, m); } }
+            if (m.Body is null) { Unbalance(p, m, 14); Learn(p, c); if (mate is not null) { Learn(mate, c); Chain(p, mate, m); } }
             return dmg * c.Mult;
         }
         return dmg;

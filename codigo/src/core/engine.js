@@ -53,6 +53,8 @@ float ch(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.3
 float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ch(i), ch(i + vec2(1, 0)), f.x), mix(ch(i + vec2(0, 1)), ch(i + vec2(1, 1)), f.x), f.y); }
 float cf(vec2 p) { float a = .5, s = 0.0; for (int i = 0; i < ${level === 0 ? 3 : level === 1 ? 4 : 6}; i++) { s += a * cn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return s; }
 ` + sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', `retColor = min( retColor, vec3( 2.2 ) );
+  { float up = smoothstep(.0, .62, direction.y), lum = dot(retColor, vec3(.30, .59, .11)); vec3 deep = max(mix(vec3(lum), retColor, 1.0 + .75 * up), vec3(0.0)); // de dia o alto do céu era quase branco: escurece e ganha azul subindo, e o horizonte fica com a névoa clara
+    retColor = mix(retColor, deep * mix(vec3(.90, .92, .95), vec3(.36, .43, .54), up), 1.0 - cNight); }
   retColor = mix(retColor, mix(vec3(.030, .044, .082), vec3(.007, .012, .030), smoothstep(0.0, .55, direction.y)), cNight); // noite azul funda: a do modelo físico saía marrom
   if (direction.y > .012) {
     vec2 cp = direction.xz / (direction.y + .16) * 1.55 + vec2(cTime * .0042, cTime * .0017);

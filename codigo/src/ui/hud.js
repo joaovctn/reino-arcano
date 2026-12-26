@@ -84,6 +84,7 @@ import { trialLine } from '../meta/trials.js';
 import { frostZone } from '../online/frost.js';
 import { askHudEdit, openHudEdit } from './hud_edit.js';
 import { riftSpot } from '../online/deeds.js';
+import { poiseOf } from '../online/poise.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -576,7 +577,7 @@ export function updateHud(dt, now) {
   $('cam').classList.toggle('show', !!(S.showCam || S.camPref));
   const boss = battle.boss;
   const guardF = boss ? boss.shieldF || mechShield(boss) : 0; if (boss) $('bossname').textContent = (boss.mmoName || boss.bossLabel || BOSS_NAMES[boss.type] || 'Chefe') + (guardF > 0 ? ` · 🛡️ ${Math.ceil(guardF * 100)}%` : ''); // chefe de mundo / raide traz o nome dele
-  $('bossbar').classList.toggle('hide', !boss); document.body.classList.toggle('hasboss', !!boss); if (boss) $('bosshp').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%';
+  $('bossbar').classList.toggle('hide', !boss); document.body.classList.toggle('hasboss', !!boss); if (boss) $('bosshp').style.width = Math.max(0, boss.hp / boss.maxHp) * 100 + '%'; { const p = boss && poiseOf(boss), el = $('bosspoise'); el.hidden = !p; if (p) { el.firstChild.style.width = p.frac * 100 + '%'; el.classList.toggle('open', p.broken); } }
   $('combo').textContent = S.combo >= 2 && S.comboT > 0 ? `Combo x${S.combo}` : '';
   // bússola (item 20): objetivo ★, chefe 👑, amigo no coop 👥
   if (now - compassT > 250) {

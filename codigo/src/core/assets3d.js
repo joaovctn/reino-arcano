@@ -61,6 +61,19 @@ let studioEl = null;
 // Construções de tools/buildlods.mjs: uma malha só, com a cor pronta no vértice e a rugosidade no canal alfa da cor.
 // O latão (rugosidade ~.32) é a única peça metálica desses modelos.
 export const nightU = { value: 0 }; // 0 de dia, 1 de noite: acende as janelas (core/daynight.js)
+// A fortaleza vinha branca com telhado azul de brinquedo. Mesma textura, outra tinta: ardósia no telhado, pedra cinza escorrida na parede.
+function castleSkin(m) {
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vCW; float kh(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float kn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(kh(i), kh(i + vec2(1, 0)), f.x), mix(kh(i + vec2(0, 1)), kh(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 k = diffuseColor.rgb; float g = dot(k, vec3(.30, .59, .11)), blue = smoothstep(1.25, 1.7, k.b / max(k.r, .02)); vec2 q = vec2(vCW.x + vCW.z, vCW.y); float run = kn(vec2(q.x * 1.7, q.y * .16)), spot = kn(q * .8 + 5.0);
+        vec3 wall = g * vec3(.47, .44, .39) * (.70 + .45 * spot) * mix(1.0, .62, smoothstep(.52, .85, run)); vec3 slate = vec3(.055, .062, .075) * (.6 + 1.4 * g + .5 * kh(floor(vec2(q.x * 2.4, q.y * 3.2)))); diffuseColor.rgb = mix(wall, slate, blue); }`);
+  };
+  m.customProgramCacheKey = () => 'fortaleza1'; m.roughness = Math.max(.85, m.roughness ?? 1); m.metalness = 0; return m;
+}
 export function vertexPbr(m, old = false) {
   m.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader
@@ -136,6 +149,7 @@ function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry
     const tuned = mats.map(orig => {
       if (!orig) return orig;
       const m = (tintCol || emisCol) ? orig.clone() : orig;
+      if (orig.name === 'castle_body_pbr') castleSkin(m);
       if (orig.name === 'vertex_pbr') vertexPbr(m, isBuilding); // clone() não copia o onBeforeCompile
       if ('envMapIntensity' in m) m.envMapIntensity = isWeapon ? 2.2 : root.getObjectByProperty('isSkinnedMesh', true) ? 1.8 : 1.15; // personagem e arma refletem mais o céu: sem isso viram silhueta contra o sol
       if (m.map) m.map.anisotropy = ANISO;

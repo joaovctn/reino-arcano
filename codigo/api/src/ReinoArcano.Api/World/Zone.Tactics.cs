@@ -18,7 +18,7 @@ public partial class Zone
         var fast = ox * ox + oz * oz > 9 && p.Vx * p.Vx + p.Vz * p.Vz > 9; p.Turn += ((fast ? Math.Atan2(ox * p.Vz - oz * p.Vx, ox * p.Vx + oz * p.Vz) / dt : 0) - p.Turn) * .12; if (p.Dead) p.Vx = p.Vz = 0;
     }
     private static void GiveJob(Mob m, string? job) { if (job is null) return; var j = Tactics.Jobs[job]; m.Job = job; m.MaxHp = Math.Round(m.MaxHp * j.Hp); m.Hp = m.MaxHp; m.Dmg *= j.Dmg; }
-    private static void ResetTactics(Mob m) { m.Leap = null; m.CastT = m.ShotT = m.CastHit = m.GuardHit = 0; m.CastOn = null; m.Broken = false; m.Mech = null; m.MechCd = Tactics.MechFirst; m.JobT = 2; }
+    private static void ResetTactics(Mob m) { ResetPoise(m); m.Leap = null; m.CastT = m.ShotT = m.CastHit = m.GuardHit = 0; m.CastOn = null; m.Broken = false; m.Mech = null; m.MechCd = Tactics.MechFirst; m.JobT = 2; }
 
     // ---------- salto e investida ----------
     private bool TryLeap(Mob m, Player t, double dist)

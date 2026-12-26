@@ -10,6 +10,8 @@ import { player } from '../state.js';
 import { facLine, openBank, openFinder } from './social2.js';
 import { drawSets, setLine } from './deeds.js';
 import { drawTale, taleLine } from './tales.js';
+import { TALES_AFTER, chronicle } from './chronicle.js';
+import { tr } from '../ui/i18n.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -71,9 +73,15 @@ export function openOnlineShop() {
     b.append(mkEl('h4', '', 'Vender')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.')); for (const [uid, id, plus, enc] of me.bag) { const i = cat.items[id]; b.append(withEnc(itemRow(i, plus, mkBtn(`Vender · ${Math.floor(i.price / 2)} 🪙`, () => online.act('Sell', uid))), enc)); }
   });
 }
+// a história até aqui, para quem pulou ou esqueceu
+export function openChronicle() {
+  openPanel('📖 O que já aconteceu', b => { let ch = 0; for (const x of chronicle(online.cat.quests, online.me?.quest?.id)) { if (x.chapter !== ch) { ch = x.chapter; b.append(mkEl('p', 'on-chap', `Capítulo ${ch} · ${online.cat.chapters?.[ch - 1] || ''}`)); } const t = mkEl('div', 'on-tell'); t.append(mkEl('small', '', x.name), document.createTextNode(tr(x.text))); b.append(t); } });
+}
 export function openOnlineQuest() {
   if (!online.me) return; openPanel('📜 Capitão Varek', b => {
-    const q = online.me.quest; if (!q) { b.append(mkEl('p', 'on-sum', 'Você fez mais por Valdória do que um exército. Descanse, herói.')); drawTrial(b); drawTale(b); drawBounty(b); return; }
+    const q = online.me.quest; const past = chronicle(online.cat.quests, q?.id); if (online.tell && TALES_AFTER[online.tell]) { const t = mkEl('div', 'on-tell'); t.append(mkEl('small', '', 'Capitão Varek conta'), document.createTextNode(tr(TALES_AFTER[online.tell]))); b.append(t); }
+    if (past.length) setTimeout(() => { if (!b.isConnected || b.querySelector('.on-past')) return; const x = mkBtn('📖 O que já aconteceu', openChronicle, 'on-past'); b.append(x); });
+    if (!q) { b.append(mkEl('p', 'on-sum', 'Você fez mais por Valdória do que um exército. Descanse, herói.')); drawTrial(b); drawTale(b); drawBounty(b); return; }
     const d = online.cat.quests[q.id], ch = online.cat.choices?.[q.mob.split(':')[1]], ask = q.mob.startsWith('choice:') && ch;
     if (d.chapter) b.append(mkEl('p', 'on-chap', `Capítulo ${d.chapter} · ${online.cat.chapters?.[d.chapter - 1] || ''}`)); b.append(mkEl('h4', '', d.name), mkEl('p', '', d.text), mkEl('p', 'on-sum', `Prêmio: ${d.xp} XP · ${d.gold} 🪙${d.item ? ' · ' + online.cat.items[d.item].icon + ' ' + online.cat.items[d.item].name : ''}`));
     if (q.n < 0) { const low = online.me.lv < (d.minLv || 1); if (low && online.goal?.text) b.append(mkEl('p', 'on-sum', online.goal.text)); const x = mkBtn(low ? `Começa no nível ${d.minLv}` : 'Aceitar missão', () => online.act('Quest'), 'on-main'); x.disabled = low; b.append(x); }

@@ -488,6 +488,17 @@ public class WorldZoneTests
     }
 
     [Fact]
+    public void Postura_quebra_o_chefe_abre_finalizacao_uma_vez_e_volta_ao_zero()
+    {
+        var (z, p) = New(); p.C.Level = 9; p.C.Path.Clear(); var m = z.Mobs.First(m => m.Camp.Id == "krag"); m.MaxHp = m.Hp = 1e7; p.X = m.X + 2; p.Z = m.Z; p.InvulnT = 1e9;
+        void Hit(string id) { p.Mp = 100; p.Ready.Clear(); p.X = m.X + 2; p.Z = m.Z; z.Handle(p, new CastCmd(id, 0)); z.Handle(p, new HitCmd([m.Id])); }
+        var n = 0; while (m.BrokenT <= z.Now && n++ < 600) { Hit("basic_sword"); z.Tick(.1); } Assert.True(n is > 55 and < 140, $"{n} golpes"); Assert.True(m.StunT > 2); Assert.Equal(1, m.Breaks);
+        Hit("heavy_cleave"); Assert.True(m.Execs.Contains(p.Id)); var c = m.Execs.Count; Hit("heavy_cleave"); Assert.Equal(c, m.Execs.Count);
+        for (int i = 0; i < 50; i++) z.Tick(.1); Assert.True(m.BrokenT < z.Now); m.TargetId = 0;
+        var wolf = z.Mobs.First(m => m.S.Id == "wolf"); Assert.False(Zone.HasPoise(wolf));
+    }
+
+    [Fact]
     public void Premio_da_missao_sai_em_qualquer_lugar_do_mundo_menos_na_masmorra()
     {
         var (z, p) = New(); At(p, "ferro"); p.C.Level = 8; p.C.QuestN = 8; p.X = 68; p.Z = 38; var g = p.C.Gold; // na mina, longe do Varek

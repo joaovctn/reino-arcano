@@ -50,6 +50,7 @@ public class Mob
     public int TauntBy; public double TauntT; // provocado por um guerreiro: ataca ele enquanto durar. Fica fora de Threat, que decide quem recebe a recompensa
     public double Cap = double.MaxValue; public double Full => Math.Min(MaxHp, Cap); // na masmorra, quem levou dano só recupera metade dele quando a luta para
     public bool Poor; // gêmeo que se levantou: não paga de novo
+    public double Poise, PoiseTold, PoiseAt, BrokenT = -9; public int Breaks; public readonly HashSet<int> Execs = []; // postura (Zone.Poise.cs)
     public Player? Body; // arena: este "monstro" é um jogador
     public double Reach => 1.9 + S.Radius * Scale;
 }
@@ -204,7 +205,7 @@ public partial class Zone
         // chama os companheiros: mexeu com um, mexeu com a matilha
         if (m.State is 0 or 1) foreach (var o in Mobs) if (o != m && o.Alive && o.Inst == m.Inst && o.Camp == m.Camp && o.State is 0 or 1 && Dist(o.X, o.Z, m.X, m.Z) < 9) o.Threat.TryAdd(p.Id, 1);
         var leech = p.C.Def.Leech + s.Leech + (p.C.Has("leech") ? .06 : 0) + Enc(p, "sede") + SetV(p, "leech") + BlessV(p, "sede"); if (leech > 0) Heal(p, (m.Body is null ? Math.Min(dmg, m.Hp) : p.C.MaxHp * Share(p, dmg, s.Id)) * leech, false);
-        Strike(p, m, dmg, mark != 0 ? mark : crit ? 1 : 0, s.Id);
+        dmg = Opening(p, m, s, dmg, nth); Strike(p, m, dmg, mark != 0 ? mark : crit ? 1 : 0, s.Id); Unbalance(p, m, 4 * dmg / Math.Max(1, p.C.Atk), dmg);
     }
     // todo dano passa por aqui: golpe, veneno, fogo, espinhos e explosão de combo
     private void Strike(Player p, Mob m, double raw, int kind, string by)

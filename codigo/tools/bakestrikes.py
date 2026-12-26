@@ -24,7 +24,7 @@ rest = world({}); unit = lambda v: v / (np.linalg.norm(v) or 1)
 d = lambda a, b: np.linalg.norm(rest[ID[a]][0] - rest[ID[b]][0])
 ARM = d('upperarm.r', 'lowerarm.r') + d('lowerarm.r', 'wrist.r'); LEG = d('upperleg.r', 'lowerleg.r') + d('lowerleg.r', 'foot.r')
 CLIPS = dict(diagonal='1H_Melee_Attack_Slice_Diagonal', horizontal='1H_Melee_Attack_Slice_Horizontal', chop='1H_Melee_Attack_Chop', stab='1H_Melee_Attack_Stab', chop2='2H_Melee_Attack_Chop', slice2='2H_Melee_Attack_Slice', stab2='2H_Melee_Attack_Stab',
-  dchop='Dualwield_Melee_Attack_Chop', dslice='Dualwield_Melee_Attack_Slice', dstab='Dualwield_Melee_Attack_Stab', block='Block', bash='Block_Attack', shoot='Spellcast_Shoot', raising='Spellcast_Raise', long='Spellcast_Long', throw='Throw', hit='Hit_A')
+  dchop='Dualwield_Melee_Attack_Chop', dslice='Dualwield_Melee_Attack_Slice', dstab='Dualwield_Melee_Attack_Stab', block='Block', bash='Block_Attack', shoot='Spellcast_Shoot', raising='Spellcast_Raise', long='Spellcast_Long', throw='Throw', hit='Hit_A', hit2='Hit_B', die='Death_A', jump='Jump_Idle', leap='Jump_Start')
 F = 30; out = {}
 for key, name in CLIPS.items():
     A = next(a for a in J['animations'] if a['name'] == name); tr = {}

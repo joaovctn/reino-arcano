@@ -71,7 +71,7 @@ public class WorldV67Tests
     {
         var (z, p) = New(); var m = Lone(z, "orc"); Near(p, m); double plain = 0, armor = 0; for (int i = 0; i < 80; i++) { m.Affix = null; plain += Hit(z, p, m, "heavy_cleave"); m.Affix = ["blindada"]; armor += Hit(z, p, m, "heavy_cleave"); } Assert.True(armor < plain * .8 && armor > plain * .6);
         m.Affix = ["espinhosa"]; p.Hp = p.C.MaxHp; Hit(z, p, m, "heavy_cleave"); Assert.True(p.Hp < p.C.MaxHp && p.Hp >= p.C.MaxHp * .95);
-        m.Affix = ["vampira"]; m.Hp = 5e5; m.Threat[1] = 5; m.AtkCd = 0; p.Hp = p.C.MaxHp; var hp = m.Hp; Run(z, .8); Assert.True(m.Hp > hp);
+        m.Affix = ["vampira"]; m.StunT = 0; m.BrokenT = -9; m.Hp = 5e5; m.Threat[1] = 5; m.AtkCd = 0; p.Hp = p.C.MaxHp; var hp = m.Hp; Run(z, .8); Assert.True(m.Hp > hp);
     }
 
     private static BagItem Give(Player p, string id, params string[] enc) { var b = new BagItem { Uid = "u" + p.C.Bag.Count, Id = id, Enc = enc.Length == 0 ? null : [.. enc] }; p.C.Bag.Add(b); return b; }

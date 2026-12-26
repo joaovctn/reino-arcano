@@ -46,13 +46,14 @@ let endingModalShown = false;
 function buildSkyIsland() {
   islandBuilt = true;
   const g = new THREE.Group();
-  const rockMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.9 });
-  const grassMat = new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.85 });
+  const rockMat = new THREE.MeshStandardMaterial({ color: '#6d675c', roughness: 0.95, flatShading: true, emissive: '#23262c', emissiveIntensity: .5 }); // um pouco de luz própria: contra o céu a pedra virava uma mancha preta
+  const grassMat = new THREE.MeshStandardMaterial({ color: '#3a4a22', roughness: 0.85 });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.7, roughness: 0.3 });
 
   // base rochosa flutuante (cone invertido + platô gramado)
-  const base = new THREE.Mesh(new THREE.ConeGeometry(SKY_ISLAND.r, 26, 10), rockMat);
-  base.rotation.x = Math.PI; base.position.y = -13; g.add(base);
+  const R0 = SKY_ISLAND.r, rg = new THREE.ConeGeometry(R0, 26, 28, 9); rg.rotateX(Math.PI); // rocha arrancada do chão: gomos e lascas em vez de um cone liso
+  { const p = rg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), low = (13 - y) / 26, k = 1 + .16 * Math.sin(a * 5 + y * .4) + .12 * Math.sin(a * 11 - y * .9) + low * .55 * Math.max(0, Math.sin(a * 3 + 1)); p.setXYZ(i, x * k, y - low * 3 * Math.sin(a * 7) * (y > 12 ? 0 : 1), z * k); } rg.computeVertexNormals(); }
+  const base = new THREE.Mesh(rg, rockMat); base.position.y = -13; g.add(base);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(SKY_ISLAND.r * 0.98, SKY_ISLAND.r * 0.94, 2.2, 12), grassMat);
   top.position.y = -0.8; g.add(top);
 
@@ -88,7 +89,7 @@ function buildSkyIsland() {
   const portalG = new THREE.Group();
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.4, 120, 12, 1, true),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.4, 5.0), transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  beam.position.y = 60; portalG.add(beam);
+  beam.position.y = 60; portalG.add(beam); beam.onBeforeRender = (r, s, c) => { beam.material.opacity = .24 * Math.max(0, Math.min(1, (240 - Math.hypot(c.position.x - SKY_PORTAL.x, c.position.z - SKY_PORTAL.z)) / 130)); }; // de longe era mais um risco branco no horizonte
   skyPortalRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 8, 28).rotateX(Math.PI / 2), goldMat);
   skyPortalRing.position.y = 0.25; portalG.add(skyPortalRing);
   portalG.position.set(SKY_PORTAL.x, py, SKY_PORTAL.z);

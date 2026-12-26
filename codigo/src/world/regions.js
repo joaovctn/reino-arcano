@@ -76,7 +76,7 @@ export function updateRegions(dt, now) {
   }
   for (const a of region.altars) {
     if (!a.g.visible) continue;
-    a.beam.material.opacity = .25 + Math.sin(now / 400) * .1; a.beam.rotation.y += dt * .3;
+    a.beam.material.opacity = (.25 + Math.sin(now / 400) * .1) * Math.max(0, Math.min(1, (320 - Math.hypot(player.x - a.R.x, player.z - a.R.z)) / 160)); a.beam.rotation.y += dt * .3;
     const d = Math.hypot(player.x - a.R.x, player.z - a.R.z);
     if (d < 14 && !a.spawned && S.playing) {
       if (!(S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story')) { if (Math.random() < dt) banner(`${a.R.icon} Volte no modo Mundo (MMORPG) ou Batalha para desafiar: ${a.R.bossName}`, 2); continue; }

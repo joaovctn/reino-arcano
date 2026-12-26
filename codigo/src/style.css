@@ -442,9 +442,9 @@ body.class-bar-active #mountbtn{right:122px!important;bottom:164px!important;top
 .gnote{grid-column:1/-1;margin:4px 0 0;font:12px system-ui;color:#cbbfa6;line-height:1.35}
 #endstats[hidden],#endreport[hidden],#endfight[hidden]{display:none}#endfight{width:min(480px,92vw);margin:0 auto}
 /* barra do chefe: abaixo dos botões do topo, e o aviso abaixo dela (antes o aviso cobria o nome e a vida do chefe) */
-body.hasboss #bookcard{visibility:hidden}body.hasboss #raiddps{top:232px!important}body.hasboss #bossbar{top:62px}body.hasboss #banner{top:104px}
+body.hasboss #bookcard{visibility:hidden}body.hasboss #raiddps{top:232px!important}body.hasboss #bossbar{top:62px}body.hasboss #banner{top:116px}
 @media (max-width:640px) and (orientation:portrait){body.hasboss #bossbar{top:230px;width:86vw}body.hasboss #banner{top:272px}body.hasboss #combo{top:372px}body.hasboss #raiddps{top:308px!important}}
-@media (max-height:480px) and (orientation:landscape){body.hasboss #bossbar{top:52px;width:44vw}body.hasboss #banner{top:90px}body.hasboss #raiddps{top:124px!important;right:176px!important}}
+@media (max-height:480px) and (orientation:landscape){body.hasboss #bossbar{top:52px;width:44vw}body.hasboss #banner{top:104px}body.hasboss #raiddps{top:124px!important;right:176px!important}}
 #ondeath .on-main{position:sticky;bottom:0;box-shadow:0 -10px 16px #0b0d18}
 /* menu de marcação (ui/marks.js) */
 #markmenu{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:60;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:14px;background:#0b0d18ee;border:1.5px solid #c89b3c99}#markmenu button{margin:0;min-height:48px;padding:8px 14px;border-radius:10px;border:1px solid #c89b3c77;background:#23263a;color:#f5ecd8;font:600 14px system-ui;white-space:nowrap}
@@ -547,3 +547,9 @@ body:has(#onlineui:not([hidden])) #hud{visibility:hidden} /* a classe já está 
 
 /* os avisos aparecem por cima das janelas: sem isso, a resposta de um botão ficava escondida atrás do painel */
 #banner{z-index:66}
+/* postura: fina, logo abaixo da vida do chefe; acesa quando ele está aberto */
+#bosspoise{height:5px;margin:3px auto 0;width:72%;border-radius:3px;background:#000a;overflow:hidden}#bosspoise[hidden]{display:none}#bosspoise i{display:block;height:100%;background:linear-gradient(90deg,#6b4a16,#e5b94c)}#bosspoise.open i{background:linear-gradient(90deg,#fff3c4,#ffb347);box-shadow:0 0 10px #ffb347}
+.on-tell{margin:0 0 12px;padding:10px 12px;border-left:3px solid #c89b3c;background:#c89b3c14;border-radius:0 8px 8px 0;font:italic 13.5px/1.5 Georgia,serif;color:#e9dcc0}.on-tell small{display:block;margin-bottom:4px;font:600 11px system-ui;color:#c89b3c;letter-spacing:.4px}
+.on-body .on-tell{display:block}
+/* com uma janela aberta o aviso desce para o rodapé: em cima ele tapava o título */
+body:has(.on-ov) #banner{top:auto!important;bottom:12px}

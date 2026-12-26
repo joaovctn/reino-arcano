@@ -14,6 +14,7 @@ import { BEASTS } from '../meta/bestiary.js';
 import { targetDifficulty } from '../meta/mmo_core.js';
 import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
 import { battle } from '../enemies/battle.js';
+import { poiseBar } from '../online/poise.js';
 // @imports-end
 //
 // COMO TRAVAR (exclusivo do Arqueiro)
@@ -89,6 +90,6 @@ export function updateTarget(dt, now) {
   const hpCur = Math.ceil(Math.max(0, e.hp)), hpMax = Math.ceil(e.maxHp || 1);
   const html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${name}</b><span style="padding:1px 6px;border-radius:4px;background:#0008;border:1px solid ${diff.color};color:${diff.color};font-weight:700">${diff.skull ? '💀 ' : ''}Nv ${mLv}</span></div>
     <div style="position:relative;height:12px;margin:5px 0 3px;border-radius:3px;background:#000a;border:1px solid #ffffff1a;overflow:hidden"><i style="display:block;height:100%;width:${(hp * 100).toFixed(1)}%;background:linear-gradient(90deg,#7f1d1d,#dc2626)"></i><span style="position:absolute;inset:0;text-align:center;font:700 10px/12px system-ui;text-shadow:0 1px 2px #000">${hpCur} / ${hpMax}</span></div>
-    <div style="opacity:.8;font-size:11px">${tip ? '💡 ' + tip : diff.label}</div>`;
+    ${poiseBar(e)}<div style="opacity:.8;font-size:11px">${e.brokenT > 0 ? '⚔️ Sem postura: use sua técnica mais forte' : tip ? '💡 ' + tip : diff.label}</div>`;
   if (frame._h !== html) { frame.innerHTML = html; frame._h = html; }
 }

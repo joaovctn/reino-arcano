@@ -31,6 +31,13 @@ export const STRIKES = {
   raise: { clip: 'raising', dur: 1, hit: .32, map: [[0, 0], [.14, 5], [.36, 14], [.72, 40], [1, 60]] },
   channel: { clip: 'long', dur: .95, hit: .4, map: [[0, 1], [.2, 9], [.6, 38], [.72, 47], [.85, 56], [1, 74]] }
 };
+// corpo reagindo: não são ataques, mas usam o mesmo motor. hold = fica na última pose · flat = sem o pulinho cômico do original · air = no ar
+Object.assign(STRIKES, {
+  hurt: { clip: 'hit', dur: .42, hit: .25, map: [[0, 0], [.25, 5], [1, 20]] },
+  hurt2: { clip: 'hit2', dur: .62, hit: .2, map: [[0, 0], [.2, 6], [1, 26]] },
+  die: { clip: 'die', dur: .95, hit: .5, hold: 1, flat: 1, map: [[0, 0], [.22, 4], [.62, 13], [.8, 16], [1, 24]] },
+  jump: { clip: 'jump', dur: 1.2, hit: .5, hold: 1, air: 1, map: [[0, 0], [1, 32]] }
+});
 export const strikeOf = (move, style) => STRIKES[style + ':' + move] || STRIKES[move] || null;
 // duração e instante do impacto em segundos: quem causa o dano pergunta aqui, para a pancada e a lâmina nunca se separarem
 export const strikeTime = (move, style, mul = 1) => { const s = strikeOf(move, style); return s ? { dur: s.dur * mul, hit: s.dur * s.hit * mul, step: s.step || 0 } : null; };
@@ -58,4 +65,5 @@ export const liftAt = (def, u) => !def.lift || u >= def.hit ? 0 : def.lift * smo
 // o rastro da lâmina só existe durante o corte: antes e depois a arma está só se ajeitando
 export const cutting = (def, u) => (u > def.hit - .1 && u < def.hit + .1) || (def.hit2 && u > def.hit2 - .1 && u < def.hit2 + .08) || false;
 // quanto o golpe manda no corpo: entra rápido, sai devagar
+export const holdWeight = u => smooth(u / .12);
 export const strikeWeight = u => smooth(u / .12) * (1 - smooth((u - .62) / .38));

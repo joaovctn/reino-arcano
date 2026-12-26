@@ -324,14 +324,19 @@ function updateAvatar(dt) {
     const rolling = player.rollT > 0, air = airH > .35 && !mounted; if (rolling) player.rollT -= dt; const ru = rolling ? 1 - Math.max(0, player.rollT) / ROLL_S : 0;
     myAvatar.rotation.set(0, g.face + spin, 0, 'YXZ'); if (rolling) { g.face = player.rollYaw; myAvatar.rotation.y = g.face; const a = rollAngle(ru), h = .95 - tuck(ru) * .4; myAvatar.rotation.x = a; myAvatar.position.y += h - Math.cos(a) * h; myAvatar.position.x -= Math.sin(a) * h * Math.sin(g.face); myAvatar.position.z -= Math.sin(a) * h * Math.cos(g.face); }
     myAvatar.__contactShadow.visible = !rolling;
-    myAvatar.__glbAnim.play(air ? 'run' : g.clip, air ? .12 : .2); myAvatar.__glbAnim.rate(air ? .22 : g.rate); // pernas; os braços e a arma são do fx/armrig.js
-    player.landT = (player.landT ?? 9) + dt; st.legs = rolling ? 0 : g.legs; st.tuck = rolling ? tuck(ru) : 0; st.dip = landDip(player.landT, player.landK || 0); st.lean = mounted || rolling ? 0 : g.lean; st.roll = mounted || rolling ? 0 : g.roll; st.foot = air || mounted || rolling ? null : groundY; st.flinch = Math.max(0, stats.hurtT - .25) * 2.8;
+    const fell = online.dead || stats.hp <= 0; player.downT = fell ? (player.downT || 0) + dt : 0; player.airT = air ? (player.airT || 0) + dt : 0;
+    myAvatar.__glbAnim.play(air || fell ? 'idle' : g.clip, air ? .12 : .2); myAvatar.__glbAnim.rate(air || fell ? 1 : g.rate); // pernas; os braços e a arma são do fx/armrig.js
+    player.landT = (player.landT ?? 9) + dt; st.legs = rolling ? 0 : g.legs; st.tuck = rolling ? tuck(ru) : 0; st.dip = landDip(player.landT, player.landK || 0); st.lean = mounted || rolling ? 0 : g.lean; st.roll = mounted || rolling ? 0 : g.roll; st.air = air; st.foot = mounted || rolling ? null : air ? () => myAvatar.position.y : groundY; st.flinch = 0;
+    if (stats.hurtT > (st.hurtWas || 0) + .05 && now > (st.hurtNext || 0)) { st.hurtAt = now; st.hurtNext = now + 850; st.hurtBig = (st.hpWas ?? stats.hp) - stats.hp > stats.maxHp * .14; } st.hurtWas = stats.hurtT; st.hpWas = stats.hp; st.soft = false; // reage no máximo a cada 0,85 s: apanhar de vários não trava o corpo
     st.look = !fight && !mounted ? (st.look || 0) + (clamp(wrap(aim - g.face), -1, 1) * (Math.abs(wrap(aim - g.face)) < 2 ? .8 : 0) - (st.look || 0)) * Math.min(1, dt * 6) : 0;
     if ((player.castT || 0) > (st.castPrev || 0) + .02) { st.castMax = player.castT; st.castMove = ['staffcast', 'staff1', 'staffcast', 'staff2'][(player.castN || 0) % 4]; } st.castPrev = player.castT || 0;
     st.speed = sp; st.draw = c?.isBow ? Math.min(1, c.t / Math.max(.05, c.dur)) : 0; st.move = null;
-    if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); st.uRaw = atkU; }
+    if (fell && !mounted) { st.move = 'die'; st.u = st.uRaw = Math.min(1, player.downT / .95); }
+    else if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); st.uRaw = atkU; }
     else if (rolling) { st.move = 'roll'; st.u = st.uRaw = ru; }
     else if (player.castT > 0 && getActiveHeroClass().id === 'mage') { st.move = st.castMove || 'staffcast'; st.u = st.uRaw = 1 - player.castT / (st.castMax || .42); }
+    else if (air) { st.move = 'jump'; st.u = st.uRaw = player.airT / 1.2 % 1; }
+    else if (st.hurtAt && !st.draw && !mounted) { const D = st.hurtBig ? .62 : .42, hu = (now - st.hurtAt) / 1000 / D; if (hu < 1) { st.move = st.hurtBig ? 'hurt2' : 'hurt'; st.u = st.uRaw = hu; st.soft = true; } else st.hurtAt = 0; }
   }
   else myAvatar.rotation.y = player.yaw + Math.PI + spin;
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: Math.max(player.castT || 0, player.attackAnimT || 0) });

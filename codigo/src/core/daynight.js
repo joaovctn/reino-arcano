@@ -77,7 +77,7 @@ export function updateDayNight(dt) {
   renderer.toneMappingExposure = exposureFor(k) * lerp(1.32, adv ? 1.08 : .96, k);
   // nuvens: brancas de dia, brasa no entardecer, prata azulada de noite; tempo fechado cobre o céu e tira a luz delas
   { const c = weather.k.cloud || 0, g = 1 - c * .45; cloudU.time.value = (performance.now() / 1000) % 40000; cloudU.cover.value = .40 + c * .6; cloudU.night.value = 1 - smooth(0, .35, k);
-    cloudU.lit.value.setRGB(lerp(.075, 1.25, k) + dusk * .35, lerp(.10, 1.20, k) - dusk * .22, lerp(.16, 1.13, k) - dusk * .55).multiplyScalar(g); cloudU.shade.value.setRGB(lerp(.006, .46, k) + dusk * .06, lerp(.012, .53, k) - dusk * .12, lerp(.030, .64, k) - dusk * .14).multiplyScalar(g); }
+    cloudU.lit.value.setRGB(lerp(.075, 1.02, k) + dusk * .45, lerp(.10, .98, k) - dusk * .22, lerp(.16, .93, k) - dusk * .48).multiplyScalar(g); cloudU.shade.value.setRGB(lerp(.006, .30, k) + dusk * .10, lerp(.012, .35, k) - dusk * .09, lerp(.030, .43, k) - dusk * .10).multiplyScalar(g); }
   starMat.opacity = clamp(1 - k * 1.6, 0, 1) * (1 - (weather.k.cloud || 0) * .8);
   stars.position.set(player.x, 0, player.z);
   nightU.value = smooth(.35, .8, day.night); M.lantern.emissiveIntensity = lerp(.6, 3.8, day.night);

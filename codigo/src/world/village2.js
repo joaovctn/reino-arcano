@@ -188,7 +188,7 @@ function buildHouse() {
     wizHouse.x = x; wizHouse.z = z; break;
   }
   const g = new THREE.Group(), y = groundY(wizHouse.x, wizHouse.z);
-  const stone = new THREE.MeshStandardMaterial({ color: '#8b8fa3', roughness: .95 }), roof = new THREE.MeshStandardMaterial({ color: '#4c1d95', roughness: .8 });
+  const stone = new THREE.MeshStandardMaterial({ color: '#6a665e', roughness: .95 }), roof = new THREE.MeshStandardMaterial({ color: '#2a2d35', roughness: .85 });
   const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = m.receiveShadow = !!Q.shadow; g.add(m); return m; };
   add(new THREE.CylinderGeometry(2.6, 3, 6, 16), stone, 0, 3, 0);
   add(new THREE.ConeGeometry(3.4, 4, 16), roof, 0, 8, 0);

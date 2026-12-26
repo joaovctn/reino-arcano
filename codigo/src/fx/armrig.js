@@ -1,7 +1,7 @@
 // Braços, armas e armadura do herói (v59.8).
 // @imports-begin
 import * as THREE from 'three';
-import { cutting, liftAt, sampleStrike, strikeOf, strikeWeight } from './strikes.js';
+import { cutting, holdWeight, liftAt, sampleStrike, strikeOf, strikeWeight } from './strikes.js';
 import { STRIKE_N } from './strikes_data.js';
 // @imports-end
 // POR QUE EXISTE: os personagens .glb só têm 5 animações (parado, andar, correr, soco e morte), e a arma era
@@ -235,10 +235,10 @@ export class ArmRig {
   // escolhe o quadro do golpe e o peso dele; um golpe novo nasce da pose em que o anterior estava, sem voltar ao descanso
   strike(dt, st) {
     const def = strikeOf(st.move, this.style), F = this.F ||= new Float32Array(STRIKE_N), G = this.G ||= new Float32Array(STRIKE_N), P = this.P ||= new Float32Array(STRIKE_N), u = st.uRaw ?? st.u ?? 0;
-    this.still = (this.still ?? 1) + ((((st.speed || 0) < 2.2 && st.foot !== null) ? 1 : 0) - (this.still ?? 1)) * (1 - Math.exp(-dt * 12)); this.W ||= 0;
+    this.still = (this.still ?? 1) + (((((st.speed || 0) < 2.2 || st.air) && st.foot !== null) ? 1 : 0) - (this.still ?? 1)) * (1 - Math.exp(-dt * 12)); this.W ||= 0;
     this.cut = !!def && cutting(def, u); if (!def) { this.def = null; this.W = Math.max(0, this.W - dt / .14); return; }
     if (def !== this.def || u < this.lastU - .02) { P.set(F); this.W0 = this.W; this.mix = this.W > .05 ? 0 : 1; this.def = def; } this.lastU = u; this.mix = Math.min(1, this.mix + dt / .09);
-    sampleStrike(def, u, G); const x = this.mix * this.mix * (3 - 2 * this.mix); for (let i = 0; i < STRIKE_N; i++) F[i] = P[i] + (G[i] - P[i]) * x; this.W = Math.max(strikeWeight(u), (this.W0 || 0) * (1 - x));
+    sampleStrike(def, u, G); if (def.air) { G[35] = 0; G[38] = .40; G[48] = .19; } if (def.flat) { G[35] = Math.min(0, G[35]) * 1.24; G[38] *= .35; G[48] *= .35; } const x = this.mix * this.mix * (3 - 2 * this.mix); for (let i = 0; i < STRIKE_N; i++) F[i] = P[i] + (G[i] - P[i]) * x; this.W = Math.max((def.hold ? holdWeight(def.air ? 1 : u) : strikeWeight(u)) * (def.air ? .85 : 1), (this.W0 || 0) * (1 - x));
   }
   // onde a animação de corrida quer o punho e o cotovelo; a ponta da arma inclina junto com o vaivém
   clipArm(S, p, th, w) {
@@ -306,7 +306,7 @@ export class ArmRig {
       r = mixv(c.r, R, W); l = mixv(c.l, Lp, wL); const a = norm(mixv(rt, Rt, W)), b = norm(mixv(lt, Lt, wL)); for (let i = 0; i < 3; i++) { rt[i] = a[i]; lt[i] = b[i]; } er = [F[3], F[4], F[5]]; el = [F[12], F[13], F[14]];
     }
     // correndo, a mão segue o braço da própria animação: vai e volta no compasso exato das pernas
-    const free = st.move || st.draw > 0 || st.tuck || st.foot === null || st.swim ? 0 : clamp01(((st.speed || 0) - .7) / 2.2); this.pump = lerp(this.pump || 0, free, dt > 0 ? 1 - Math.exp(-dt * 10) : 1);
+    const free = st.move && !st.soft || st.draw > 0 || st.tuck || st.foot === null || st.swim ? 0 : clamp01(((st.speed || 0) - .7) / 2.2); this.pump = lerp(this.pump || 0, free, dt > 0 ? 1 - Math.exp(-dt * 10) : 1);
     let pr = 0, pl = 0; if (this.pump * calm > .01) { const w = PUMP[this.style] || PUMP.staff, k = this.pump * calm; pr = w[0] * k; pl = w[1] * k; const a = this.clipArm('Right', r, rt, pr), b = this.clipArm('Left', l, lt, pl); r = a.p; l = b.p; er = er && W > .02 ? er : a.e; el = el && W > .02 ? el : b.e; }
     this.arm('Right', r, rt, er, Math.max(W, pr)); this.arm('Left', l, lt, el, Math.max(wL, pl));
     for (const it of this.items) {
