@@ -73,7 +73,7 @@ export const HERO_CLASSES = [
     passive: '+20% Chance de Crítico · +18% Velocidade · Foco veloz',
     desc: 'Começa com um arco simples de madeira. Dispara flechas precisas, perfurantes e chuva de flechas.',
     bonuses: { dmgMul: 1.10, hpMul: 0.95, armorMul: 0.95, speedMul: 1.18, critBonus: 0.20, manaRegenMul: 1.65, lifeSteal: 0 },
-    basicAttack: { id: 'basic_arrow', name: 'Lançar Flecha', icon: '🏹', cd: 380, desc: 'Dispara uma flecha rápida na direção da mira e gera Foco.' },
+    basicAttack: { id: 'basic_arrow', name: 'Lançar Flecha', icon: '🏹', cd: 550, desc: 'Dispara uma flecha na direção da mira e gera Foco. A terceira de cada série é a mais forte.' },
     skills: [
       { id: 'rapid_shot', name: 'Disparo Rápido', icon: '🎯', cd: 900, cost: 6, key: '1', desc: 'Rajada de 3 flechas rápidas com alto crítico.' },
       { id: 'piercing_arrow', name: 'Flecha Perfurante', icon: '🌠', cd: 3800, cost: 18, key: '2', desc: 'Flecha energética que atravessa todos em linha reta.' },
@@ -100,7 +100,7 @@ export const HERO_CLASSES = [
     passive: '+18% Roubo de Vida · Invoca Esqueletos Aliados',
     desc: 'Feiticeiro proibido do Abismo. Drena almas, lança maldições sombrias e ergue mortos-vivos aliados.',
     bonuses: { dmgMul: 1.18, hpMul: 1.02, armorMul: 1.0, speedMul: 1.02, critBonus: 0.10, manaRegenMul: 1.25, lifeSteal: 0.18 },
-    basicAttack: { id: 'basic_shadow', name: 'Esfera Sombria', icon: '🌑', cd: 440, desc: 'Projétil básico de magia negra que restaura Mana Negra.' },
+    basicAttack: { id: 'basic_shadow', name: 'Esfera Sombria', icon: '🌑', cd: 600, desc: 'Esfera de magia negra que restaura Mana Negra. A terceira de cada série estoura em quem estiver perto.' },
     skills: [
       { id: 'shadow_lance', name: 'Lança Sombria', icon: '🟣', cd: 1200, cost: 10, key: '1', desc: 'Amaldiçoa: o alvo fica lento, leva +15% de dano e causa 15% menos.' },
       { id: 'soul_drain', name: 'Dreno de Alma', icon: '🦇', cd: 3800, cost: 18, key: '2', desc: 'Rouba energia vital dos inimigos à frente e cura você.' },
@@ -186,6 +186,7 @@ const MULTS = {
     shadow_lance: 1.6, soul_drain: 1.9, raise_dead: 0.9, abyss_pit: 2.4, shadow_nova: 3.0,
     dk_abyss_chains: 1.95, dk_necro_pact: 0, dk_reaper: 3.2
 };
+export const VS_MONSTER = { archer: 1.45, dark_mage: 1.28 }; // contra monstro (servidor: Data.Hunt)
 export const classSkillMul = id => MULTS[id] ?? 1.5;
 export function calcClassSkillDamage(classId, skillId, baseDmg = 10, critRoll = 0.99) {
   const cls = heroClassById(classId);

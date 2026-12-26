@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { V, distXZ } from '../core/util.js';
 import { groundY } from '../world/buildings.js';
 import { popNumber } from '../ui/hud.js';
-import { GUARD, HEAL, JOBS, LEAPS, LEAP_GAP, SHOT, chaseMul, chasePoint, fromFront, leadPoint, pickHurt } from './tactics_calc.js';
+import { GUARD, HEAL, JOBS, LEAPS, LEAP_GAP, PIERCERS, SHOT, chaseMul, chasePoint, fromFront, leadPoint, pickHurt } from './tactics_calc.js';
 import { player } from '../state.js';
 import { rand, rv } from '../core/math.js';
 import { tokens } from './battle.js';
@@ -12,7 +12,7 @@ import { decal } from '../fx/classfx.js';
 import { sound } from '../core/audio.js';
 import { dust, glow, sparks } from '../fx/particles.js';
 import { damagePlayer } from '../player.js';
-import { enemies } from './enemies.js';
+import { enemies, hitKind } from './enemies.js';
 // @imports-end
 // As contas e as tabelas ficam em tactics_calc.js; aqui entra o que mexe na cena.
 const WARN = '#ff6a2a';
@@ -107,6 +107,7 @@ export function healerTick(e, dt) {
 export function shieldMul(e, from, wide) {
   if (e.job !== 'escudeiro' || e.shieldBroken) return 1;
   if (!fromFront(e.pos, e.g.rotation.y, from)) { if (Math.random() < .4) word(e, 'pelas costas!', '#fde047'); return GUARD.back; }
+  if (PIERCERS.has(hitKind.name)) { if (Math.random() < .5) word(e, 'furou o escudo!', '#ffcf5a'); return 1; }
   e.blockT = .4; sparks(e.pos.clone().add(V(0, e.height * .55, 0)), 5, [4, 4, 3], 4); if (Math.random() < .3) word(e, '🛡️ aparou', '#93c5fd'); return wide ? GUARD.area : GUARD.block;
 }
 export function shieldWear(e, blocked) { // o que ele aparou vai rachando o escudo

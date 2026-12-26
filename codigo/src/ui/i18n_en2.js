@@ -3237,4 +3237,8 @@ export const EN2 = {
   'Vença a raide do Devorador com 4 ou mais heróis': 'Beat the Devourer raid with 4 or more heroes',
   'Regra da semana: poções não funcionam aqui.': 'Rule of the week: potions do not work here.',
   'Esta masmorra leva até 4 heróis. Com mais gente, vão à raide.': 'This dungeon takes up to 4 heroes. With more people, go to the raid.',
+  // v88
+  'Dispara uma flecha na direção da mira e gera Foco. A terceira de cada série é a mais forte.': 'Fires an arrow where you aim and builds Focus. Every third shot is the strongest.',
+  'Esfera de magia negra que restaura Mana Negra. A terceira de cada série estoura em quem estiver perto.': 'Orb of black magic that restores Dark Mana. Every third one bursts on nearby foes.',
+  'furou o escudo!': 'pierced the shield!',
 };

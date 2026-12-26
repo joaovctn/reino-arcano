@@ -21,7 +21,7 @@ export const L2_COMBAT_PROFILES = {
     approachRange: 44,
     swingDur: 0.38,
     comboSteps: 1,
-    castTime: 0.34,
+    castTime: 0.15,
     shotColor: '#4ade80',
     shotName: 'Soulshot'
   },
@@ -32,7 +32,7 @@ export const L2_COMBAT_PROFILES = {
     approachRange: 42,
     swingDur: 0.36,
     comboSteps: 1,
-    castTime: 0.40,
+    castTime: 0.17,
     shotColor: '#c084fc',
     shotName: 'Blessed Spiritshot'
   },

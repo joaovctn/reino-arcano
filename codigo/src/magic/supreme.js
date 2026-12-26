@@ -15,7 +15,7 @@ import { groundY } from '../world/buildings.js';
 import { impact } from '../fx/impact.js';
 // @imports-end
 // Cada uma tem um CORPO de verdade no mundo (espada, constelação, ceifador, rochas), não só partículas. Somem sozinhas e nada fica na memória.
-const actors = [], add = (o, d, f, end) => { scene.add(o); actors.push({ o, d, t: 0, f, end }); f(0, 0); return o; };
+const actors = []; export const addActor = (o, d, f, end) => { scene.add(o); actors.push({ o, d, t: 0, f, end }); f(0, 0); return o; }, add = addActor;
 export function updateSupreme(dt) { for (let i = actors.length - 1; i >= 0; i--) { const a = actors[i]; a.t += dt; const u = Math.min(1, a.t / a.d); a.f(u, a.t); if (u < 1) continue; actors.splice(i, 1); scene.remove(a.o); a.o.traverse(m => { m.material?.dispose?.(); if (!m.userData.keep) m.geometry?.dispose?.(); }); a.end?.(); } }
 export function clearSupreme() { for (const a of actors) a.t = a.d; updateSupreme(0); }
 const ease = u => u * u * (3 - 2 * u), near = p => distXZ(p, player) < 55, shake = (p, k) => { if (near(p)) S.shake = Math.max(S.shake, k); };

@@ -79,6 +79,7 @@ import { preyArmor, preyDeath, preyHit, preyStruck } from '../world/hunts.js';
 import { riposteMul, strikeCue } from '../magic/parry.js';
 import { lensGuard, mobLunge } from '../fx/gait_calc.js';
 import { DEEP_TYPES, coat } from './deep_models.js';
+import { PIERCERS } from './tactics_calc.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -473,7 +474,7 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false, dot = false) 
   if (isCrit) dmg *= 1.75;
   if (bossMech.shield && (dmg = mechAbsorb(e, dmg)) <= 0) { e.flash = .6; if (e.mmoHome) e.aggroed = true; return; } // bateu no escudo do chefe
   if (e.mmoHome) { e.aggroed = true; e.leashing = false; }
-  const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; lastHit.applied = applied; lastHit.crit = isCrit; if (guardK < 1) shieldWear(e, dmg / guardK - dmg); if (!dot) { e.flash = 1; hitFeel(e, dmg); } else e.flash = Math.max(e.flash, .35); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
+  const applied = Math.min(dmg, Math.max(0, e.hp)); e.hp -= dmg; lastHit.applied = applied; lastHit.crit = isCrit; if (guardK < 1) shieldWear(e, dmg / guardK - dmg); else if (PIERCERS.has(hitKind.name)) shieldWear(e, dmg); if (!dot) { e.flash = 1; hitFeel(e, dmg); } else e.flash = Math.max(e.flash, .35); e.hitT = Math.min(.35, .15 + dmg * .05); // cambaleia (rig.js)
   if (e.affix) preyStruck(e, applied, dot); recordRaidDmg(applied, e); fightDealt(hitKind.name || hitKind.k, applied, e);
   mDmg(hitKind.k, applied); mHit(); // item 21: dano por magia e sequência de acertos
   if (e.dummy) arenaHit(arena, Math.min(dmg, Math.max(0, e.hp + dmg)), performance.now()); // medidor de DPS da arena

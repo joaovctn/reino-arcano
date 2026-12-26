@@ -31,7 +31,7 @@ public class Player(int id, int account, string name, Character c)
     public readonly List<Window> Windows = [];
     public readonly List<object[]> Ev = [];
     public readonly Dictionary<int, int> KnownP = []; public readonly HashSet<int> KnownM = [];
-    public bool MeChanged = true; public double LX = c.X, LZ = c.Z, Vx, Vz, Turn, LeapAt, ParryT = -9, ParryAt, Riposte = -9, PingAt; public Fight? Fight;
+    public bool MeChanged = true; public int ShotN; public double LX = c.X, LZ = c.Z, Vx, Vz, Turn, LeapAt, ParryT = -9, ParryAt, ShotAt = -9, Riposte = -9, PingAt; public Fight? Fight;
     public bool Safe => X * X + Z * Z < Data.SafeR * Data.SafeR || Inst == 0 && Data.InHaven(X, Z); public double GestAt, ChargeAt, ShellAt; public readonly Dictionary<string, int> Bless = []; public string[] Offer = []; public Training? Train;
     public void Say(params object[] e) { if (Ev.Count < 400) Ev.Add(e); }
 }
@@ -141,6 +141,7 @@ public partial class Zone
         var speed = (s.Id == "basic_sword" && p.C.Stance == "dual_sword" ? .82 : 1) * (p.C.Has("haste") ? .92 : 1) * (s.Id == "basic_arrow" && Active(p, "gust") ? .7 : 1);
         p.Ready[s.Id] = Math.Max(Now, p.Ready.GetValueOrDefault(s.Id)) + s.Cd * speed * (1 - Enc(p, "agilidade") - SetV(p, "cd")) * (1 - Math.Min(.36, BlessV(p, "pressa"))) * (Rule(p.Inst, "febre") ? .6 : 1); // soma a partir da hora certa: adiantar-se não acumula
         p.Mp = Math.Clamp(p.Mp - s.Cost + s.Gain + (s.Id == "storm" ? 6 : 0), 0, 100); // o golpe básico do Mago também devolve energia, como o das outras classes
+        if (s.Id is "basic_arrow" or "basic_shadow") { p.ShotN = Now - p.ShotAt > 2.6 ? 1 : p.ShotN % 3 + 1; p.ShotAt = Now; if (p.ShotN == 3 && MatchOf(p) is null) s = s with { Mult = s.Mult * Data.StrongShot, Targets = Math.Max(s.Targets, s.Id == "basic_shadow" ? 4 : 1) }; } // o terceiro tiro da série (no X1 é só desenho: a conta de lá foi feita sem ele)
         p.Yaw = double.IsFinite(c.Yaw) ? Math.IEEERemainder(c.Yaw, Math.Tau) : p.Yaw;
         if (s.Buff is not null) p.Buffs[s.Buff] = Now + s.BuffT;
         if (s.Id == "shield_wall") foreach (var o in Mobs) if (o.Alive && o.Body is null && o.Inst == p.Inst && o.State != 4 && Dist(o.X, o.Z, p.X, p.Z) < TauntR) { o.TauntBy = p.Id; o.TauntT = Now + 6; o.Threat.TryAdd(p.Id, 1); }
@@ -182,7 +183,7 @@ public partial class Zone
             }
             if (w is null) continue; if (p.Inst == 0 && !Data.FromAbove.Contains(w.S.Id) && Walls.Thick(p.X, p.Z, m.X, m.Z)) continue; // casa no meio: só o que cai do céu acerta
             var nth = w.Per.GetValueOrDefault(id).N; w.Left--; w.Per[id] = (nth + 1, Now); var real = m.S.Id != Data.Dummy; if (real) p.FoughtT = Now; if (real && !w.Counted) { w.Counted = true; Practice(p, w.S.Id); }
-            Damage(p, m, w.S, w.Fx, nth);
+            Damage(p, m, w.S.Id == "basic_shadow" && w.Per.Count > 1 ? w.S with { Mult = w.S.Mult * .6 } : w.S, w.Fx, nth); // estilhaço da esfera: 60%
         }
     }
 
@@ -197,7 +198,7 @@ public partial class Zone
         if (p.Riposte > Now && m.Body is null) { p.Riposte = -9; dmg *= RiposteMul; crit = true; p.Say("riposte", m.Id); } // contragolpe depois de aparar
         if (Has(m, "blindada") && !m.Fx.ContainsKey("expose")) dmg *= .7;
         if (ms is { Exec: true } && m.Hp < m.MaxHp * .35) dmg *= m.Body is null ? 2 : 1.3;
-        if (m.Body is null) dmg *= Data.BeastMul(p.C.Beast.GetValueOrDefault(m.S.Id)); if (m.S.Id != Data.Dummy) dmg = Combo(p, m, s, dmg); if (!m.Alive) return; dmg = React(p, m, s, fx, dmg); if (!m.Alive) return; dmg = Guard(p, m, s, dmg, out var mark);
+        if (m.Body is null) dmg *= Data.Hunt(p.C.Cls) * Data.BeastMul(p.C.Beast.GetValueOrDefault(m.S.Id)); if (m.S.Id != Data.Dummy) dmg = Combo(p, m, s, dmg); if (!m.Alive) return; dmg = React(p, m, s, fx, dmg); if (!m.Alive) return; dmg = Guard(p, m, s, dmg, out var mark);
         if (s.Id.StartsWith("basic_") && (p.C.Has("flame3") || p.C.Has("venom")) && ++p.Strike % 3 == 0) fx ??= p.C.Has("venom") ? "poison" : "burn";
         var dot = (path?.Dot ?? 1) * (ms?.Dot ?? 1); if (fx is not null) Mark(p, m, fx, dot); if (ms?.Fx is { } extra) Mark(p, m, extra); if (leg?.Fx is { } lfx) Mark(p, m, lfx);
         if (path is { Spread: > 0 } && fx is not null) foreach (var o in Mobs) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && o.State != 4 && Dist(o.X, o.Z, m.X, m.Z) < path.Spread) { Mark(p, o, fx, dot); o.Threat.TryAdd(p.Id, 1); }

@@ -56,13 +56,14 @@ import { castGesture, strikeTime } from '../fx/strikes.js';
 import { execution, poiseBreak, poiseTick } from './poise.js';
 import { levelCard, qolEvent, qolStart } from './qol.js';
 import { triggerFovPunch } from '../fx/cinema34.js';
-import { remoteForm, updateGhosts } from '../magic/mage_forms.js';
+import { aimedSpot, remoteForm, updateGhosts } from '../magic/mage_forms.js';
 import { onReact, onSky, onTrain, tickTrain } from './react.js';
 import { onBeast } from './bestiary.js';
 import { lookOf, onGem } from './jewels.js';
 import { isSupreme } from '../magic/supreme.js';
 import { onFate, onHydra, onKing } from './swamp.js';
 import { onRaid, onWeek, tickRaid } from './raid.js';
+import { classShow, isShown } from '../magic/class_show.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -259,10 +260,11 @@ function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento
   if (distXZ(p, player) > 60) return; const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values()); if (isSupreme(id)) return;
   if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
   else if (o.cls === 'archer' || o.cls === 'dark_mage') {
-    if (id === 'shadow_nova') { later(.3, () => { dome(p, 16, .6, '#5b1fb0', { burst: true }); decal('crack', p, 12, 3, '#8a35e0'); }); return; } if (id === 'soul_drain' || id === 'dk_necro_pact') { decal('rune', p, 2.8, 1.3, '#8b3fd6'); return; }
-    if (id === 'arrow_rain') { const c = p.clone().addScaledVector(f, 16); arrowRain(c, 12, 36, .85); decal('mark', c, 13, 1.4, '#a9c45a'); return; } if (id === 'eagle_eye' || id === 'evasive_leap' || id === 'raise_dead' || id === 'dk_abyss_chains') { decal(id === 'evasive_leap' ? 'ice' : 'rune', p, 4, 2, id === 'evasive_leap' ? '#4f94ba' : '#8b3fd6'); return; }
-    if (id === 'abyss_pit') { decal('vortex', p.clone().addScaledVector(f, 14), 9, 6, '#8a35e0'); return; }
-    ghostShot(p.add(up).addScaledVector(f, .8), f, o.cls === 'archer', id); sound[o.cls === 'archer' ? 'bowRelease' : 'darkCast'](p);
+    if (isShown(id) && near) { const c = id === 'arrow_rain' || id === 'abyss_pit' ? aimedSpot(p, f, mobs.values()) : p.clone(); c.y = groundY(c.x, c.z); classShow(id, c, f, { path: path?.[0] === 'm' ? null : path?.[0], master: !!path?.includes('m'), foes: () => [...mobs.values()].filter(e => e.alive !== false && distXZ(e.pos, p) < 18 && (e.pos.x - p.x) * f.x + (e.pos.z - p.z) * f.z > 0) }); } // a mesma técnica que ele vê na tela dele
+    if (id === 'shadow_nova') { later(.3, () => { dome(p, 16, .6, '#5b1fb0', { burst: true }); decal('crack', p, 12, 3, '#8a35e0'); }); return; } if (id === 'soul_drain' || id === 'dk_necro_pact' || id === 'raise_dead' || id === 'dk_abyss_chains') { decal('rune', p, 2.8, 1.3, '#8b3fd6'); return; }
+    if (id === 'arrow_rain') { const c = aimedSpot(p, f, mobs.values()); arrowRain(c, 12, 36, .85); decal('mark', c, 13, 1.4, '#a9c45a'); return; } if (id === 'eagle_eye') return; if (id === 'evasive_leap') { decal('ice', p, 7, 2, '#4f94ba'); return; }
+    if (id === 'abyss_pit') { decal('vortex', aimedSpot(p, f, mobs.values()), 9, 6, '#8a35e0'); return; }
+    ghostShot(p.add(up).addScaledVector(f, .8), f, o.cls === 'archer', id, id.startsWith('basic_') && step === 2); sound[o.cls === 'archer' ? 'bowRelease' : 'darkCast'](p);
   } else { flashLight(p.clone().add(V(0, 2.4, 0)), '#8fc6ff', 160, .3); glow.add(p.x, p.y + 2, p.z, 0, 1, 0, .4, .9, .1, [1.6, 2.4, 4], [.2, .4, 1], 1, 0, 0); sound.cast(p); }
 }
 

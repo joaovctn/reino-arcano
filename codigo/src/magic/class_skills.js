@@ -14,7 +14,7 @@ import { meta, saveMeta } from '../meta/talents.js';
 import { V, distXZ } from '../core/util.js';
 import { attachGlbToGroup, syncHeroClassAvatar } from '../core/assets3d.js';
 import { strikeTime } from '../fx/strikes.js';
-import { calcClassSkillDamage, classSkillById, classSkillMul, heroAvatarAssetForClass, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
+import { VS_MONSTER, calcClassSkillDamage, classSkillById, classSkillMul, heroAvatarAssetForClass, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
 import { classUsesTargetLock, l2ProfileForClass } from '../meta/l2_combat_calc.js';
 import { aimPoint } from '../aim.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
@@ -39,6 +39,7 @@ import { AIMED } from './mage_forms.js';
 import { classForm } from './class_forms.js';
 import { clearSupreme, isSupreme, supremeFx, updateSupreme } from './supreme.js';
 import { lvl } from '../meta/progress.js';
+import { basicHit, classShow, isShown } from './class_show.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -274,7 +275,7 @@ const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_p
 function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false, echoed = false) {
   if (!e || !e.alive) return 0;
   const cls = getActiveHeroClass(), v = techNow(skillId), basic = skillId.startsWith('basic_');
-  let dmg = hitPower() * k * classSkillMul(skillId) * v.dmgMul * (cls.id === 'warrior' ? getWarriorStance().dmgMul : 1);
+  let dmg = hitPower() * k * classSkillMul(skillId) * (VS_MONSTER[cls.id] || 1) * v.dmgMul * (cls.id === 'warrior' ? getWarriorStance().dmgMul : 1);
   if ((skillId === 'heavy_cleave' || skillId === 'war_judgment') && v.master && e.hp < (e.maxHp || 1) * .35) dmg *= 2; // Decapitar
   const origin = V(player.x, groundY(player.x, player.z), player.z), wasBasic = hitKind.basic;
   hitKind.basic = basic; hitKind.name = skillId; hitKind.wide = WIDE_SKILLS.has(skillId); skillCrit = skillId === 'piercing_arrow' ? .15 : skillId === 'rapid_shot' ? .15 : 0;
@@ -297,6 +298,7 @@ function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = 
 // ---------- mira ----------
 // Sem travar ninguém: entre os inimigos à frente, o que está mais perto da direção em que você olha.
 // O Mago das Trevas atirava reto na horizontal: qualquer morro engolia a magia e qualquer descida fazia passar por cima.
+const STRONG = 1.7; // força do terceiro tiro da série (servidor: Data.StrongShot)
 const AIM_CONE = .94; // Arqueiro: ~20° para cada lado. Mais fechado que o das outras classes, porque a graça dele é mirar
 function softTarget(range = 34, cone = .86) {
   if (classUsesTargetLock(meta.heroClass) && tgt.e?.alive && distXZ(player, tgt.e.pos) < 42) return tgt.e;
@@ -315,14 +317,14 @@ function groundAim(range = 24) {
   p.y = groundY(p.x, p.z); return p;
 }
 
-function spawnClassProjectile({ pos, dir, speed, color, size = 1, width = .16, trail = 1.8, life = 2, pierce = false, skillId, baseDmg, kind = 'blade', curse = false, target = null, arrowVisual = false, lance = false, wake = null, ghost = false, hug = true }) {
+function spawnClassProjectile({ pos, dir, speed, color, size = 1, width = .16, trail = 1.8, life = 2, pierce = false, skillId, baseDmg, kind = 'blade', curse = false, target = null, arrowVisual = false, lance = false, wake = null, ghost = false, hug = true, strong = false }) {
   const obj = shotMesh(arrowVisual ? 'arrow' : lance ? 'lance' : 'dark', color, { trail, width, size });
   obj.position.copy(pos); obj.lookAt(pos.clone().add(dir));
-  classState.projectiles.push({ mesh: obj, pos: pos.clone(), dir: dir.clone().normalize(), speed, life, pierce, hitIds: new Set(), skillId, baseDmg, kind, curse, color, target, wake, ghost, arrow: arrowVisual, hug: hug && !ghost && Math.abs(dir.y) < .3 });
+  classState.projectiles.push({ mesh: obj, pos: pos.clone(), dir: dir.clone().normalize(), speed, life, pierce, hitIds: new Set(), skillId, baseDmg, kind, curse, color, target, wake, ghost, strong, arrow: arrowVisual, hug: hug && !ghost && Math.abs(dir.y) < .3 });
 }
 
 // flecha ou esfera só para os olhos (golpe de outro jogador no mundo online)
-export function ghostShot(p, f, arrow, id) { spawnClassProjectile({ pos: p, dir: f, speed: 62, color: arrow ? '#d8d2b0' : '#9a4df0', arrowVisual: arrow, lance: id === 'shadow_lance', size: id === 'piercing_arrow' ? 1.6 : 1, width: arrow ? .18 : .5, trail: 2.4, life: .55, baseDmg: 0, ghost: true }); }
+export function ghostShot(p, f, arrow, id, strong = false) { spawnClassProjectile({ pos: p, dir: f, speed: 62, color: strong && arrow ? '#ffd45a' : arrow ? '#d8d2b0' : '#9a4df0', arrowVisual: arrow, lance: id === 'shadow_lance', size: id === 'piercing_arrow' ? 1.6 : strong ? arrow ? 1.35 : 1.9 : 1, width: arrow ? strong ? .36 : .18 : .5, trail: strong ? 4 : 2.4, wake: strong ? arrow ? [2.8, 1.9, .6] : [2.1, .5, 3.4] : null, life: .55, baseDmg: 0, ghost: true }); }
 
 function spawnAllySkeleton(x, z) {
   while (classState.skeletons.length >= (techNow('raise_dead').master ? 4 : 3)) {
@@ -394,14 +396,15 @@ function startL2BasicCast(cls, target) {
   const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
   const baseDmg = cls.id === 'archer' ? .72 : .95; // a esfera sombria demora mais para sair: cada uma pesa mais
   if (target?.alive) facePoint(target.pos.x, target.pos.z);
-  const castDur = Math.max(0.12, prof.castTime * fb.speedMul * (classState.gustT > 0 ? .7 : 1));
+  const haste = (online.on ? 1 : fb.speedMul) * (classState.gustT > 0 ? .7 : 1), castDur = Math.max(.08, prof.castTime * haste), now = performance.now(); // online quem dita o ritmo é o servidor
+  classState.basicN = now - (classState.basicAt || 0) > 2600 ? 1 : (classState.basicN || 0) % 3 + 1; classState.basicAt = now; classState.cooldowns[cls.basicAttack.id] = now + Math.round(cls.basicAttack.cd * haste); // a recarga conta do aperto, não da soltura: antes o preparo somava e o tiro saía 30% mais lento
   if (cls.id === 'archer') {
     player.attackAnimT = 0; sound.bowDraw?.();
   } else {
     classState.castN = (classState.castN || 0) + 1; playMove(classState.castN % 2 ? 'cast' : 'cast1', castDur * 2); player.castT = castDur + 0.12;
   }
   classState.cast = {
-    label: cls.id === 'archer' ? '🏹 Puxando Arco...' : '🌑 Conjurando Esfera Sombria...',
+    strong: classState.basicN === 3, // o terceiro de cada série é o forte
     color: fb.auraTier > 0 ? fb.auraColor : prof.shotColor,
     t: 0,
     dur: castDur,
@@ -418,9 +421,7 @@ function finishL2BasicCast(c) {
   const cls = getActiveHeroClass();
   const prof = l2ProfileForClass(cls.id);
   const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
-  const now = performance.now();
   onlineCast(c.skillId);
-  classState.cooldowns[c.skillId] = now + Math.round((cls.basicAttack?.cd || 400) * fb.speedMul * (classState.gustT > 0 ? .7 : 1));
 
   const gy = groundY(player.x, player.z);
   const origin = V(player.x, gy + 1.48, player.z);
@@ -433,7 +434,7 @@ function finishL2BasicCast(c) {
   if (c.isBow) {
     sound.bowRelease?.(); playMove('shot', .42);
     spawnClassProjectile({
-      pos: bowPos(), dir, speed: 66, color: fb.auraTier > 0 ? fb.auraColor : '#d8d2b0', trail: 1.7,
+      pos: bowPos(), dir, speed: 74, color: c.strong ? '#ffd45a' : fb.auraTier > 0 ? fb.auraColor : '#d8d2b0', trail: c.strong ? 4.6 : 2.2, size: c.strong ? 1.35 : 1, width: c.strong ? .36 : .18, wake: c.strong ? [2.8, 1.9, .6] : null, strong: c.strong,
       skillId: 'basic_arrow', baseDmg: c.baseDmg, kind: 'blade', target, arrowVisual: true, pierce: classState.eagleEyeT > 0 && techNow('eagle_eye').master
     });
     stats.mp = Math.min(stats.maxMp || 100, stats.mp + 6);
@@ -441,7 +442,7 @@ function finishL2BasicCast(c) {
     sound.darkCast?.();
     implode(orbPos(), [1.8, .5, 2.8], 8, .9, .12, .14);
     spawnClassProjectile({
-      pos: orbPos(), dir, speed: 48, color: fb.auraTier > 0 ? fb.auraColor : '#9a4df0', trail: 2, width: .5, wake: [1.3, .3, 2.1],
+      pos: orbPos(), dir, speed: c.strong ? 52 : 56, color: fb.auraTier > 0 ? fb.auraColor : '#9a4df0', trail: c.strong ? 3.6 : 2.6, width: c.strong ? .9 : .5, size: c.strong ? 1.9 : 1.1, wake: c.strong ? [2.1, .5, 3.4] : [1.3, .3, 2.1], strong: c.strong,
       skillId: 'basic_shadow', baseDmg: c.baseDmg, kind: 'shadow', target
     });
     stats.mp = Math.min(stats.maxMp || 100, stats.mp + 5);
@@ -515,6 +516,7 @@ export function castClassSkill(skillIdOrIndex) {
   const mouth = pos.clone().add(V(0, 1.35, 0)), right = V(-f.z, 0, f.x);
   const inFront = (reach, cone) => enemies.filter(e => { if (!e.alive || distXZ(e.pos, player) > reach + (e.radius || .9)) return false; const d = V(e.pos.x - player.x, 0, e.pos.z - player.z); return d.lengthSq() < .01 || d.normalize().dot(f) >= cone; });
   const around = (c, r) => enemies.filter(e => e.alive && distXZ(e.pos, c) <= r);
+  if (isShown(skill.id)) { const foe = skill.id === 'arc_poison_arrow' ? softTarget(38) : null, at1 = skill.id === 'arrow_rain' || skill.id === 'abyss_pit' ? groundAim(skill.id === 'abyss_pit' ? 24 : 26) : pos; classShow(skill.id, at1, f, { path: v.path, master: v.master, mine: true, spot: foe ? V(foe.pos.x, groundY(foe.pos.x, foe.pos.z), foe.pos.z) : null, foes: () => inFront(18, .2) }); } // o corpo da técnica (class_show.js)
   if (isSupreme(skill.id)) { // suprema: o desenho é de supreme.js; o dano sai na hora em que cada golpe toca o chão
     const R = { war_judgment: 9, arc_hunt: 13, dk_reaper: 14 }[skill.id], spot = skill.id === 'dk_reaper' ? pos.clone().addScaledVector(f, 7).setY(gy) : groundAim(skill.id === 'war_judgment' ? 18 : 26);
     if (skill.id === 'war_judgment') playStrike('slam'); else playMove(skill.id === 'arc_hunt' ? 'rain' : 'raise', 1); if (skill.id === 'arc_hunt') sound.bowRelease?.(true);
@@ -882,11 +884,7 @@ export function updateClassSkills(dt) {
   if (classState.cast) {
     const c = classState.cast;
     c.t += dt;
-    const pct = Math.min(100, (c.t / Math.max(0.05, c.dur)) * 100);
-    cb.hidden = false;
-    cb.querySelector('.l2c-fill').style.width = pct + '%';
-    cb.querySelector('.l2c-fill').style.background = c.color;
-    cb.querySelector('.l2c-txt').textContent = c.label;
+    cb.hidden = true; // o tiro comum sai na hora: barra piscando a cada flecha só atrapalhava
     if (!c.isBow) {
       cc.visible = true;
       cc.material.color.set(c.color);
@@ -927,7 +925,8 @@ export function updateClassSkills(dt) {
         if (sweepDist(e.pos.x, e.pos.z, ox, oz, pr.pos.x, pr.pos.z) < (e.radius || 1.2) + (pr.pierce ? 1.0 : .5) && pr.pos.y < e.pos.y + (e.height || 2) + 1) {
           pr.hitIds.add(e);
           sound[pr.arrow ? 'arrowHit' : 'shadowHit']?.(e.pos);
-          dealClassDmg(e, pr.skillId, pr.baseDmg, pr.pierce ? 9 : 4, pr.kind, pr.color);
+          dealClassDmg(e, pr.skillId, pr.baseDmg * (pr.strong && !online.on ? STRONG : 1), pr.pierce ? 9 : pr.strong ? 8 : 4, pr.kind, pr.color, pr.strong);
+          if (pr.skillId.startsWith('basic_')) { basicHit(cls.id, pr.pos, pr.strong); if (pr.strong && !pr.arrow) for (const o of enemies) if (o !== e && o.alive && distXZ(o.pos, e.pos) < 4.5) dealClassDmg(o, pr.skillId, pr.baseDmg * (online.on ? 1 : STRONG * .6), 4, pr.kind, pr.color); } // a terceira esfera estoura em quem está colado
           if (pr.curse) {
             const venom = pr.skillId === 'arc_poison_arrow', v = techNow(pr.skillId);
             decal('vortex', e.pos, (e.radius || 1) + 1.3, 1.3, venom ? '#4f7f1a' : '#7a2fd0');
