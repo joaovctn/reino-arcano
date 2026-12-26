@@ -299,7 +299,7 @@ ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3).setUsage(THRE
 ffGeo.setAttribute('phase', new THREE.BufferAttribute(ffPh, 1));
 const ffMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, alpha: { value: 0 }, map: { value: TEX.dot } },
-  vertexShader: 'attribute float phase; uniform float time; varying float vB; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vB = pow(max(0.0, sin(time*1.7 + phase*6.28)), 3.0); gl_PointSize = 120.0 / -mv.z; gl_Position = projectionMatrix * mv; }',
+  vertexShader: 'attribute float phase; uniform float time; varying float vB; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vB = pow(max(0.0, sin(time*1.7 + phase*6.28)), 3.0); gl_PointSize = min(120.0 / max(.1, -mv.z), 11.0) * step(2.5, -mv.z); gl_Position = projectionMatrix * mv; }',
   fragmentShader: 'uniform sampler2D map; uniform float alpha; varying float vB; void main(){ float a = texture2D(map, gl_PointCoord).a; gl_FragColor = vec4(vec3(2.2, 3.0, .6) * a * vB * alpha * .18, 1.0); }',
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
 });

@@ -20,14 +20,14 @@ const LOD_D = 330, MAXI = 1500;
 const L = { body: null, roof: null, t: 0, cx: 1e9, cz: 0 };
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), UPV = new THREE.Vector3(0, 1, 0);
 function init() {
-  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x1c2026 }); // um pouco de luz do céu: a face na sombra virava um retângulo preto no horizonte
   L.body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat, MAXI);
   // telhado: o mesmo prisma das casas (materials.js), com base 1×1 e altura 1 — a escala de cada instância ajusta
   L.roof = new THREE.InstancedMesh(prism(1, 1, 1), mat.clone(), MAXI);
   for (const im of [L.body, L.roof]) { im.count = 0; im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; scene.add(im); im.setColorAt(0, _c.set(0xffffff)); }
 }
-const bodyColor = t => { const m = t.mats?.[0]; return m === M.stone ? 0x8d8a85 : m === M.wood || m === M.barn ? 0x7a5236 : 0xc9b48f; };
-const roofOf = t => t.mats?.includes(M.roof) ? 0x8f3b2c : t.mats?.includes(M.thatch) ? 0xb39557 : null;
+const bodyColor = t => { const m = t.mats?.[0]; return m === M.stone ? 0x7b7871 : m === M.wood || m === M.barn ? 0x5c4030 : 0x9f9683; };
+const roofOf = t => t.mats?.includes(M.roof) ? 0x6b3a2e : t.mats?.includes(M.thatch) ? 0x7d6a48 : null;
 export function updateLod(dt) {
   if (settings.lod === false || S.ar) { if (L.body) { L.body.count = L.roof.count = 0; for (const b of batches.values()) for (const m of b.meshes) m.visible = true; } return; }
   if ((L.t -= dt) > 0) return; L.t = .5;
@@ -40,6 +40,7 @@ export function updateLod(dt) {
     if (!far) continue;
     for (const t of b.things) {
       if (t.dead || t.loose || nb >= MAXI) continue;
+      if ((t.height || 0) > 30 && Math.hypot(t.pos.x - px, t.pos.z - pz) < 430) continue; // fortaleza: o modelo bom aparece até 420 m, a caixa ficava por cima dele
       const hw = t.box ? t.box.hw : (t.radius || 2), hd = t.box ? t.box.hd : (t.radius || 2), H = t.height || 4, roof = roofOf(t);
       const wallH = roof ? H * .62 : H;
       _q.setFromAxisAngle(UPV, t.rot || 0);

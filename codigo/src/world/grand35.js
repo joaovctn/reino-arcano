@@ -87,9 +87,9 @@ function buildSkyIsland() {
   // Portal de feixe de luz na margem do lago para subir até a Ilha Flutuante
   const py = groundY(SKY_PORTAL.x, SKY_PORTAL.z);
   const portalG = new THREE.Group();
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.4, 120, 12, 1, true),
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.7, 120, 12, 1, true),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.2, 3.4, 5.0), transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  beam.position.y = 60; portalG.add(beam); beam.onBeforeRender = (r, s, c) => { beam.material.opacity = .24 * Math.max(0, Math.min(1, (240 - Math.hypot(c.position.x - SKY_PORTAL.x, c.position.z - SKY_PORTAL.z)) / 130)); }; // de longe era mais um risco branco no horizonte
+  beam.position.y = 60; portalG.add(beam); beam.onBeforeRender = (r, s, c) => { beam.material.opacity = .035 * Math.max(0, Math.min(1, (150 - Math.hypot(c.position.x - SKY_PORTAL.x, c.position.z - SKY_PORTAL.z)) / 70)); }; // de longe era mais um risco branco no horizonte
   skyPortalRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 8, 28).rotateX(Math.PI / 2), goldMat);
   skyPortalRing.position.y = 0.25; portalG.add(skyPortalRing);
   portalG.position.set(SKY_PORTAL.x, py, SKY_PORTAL.z);

@@ -109,6 +109,9 @@ export const TREE = {
 export const trees = [], treeMesh = {};
 export const TREE_FAR = 360; // v27: além disto (m), a árvore vira só a silhueta da copa (fica dentro da névoa)
 export let treeDirty = true, treeCenter = V(1e9, 0, 0);
+// copa distante: bolota irregular em tom de mato seco. O octaedro liso com a folha verde-limão parecia enfeite de maquete
+const farMat = new THREE.MeshStandardMaterial({ color: '#59624a', roughness: 1, flatShading: true });
+function farCrown(y) { const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = .82 + .36 * hash(Math.round(p.getX(i) * 7) + Math.round(p.getY(i) * 7) * 3, Math.round(p.getZ(i) * 7)); p.setXYZ(i, p.getX(i) * 2.5 * k, p.getY(i) * 2.5 * k * (p.getY(i) < 0 ? .7 : 1) + y, p.getZ(i) * 2.5 * k); } g.computeVertexNormals(); return g; }
 export function plantTrees() {
   for (const [type, T] of Object.entries(TREE)) {
     const n = trees.filter(t => t.type === type).length; if (!n) continue;
@@ -116,7 +119,7 @@ export function plantTrees() {
     treeMesh[type] = { hiT: mk(T.hi[0], T.bark, !!Q.shadow), hiL: mk(T.hi[1], T.leaf, !!Q.shadow), loT: mk(T.lo[0], T.bark, false), loL: mk(T.lo[1], T.leaf, false) };
     if (T.cards) treeMesh[type].hiC = mk(T.cards, cardMat, !!Q.shadow);
     // v27 (item 18): 3º nível, MUITO longe — só a silhueta da copa (4 a 8 triângulos), sem tronco
-    treeMesh[type].far = mk(type === 'pine' ? new THREE.ConeGeometry(2.2, 7.5, 4, 1).translate(0, 5.2, 0) : new THREE.OctahedronGeometry(1, 0).scale(2.2, 2.6, 2.2).translate(0, type === 'birch' ? 7 : 4.8, 0), T.leaf, false);
+    treeMesh[type].far = mk(type === 'pine' ? new THREE.ConeGeometry(2.2, 7.5, 5, 1).translate(0, 5.2, 0) : farCrown(type === 'birch' ? 7 : 4.8), farMat, false);
     for (const k of ['hiL', 'loL', 'hiC', 'far']) treeMesh[type][k]?.setColorAt(0, WHITE);
   }
   const q = new THREE.Quaternion();

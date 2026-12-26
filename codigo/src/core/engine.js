@@ -186,7 +186,7 @@ const GradeShader = {
       // #5 distorção de calor ao redor de explosões, meteoros e fogo intenso
       if (heat.w > .01) {
         float hd = length((uv - heat.xy) * vec2(1.4, 1.0));
-        float hm = smoothstep(heat.z, 0.0, hd) * heat.w;
+        float hm = (1.0 - smoothstep(0.0, heat.z, hd)) * heat.w;
         uv.x += sin(uv.y * 55.0 + time * 26.0) * .0065 * hm;
         uv.y += cos(uv.x * 48.0 - time * 22.0) * .005 * hm;
       }
@@ -220,7 +220,7 @@ const GradeShader = {
         col += clamp((c.rgb - (n1 + n2) * .5) * .22, -.05, .05); // micro-nitidez para pedra, metal e armaduras
         float Lr = dot(col, vec3(.299, .587, .114));
         col = mix(vec3(Lr), col, .94); // paleta sóbria e madura (tira o ar plástico/infantil)
-        col = pow(max(col, vec3(0.0)), vec3(1.05)); // sombras mais fundas e dramáticas
+        col = max(col, vec3(0.0)); col = mix(col, col * (1.0 + .55 * (1.0 - smoothstep(.0, .34, Lr))), .8); // a sombra continua escura, mas dá para ver o que há nela: em tela de celular ao sol o preto virava buraco
         col += vec3(-.012, -.004, .022) * (1.0 - smoothstep(.0, .42, Lr)) + vec3(.032, .018, -.010) * smoothstep(.52, 1.0, Lr);
       }
       { float ls = dot(col, vec3(.299, .587, .114)); col = mix(col, vec3(ls) * vec3(.72, .9, 1.3), still * .85); } // tempo parado: azulado e quase sem cor

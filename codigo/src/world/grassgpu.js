@@ -2,7 +2,7 @@
 // @imports-begin
 import * as THREE from 'three';
 import { Q, level } from '../config.js';
-import { camera, scene, sun } from '../core/engine.js';
+import { camera, scene, sun, sunDir } from '../core/engine.js';
 import { G, G1, STEP, flags, heights } from './terrain.js';
 import { DESERT, F_BUILD, F_BURN, F_FIELD, F_ROAD, F_WATER, GF, GN, HALF } from './mapdata.js';
 import { REGIONS } from './regions.js';
@@ -55,7 +55,7 @@ function clumpGeo(blades, seg) {
 const VERT = /* glsl */`
   uniform sampler2D hTex, fTex; uniform vec2 center; uniform float S, R, N, time, G, HALF, STEP, GN, GF, inner;
   uniform vec3 me; uniform vec3 reg[3]; uniform vec2 fwd; uniform vec4 wave; // wave: centro xz, raio, força
-  varying float vT, vTint, vField, vLight; varying vec3 vRegion;
+  varying float vT, vTint, vField, vLight, vBack; varying vec3 vRegion; uniform vec3 sunD;
   #include <common>
   #include <fog_pars_vertex>
   float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -102,13 +102,14 @@ const VERT = /* glsl */`
     vRegion = vec3(0.0);
     for (int k = 0; k < 3; k++) { float rd = distance(w, reg[k].xy); vRegion[k] = 1.0 - smoothstep(reg[k].z * .65, reg[k].z, rd); }
     vLight = .5 + .5 * sin(w.x * .035 + sin(w.y * .028) * 1.5); // #6 manchas naturais de cor nos prados
+    vBack = pow(max(dot(normalize(wp - cameraPosition), sunD), 0.0), 3.0); // sol atrás da folha: ela acende por dentro
     vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
   }`;
 const FRAG = /* glsl */`
   uniform vec3 sunCol, skyCol; uniform float sunK;
-  varying float vT, vTint, vField, vLight; varying vec3 vRegion;
+  varying float vT, vTint, vField, vLight, vBack; varying vec3 vRegion;
   #include <common>
   #include <fog_pars_fragment>
   void main() {
@@ -119,6 +120,7 @@ const FRAG = /* glsl */`
     c = mix(c, vec3(.20, .24, .10), vRegion.y * .7);                    // pântano
     c = mix(c, c * vec3(.82, 1.02, .78), vRegion.z * .6);               // floresta antiga: verde mais fundo
     vec3 light = skyCol * .5 + sunCol * sunK * (.3 + .58 * vT);         // a ponta pega mais sol que a base
+    light += sunCol * sunK * vBack * vT * vec3(1.05, 1.0, .45); light *= .82 + .36 * vLight; // clareiras e manchas mais fundas no campo
     gl_FragColor = vec4(c * light, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -142,7 +144,7 @@ export function initGrassGPU() {
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
         hTex: { value: gpuGrass.hTex }, fTex: { value: gpuGrass.fTex }, center: { value: new THREE.Vector2() }, S: { value: ring.S }, R: { value: ring.R }, N: { value: N },
         G: { value: G }, HALF: { value: HALF }, STEP: { value: STEP }, GN: { value: GN }, GF: { value: GF }, inner: { value: inner },
-        me: { value: new THREE.Vector3() }, wave: { value: grassWaveU }, fwd: { value: new THREE.Vector2(0, -1) }, reg: { value: reg }, sunCol: { value: new THREE.Color() }, skyCol: { value: new THREE.Color('#9fb7d8') }, sunK: { value: 1 }, time: windU
+        me: { value: new THREE.Vector3() }, wave: { value: grassWaveU }, fwd: { value: new THREE.Vector2(0, -1) }, reg: { value: reg }, sunCol: { value: new THREE.Color() }, skyCol: { value: new THREE.Color('#9fb7d8') }, sunK: { value: 1 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, time: windU
       }]),
       vertexShader: VERT, fragmentShader: FRAG, fog: true, side: THREE.DoubleSide
     });
@@ -171,7 +173,7 @@ export function updateGrassGPU(dt = .016) {
     r.k += Math.sign(r.want - r.k) * Math.min(Math.abs(r.want - r.k), dt * .7);
     r.mesh.visible = r.k > .02; u.R.value = r.ring.R * Math.max(.05, r.k);
     u.me.value.set(player.x, 0, player.z);
-    u.sunCol.value.copy(sun.color); u.sunK.value = .25 + night * .75;
+    u.sunCol.value.copy(sun.color); u.sunD.value.copy(sunDir); u.sunK.value = .25 + night * .75;
     u.skyCol.value.setRGB(.35 + .3 * night, .42 + .3 * night, .55 + .25 * night);
   }
 }

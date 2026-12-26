@@ -67,9 +67,9 @@ export function updateDayNight(dt) {
     fog.color.lerp(fogAdv.copy(fogNight).lerp(new THREE.Color('#7f95ab'), k), .55 * k);
     fog.density *= lerp(.88, 1.04, k);
     sun.intensity *= 1.08;
-    ambient.color.set(day.night > .35 ? '#abc6f2' : '#8ca6c4');
-    ambient.groundColor.set(day.night > .35 ? '#5b6d8a' : '#2f2a22');
-    ambient.intensity = lerp(.62, 1.35, day.night); // de dia a sombra das casas era quase preta: agora ela recebe a luz do céu
+    ambient.color.set(day.night > .35 ? '#abc6f2' : '#9db4cf');
+    ambient.groundColor.set(day.night > .35 ? '#5b6d8a' : '#4a4436');
+    ambient.intensity = lerp(1.18, 1.35, day.night) + dusk * .25; // de dia a sombra das casas era quase preta: agora ela recebe a luz do céu
   }
   grade.uniforms.style.value = adv ? 1 : 0;
   // brilho da neblina contra o sol: dourado forte no entardecer, suave ao meio-dia, nada de noite

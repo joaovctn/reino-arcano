@@ -16,7 +16,7 @@ import { cutCtx, damageEnemy, enemies, hitKind, hurtArea, killEnemy } from '../e
 import { scare, sheep } from '../world/life.js';
 import { damagePlayer, keys } from '../player.js';
 import { groundY } from '../world/buildings.js';
-import { aimPoint, assist, groundHit, handAim, rayAt, reticle, screenPick, segDist2D, toScreen } from '../aim.js';
+import { aimPoint, assist, drape, groundHit, handAim, rayAt, reticle, screenPick, segDist2D, toScreen } from '../aim.js';
 import { EDGE, F_WATER, WATER, waterLevelAt } from '../world/mapdata.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spellPop, vibrate } from '../ui/feedback.js';
@@ -737,7 +737,7 @@ export function updateSpells(dt, now) {
   reticle.visible = false;
   if (g === 'fist' && !bothFist) {
     const p = assist(aimPoint(handAim(hand.pts[9])));
-    reticle.visible = true; reticle.position.copy(p).add(V(0, .3, 0)); reticle.scale.setScalar(16 * (1.2 - Math.min(1, S.fistTime / .7) * .2));
+    reticle.visible = true; reticle.position.copy(p).add(V(0, .3, 0)); reticle.scale.setScalar(16 * (1.2 - Math.min(1, S.fistTime / .7) * .2)); drape(reticle);
     if (S.fistTime > .7) { castMeteor(p); S.fistTime = 0; }
   }
   runQueue();
@@ -796,7 +796,7 @@ export function updateSpells(dt, now) {
     fire(o.rock.position, 5, 2, 3, 3.2, .7); smoke(o.rock.position, 2, 2, 3, 3, .09);
     for (let i = 0; i < 4; i++) glow.add(o.rock.position.x + rv(3), o.rock.position.y + rv(3), o.rock.position.z + rv(3), rv(4), rand(2, 8), rv(4), rand(.6, 1.2), .5, .1, [5, 2, .5], [1.5, .2, 0], 1, .4, 0); // rastro de brasas
     meteorLight.position.copy(o.rock.position); meteorLight.intensity = 1500;
-    reticle.visible = true; reticle.position.copy(o.target).add(V(0, .3, 0)); reticle.scale.setScalar(16 + Math.sin(now / 60) * 1.5);
+    reticle.visible = true; reticle.position.copy(o.target).add(V(0, .3, 0)); reticle.scale.setScalar(16 + Math.sin(now / 60) * 1.5); drape(reticle);
     { const dir = o.v.clone().normalize(); o.tail.position.copy(o.rock.position); o.tail.quaternion.setFromUnitVectors(UP, dir.negate()); o.tail.scale.set(5.5, 45, 5.5); o.tail.material.uniforms.time.value = now / 1000; }
     if (o.rock.position.y <= o.target.y + 2) { o.done = true; scene.remove(o.rock); scene.remove(o.tail); o.tail.material.dispose(); explode(o.target); }
   }

@@ -40,8 +40,16 @@ export function assist(p, r = 14) {
   const t = lockedTarget() || pickAssistTarget(p, enemies, r) || coneTarget(); // alvo travado (Tab/direito) tem prioridade
   return t ? V(t.pos.x, groundY(t.pos.x, t.pos.z), t.pos.z) : p;
 }
+// Estica um desenho de chão sobre o terreno: cada vértice pega a própria altura. Um disco reto numa ladeira fica com metade
+// enterrada e metade boiando na altura do ombro. Só refaz a conta quando o desenho anda ou muda de tamanho.
+export function drape(group, lift = .1) {
+  const x = group.position.x, z = group.position.z, y = group.position.y, s = group.scale.x, r = group.rotation.y, was = group.userData.drape ||= {};
+  if (Math.abs(was.x - x) < .03 && Math.abs(was.z - z) < .03 && Math.abs(was.y - y) < .03 && was.s === s && was.r === r) return; Object.assign(was, { x, y, z, s, r });
+  const c = Math.cos(r), n = Math.sin(r);
+  for (const m of group.children) { const p = m.geometry.attributes.position; m.frustumCulled = false; for (let i = 0; i < p.count; i++) { const lx = p.getX(i) * s, lz = p.getZ(i) * s, wx = x + lx * c + lz * n, wz = z - lx * n + lz * c; p.setY(i, (groundY(wx, wz) + lift - y) / s); } p.needsUpdate = true; }
+}
 export const reticle = new THREE.Group();
-for (const [a, b] of [[.93, 1], [.2, .26]]) reticle.add(new THREE.Mesh(new THREE.RingGeometry(a, b, 64).rotateX(-Math.PI / 2),
+for (const [a, b] of [[.965, 1], [.2, .225]]) reticle.add(new THREE.Mesh(new THREE.RingGeometry(a, b, 64).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .4, .1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
 reticle.renderOrder = 4; reticle.visible = false; scene.add(reticle);
 // anel no alvo: marca o inimigo que a mira assistida vai pegar (vertical, de frente para
@@ -78,8 +86,8 @@ export function updateAim() {
   const final = target ? tmpFinal.set(target.pos.x, groundY(target.pos.x, target.pos.z), target.pos.z) : gp;
   if (!reticle.visible && (target || !MOBILE)) { // no celular, sem alvo não há anel no chão: a cruz do meio basta. o feitiço não está mostrando ela neste quadro
     reticle.visible = true; reticle.position.copy(final).add(tmpUp);
-    reticle.scale.setScalar(target ? Math.max(3, (target.radius || 1) * 2.4) : 8);
-    for (const m of reticle.children) m.material.color.setRGB(target ? 1.3 : 1.8, target ? .95 : .3, target ? .2 : .1); // dourada quando puxou para um alvo
+    reticle.scale.setScalar(target ? Math.max(1.6, (target.radius || 1) * 1.7) : 3);
+    for (const m of reticle.children) m.material.color.setRGB(target ? .62 : .34, target ? .44 : .30, target ? .14 : .22); // dourada quando puxou para um alvo
   }
   if (target) {
     targetRing.visible = true;
@@ -95,6 +103,7 @@ export function updateAim() {
     a[3] = final.x; a[4] = final.y + .3; a[5] = final.z;
     lineGeo.attributes.position.needsUpdate = true;
   }
+  if (reticle.visible) drape(reticle);
   const sp = toScreen(final), tt = target ? toScreen(tmpChest.set(target.pos.x, target.pos.y + target.height * .55, target.pos.z)) : null;
   Object.assign(aimState, { active: true, sx: s.x, sy: s.y, locked: !!target, tx: tt?.x ?? sp.x, ty: tt?.y ?? sp.y });
 }

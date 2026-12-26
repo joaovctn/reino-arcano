@@ -10,7 +10,7 @@ import { eqFor3d, mageSkill, online, pushSample, sample, techRank } from './stat
 import { resetMobsMmo } from '../world/mobs_mmo.js';
 import { clearEnemies, spawnEnemy } from '../enemies/enemies.js';
 import { S, player, stats } from '../state.js';
-import { scene } from '../core/engine.js';
+import { camera, scene } from '../core/engine.js';
 import { battle } from '../enemies/battle.js';
 import { gearLook } from '../meta/gear.js';
 import { sound } from '../core/audio.js';
@@ -51,7 +51,7 @@ import { chargeFx, onAbyss, onAch, onRift, tickDeeds } from './deeds.js';
 import { onlineGoal } from '../meta/quest_path_calc.js';
 import { bossSwing, dropBossShow, tickBossShow } from './boss_show.js';
 import { onTale, taleGoal } from './tales.js';
-import { mobLunge, stepGait } from '../fx/gait_calc.js';
+import { lensGuard, mobLunge, stepGait } from '../fx/gait_calc.js';
 import { strikeTime } from '../fx/strikes.js';
 import { execution, poiseBreak, poiseTick } from './poise.js';
 // @imports-end
@@ -262,7 +262,7 @@ export function onlineMobTick(e, dt) {
   e.spd = (e.spd || 0) + (v - (e.spd || 0)) * Math.min(1, dt * 8); if (s.st === 2 && e.was !== 2 && e.was !== 3) sound.mobAggro(e, e.pos); if (s.st === 3 && e.was !== 3) { e.swing = .7; sound.mobSwing(e, e.pos); } e.was = s.st; e.swing = Math.max(0, e.swing - dt);
   if (e.hop) { const h = e.hop; h.t += dt; const u = (h.t - h.wind) / h.air; if (u >= 1) e.hop = null; else if (u > 0) { if (h.up) e.pos.y += Math.sin(u * Math.PI) * 2; e.swing = Math.max(e.swing, .1); } } e.guardDome?.follow();
   if (e.swing > 0) e.g.__glbAnim?.play('attack'); else e.g.__glbAnim?.move(e.spd);
-  e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16; poiseTick(e, dt); mobLunge(e.g, e.swing > 0 ? 1 - e.swing / .7 : 0, e.boss || e.huge); // o corpo acusa o golpe
+  e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16; lensGuard(e.g, camera.position, e.height || 2); poiseTick(e, dt); mobLunge(e.g, e.swing > 0 ? 1 - e.swing / .7 : 0, e.boss || e.huge); // o corpo acusa o golpe
 }
 // ---------- efeitos presos ao monstro: quem joga de outra classe precisa VER que dá para combinar ----------
 function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = e.pos.x + rv(r), z = e.pos.z + rv(r), y = e.pos.y + rand(.2, h); e.frozen = f & 1 ? .2 : 0; if (Math.random() > .5) return;

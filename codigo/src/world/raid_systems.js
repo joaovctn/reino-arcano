@@ -28,6 +28,7 @@ import { enterEclipseCrypt, startValdoriaInvasion } from './endgame_systems.js';
 import { online } from '../online/state.js';
 import { guideDodge } from '../online/guide.js';
 import { startRoll } from '../player.js';
+import { drape } from '../aim.js';
 // @imports-end
 
 export const raidSys = {
@@ -162,11 +163,8 @@ function ensureGuideArrow() {
   if (guideArrow) return guideArrow;
   const g = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial({ color: '#8a6a2c', transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
-  const head = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.78, 4).rotateX(Math.PI / 2), mat);
-  head.position.z = 0.45;
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.55), mat);
-  tail.position.z = -0.15;
-  g.add(head, tail);
+  // três riscos em V no chão, como marca de batedor: apontam o caminho sem parecer uma placa amarela
+  for (let k = 0; k < 3; k++) { const w = .34 - k * .07, t = .075, z = .5 - k * .30, sh = new THREE.Shape([[0, 0], [w, -w * .8], [w, -w * .8 - t * 1.6], [0, -t * 1.6], [-w, -w * .8 - t * 1.6], [-w, -w * .8]].map(([a, b]) => new THREE.Vector2(a, b))); const m = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(Math.PI / 2).translate(0, 0, z), mat.clone()); m.userData.k = 1 - k * .3; g.add(m); }
   g.visible = false;
   scene.add(g);
   guideArrow = { g, mat };
@@ -361,13 +359,13 @@ export function updateRaidSystems(dt) {
   });
   if (goal && !S.dungeon && Math.hypot(goal.x - player.x, goal.z - player.z) > 14) { // perto do destino a seta não ajuda
     const f = flatForward(), ahead = (Math.sin(Math.atan2(goal.x - player.x, goal.z - player.z)) * f.x + Math.cos(Math.atan2(goal.x - player.x, goal.z - player.z)) * f.z + 1) / 2, reach = 1 + ahead * 1.6; // atrás de você ela ficava colada na câmera e enchia a tela
-    arrow.g.visible = true; arrow.g.scale.setScalar(.5 + ahead * .35); arrow.mat.opacity = .6;
-    arrow.mat.color.set(goal.color).multiplyScalar(.45);
+    arrow.g.visible = true; arrow.g.scale.setScalar(.5 + ahead * .35); for (const m of arrow.g.children) m.material.opacity = m.userData.k * (.34 + .16 * Math.sin(performance.now() / 420 - m.userData.k * 5));
+    for (const m of arrow.g.children) m.material.color.set(goal.color).multiplyScalar(.7);
     const ang = Math.atan2(goal.x - player.x, goal.z - player.z);
     const ax = player.x + Math.sin(ang) * reach;
     const az = player.z + Math.cos(ang) * reach;
     arrow.g.position.set(ax, groundY(ax, az) + 0.22, az);
-    arrow.g.rotation.y = ang;
+    arrow.g.rotation.y = ang; drape(arrow.g, .14);
   } else {
     arrow.g.visible = false;
   }

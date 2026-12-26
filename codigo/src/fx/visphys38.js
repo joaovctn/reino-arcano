@@ -246,13 +246,14 @@ export function updateVisPhys38(dt) {
     const nearFire = emitters.length > 0 && emitters.some(e => distXZ(e.p, player) < 40);
     const kind = ambientParticleKind(dayK, nearFire);
     const px = player.x + rv(22), pz = player.z + rv(22), py = heightAt(px, pz) + rand(0.8, 4.5);
+    const clear = Math.hypot(px - camera.position.x, pz - camera.position.z) > 9; // colado na câmera, um grão de pólen virava uma bola do tamanho da lua
     const wx = (windField.x || 0) * 0.35, wz = (windField.z || 0) * 0.35;
-    if (kind === 'firefly') {
-      glow.add(px, py, pz, wx + rv(0.5), rand(-0.2, 0.5), wz + rv(0.5), rand(0.14, 0.26), 1.4, 0.04, [1.8, 5.5, 1.4], [0.4, 2.2, 0.3], 0.9, 0, 0);
+    if (!clear) { /* nada na frente da lente */ } else if (kind === 'firefly') {
+      glow.add(px, py, pz, wx + rv(0.5), rand(-0.2, 0.5), wz + rv(0.5), rand(0.07, 0.12), 1.4, 0.03, [1.6, 2.6, .7], [0.4, 1.0, 0.2], 0.8, 0, 0);
     } else if (kind === 'ash') {
       glow.add(px, py, pz, wx + rv(0.8), rand(0.8, 2.4), wz + rv(0.8), rand(0.12, 0.22), 1.2, 0.04, [4.5, 1.6, 0.4], [0.6, 0.2, 0.1], 0.8, 0, 0);
     } else {
-      glow.add(px, py, pz, wx + rv(0.6), rand(-0.1, 0.35), wz + rv(0.6), rand(0.1, 0.18), 1.6, 0.03, [4.2, 3.6, 1.4], [2.0, 1.8, 0.6], 0.55, 0, 0);
+      glow.add(px, py, pz, wx + rv(0.6), rand(-0.1, 0.35), wz + rv(0.6), rand(0.05, 0.09), 1.6, 0.02, [2.0, 1.8, 1.1], [1.0, .9, .5], 0.4, 0, 0);
     }
   }
 

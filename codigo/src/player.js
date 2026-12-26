@@ -469,8 +469,10 @@ export function updatePlayer(dt) {
     const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), full = innerWidth < innerHeight ? 8.5 : 6; // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
     // parede atrás do herói: a câmera chega mais perto na hora e volta devagar, em vez de entrar na casa
     const reach = cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, (player.camD ?? full) + dt * 7);
-    const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 1.5;
-    const cx = player.x - fx * dist, cz = player.z - fz * dist;
+    const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 2.1;
+    // espremida contra a parede, a câmera passa por cima do ombro em vez de ficar com as costas do herói tapando a tela
+    const tight = Math.max(0, Math.min(1, (4.2 - dist) / 2.4)), side = .62 * tight * tight * (3 - 2 * tight);
+    const cx = player.x - fx * dist + Math.cos(yaw) * side, cz = player.z - fz * dist - Math.sin(yaw) * side;
     const minCamY = Math.max(groundY(cx, cz) + 1.4, groundY((player.x + cx) * .5, (player.z + cz) * .5) + 1.1);
     const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, minCamY);
     // a câmera tem massa: fica um passo para trás na arrancada e filtra os solavancos do chão. Teleporte passa direto

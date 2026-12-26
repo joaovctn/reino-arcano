@@ -67,7 +67,7 @@
   },
   "textures": {
     "stone": {
-      "map": "assets/textures/stone_diff.jpg",
+      "map": "assets/textures/stone_grey_diff.jpg",
       "normalMap": "assets/textures/stone_nor.jpg",
       "roughnessMap": "assets/textures/stone_arm.jpg"
     },
