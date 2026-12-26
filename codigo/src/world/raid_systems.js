@@ -27,6 +27,7 @@ import { COUNTER_WINDOW, DODGE_CFG, GROUP_SUPPORT_CFG, REGION_GLB_PRELOAD, TAUNT
 import { enterEclipseCrypt, startValdoriaInvasion } from './endgame_systems.js';
 import { online } from '../online/state.js';
 import { guideDodge } from '../online/guide.js';
+import { startRoll } from '../player.js';
 // @imports-end
 
 export const raidSys = {
@@ -160,7 +161,7 @@ export function toggleTrackVaelgor() {
 function ensureGuideArrow() {
   if (guideArrow) return guideArrow;
   const g = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: '#facc15', transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+  const mat = new THREE.MeshBasicMaterial({ color: '#8a6a2c', transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false });
   const head = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.78, 4).rotateX(Math.PI / 2), mat);
   head.position.z = 0.45;
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.55), mat);
@@ -181,7 +182,7 @@ export function triggerDodgeRoll() {
   guideDodge(); raidSys.stamina = Math.max(0, raidSys.stamina - DODGE_CFG.staminaCost);
   raidSys.dodgeCd = DODGE_CFG.cdS;
   player.invuln = Math.max(player.invuln || 0, DODGE_CFG.iframeS);
-  const f = flatForward();
+  const w = player.wish, wl = w ? Math.hypot(w.x, w.z) : 1, f = w ? { x: w.x / wl, z: w.z / wl } : flatForward(); startRoll(f.x, f.z);
   player.mx = f.x * DODGE_CFG.impulse;
   player.mz = f.z * DODGE_CFG.impulse;
   const pos = V(player.x, groundY(player.x, player.z), player.z);
@@ -361,7 +362,7 @@ export function updateRaidSystems(dt) {
   if (goal && !S.dungeon && Math.hypot(goal.x - player.x, goal.z - player.z) > 14) { // perto do destino a seta não ajuda
     const f = flatForward(), ahead = (Math.sin(Math.atan2(goal.x - player.x, goal.z - player.z)) * f.x + Math.cos(Math.atan2(goal.x - player.x, goal.z - player.z)) * f.z + 1) / 2, reach = 1 + ahead * 1.6; // atrás de você ela ficava colada na câmera e enchia a tela
     arrow.g.visible = true; arrow.g.scale.setScalar(.5 + ahead * .35); arrow.mat.opacity = .6;
-    arrow.mat.color.set(goal.color);
+    arrow.mat.color.set(goal.color).multiplyScalar(.45);
     const ang = Math.atan2(goal.x - player.x, goal.z - player.z);
     const ax = player.x + Math.sin(ang) * reach;
     const az = player.z + Math.cos(ang) * reach;

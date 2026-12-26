@@ -1,13 +1,15 @@
 // Ciclo de dia e noite: posição do sol, cor do céu e da névoa, estrelas e luzes acesas à noite.
 // @imports-begin
-import { fogSun, zeldaStyle } from './engine.js';
+import { cloudU, fogSun, zeldaStyle } from './engine.js';
 import { settings } from './settings.js';
 import { online } from '../online/state.js';
+import { weather } from './weather.js';
+import { nightU } from './assets3d.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
 import { S, player } from '../state.js';
-import { clamp, lerp } from './math.js';
+import { clamp, lerp, smooth } from './math.js';
 import { dayFactor, duskFactor, exposureFor, fogDensityFor, fogSunAmount, sunIntensity, tintFor } from './daylight.js';
 import { scene, sky, sun, sunDir, ambient, renderer, grade, updateEnvironment } from './engine.js';
 import { M } from './materials.js';
@@ -67,15 +69,18 @@ export function updateDayNight(dt) {
     sun.intensity *= 1.08;
     ambient.color.set(day.night > .35 ? '#abc6f2' : '#8ca6c4');
     ambient.groundColor.set(day.night > .35 ? '#5b6d8a' : '#2f2a22');
-    ambient.intensity = lerp(.22, 1.35, day.night);
+    ambient.intensity = lerp(.62, 1.35, day.night); // de dia a sombra das casas era quase preta: agora ela recebe a luz do céu
   }
   grade.uniforms.style.value = adv ? 1 : 0;
   // brilho da neblina contra o sol: dourado forte no entardecer, suave ao meio-dia, nada de noite
   { const a = fogSunAmount(elev, k, dusk); fogSun.dir.x = sunDir.x; fogSun.dir.y = sunDir.y; fogSun.dir.z = sunDir.z; fogSun.col.x = 1.0 * a; fogSun.col.y = .72 * a; fogSun.col.z = .42 * a; }
   renderer.toneMappingExposure = exposureFor(k) * lerp(1.32, adv ? 1.08 : .96, k);
-  starMat.opacity = clamp(1 - k * 1.6, 0, 1);
+  // nuvens: brancas de dia, brasa no entardecer, prata azulada de noite; tempo fechado cobre o céu e tira a luz delas
+  { const c = weather.k.cloud || 0, g = 1 - c * .45; cloudU.time.value = (performance.now() / 1000) % 40000; cloudU.cover.value = .40 + c * .6; cloudU.night.value = 1 - smooth(0, .35, k);
+    cloudU.lit.value.setRGB(lerp(.075, 1.25, k) + dusk * .35, lerp(.10, 1.20, k) - dusk * .22, lerp(.16, 1.13, k) - dusk * .55).multiplyScalar(g); cloudU.shade.value.setRGB(lerp(.006, .46, k) + dusk * .06, lerp(.012, .53, k) - dusk * .12, lerp(.030, .64, k) - dusk * .14).multiplyScalar(g); }
+  starMat.opacity = clamp(1 - k * 1.6, 0, 1) * (1 - (weather.k.cloud || 0) * .8);
   stars.position.set(player.x, 0, player.z);
-  M.lantern.emissiveIntensity = lerp(.6, 3.8, day.night);
+  nightU.value = smooth(.35, .8, day.night); M.lantern.emissiveIntensity = lerp(.6, 3.8, day.night);
   M.lit.emissiveIntensity = lerp(.4, 2.6, day.night);
   grade.uniforms.tint.value.set(...tintFor(k, dusk));
   // o ambiente (reflexos e luz indireta) é caro de refazer: só de tempos em tempos

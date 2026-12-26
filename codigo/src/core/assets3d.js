@@ -17,6 +17,7 @@ import { equip } from '../fx/herokit.js';
 import { feedTrail } from '../fx/classfx.js';
 import { classState } from '../magic/class_skills.js';
 import { online } from '../online/state.js';
+import { clipFor } from '../fx/gait_calc.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -59,14 +60,44 @@ let studioEl = null;
 
 // Construções de tools/buildlods.mjs: uma malha só, com a cor pronta no vértice e a rugosidade no canal alfa da cor.
 // O latão (rugosidade ~.32) é a única peça metálica desses modelos.
-export function vertexPbr(m) {
+export const nightU = { value: 0 }; // 0 de dia, 1 de noite: acende as janelas (core/daynight.js)
+export function vertexPbr(m, old = false) {
   m.onBeforeCompile = sh => {
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vColor.a;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vColor.a;' + (old ? ' roughnessFactor = max(roughnessFactor, .82 - gWin * .26);' : ''))
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = step(.28, vColor.a) * step(vColor.a, .37) * .6;');
+    if (old) weather(sh);
   };
-  m.customProgramCacheKey = () => 'vpbr1';
+  m.customProgramCacheKey = () => old ? 'vpbr2' : 'vpbr1';
   return m;
+}
+// Construção com idade: o modelo vem pintado em cor chapada (parede branca, janela turquesa, hera limão). O shader reconhece cada
+// parte pela cor e dá a ela o que falta: reboco manchado e escorrido, umidade no pé da parede, telha irregular com musgo, madeira
+// escura nas venezianas e vidro que acende à noite. Nada é textura: não pesa no download.
+function weather(sh) {
+  sh.uniforms.nightU = nightU;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOW; varying vec3 vON; varying vec3 vOB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 owp = modelMatrix * vec4(position, 1.0); vOW = owp.xyz; vON = mat3(modelMatrix) * normal; vOB = modelMatrix[3].xzy;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+    varying vec3 vOW; varying vec3 vON; varying vec3 vOB; uniform float nightU; float gWin = 0.0; vec3 gGlow = vec3(0.0);
+    float oh(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    float on(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(oh(i), oh(i + vec2(1, 0)), f.x), mix(oh(i + vec2(0, 1)), oh(i + vec2(1, 1)), f.x), f.y); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+    { vec3 k = vColor.rgb, an = abs(normalize(vON)); vec2 q = an.y > .6 ? vOW.xz : an.x > an.z ? vOW.zy : vOW.xy; float house = oh(floor(vOB.xy * 1.7) + 3.0);
+      float big = on(q * .55 + house * 40.0), mid = on(q * 2.3 + 9.0), fine = on(q * 11.0);
+      if (k.r > .56 && k.g > .5 && k.b > .42) { // reboco e pedra clara
+        vec3 lime = mix(vec3(.50, .445, .355), vec3(.56, .53, .47), house); lime = mix(lime, vec3(.47, .40, .31), step(.72, house));
+        float run = on(vec2(q.x * 3.2, q.y * .32 + 4.0)); vec3 c = lime * (.80 + .22 * big + .12 * fine) * mix(1.0, .74, smoothstep(.55, .85, run) * (1.0 - an.y));
+        c = mix(c, vec3(.27, .235, .19), smoothstep(.60, .78, mid * .55 + big * .5) * .5); // reboco caído
+        diffuseColor.rgb = c * (.72 + .4 * dot(k, vec3(.33)));
+      } else if (k.r > .36 && k.g < k.r * .56 && k.b < .32) { // telha
+        float tile = oh(floor(vec2(q.x * 3.1, vOW.y * 5.5))); vec3 c = mix(vec3(.23, .105, .072), vec3(.36, .17, .11), tile * .7 + mid * .3) * (.75 + .4 * fine); c = mix(c, vec3(.10, .12, .055), smoothstep(.55, .8, big) * smoothstep(.35, .7, mid) * .75); diffuseColor.rgb = c;
+      } else if (k.g > k.r * 1.5 && k.g > k.b * 1.6) diffuseColor.rgb = mix(vec3(.030, .052, .018), vec3(.075, .098, .034), fine * .6 + mid * .4); // hera
+      else if (k.b > k.r * 2.2 && k.b > k.g * 1.22) { // vidro
+        gWin = 1.0; float lit = step(.35, oh(vec2(step(4.4, vOW.y - vOB.z) * 7.0) + floor(vOB.xy))); /* um andar inteiro aceso ou apagado */ diffuseColor.rgb = vec3(.022, .024, .026); gGlow = vec3(1.0, .46, .13) * lit * nightU * (.6 + .5 * mid) * .42;
+      } else if (k.b > k.r * 2.2) { // veneziana: carvalho, vinho velho ou verde musgo, conforme a casa
+        vec3 c = house < .4 ? vec3(.105, .066, .04) : house < .7 ? vec3(.115, .035, .03) : vec3(.045, .062, .038); diffuseColor.rgb = c * (.65 + .6 * on(vec2(q.x * 26.0, q.y * 1.4)));
+      } else diffuseColor.rgb *= .62 + .55 * on(vec2(q.x * 14.0, q.y * 1.2)); // vigas: veio de madeira
+    }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gGlow;');
 }
 // Qual versão do modelo desenhar, pela distância (0 = completa, 1 = leve, 2 = silhueta)
 function applyLod(b, d) {
@@ -105,7 +136,7 @@ function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry
     const tuned = mats.map(orig => {
       if (!orig) return orig;
       const m = (tintCol || emisCol) ? orig.clone() : orig;
-      if (orig.name === 'vertex_pbr') vertexPbr(m); // clone() não copia o onBeforeCompile
+      if (orig.name === 'vertex_pbr') vertexPbr(m, isBuilding); // clone() não copia o onBeforeCompile
       if ('envMapIntensity' in m) m.envMapIntensity = isWeapon ? 2.2 : root.getObjectByProperty('isSkinnedMesh', true) ? 1.8 : 1.15; // personagem e arma refletem mais o céu: sem isso viram silhueta contra o sol
       if (m.map) m.map.anisotropy = ANISO;
       if (m.normalMap) m.normalMap.anisotropy = ANISO;
@@ -180,6 +211,23 @@ export function loadGlbFromBuffer(arrayBuffer, targetHeight = 2.0) {
   });
 }
 
+// velocidade natural da passada de cada modelo: quanto o pé apoiado anda para trás. Medida uma vez por animação
+const strideCache = new Map(), _st = new THREE.Vector3();
+function strides(root, actions) {
+  const out = {}, feet = []; root.traverse(o => { if (o.isBone && /foot|paw|toe|hoof/i.test(o.name) && !/end/i.test(o.name)) feet.push(o); }); if (!feet.length) return {};
+  for (const k of ['walk', 'run']) {
+    const clip = actions[k]?.getClip(); if (!clip) continue; root.updateWorldMatrix(true, true); const scale = root.getWorldScale(_st).x; let v = strideCache.get(clip.uuid);
+    if (v === undefined) {
+      const m = new THREE.AnimationMixer(root), a = m.clipAction(clip), N = 24, tr = feet.map(() => []), keep = []; root.traverse(o => { if (o.isBone) keep.push([o, o.position.clone(), o.quaternion.clone(), o.scale.clone()]); });
+      a.play(); for (let i = 0; i <= N; i++) { a.time = clip.duration * i / N * .9999; m.update(0); root.updateMatrixWorld(true); feet.forEach((f, j) => { _st.setFromMatrixPosition(f.matrixWorld); root.worldToLocal(_st); tr[j].push([_st.y, _st.z]); }); }
+      m.stopAllAction(); m.uncacheRoot(root); for (const [o, p, q, s] of keep) { o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); }
+      const sp = []; for (const t of tr) { const ys = t.map(q => q[0]), lo = Math.min(...ys), hi = Math.max(...ys); for (let i = 1; i <= N; i++) if (t[i][0] < lo + (hi - lo) * .15 && t[i - 1][0] < lo + (hi - lo) * .15) sp.push(Math.abs(t[i][1] - t[i - 1][1]) / (clip.duration / N)); }
+      sp.sort((a, b) => a - b); strideCache.set(clip.uuid, v = sp[sp.length >> 1] || 0);
+    }
+    const real = v * scale; if (real > .3 && real < 20) out[k] = real;
+  }
+  return out;
+}
 // Controlador de animações esqueléticas (AnimationMixer com crossfade suave)
 export function createAnimController(root, clips = []) {
   if (!root || !clips.length) return null;
@@ -203,11 +251,15 @@ export function createAnimController(root, clips = []) {
       if (next === ctrl.current && !forceRestart) return;
       if (actionName === 'die' || actionName === 'attack') { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = actionName === 'die'; }
       else { next.setLoop(THREE.LoopRepeat, Infinity); }
+      const gait = ctrl.current && next !== ctrl.current && (ctrl.current === actions.walk || ctrl.current === actions.run) && (next === actions.walk || next === actions.run) ? ctrl.current.time / ctrl.current.getClip().duration : 0;
       next.timeScale = actionName === 'attack' ? 1.75 : 1.0;
-      next.reset().fadeIn(fadeS).play();
+      next.reset().fadeIn(fadeS).play(); if (gait) next.time = gait * next.getClip().duration; // de andar para correr sem trocar de pé
       if (ctrl.current && ctrl.current !== next) ctrl.current.fadeOut(fadeS);
       ctrl.current = next;
     },
+    // anda na velocidade do chão: escolhe entre andar e correr e acerta o ritmo da passada
+    move(speed, fadeS = .2) { const n = ctrl.stride ||= strides(root, actions), c = clipFor(speed, ctrl.gait, n); ctrl.gait = c.clip; ctrl.play(actions[c.clip] ? c.clip : actions.run && speed > .5 ? 'run' : actions.walk && speed > .5 ? 'walk' : 'idle', fadeS); if (c.clip !== 'idle' && ctrl.current) ctrl.current.timeScale = c.rate; },
+    rate(v) { if (ctrl.current) ctrl.current.timeScale = v; },
     dispose() {
       mixer.stopAllAction();
       activeMixers.delete(ctrl);
@@ -321,6 +373,21 @@ export function syncHeroClassAvatar(assetId, eq = {}) {
   });
 }
 
+// As cores das árvores vêm de desenho animado: tronco laranja, folha verde-limão, copa vermelho vivo. Aqui elas perdem saturação e ganham
+// o tom do reino: carvalho verde-oliva, pinho escuro e a retorcida em ferrugem de outono.
+const WOOD = { Leaves_NormalTree: [[.95, 1.02, .56], .72], Leaves_Pine: [[.70, .92, .66], .70], Leaves_TwistedTree: [[1.75, 1.16, .52], .90], Bark_NormalTree: [[.86, .74, .62], .72], Bark_TwistedTree: [[.80, .74, .68], .72], Rocks: [[.92, .90, .86], .5] };
+function sober(m) {
+  const w = WOOD[m?.name]; if (!w || m.userData.sober) return m; m.userData.sober = 1; const f = v => v.toFixed(3);
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{ float g = dot(diffuseColor.rgb, vec3(.30, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, g * vec3(${w[0].map(f).join()}), ${f(w[1])}); }`); };
+  m.customProgramCacheKey = () => 'sobrio_' + m.name; m.roughness = Math.max(m.roughness ?? 1, .85); m.needsUpdate = true; return m;
+}
+// Leva a geometria para o tamanho final. Os .glb são compactados: a posição vem em inteiros que só vão de -1 a 1. Aplicar a matriz
+// direto neles cortava tudo em 1, e cada árvore de perto virava um cubo amassado. Por isso: primeiro número comum, depois a matriz.
+export function bakeWorld(mesh) {
+  const g = mesh.geometry.clone();
+  for (const k of ['position', 'normal', 'tangent']) { const a = g.attributes[k]; if (!a || a.array instanceof Float32Array && !a.isInterleavedBufferAttribute) continue; const n = a.itemSize, o = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) { o[i * n] = a.getX(i); o[i * n + 1] = a.getY(i); o[i * n + 2] = a.getZ(i); if (n > 3) o[i * n + 3] = a.getW(i); } g.setAttribute(k, new THREE.BufferAttribute(o, n)); }
+  g.applyMatrix4(mesh.matrixWorld); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
 // Aplica um .glb de árvore/rocha nas InstancedMesh de PERTO (hiT/hiL); longe (loT/loL/far) segue LOD ultraleve!
 async function applyManifestNatureSwaps() {
   const treeMap = { oak: 'tree_oak', pine: 'tree_pine', birch: 'tree_birch' };
@@ -334,9 +401,8 @@ async function applyManifestNatureSwaps() {
     if (!meshes.length) continue;
     const tm = treeMesh[type];
     const bakeMesh = srcMesh => {
-      const g = srcMesh.geometry.clone();
-      g.applyMatrix4(srcMesh.matrixWorld);
-      return { geo: g, mat: srcMesh.material };
+      const g = bakeWorld(srcMesh);
+      return { geo: g, mat: sober(srcMesh.material) };
     };
     const bark = bakeMesh(meshes[0]);
     const leaf = meshes[1] ? bakeMesh(meshes[1]) : null;
@@ -366,10 +432,9 @@ async function applyManifestNatureSwaps() {
     loaded.template.updateMatrixWorld(true);
     loaded.template.traverse(o => { if (!firstMesh && o.isMesh && o.geometry) firstMesh = o; });
     if (firstMesh) {
-      const g = firstMesh.geometry.clone();
-      g.applyMatrix4(firstMesh.matrixWorld);
+      const g = bakeWorld(firstMesh);
       KINDS[k].meshes[0].geometry = g;
-      KINDS[k].meshes[0].material = firstMesh.material;
+      KINDS[k].meshes[0].material = sober(firstMesh.material);
       KINDS[k].parts = [{ geo: g, mat: firstMesh.material }];
       for (let i = 1; i < KINDS[k].meshes.length; i++) KINDS[k].meshes[i].visible = false;
     }

@@ -44,7 +44,25 @@ camera.rotation.order = 'YXZ';
 export const sky = new Sky();
 sky.scale.setScalar(10000);
 // limita o brilho do céu: o sol não "vaza" no efeito de brilho e não embaça a cena
-sky.material.fragmentShader = sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( min( retColor, vec3( 2.2 ) ), 1.0 );');
+// e desenha as nuvens no próprio céu: uma camada plana lá em cima, vista em perspectiva, com ruído em várias escalas.
+// Antes eram discos cinza soltos no ar. Aqui a borda que olha para o sol acende, o miolo escurece e o horizonte as engole.
+export const cloudU = { night: { value: 0 }, time: { value: 0 }, cover: { value: .42 }, lit: { value: new THREE.Color(1.5, 1.42, 1.3) }, shade: { value: new THREE.Color(.42, .48, .58) } };
+Object.assign(sky.material.uniforms, { cNight: cloudU.night, cTime: cloudU.time, cCover: cloudU.cover, cLit: cloudU.lit, cShade: cloudU.shade });
+sky.material.fragmentShader = `uniform float cTime, cCover, cNight; uniform vec3 cLit, cShade;
+float ch(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ch(i), ch(i + vec2(1, 0)), f.x), mix(ch(i + vec2(0, 1)), ch(i + vec2(1, 1)), f.x), f.y); }
+float cf(vec2 p) { float a = .5, s = 0.0; for (int i = 0; i < ${level === 0 ? 3 : level === 1 ? 4 : 6}; i++) { s += a * cn(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return s; }
+` + sky.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', `retColor = min( retColor, vec3( 2.2 ) );
+  retColor = mix(retColor, mix(vec3(.030, .044, .082), vec3(.007, .012, .030), smoothstep(0.0, .55, direction.y)), cNight); // noite azul funda: a do modelo físico saía marrom
+  if (direction.y > .012) {
+    vec2 cp = direction.xz / (direction.y + .16) * 1.55 + vec2(cTime * .0042, cTime * .0017);
+    float d = cf(cp + cn(cp * .9 + 3.1) * .5), lo = mix(.60, .30, cCover), den = smoothstep(lo, lo + .26, d);
+    float back = ${level === 0 ? 'd - .06' : 'd'}, sunny = clamp((d - back) * 3.4 + .52, 0.0, 1.0);
+    ${level === 0 ? '' : 'if (den > .01) { vec2 bp = cp + normalize(vSunDirection.xz + vec2(1e-4)) * .16; bp += cn(bp * .9 + 3.1) * .5; sunny = clamp((d - cn(bp) * .5 - cn(mat2(1.6, 1.2, -1.2, 1.6) * bp + 7.3) * .25 - .11) * 3.4 + .52, 0.0, 1.0); }'}
+    vec3 cc = mix(cShade, cLit, sunny * (1.0 - den * .42)) + cLit * pow(max(cosTheta, 0.0), 14.0) * (1.0 - den) * .8; // borda prateada contra o sol
+    retColor = mix(retColor, cc, den * smoothstep(.012, .20, direction.y) * .94);
+  }
+  gl_FragColor = vec4( retColor, 1.0 );`);
 Object.entries({ turbidity: 1.9, rayleigh: 1.7, mieCoefficient: .003, mieDirectionalG: .86 }).forEach(([k, v]) => sky.material.uniforms[k].value = v); // céu mais azul e vivo, como o da referência
 scene.add(sky);
 scene.fog = new THREE.FogExp2('#b3cde6', .0011);

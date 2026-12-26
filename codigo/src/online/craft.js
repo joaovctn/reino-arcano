@@ -20,7 +20,7 @@ import { banner, popNumber } from '../ui/hud.js';
 // O servidor manda onde ficam os pontos (catálogo) e quais estão esgotados (nd). Colher é um pedido: ele confere distância, tempo e luta.
 const act = (what, ...a) => online.act('Act', what, a.map(String)); const spots = []; let nearSpot = null, btn = null, busy = 0, busyMax = 1;
 const LABEL = { ferro: '⛏️ Minerar', erva: '🌿 Colher ervas', madeira: '🪓 Cortar lenha' };
-function spotModel(kind, i) { // peças do próprio cenário, com um brilho discreto: precisa parecer parte do mundo
+export function spotModel(kind, i) { // peças do próprio cenário, com um brilho discreto: precisa parecer parte do mundo
   const k = new Kit(), t = n => hash(i * 7.3, n); // sorteio fixo: igual em todas as telas
   if (kind === 'ferro') { for (let n = 0; n < 4; n++) k.add(new THREE.DodecahedronGeometry(.55 + t(n) * .5, 0), M.rock, (t(n + 9) - .5) * 1.7, .3 + t(n + 5) * .3, (t(n + 20) - .5) * 1.7, t(n) * 3, t(n + 1) * 3, 0); for (let n = 0; n < 6; n++) k.add(new THREE.OctahedronGeometry(.17 + t(n + 30) * .12, 0), M.gold, (t(n + 40) - .5) * 1.7, .5 + t(n + 50) * .6, (t(n + 60) - .5) * 1.7, t(n) * 3, 0, t(n + 2) * 3); }
   else if (kind === 'madeira') { for (let n = 0; n < 5; n++) k.add(new THREE.CylinderGeometry(.2, .23, 2.3, 7), M.bark, (n % 3 - 1) * .46 + (n > 2 ? .23 : 0), n > 2 ? .6 : .22, (t(n) - .5) * .25, Math.PI / 2, 0, (t(n + 3) - .5) * .1); k.add(new THREE.CylinderGeometry(.42, .55, .6, 8), M.bark, 1.35, .28, .2); }

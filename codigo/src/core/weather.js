@@ -10,7 +10,6 @@ import { rand } from './math.js';
 import { scene, sky, sun, renderer, grade, camera } from './engine.js';
 import { sound, rainLevel } from './audio.js';
 import { terrainMat } from '../world/terrain.js';
-import { clouds } from '../world/life.js';
 import { stormBolt } from '../magic/elements.js';
 
 const KINDS = { clear: { rain: 0, fog: 0, cloud: 0 }, cloudy: { rain: 0, fog: .25, cloud: .7 }, rain: { rain: 1, fog: .55, cloud: 1 }, fog: { rain: 0, fog: 1, cloud: .45 } , snow: { rain: 0, fog: .45, cloud: .85, snow: 1 }, storm: { rain: 1, fog: .4, cloud: 1, storm: 1 } };
@@ -30,7 +29,6 @@ const snowGeo = new THREE.BufferGeometry(); { const a = new Float32Array(SN * 3)
 const snowMat = new THREE.PointsMaterial({ color: '#ffffff', size: .16, transparent: true, opacity: 0, depthWrite: false, fog: false });
 const snow = new THREE.Points(snowGeo, snowMat); snow.frustumCulled = false; snow.visible = false; scene.add(snow);
 export const snowU = { value: 0 }; // quanto de neve cobre o chão (lido pelo shader do terreno)
-const cloudWhite = new THREE.Color('#ffffff'), cloudGray = new THREE.Color('#5d6470');
 
 export function updateWeather(dt) {
   if ((weather.t -= dt) <= 0) { // sorteia o próximo clima (céu limpo é o mais comum)
@@ -48,7 +46,7 @@ export function updateWeather(dt) {
   renderer.toneMappingExposure *= 1 - k.cloud * .1;
   grade.uniforms.saturation.value = 1.2 - k.cloud * .3; // cores mais vivas (visual pintado), apagadas com nuvens
   terrainMat.roughness = .96 - k.rain * .45; // chão molhado brilha
-  for (const c of clouds) { c.material.color.copy(cloudWhite).lerp(cloudGray, k.cloud); c.material.opacity = Math.min(1, c.userData.op + k.cloud * .4); }
+  // as nuvens leem weather.k.cloud em core/daynight.js
   rainLevel(k.rain);
   // vento: gira devagar; mais forte na tempestade e na neve. Empurra flechas e partículas.
   { const t = performance.now() / 20000, f = 2 + k.storm * 9 + k.snow * 3 + k.cloud * 2; weather.wind.x = Math.cos(t) * f; weather.wind.z = Math.sin(t * 1.3) * f; }

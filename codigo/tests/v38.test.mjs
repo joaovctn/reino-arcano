@@ -60,7 +60,7 @@ test('v38.1 shader GPU grass arredonda F_BURN (+0.5) para celular e markArea usa
 test('v38.2 câmera nunca afunda abaixo do terreno após tremor (shake) e terrainMat é DoubleSide', () => {
   const pl = fs.readFileSync(new URL('../src/player.js', import.meta.url), 'utf8');
   const ter = fs.readFileSync(new URL('../src/world/terrain.js', import.meta.url), 'utf8');
-  assert.match(pl, /Math\.max\(minCamY, cy \+ rv\(S\.shake\)/);
+  assert.match(pl, /Math\.max\(minCamY, lag\.y - dip \+ q\[1\]/); // v74: o tremor é uma onda e a altura passa por um filtro, mas o piso continua valendo
   assert.match(ter, /side: THREE\.DoubleSide/);
 });
 

@@ -212,7 +212,7 @@ export function updateGrass(force) {
       const s = .7 + hash(x, z) * .8, r = hash(z, x) * 7;
       m.compose(sv.set(x, h, z), q.setFromAxisAngle(UP, r), V(s, s * (.8 + hash(x + 1, z) * .5), s));
       if (field) { wheat.setMatrixAt(nw, m); col.setHSL(.11 + hash(x, z + 3) * .03, .5, .9 + hash(x + 2, z) * .2); wheat.setColorAt(nw++, col); }
-      else if (hash(x * 3, z * 3) < .2 && nf < flowers.instanceMatrix.count) { flowers.setMatrixAt(nf, m); col.set(pick(['#f472b6', '#f4d03f', '#e8e8f8', '#fff7ae', '#e85d75', '#b07ad8'])); flowers.setColorAt(nf++, col); }
+      else if (hash(x * 3, z * 3) < .2 && nf < flowers.instanceMatrix.count) { flowers.setMatrixAt(nf, m); col.set(pick(['#8e4a63', '#b39a45', '#b9b8c0', '#c2b98a', '#97404f', '#75578c'])); flowers.setColorAt(nf++, col); }
       else if (!gpuGrass.on) { grass.setMatrixAt(ng, m); col.setHSL(.18 + hash(x + 5, z) * .1, .45, .85 + hash(x, z + 5) * .3); { const rg = regionAt(x, z); if (rg?.R.id === 'snow') col.lerp(SNOWC, rg.k * .85); else if (rg?.R.id === 'swamp') col.lerp(SWAMPC, rg.k * .5); } grass.setColorAt(ng++, col); }
     }
   }

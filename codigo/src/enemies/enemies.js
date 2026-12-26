@@ -887,7 +887,7 @@ export function updateEnemies(dt, now) {
     // animação de caminhada
     const moving = e.mv.length() / Math.max(.1, e.speed);
     if (e.g?.__glbAnim) {
-      e.g.__glbAnim.play(e.swing > 0 || (leaping && e.leap.go) ? 'attack' : moving > 0.7 ? 'run' : moving > 0.15 ? 'walk' : 'idle');
+      if (e.swing > 0 || (leaping && e.leap.go)) e.g.__glbAnim.play('attack'); else e.g.__glbAnim.move(moving > .1 ? e.mv.length() : 0);
     }
     e.phase += dt * 7 * Math.min(1.5, moving);
     const sw = Math.sin(e.phase) * .7 * Math.min(1, moving);

@@ -69,35 +69,7 @@ for (let i = 0; i < 6; i++) {
 godRays.visible = false;
 scene.add(godRays);
 
-// ---------- #4 Nuvens 3D volumétricas + sombras no chão ----------
-const clouds = [];
-const cloudGroup = new THREE.Group();
-let cloudsBuilt = false;
-function buildClouds() {
-  cloudsBuilt = true;
-  const puffGeo = new THREE.IcosahedronGeometry(1, 1);
-  // nuvem estilizada: iluminada e macia (evita base escura sob exposição PBR)
-  const cloudMat = new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#dbeafe', emissiveIntensity: 0.62, fog: true });
-  for (let i = 0; i < 16; i++) {
-    const g = new THREE.Group();
-    const puffs = 4 + (i % 4);
-    for (let k = 0; k < puffs; k++) {
-      const m = new THREE.Mesh(puffGeo, cloudMat);
-      const s = 12 + ((i * 7 + k * 5) % 14);
-      m.scale.set(s * 1.45, s * 0.58, s * 1.15);
-      m.position.set((k - (puffs - 1) / 2) * 15, (k % 2) * 4.5, ((k * 3) % 5 - 2) * 5);
-      g.add(m);
-    }
-    const ang = (i / 16) * Math.PI * 2;
-    const rad = 160 + (i % 4) * 130;
-    g.position.set(Math.cos(ang) * rad, 145 + (i % 3) * 28, Math.sin(ang) * rad);
-    g.userData.speed = 3.2 + (i % 5) * 0.9;
-    cloudGroup.add(g);
-    clouds.push(g);
-  }
-  scene.add(cloudGroup);
-}
-
+// ---------- #4 Sombras das nuvens no chão (as nuvens são desenhadas no céu: core/engine.js) ----------
 const cloudShadowMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, alpha: { value: 0 }, offset: { value: new THREE.Vector2() } },
   transparent: true, depthWrite: false,
@@ -184,7 +156,6 @@ let petalT = 0;
 let cloudTime = 0;
 
 export function updateGraphics30(dt) {
-  if (!cloudsBuilt) buildClouds();
   cloudTime += dt;
   const rain = weather.k?.rain || 0;
   const elev = sunDir.y;
@@ -202,16 +173,6 @@ export function updateGraphics30(dt) {
   }
 
   // #4 Nuvens 3D + sombras no chão
-  cloudGroup.visible = !S.dungeon && !S.ar;
-  if (cloudGroup.visible) {
-    for (const c of clouds) {
-      c.position.x += c.userData.speed * dt;
-      if (c.position.x - player.x > 620) c.position.x -= 1240;
-      if (c.position.x - player.x < -620) c.position.x += 1240;
-      if (c.position.z - player.z > 620) c.position.z -= 1240;
-      if (c.position.z - player.z < -620) c.position.z += 1240;
-    }
-  }
   const cAlpha = cloudShadowAlpha(day.k, rain);
   cloudShadowMesh.visible = !S.dungeon && !S.ar && cAlpha > 0.01;
   if (cloudShadowMesh.visible) {

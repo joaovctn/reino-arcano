@@ -3,7 +3,7 @@
 // Avalanche em Morros, Ondas Concêntricas na Água, Dano Progressivo em Construções, Bandeiras com Vento Real)
 import * as THREE from 'three';
 import {
-  SPELL_LIGHT_POOL, WATER_RIPPLE_CFG, ambientParticleKind, auroraAlpha, buildingDamageStage,
+  SPELL_LIGHT_POOL, WATER_RIPPLE_CFG, ambientParticleKind, buildingDamageStage,
   canSpreadFire, downhillDir, fireSpreadTarget, flagFlutterAngle, groundMistAlpha,
   isSteepSlope, rippleProgress, spellLightIntensity, sunGlitterStrength
 } from './visphys38calc.js';
@@ -62,29 +62,12 @@ export function pulseSpellLight(pos, color = '#ffaa44', intensity = 18, dist = 4
 // ============================================================
 // #3 AURORA BOREAL & ESTRELAS CADENTES À NOITE
 // ============================================================
-let auroraGroup = null;
 const shootingStars = [];
 const starGeo = new THREE.BoxGeometry(0.45, 0.45, 14);
 const starMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 5.5, 4), fog: false });
 let starTimer = 3.5;
 
-function ensureAurora() {
-  if (auroraGroup) return;
-  auroraGroup = new THREE.Group();
-  const cols = [new THREE.Color(0.3, 3.2, 2.0), new THREE.Color(1.4, 0.8, 3.8), new THREE.Color(0.4, 2.5, 3.6)];
-  for (let i = 0; i < 3; i++) {
-    const geo = new THREE.PlaneGeometry(280, 46, 12, 1);
-    const mat = new THREE.MeshBasicMaterial({
-      color: cols[i], transparent: true, opacity: 0.0, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-    });
-    const m = new THREE.Mesh(geo, mat);
-    m.position.set((i - 1) * 90, 145 + i * 16, -240 - i * 40);
-    m.rotation.y = (i - 1) * 0.25;
-    auroraGroup.add(m);
-  }
-  scene.add(auroraGroup);
-}
+// (a aurora de verdade é a de world/sky.js; aqui havia três chapas lisas que apareciam como um polígono ciano no céu)
 
 // ============================================================
 // #4 NÉVOA BAIXA NOS VALES E NO LAGO (GROUND MIST)
@@ -222,27 +205,6 @@ export function updateVisPhys38(dt) {
   }
 
   // #3 Aurora Boreal + Estrelas Cadentes à noite
-  ensureAurora();
-  const aAlpha = auroraAlpha(dayK, rain);
-  auroraGroup.visible = !S.dungeon && !S.ar && aAlpha > 0.02;
-  if (auroraGroup.visible) {
-    auroraGroup.position.set(player.x, 0, player.z);
-    auroraGroup.children.forEach((m, i) => {
-      m.material.opacity = aAlpha * (0.55 + 0.45 * Math.sin(time38 * (0.4 + i * 0.15) + i));
-      m.position.x = (i - 1) * 90 + Math.sin(time38 * 0.25 + i) * 18;
-    });
-    starTimer -= dt;
-    if (starTimer <= 0 && shootingStars.length < 3) {
-      starTimer = rand(3.0, 7.5);
-      const sx = player.x + rv(180), sy = rand(120, 175), sz = player.z - rand(110, 220);
-      const line = new THREE.Mesh(starGeo, starMat);
-      line.position.set(sx, sy, sz);
-      const vel = V(rand(-75, 75), rand(-35, -18), rand(25, 65));
-      line.lookAt(sx + vel.x, sy + vel.y, sz + vel.z);
-      scene.add(line);
-      shootingStars.push({ mesh: line, vel, t: 1.4 });
-    }
-  }
   for (const st of shootingStars) {
     st.t -= dt; st.mesh.position.addScaledVector(st.vel, dt);
     if (st.t <= 0) { scene.remove(st.mesh); st.done = true; }

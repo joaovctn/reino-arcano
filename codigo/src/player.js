@@ -72,6 +72,7 @@ import { fightTaken } from './meta/fight_log.js';
 import { parryPress, parrySolo } from './magic/parry.js';
 import { placeMark } from './ui/marks.js';
 import { hudSwap } from './ui/hud_edit.js';
+import { landDip, rollAngle, stepGait, tuck, wrap } from './fx/gait_calc.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -286,7 +287,8 @@ world.onpointerup = world.onpointercancel = e => {
 // com a cor da capa equipada. Padrão LIGADO sem câmera; tecla E (ou o botão na pausa)
 // volta para a primeira pessoa. A câmera fica 6 m atrás, sobre o ombro, e nunca entra
 // debaixo do chão.
-let myAvatar = null;
+let myAvatar = null; const gait = {}, ROLL_S = .5;
+export function startRoll(x, z) { player.rollT = ROLL_S; player.rollYaw = Math.atan2(x, z); }
 export const thirdPersonOn = () => S.noCamera && !S.landmarker && settings.thirdPerson !== false;
 function updateAvatar(dt) {
   if (!myAvatar) {
@@ -313,17 +315,25 @@ function updateAvatar(dt) {
   player.castT = Math.max(0, (player.castT || 0) - dt);
   const atkU = player.attackAnimT > 0 ? 1 - player.attackAnimT / Math.max(.05, player.attackDur || .34) : 0; // 0 → 1 ao longo do golpe
   const spin = player.attackAnimT > 0 && player.attackSpin ? Math.PI * 2 * player.attackSpin * Math.min(1, atkU * 1.08) : 0; // redemoinho: o corpo todo gira
-  myAvatar.rotation.y = player.yaw + Math.PI + spin; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
   const mounted = mount.on || wolf.on || mmoMount.on; // Parte B, item 3: montado não há corrida — o mago senta
   const sp = mounted ? 0 : Math.hypot(player.vx, player.vz), u = myAvatar.userData;
   if (myAvatar.__glbAnim) {
-    myAvatar.__glbAnim.play(sp > 11 ? 'run' : sp > 0.8 ? 'walk' : 'idle'); // pernas; os braços e a arma são do fx/armrig.js
-    const st = myAvatar.__rigState ||= {}, c = classState.cast;
+    const st = myAvatar.__rigState ||= {}, c = classState.cast, now = performance.now(), aim = player.yaw + Math.PI; // o modelo nasce olhando para +Z; o jogador olha para −Z no yaw 0
+    if (player.attackAnimT > 0 || player.castT > 0 || c || classState.autoAttack || tgt.e?.alive && Math.hypot(tgt.e.pos.x - player.x, tgt.e.pos.z - player.z) < 24 || stats.shield) player.fightUntil = now + 1400; // em luta o peito encara a mira; fora dela o corpo vai para onde anda
+    const fight = now < (player.fightUntil || 0) || photoMode.on, g = stepGait(gait, { vx: mounted ? 0 : player.vx, vz: mounted ? 0 : player.vz, aim, fight: fight || mounted, dt });
+    const rolling = player.rollT > 0, air = airH > .35 && !mounted; if (rolling) player.rollT -= dt; const ru = rolling ? 1 - Math.max(0, player.rollT) / ROLL_S : 0;
+    myAvatar.rotation.set(0, g.face + spin, 0, 'YXZ'); if (rolling) { g.face = player.rollYaw; myAvatar.rotation.y = g.face; const a = rollAngle(ru), h = .95 - tuck(ru) * .4; myAvatar.rotation.x = a; myAvatar.position.y += h - Math.cos(a) * h; myAvatar.position.x -= Math.sin(a) * h * Math.sin(g.face); myAvatar.position.z -= Math.sin(a) * h * Math.cos(g.face); }
+    myAvatar.__contactShadow.visible = !rolling;
+    myAvatar.__glbAnim.play(air ? 'run' : g.clip, air ? .12 : .2); myAvatar.__glbAnim.rate(air ? .22 : g.rate); // pernas; os braços e a arma são do fx/armrig.js
+    player.landT = (player.landT ?? 9) + dt; st.legs = rolling ? 0 : g.legs; st.tuck = rolling ? tuck(ru) : 0; st.dip = landDip(player.landT, player.landK || 0); st.lean = mounted || rolling ? 0 : g.lean; st.roll = mounted || rolling ? 0 : g.roll; st.foot = air || mounted || rolling ? null : groundY; st.flinch = Math.max(0, stats.hurtT - .25) * 2.8;
+    st.look = !fight && !mounted ? (st.look || 0) + (clamp(wrap(aim - g.face), -1, 1) * (Math.abs(wrap(aim - g.face)) < 2 ? .8 : 0) - (st.look || 0)) * Math.min(1, dt * 6) : 0;
     if ((player.castT || 0) > (st.castPrev || 0) + .02) st.castMax = player.castT; st.castPrev = player.castT || 0;
     st.speed = sp; st.draw = c?.isBow ? Math.min(1, c.t / Math.max(.05, c.dur)) : 0; st.move = null;
     if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); }
+    else if (rolling) { st.move = 'roll'; st.u = ru; }
     else if (player.castT > 0 && getActiveHeroClass().id === 'mage') { st.move = 'staffcast'; st.u = 1 - player.castT / (st.castMax || .42); }
   }
+  else myAvatar.rotation.y = player.yaw + Math.PI + spin;
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: Math.max(player.castT || 0, player.attackAnimT || 0) });
   if (u?.staff) u.staff.rotation.x = player.attackAnimT > 0 ? -1.45 * Math.sin(atkU * Math.PI) : 0;
   if (mounted) applySeatedPose(u.rig);
@@ -341,6 +351,8 @@ function updateAvatar(dt) {
   }
 }
 
+// tremor com ritmo em vez de chuvisco: ondas de frequências diferentes, então a tela sacode e não borra
+const shakeAt = s => { const t = performance.now() / 1000; return [s * (Math.sin(t * 61) * .6 + Math.sin(t * 97 + 1.3) * .4), s * (Math.sin(t * 73 + 2.1) * .6 + Math.sin(t * 113) * .4), s * (Math.sin(t * 53 + .7) * .7 + Math.sin(t * 89) * .3)]; };
 export function updatePlayer(dt) {
   if (locked() && (!S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus precisam da seta
   const stepper = updatePlayer.stepper || (updatePlayer.stepper = createStepper()); // passos (item 23)
@@ -367,6 +379,7 @@ export function updatePlayer(dt) {
   const traction = player.jump > .1 ? 4.5 : onIce ? 2.8 : inDeepWater ? 5.5 : 13;
   let wantVx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) * speed * (inDeepWater ? .65 : 1);
   let wantVz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) * speed * (inDeepWater ? .65 : 1);
+  player.wish = player.manualMoving && Math.hypot(wantVx, wantVz) > .5 ? { x: wantVx, z: wantVz } : null; // o rolamento vai para onde você está andando
   if (!player.manualMoving && !(player.rooted > 0) && classState.autoMoveDir) {
     const approachSpd = Math.max(speed, 13.5) * (inDeepWater ? .65 : 1);
     wantVx = classState.autoMoveDir.x * approachSpd;
@@ -415,7 +428,7 @@ export function updatePlayer(dt) {
   // #3, #4 (ataque aéreo) e #8 (respingo na água) ao pousar
   if (wasAir && player.jump <= 0) {
     if (combat29.plunging) landPlunge();
-    const imp = fallImpact(prevVy);
+    player.landT = 0; player.landK = Math.min(1, .35 + Math.max(0, -prevVy - 5) * .07); const imp = fallImpact(prevVy);
     if (imp > 0) { dust(V(player.x, gyNow, player.z), Math.round(4 + imp * 12), 1.5 + imp * 2.5, 2 + imp * 3); S.shake = Math.max(S.shake, imp * .22); }
     if (gyNow < wyNow - .2) waterSplash(player.x, player.z, 1.4, prevVy);
   }
@@ -455,13 +468,16 @@ export function updatePlayer(dt) {
     const cx = player.x - fx * dist, cz = player.z - fz * dist;
     const minCamY = Math.max(groundY(cx, cz) + 1.4, groundY((player.x + cx) * .5, (player.z + cz) * .5) + 1.1);
     const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, minCamY);
-    camera.position.set(cx + rv(S.shake) * .3, Math.max(minCamY, cy + rv(S.shake) * .3), cz);
+    // a câmera tem massa: fica um passo para trás na arrancada e filtra os solavancos do chão. Teleporte passa direto
+    const lag = player.lag ||= { x: player.x, y: cy, z: player.z }, off = Math.hypot(player.x - lag.x, player.z - lag.z); if (off > 7 || settings.calm) { lag.x = player.x; lag.z = player.z; lag.y = cy; }
+    const kh = 1 - Math.exp(-dt * 13), kv = 1 - Math.exp(-dt * (cy < lag.y ? 11 : 8)); lag.x += (player.x - lag.x) * kh; lag.z += (player.z - lag.z) * kh; lag.y += (cy - lag.y) * kv; if (Math.abs(cy - lag.y) > 4) lag.y = cy;
+    const dip = landDip(player.landT ?? 9, player.landK || 0) * (settings.calm ? 0 : .22), q = shakeAt(S.shake); camera.position.set(cx + lag.x - player.x + q[0] * .3, Math.max(minCamY, lag.y - dip + q[1] * .3), cz + lag.z - player.z);
   } else {
     if (myAvatar) myAvatar.visible = false;
     const baseY = groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob;
     camera.position.set(player.x + rv(S.shake) * .3, Math.max(groundY(player.x, player.z) + 1.1, baseY + rv(S.shake) * .3), player.z);
   }
-  if (!photoMode.on) camera.rotation.set(player.pitch + rv(S.shake) * .01, yaw, player.roll); // no modo foto a rotação vem do lookAt da órbita
+  if (!photoMode.on) camera.rotation.set(player.pitch + shakeAt(S.shake)[1] * .01, yaw, player.roll + shakeAt(S.shake)[2] * .012); // no modo foto a rotação vem do lookAt da órbita
   camera.updateMatrixWorld();
   S.shake *= Math.pow(.03, dt);
   stats.hurtT = Math.max(0, stats.hurtT - dt);

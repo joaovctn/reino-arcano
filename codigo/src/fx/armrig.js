@@ -58,6 +58,7 @@ const MOVES = {
     [.66, { r: [-.54, 1.26, .12], rt: [-.96, .15, 0], l: [.54, 1.28, .12], lt: [.96, .15, 0], s: [0, -.08, 0] }], [1, {}]],
   dual2: [[0, {}], [.24, { r: [-.20, 1.88, .02], rt: [-.1, .3, -.95], l: [.20, 1.88, .02], lt: [.1, .3, -.95], s: [0, -.24, 0] }], [.50, { r: [-.14, 1.14, .58], rt: [.05, -.15, .98], l: [.14, 1.14, .58], lt: [-.05, -.15, .98], s: [0, .36, 0] }],
     [.78, { r: [-.16, .98, .48], rt: [0, -.4, .92], l: [.16, .98, .48], lt: [0, -.4, .92], s: [0, .36, 0] }], [1, {}]],
+  roll: [[0, {}], [.2, { r: [-.22, 1.12, .34], rt: [.5, .5, .7], l: [.22, 1.12, .34], lt: [-.5, .5, .7], s: [0, .2, 0] }], [.8, { r: [-.22, 1.12, .34], rt: [.5, .5, .7], l: [.22, 1.12, .34], lt: [-.5, .5, .7], s: [0, .2, 0] }], [1, {}]],
   charge: [[0, {}], [.18, { r: [-.40, 1.24, -.10], rt: [.10, .10, 1], s: [-.55, .28, .1] }], [.55, { r: [-.36, 1.26, .02], rt: [.10, .06, 1], s: [-.45, .30, .1] }], [.70, { r: [-.10, 1.34, .66], rt: [.04, .02, 1], s: [.35, .26, .1] }], [.86, { r: [-.10, 1.32, .64], rt: [.04, 0, 1], s: [.3, .2, .1] }], [1, {}]],
   spin: [[0, {}], [.10, { r: [-.50, 1.24, .22], rt: [-.95, .02, .25], l: [.46, 1.26, .10], lt: [.95, .05, .1], s: [-.3, .1, 0] }], [.90, { r: [-.52, 1.20, .16], rt: [-.98, -.05, .1], l: [.48, 1.24, .06], lt: [.98, 0, .05], s: [-.2, .1, 0] }], [1, {}]],
   slam: [[0, {}], [.36, { r: [-.07, 1.92, -.02], rt: [0, .05, -1], l: [.07, 1.86, .02], lt: [0, .05, -1], s: [0, -.3, 0] }], [.52, { r: [-.05, 1.05, .56], rt: [0, -.72, .70], l: [.05, 1.14, .52], lt: [0, -.72, .70], s: [0, .42, 0] }],
@@ -189,6 +190,7 @@ export class ArmRig {
     this.hand = {};
     for (const S of ['Left', 'Right']) { const f = this.b[S + 'HandMiddle4'].position.clone().normalize(), t = FRONT.clone().applyQuaternion(this.bindQ[S + 'Hand']); t.addScaledVector(f, -t.dot(f)).normalize(); this.hand[S] = new Q4().copy(frameQuat(t, f, _q2)).invert(); }
     this.cur = samplePose(style); this.ok = true;
+    this.legs = ['Left', 'Right'].map(S => ({ a: find(S + 'UpLeg'), b: find(S + 'Leg'), c: find(S + 'Foot'), p: new V3(), q: new Q4(), dy: 0 })); if (this.legs.some(l => !l.a || !l.b || !l.c)) this.legs = null;
   }
   // prende um objeto num osso, descrito nos eixos do personagem (metros)
   bindTo(bone, obj, off, rot = null) {
@@ -232,6 +234,26 @@ export class ArmRig {
     // parte da torção do punho passa para o antebraço, senão a pele do pulso "torce como papel de bala"
     C.parent.getWorldQuaternion(_q2).invert(); C.quaternion.copy(_q2.multiply(q)); C.updateMatrixWorld(true);
   }
+  // pernas: giram para onde o herói anda sem levar o peito junto, dobram no peso do pouso e pisam no terreno de verdade.
+  // A animação diz onde o pé estaria num chão plano; daqui para a frente o quadril se mexe e a perna é recalculada para o pé voltar ao lugar.
+  lower(dt, st, upW) {
+    const H = this.b.Hips, L = this.legs, yaw = st.legs || 0; if (!L) return;
+    if (this.hipW && H.position.distanceToSquared(this.hipW) < 1e-12) H.position.copy(this.hip0); // se a animação não mexeu no quadril, a correção do quadro passado não pode somar
+    (this.hip0 ||= new V3()).copy(H.position); this.hipW = null; this.turnBone(H, upW, yaw); this.turnBone(this.b.Spine, upW, -yaw);
+    const gy = this.group.position.y, foot = st.foot, k = 1 - Math.exp(-dt * 16); let low = 0;
+    for (const l of L) { l.p.setFromMatrixPosition(l.c.matrixWorld); l.c.getWorldQuaternion(l.q); const want = foot ? Math.max(-.42, Math.min(.42, foot(l.p.x, l.p.z) - gy)) : 0; l.dy += (want - l.dy) * k; low = Math.min(low, l.dy); }
+    const drop = low - (st.dip || 0) * .3 - (st.tuck || 0) * .12, lean = st.lean || 0, roll = st.roll || 0; if (!st.tuck && Math.abs(drop) + Math.abs(lean) + Math.abs(roll) + Math.abs(L[0].dy) + Math.abs(L[1].dy) < .004) return;
+    const p = v[0].setFromMatrixPosition(H.matrixWorld); p.y += drop; H.parent.worldToLocal(p); H.position.copy(p); this.hipW = p.clone(); H.updateMatrixWorld(true);
+    const leftW = v[15].copy(LEFT).applyQuaternion(_gq), fwdW = v[13].copy(FRONT).applyQuaternion(_gq); this.turnBone(H, leftW, lean + (st.dip || 0) * .3); this.turnBone(H, v[14].copy(fwdW), roll);
+    const knee = new V3(Math.sin(yaw), 0, Math.cos(yaw)).applyQuaternion(_gq), hipP = v[12];
+    for (const l of L) {
+      const t = l.p; t.y += l.dy; if (st.tuck) { hipP.setFromMatrixPosition(l.a.matrixWorld); hipP.addScaledVector(knee, .34).addScaledVector(v[11].copy(UP).applyQuaternion(_gq), -.34); t.lerp(hipP, st.tuck); }
+      const a = v[0].setFromMatrixPosition(l.a.matrixWorld), b = v[1].setFromMatrixPosition(l.b.matrixWorld), c = v[2].setFromMatrixPosition(l.c.matrixWorld), la = a.distanceTo(b), lb = b.distanceTo(c), d = v[3].copy(t).sub(a); let D = d.length(); D = Math.max(Math.abs(la - lb) + .04, Math.min(D, (la + lb) * .995)); d.normalize(); const T = v[4].copy(a).addScaledVector(d, D);
+      const x = (la * la - lb * lb + D * D) / (2 * D), h = Math.sqrt(Math.max(0, la * la - x * x)), pole = v[5].copy(knee).addScaledVector(d, -knee.dot(d)).normalize(), e = v[6].copy(a).addScaledVector(d, x).addScaledVector(pole, h);
+      this.swingBone(l.a, v[7].copy(b).sub(a).normalize(), v[8].copy(e).sub(a).normalize()); b.setFromMatrixPosition(l.b.matrixWorld); c.setFromMatrixPosition(l.c.matrixWorld); this.swingBone(l.b, v[7].copy(c).sub(b).normalize(), v[8].copy(T).sub(b).normalize());
+      l.b.getWorldQuaternion(_q2).invert(); l.c.quaternion.copy(_q2.multiply(l.q)); l.c.updateMatrixWorld(true); // a sola continua como a animação pediu
+    }
+  }
   // punho fechado: ponto do cabo e eixos, no espaço do personagem
   grip(S, th, pos, quat) {
     const C = this.b[S + 'Hand']; pos.setFromMatrixPosition(C.matrixWorld); const f = v[11].setFromMatrixPosition(this.b[S + 'HandMiddle4'].matrixWorld).sub(pos).normalize(); pos.addScaledVector(f, .075); this.group.worldToLocal(pos);
@@ -241,8 +263,9 @@ export class ArmRig {
     if (!this.ok) return; this.phase += dt * ((st.speed || 0) > .8 ? 5.5 + Math.min(9, st.speed * .45) : 1.1); st.phase = this.phase;
     const target = samplePose(this.style, st), k = 1 - Math.exp(-dt * (st.move ? 60 : st.draw > 0 ? 24 : 13)); for (const f of FIELDS) for (let i = 0; i < 3; i++) this.cur[f][i] = lerp(this.cur[f][i], target[f][i], dt > 0 ? k : 1);
     const c = this.cur, rt = norm(c.rt), lt = norm(c.lt); this.group.updateWorldMatrix(true, false); this.group.getWorldQuaternion(_gq); this.inst.updateMatrixWorld(true);
-    const upW = v[15].copy(UP).applyQuaternion(_gq); this.turnBone(this.b.Spine, upW, c.s[0] * .35); this.turnBone(this.b.Spine2, upW, c.s[0] * .5); this.turnBone(this.b.Head, upW, -c.s[0] * .7);
-    if (Math.abs(c.s[1]) > .001) this.turnBone(this.b.Spine1, v[15].copy(LEFT).applyQuaternion(_gq), c.s[1]);
+    const upW = v.up ||= new V3(); upW.copy(UP).applyQuaternion(_gq); this.lower(dt, st, upW); this.turnBone(this.b.Spine, upW, c.s[0] * .35); this.turnBone(this.b.Spine2, upW, c.s[0] * .5); this.turnBone(this.b.Head, upW, -c.s[0] * .7);
+    const bend = c.s[1] + (st.tuck || 0) * .75 + (st.dip || 0) * .28 - (st.flinch || 0) * .3; if (Math.abs(bend) > .001) this.turnBone(this.b.Spine1, v[15].copy(LEFT).applyQuaternion(_gq), bend);
+    if (st.look) this.turnBone(this.b.Head, upW, st.look); // parado, a cabeça segue a câmera
     this.arm('Right', c.r, rt); this.arm('Left', c.l, lt);
     for (const it of this.items) {
       const S = it.hand === 'R' ? 'Right' : 'Left'; this.grip(S, it.hand === 'R' ? rt : lt, it.obj.position, it.obj.quaternion); const o = it.obj;

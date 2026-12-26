@@ -15,14 +15,9 @@ import { scarePeople } from './extras.js';
 import { player } from '../state.js';
 // @imports-end
 // @exported
-export const clouds = [], birds = [], sheep = [];
+export const birds = [], sheep = [];
 export let birdMesh;
 export function buildLife() {
-  for (let i = 0; i < Q.clouds; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.cloud, color: '#ffffff', fog: false, depthWrite: false, transparent: true, opacity: rand(.6, .95) }));
-    s.position.set(rv(1700), rand(210, 310), rv(1700)); const w = rand(320, 620); s.scale.set(w, w * rand(.35, .5), 1);
-    s.userData.op = s.material.opacity; scene.add(s); clouds.push(s);
-  }
   const bg = new THREE.BufferGeometry();
   bg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .35, -.9, 1, -.1, 0, 0, -.25, 0, 0, .35, 0, 0, -.25, .9, 1, -.1], 3));
   bg.computeVertexNormals();
@@ -39,13 +34,6 @@ export function buildLife() {
   }
 }
 export function updateLife(dt, now) {
-  // nuvens acompanham o jogador: sempre há nuvens fofas no céu por onde ele anda
-  // (antes eram fixas no mundo e ficavam longe demais para ler como as da referência)
-  for (const c of clouds) {
-    c.position.x += 5 * dt;
-    if (c.position.x > player.x + 950) c.position.x -= 1900; if (c.position.x < player.x - 950) c.position.x += 1900;
-    if (c.position.z > player.z + 950) c.position.z -= 1900; if (c.position.z < player.z - 950) c.position.z += 1900;
-  }
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sv = V();
   birds.forEach((b, i) => {
     b.a += b.sp * dt;

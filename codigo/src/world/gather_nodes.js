@@ -14,6 +14,7 @@ import { V, distXZ } from '../core/util.js';
 import { popNumber } from '../ui/hud.js';
 import { online } from '../online/state.js';
 import { trialGoal } from '../meta/trials.js';
+import { spotModel } from '../online/craft.js';
 // @imports-end
 // Veios de Mitril (dourado/azul) e Ervas Arcanas (verde/violeta) espalhados pelos Reinos.
 
@@ -38,23 +39,12 @@ const NODE_COORDS = [
 function buildGatherNodes() {
   if (built) return;
   built = true;
-  const oreGeo = new THREE.DodecahedronGeometry(0.65, 0);
-  const herbGeo = new THREE.ConeGeometry(0.42, 0.95, 6);
-  const oreMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.75, metalness: 0.85, roughness: 0.2 });
-  const herbMat = new THREE.MeshStandardMaterial({ color: '#4ade80', emissive: '#16a34a', emissiveIntensity: 0.75, roughness: 0.45 });
-
   for (const s of NODE_COORDS) {
     const g = new THREE.Group();
     const y = groundY(s.x, s.z);
     g.position.set(s.x, y, s.z);
-    const m = new THREE.Mesh(s.kind === 'ore' ? oreGeo : herbGeo, s.kind === 'ore' ? oreMat : herbMat);
-    m.position.y = s.kind === 'ore' ? 0.55 : 0.48;
-    const halo = new THREE.Mesh(
-      new THREE.RingGeometry(0.65, 0.92, 18).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: s.kind === 'ore' ? '#38bdf8' : '#4ade80', transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
-    );
-    halo.position.y = 0.08;
-    g.add(m, halo);
+    const m = spotModel(s.kind === 'ore' ? 'ferro' : 'erva', NODE_COORDS.indexOf(s)); // o mesmo modelo do online: pedra com veio e ervas, no lugar do cone neon
+    g.add(m);
     scene.add(g);
     gatherNodes.push({ ...s, g, mesh: m, respawnT: 0 });
   }
@@ -113,7 +103,6 @@ export function updateGatherNodes(dt, now) {
     } else {
       n.g.visible = true;
     }
-    n.mesh.rotation.y = now * 0.0018 + n.x;
     const d = distXZ(player, n);
     if (d < bestD) { bestD = d; best = n; }
   }

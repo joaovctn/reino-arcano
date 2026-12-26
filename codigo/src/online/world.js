@@ -51,6 +51,7 @@ import { chargeFx, onAbyss, onAch, onRift, tickDeeds } from './deeds.js';
 import { onlineGoal } from '../meta/quest_path_calc.js';
 import { bossSwing, dropBossShow, tickBossShow } from './boss_show.js';
 import { onTale, taleGoal } from './tales.js';
+import { stepGait } from '../fx/gait_calc.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -136,6 +137,7 @@ function event(ev) {
   if (k === 'dmg' && e) {
     if (c === 2 || c === 3) { if (distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.7), e.height + .1, 0)), String(b), c === 2 ? '#fb923c' : '#a3d65a'); e.flash = Math.max(e.flash, .35); return; } // fogo e veneno: número pequeno, sem travar a tela
     if (b <= 0) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), c === 9 ? 'esquivou' : c === 8 ? 'escudo' : 'recuando', '#94a3b8'); return; }
+    e.flinch = e.worldBoss ? .35 : 1;
     if (c === 6) { e.flash = .5; sparks(e.pos.clone().add(V(0, e.height * .55, 0)), 5, [4, 4, 3], 4); } // o escudeiro aparou
     if (c === 6 || c === 7) { popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, 0)), c === 6 ? `🛡️ ${b}` : `${b} pelas costas!`, c === 6 ? '#93c5fd' : '#fde047'); if (c === 7) { e.flash = 1; sound.mobHit(e, e.pos, true); } return; }
     e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) S.hitStop = Math.max(S.hitStop || 0, c ? .045 : .022);
@@ -253,7 +255,8 @@ export function onlineMobTick(e, dt) {
   const vx = s.x - e.pos.x, vz = s.z - e.pos.z, v = Math.hypot(vx, vz) / Math.max(dt, .001); e.pos.set(s.x, groundY(s.x, s.z), s.z); let dr = Math.atan2(Math.sin(s.r - e.g.rotation.y), Math.cos(s.r - e.g.rotation.y)); e.g.rotation.y += dr * Math.min(1, dt * 12);
   e.spd = (e.spd || 0) + (v - (e.spd || 0)) * Math.min(1, dt * 8); if (s.st === 2 && e.was !== 2 && e.was !== 3) sound.mobAggro(e, e.pos); if (s.st === 3 && e.was !== 3) { e.swing = .7; sound.mobSwing(e, e.pos); } e.was = s.st; e.swing = Math.max(0, e.swing - dt);
   if (e.hop) { const h = e.hop; h.t += dt; const u = (h.t - h.wind) / h.air; if (u >= 1) e.hop = null; else if (u > 0) { if (h.up) e.pos.y += Math.sin(u * Math.PI) * 2; e.swing = Math.max(e.swing, .1); } } e.guardDome?.follow();
-  e.g.__glbAnim?.play(e.swing > 0 ? 'attack' : e.spd > 2.6 ? 'run' : e.spd > .3 ? 'walk' : 'idle');
+  if (e.swing > 0) e.g.__glbAnim?.play('attack'); else e.g.__glbAnim?.move(e.spd);
+  e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16; // o corpo acusa o golpe
 }
 // ---------- efeitos presos ao monstro: quem joga de outra classe precisa VER que dá para combinar ----------
 function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = e.pos.x + rv(r), z = e.pos.z + rv(r), y = e.pos.y + rand(.2, h); e.frozen = f & 1 ? .2 : 0; if (Math.random() > .5) return;
@@ -283,7 +286,8 @@ export function updateOnline(dt) {
     const s = sample(o.buf, now - DELAY); if (!s) continue; const g = o.g; if (!g.visible) { g.visible = true; g.position.set(s.x, 0, s.z); }
     const v = Math.hypot(s.x - g.position.x, s.z - g.position.z) / Math.max(dt, .001); g.position.set(s.x, groundY(s.x, s.z), s.z); if (o.horse) { o.horse.visible = true; /* trocar a roupa do herói esconde o que já estava no grupo */ const h = g.__glbInstance; if (h) h.position.y = 1.0; o.horse.__glbAnim?.play(o.st.speed > 9 ? 'run' : o.st.speed > .8 ? 'walk' : 'idle'); } else if (g.__glbInstance?.position.y) g.__glbInstance.position.y = 0; o.st.speed += (Math.min(v, 30) - o.st.speed) * Math.min(1, dt * 9);
     let spin = 0; if (o.move) { o.move.t += dt; const u = o.move.t / o.move.d; if (u >= 1) o.move = null; else { o.st.move = o.move.name; o.st.u = u; spin = o.move.spin * 6.283 * u; } } if (!o.move) o.st.move = null;
-    g.rotation.y = s.r + Math.PI + spin; g.rotation.x = s.st === 2 ? -1.5 : 0; g.__glbAnim?.play(o.horse ? 'idle' : o.st.speed > 11 ? 'run' : o.st.speed > .8 ? 'walk' : 'idle'); g.__armRig?.update(dt, o.st);
+    const near0 = distXZ(s, player) < 40, down = s.st === 2; if (o.move) o.fightT = 1.4; else o.fightT = Math.max(0, (o.fightT || 0) - dt); const vk = Math.min(1, dt * 9), px = o.px ?? s.x, pz = o.pz ?? s.z; o.vx = (o.vx || 0) + ((s.x - px) / Math.max(dt, .001) - (o.vx || 0)) * vk; o.vz = (o.vz || 0) + ((s.z - pz) / Math.max(dt, .001) - (o.vz || 0)) * vk; o.px = s.x; o.pz = s.z;
+    const G = stepGait(o.gait ||= {}, { vx: o.horse || down ? 0 : o.vx, vz: o.horse || down ? 0 : o.vz, aim: s.r + Math.PI, fight: o.fightT > 0 || !!o.horse, dt }); g.rotation.y = G.face + spin; g.rotation.x = down ? -1.5 : 0; g.__glbAnim?.play(o.horse || down ? 'idle' : G.clip); if (!o.horse && !down) g.__glbAnim?.rate(G.rate); o.st.legs = G.legs; o.st.lean = o.horse || down ? 0 : G.lean; o.st.roll = o.horse || down ? 0 : G.roll; o.st.foot = near0 && !o.horse && !down ? groundY : null; g.__armRig?.update(dt, o.st);
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !(online.arena && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
