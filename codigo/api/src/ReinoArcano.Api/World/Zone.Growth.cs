@@ -107,7 +107,7 @@ public partial class Zone
     // contratos: caça sem fim para quem já fez a história (ou quer variar)
     private void Bounty(Player p)
     {
-        if (p.Dead || p.Inst != 0) return; if (Dist(p.X, p.Z, 10, -8) > 12) { p.Say("msg", "Fale com o Capitão Varek na praça."); return; }
+        if (p.Dead || p.Inst != 0) return; if (FarFromVarek(p)) return;
         var c = p.C; if (c.BountyDay != Day) { c.BountyDay = Day; c.BountyDone = 0; }
         if (c.BountyMob != "")
         {

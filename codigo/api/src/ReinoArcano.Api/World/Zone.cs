@@ -320,9 +320,12 @@ public partial class Zone
         var b = p.C.Bag.FirstOrDefault(i => i.Uid == uid); if (b is null) return; // o item sai ANTES do ouro entrar; vender duas vezes não acha nada
         p.C.Bag.Remove(b); p.C.Gold += (int)(Data.Items[b.Id].Price / 2 * (1 + b.Plus * .15)); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }
+    // O caderno de missões abre em qualquer lugar do mundo, então aceitar e receber também valem em qualquer lugar.
+    // Antes a praça era exigida e o aviso ficava escondido atrás da janela: parecia que o botão não funcionava.
+    private static bool FarFromVarek(Player p) { if (p.Inst == 0) return false; p.Say("msg", "Saia da masmorra para falar com o Capitão Varek."); return true; }
     private void Talk(Player p) // Capitão Varek
     {
-        if (p.Dead || p.C.Quest >= Data.Quests.Length) return; if (p.Inst != 0 || Dist(p.X, p.Z, 10, -8) > 12) { p.Say("msg", "Fale com o Capitão Varek na praça."); return; }
+        if (p.Dead || p.C.Quest >= Data.Quests.Length) return; if (FarFromVarek(p)) return;
         var q = Data.Quests[p.C.Quest];
         if (p.C.QuestN < 0) { if (p.C.Level < q.MinLv) { p.Say("msg", $"Esta parte da história começa no nível {q.MinLv}."); return; } p.C.QuestN = 0; p.Say("quest", "start", q.Id); }
         else if (p.C.QuestN >= q.Count)

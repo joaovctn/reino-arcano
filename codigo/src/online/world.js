@@ -51,7 +51,7 @@ import { chargeFx, onAbyss, onAch, onRift, tickDeeds } from './deeds.js';
 import { onlineGoal } from '../meta/quest_path_calc.js';
 import { bossSwing, dropBossShow, tickBossShow } from './boss_show.js';
 import { onTale, taleGoal } from './tales.js';
-import { stepGait } from '../fx/gait_calc.js';
+import { mobLunge, stepGait } from '../fx/gait_calc.js';
 import { strikeTime } from '../fx/strikes.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
@@ -141,7 +141,7 @@ function event(ev) {
     e.flinch = e.worldBoss ? .35 : 1;
     if (c === 6) { e.flash = .5; sparks(e.pos.clone().add(V(0, e.height * .55, 0)), 5, [4, 4, 3], 4); } // o escudeiro aparou
     if (c === 6 || c === 7) { popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, 0)), c === 6 ? `🛡️ ${b}` : `${b} pelas costas!`, c === 6 ? '#93c5fd' : '#fde047'); if (c === 7) { e.flash = 1; sound.mobHit(e, e.pos, true); } return; }
-    e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) S.hitStop = Math.max(S.hitStop || 0, c ? .045 : .022);
+    e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) S.hitStop = Math.max(S.hitStop || 0, c ? .06 : .035);
     if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
   } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); killMob(e); }
   else if (k === 'hurt') { stats.hurtT = .6; stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
@@ -223,7 +223,7 @@ function enemyShot(e, to, fly, kind) { // flecha do atirador ou centelha do cura
 function tickFoeShots(dt) { for (let i = foeShots.length - 1; i >= 0; i--) { const s = foeShots[i]; s.t += dt; const u = Math.min(1, s.t / s.fly); s.m.position.lerpVectors(s.from, s.to, u); s.m.position.y += Math.sin(u * Math.PI) * .5; if (u >= 1) { freeShot(s.m); foeShots.splice(i, 1); } } }
 function questEvent(what, id) {
   const q = online.cat.quests[id]; if (!q) return;
-  if (what === 'start') { banner(`📜 Missão aceita: ${q.name}`, 3); sound.perk(); } else if (what === 'ready') { banner(`✅ ${q.name}: volte ao Capitão Varek`, 3.6); sound.win(); } else { toast(`🏆 ${q.name}`, `+${q.xp} XP · +${q.gold} 🪙${q.item ? ' · ' + itemName(q.item) : ''}`); sound.win(); }
+  if (what === 'start') { banner(`📜 Missão aceita: ${q.name}`, 3); sound.perk(); } else if (what === 'ready') { banner(`✅ ${q.name}: toque em 📜 e receba o prêmio`, 3.6); sound.win(); } else { toast(`🏆 ${q.name}`, `+${q.xp} XP · +${q.gold} 🪙${q.item ? ' · ' + itemName(q.item) : ''}`); sound.win(); }
 }
 
 // ---------- os outros jogadores ----------
@@ -238,7 +238,8 @@ function dropOther(o) { o.horse?.__glbAnim?.dispose?.(); o.g.__armRig?.dispose()
 const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroic_charge: ['charge', .62], whirlwind: ['spin', .78], shield_wall: ['guard', .8], seismic_slam: ['slam', .72], war_flame_blade: ['swing2', .56], war_war_cry: ['shout', 1], arrow_rain: ['rain', .8], soul_drain: ['channel', .95], raise_dead: ['raise', 1.1], abyss_pit: ['raise', .9], shadow_nova: ['raise', .95], dk_abyss_chains: ['raise', .9], dk_necro_pact: ['channel', 1] };
 function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento + efeito principal + som
   if (!o) return; const step = o.step = ((o.step ?? -1) + 1) % 3, dual = o.eq.staff.weaponStyle === 'dual_sword', p = o.g.position.clone(), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V(0, 1.5, 0);
-  const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [(dual ? 'dual' : 'swing') + step, .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [['staffcast', 'staff1', 'staff2'][step], .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
+  if (o.cls === 'warrior' && !MOVE[id] && step === 0) o.run = (o.run || 0) + 1; const alt = !dual && step < 2 && o.run % 2 === 0;
+  const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [['staffcast', 'staff1', 'staff2'][step], .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
   if (distXZ(p, player) > 60) return; if (path) pathMark(p, path);
   if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
   else if (o.cls === 'archer' || o.cls === 'dark_mage') {
@@ -257,7 +258,7 @@ export function onlineMobTick(e, dt) {
   e.spd = (e.spd || 0) + (v - (e.spd || 0)) * Math.min(1, dt * 8); if (s.st === 2 && e.was !== 2 && e.was !== 3) sound.mobAggro(e, e.pos); if (s.st === 3 && e.was !== 3) { e.swing = .7; sound.mobSwing(e, e.pos); } e.was = s.st; e.swing = Math.max(0, e.swing - dt);
   if (e.hop) { const h = e.hop; h.t += dt; const u = (h.t - h.wind) / h.air; if (u >= 1) e.hop = null; else if (u > 0) { if (h.up) e.pos.y += Math.sin(u * Math.PI) * 2; e.swing = Math.max(e.swing, .1); } } e.guardDome?.follow();
   if (e.swing > 0) e.g.__glbAnim?.play('attack'); else e.g.__glbAnim?.move(e.spd);
-  e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16; // o corpo acusa o golpe
+  e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16; mobLunge(e.g, e.swing > 0 ? 1 - e.swing / .7 : 0, e.boss || e.huge); // o corpo acusa o golpe
 }
 // ---------- efeitos presos ao monstro: quem joga de outra classe precisa VER que dá para combinar ----------
 function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = e.pos.x + rv(r), z = e.pos.z + rv(r), y = e.pos.y + rand(.2, h); e.frozen = f & 1 ? .2 : 0; if (Math.random() > .5) return;

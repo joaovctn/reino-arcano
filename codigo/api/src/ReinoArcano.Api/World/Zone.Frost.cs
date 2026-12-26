@@ -19,7 +19,7 @@ public partial class Zone
     // ---------- missão de classe ----------
     private void TrialAct(Player p)
     {
-        if (p.Dead || p.Inst != 0 || !Data.Trials.TryGetValue(p.C.Cls, out var t) || p.C.Trial >= 4) return; if (Dist(p.X, p.Z, 10, -8) > 12) { p.Say("msg", "Fale com o Capitão Varek na praça."); return; }
+        if (p.Dead || p.Inst != 0 || !Data.Trials.TryGetValue(p.C.Cls, out var t) || p.C.Trial >= 4) return; if (FarFromVarek(p)) return;
         if (p.C.Trial == 0) { if (p.C.Level < Data.TrialLv) { p.Say("msg", $"A missão de classe começa no nível {Data.TrialLv}."); return; } p.C.Trial = 1; p.C.TrialN = 0; p.Say("trial", "start", t.Name); }
         else if (p.C.Trial == 3 && p.C.TrialN >= t.Steps[2].Count)
         {

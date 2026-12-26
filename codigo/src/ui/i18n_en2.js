@@ -2746,4 +2746,9 @@ export const EN2 = {
   'Tira a lentidão e protege por 2 s': 'Removes slowness and protects for 2 s',
   'Rebote': 'Rebound',
   'Cada golpe no escudo volta como contra-ataque': 'Every hit on the shield returns as a counterattack',
+  // v76
+  'Missão nova: toque em 📜 para aceitar': 'New quest: tap 📜 to accept',
+  '✅ Pronta: toque em 📜 e receba o prêmio': '✅ Ready: tap 📜 and claim your reward',
+  'toque em 📜 e receba o prêmio': 'tap 📜 and claim your reward',
+  'Saia da masmorra para falar com o Capitão Varek.': 'Leave the dungeon to talk to Captain Varek.',
 };

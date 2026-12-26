@@ -18,7 +18,7 @@ public partial class Zone
     private void Choose2(Player p, string key, string side)
     {
         if (p.Dead || side is not ("a" or "b") || p.C.Quest >= Data.Quests.Length) return; var q = Data.Quests[p.C.Quest];
-        if (q.Mob != "choice:" + key || p.C.QuestN != 0 || !Data.Choices.TryGetValue(key, out var ch)) return; if (p.Inst != 0 || Dist(p.X, p.Z, 10, -8) > 12) { p.Say("msg", "Fale com o Capitão Varek na praça."); return; }
+        if (q.Mob != "choice:" + key || p.C.QuestN != 0 || !Data.Choices.TryGetValue(key, out var ch)) return; if (FarFromVarek(p)) return;
         var was = City(key); if (!Docs.City.TryGetValue(key, out var b)) Docs.City[key] = b = new Ballot(); b.By[p.Account] = side; b.Last = side; p.C.QuestN = q.Count; p.Dirty = true; p.Say("quest", "ready", q.Id); SendMe(p); Checkpoint?.Invoke(p);
         if (City(key) != was) foreach (var o in Players.Values) { o.Say("sys", $"{p.Name} decidiu: {(side == "a" ? ch.A : ch.B)}. Valdória mudou."); o.Say("city", key, City(key)); }
     }

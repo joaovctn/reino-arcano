@@ -77,6 +77,7 @@ import { fightDealt } from '../meta/fight_log.js';
 import { bossFightCard } from '../ui/fight_card.js';
 import { preyArmor, preyDeath, preyHit, preyStruck } from '../world/hunts.js';
 import { riposteMul, strikeCue } from '../magic/parry.js';
+import { mobLunge } from '../fx/gait_calc.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -888,6 +889,7 @@ export function updateEnemies(dt, now) {
     const moving = e.mv.length() / Math.max(.1, e.speed);
     if (e.g?.__glbAnim) {
       if (e.swing > 0 || (leaping && e.leap.go)) e.g.__glbAnim.play('attack'); else e.g.__glbAnim.move(moving > .1 ? e.mv.length() : 0);
+      if (!e.fly) mobLunge(e.g, e.swing > 0 ? 1 - e.swing / (e.swingT || .7) : 0, e.huge || e.role === 'boss');
     }
     e.phase += dt * 7 * Math.min(1.5, moving);
     const sw = Math.sin(e.phase) * .7 * Math.min(1, moving);

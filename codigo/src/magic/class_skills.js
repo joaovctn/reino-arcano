@@ -357,15 +357,15 @@ function executeWarriorSwing(target) {
   if (target?.alive) facePoint(target.pos.x, target.pos.z);
 
   const step = classState.comboStep;
-  classState.comboStep = (step + 1) % 3;
-  const heavy = step === 2, T = playStrike(weaponMove(step), fb.speedMul); lunge(T.step, target);
+  classState.comboStep = (step + 1) % 3; if (step === 0) classState.comboRun = (classState.comboRun || 0) + 1; const alt = step < 2 && classState.comboRun % 2 === 0 && getWarriorStance().id !== 'dual_sword'; // uma volta sim, outra não
+  const heavy = step === 2, T = playStrike(alt ? 'swing' + (3 + step) : weaponMove(step), fb.speedMul); lunge(T.step, target);
   classState.trailColor = fb.auraTier > 0 ? fb.auraColor : '#ffd9a8';
   sound.swordSwing?.(step, heavy); onlineCast('basic_sword');
   const reach = prof.range * fb.rangeMul;
   const baseDmg = .8 * (heavy ? 1.18 : 1.0);
   later(T.hit, () => { // o dano acontece quando a lâmina passa pelo inimigo, não quando o botão é apertado
     const f = flatForward(), at = V(player.x, groundY(player.x, player.z), player.z);
-    crescent(at, player.yaw, { r: (heavy ? 2.5 : 2.1) * fb.rangeMul, color: classState.trailColor, tilt: [.62, -.12, Math.PI / 2][step], flip: step === 1, life: .2 });
+    if (!(alt && (step === 0 || getWarriorStance().id === 'sword_shield'))) crescent(at, player.yaw, { r: (heavy ? 2.5 : 2.1) * fb.rangeMul, color: classState.trailColor, tilt: [.62, -.12, Math.PI / 2][step], flip: step === 1 && !alt, life: .2 }); // estocada e escudo não desenham meia-lua
     let hits = 0;
     for (const e of enemies) {
       if (!e.alive || distXZ(e.pos, at) > reach + (e.radius || 0.9)) continue;
@@ -377,6 +377,7 @@ function executeWarriorSwing(target) {
     if (hits > 0) {
       sound.swordHit?.(heavy);
       stats.mp = Math.min(stats.maxMp || 100, stats.mp + hits * 8);
+      S.hitStop = Math.max(S.hitStop || 0, heavy ? .085 : .05); player.kick = { t: 0, side: alt || step === 1 ? 1 : -1, k: heavy ? 1.7 : 1 }; // a lâmina prende um instante no corpo e a câmera acompanha o lado do corte
       if (heavy) S.shake = Math.max(S.shake, 0.22);
     } else if (heavy) dust(at.clone().addScaledVector(f, 1.8), 4, .8, 1.6);
   });

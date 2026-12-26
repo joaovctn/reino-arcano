@@ -30,6 +30,9 @@ const REST = {
   grimoire_orb: P([-.33, 1.14, .32], [-1, .05, .1], [.24, 1.10, .34], [1, .1, .1], [0, .05, 0]),
   staff: P([-.37, 1.16, .20], [-.06, 1, .10], [.34, .93, .04], [-.25, .1, 1], [0, .02, 0])
 };
+// Quanto cada braço obedece à animação de corrida [direita, esquerda]. O resto fica com a pose da arma.
+// Antes era 0 para todos: as pernas corriam e as mãos ficavam congeladas na frente do corpo.
+const PUMP = { sword_1h: [.72, 1], dual_sword: [.8, .8], sword_shield: [.75, .45], bow: [.95, .6], grimoire_orb: [.6, .35], staff: [.5, .95] };
 const RUN = { // correndo: a arma acompanha o corpo em vez de ficar apontada para a frente
   sword_1h: P([-.40, .98, .04], [-.22, .72, .55], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .10, 0]),
   dual_sword: P([-.44, .98, -.02], [-.55, .25, .60], [.44, .98, -.02], [.55, .25, .60], [0, .16, 0]),
@@ -89,7 +92,7 @@ const MOVES = {
 export const MOVE_NAMES = Object.keys(MOVES);
 export const REST_STYLES = Object.keys(REST);
 
-const lerp = (a, b, k) => a + (b - a) * k;
+const lerp = (a, b, k) => a + (b - a) * k, clamp01 = x => Math.max(0, Math.min(1, x));
 // ⚠️ pura: devolve a pose (números) de um estilo em um instante. Testada no Node.
 export function samplePose(style, st = {}) {
   const base = REST[style] || REST.staff, run = RUN[style] || RUN.staff, k = Math.max(0, Math.min(1, ((st.speed || 0) - 2) / 9));
@@ -237,6 +240,11 @@ export class ArmRig {
     if (def !== this.def || u < this.lastU - .02) { P.set(F); this.W0 = this.W; this.mix = this.W > .05 ? 0 : 1; this.def = def; } this.lastU = u; this.mix = Math.min(1, this.mix + dt / .09);
     sampleStrike(def, u, G); const x = this.mix * this.mix * (3 - 2 * this.mix); for (let i = 0; i < STRIKE_N; i++) F[i] = P[i] + (G[i] - P[i]) * x; this.W = Math.max(strikeWeight(u), (this.W0 || 0) * (1 - x));
   }
+  // onde a animação de corrida quer o punho e o cotovelo; a ponta da arma inclina junto com o vaivém
+  clipArm(S, p, th, w) {
+    const h = this.group.worldToLocal(v[0].setFromMatrixPosition(this.b[S + 'Hand'].matrixWorld)), e = this.group.worldToLocal(v[1].setFromMatrixPosition(this.b[S + 'ForeArm'].matrixWorld)), a = this.group.worldToLocal(v[2].setFromMatrixPosition(this.b[S + 'Arm'].matrixWorld)), mid = v[3].copy(a).add(h).multiplyScalar(.5);
+    const q = [lerp(p[0], h.x, w), lerp(p[1], h.y, w), lerp(p[2], h.z, w)], tilt = (h.z - a.z) * .8 * w, c = Math.cos(tilt), s = Math.sin(tilt), y = th[1], z = th[2]; th[1] = y * c + z * s; th[2] = z * c - y * s; const o = e.sub(mid); return { p: q, e: [o.x, o.y, o.z] };
+  }
   // punho pedido pelo golpe, medido a partir do ombro de verdade (que já girou com o tronco)
   reach(S, o, out) { const a = v[0].setFromMatrixPosition(this.b[S + 'Arm'].matrixWorld), b = v[1].setFromMatrixPosition(this.b[S + 'ForeArm'].matrixWorld), c = v[2].setFromMatrixPosition(this.b[S + 'Hand'].matrixWorld), L = a.distanceTo(b) + b.distanceTo(c), F = this.F; this.group.worldToLocal(a); out[0] = a.x + F[o] * L; out[1] = a.y + F[o + 1] * L; out[2] = a.z + F[o + 2] * L; return out; }
   turnBone(bone, axis, ang) { if (Math.abs(ang) < 1e-4) return; _q.setFromAxisAngle(axis, ang); bone.getWorldQuaternion(_q2); _q.multiply(_q2); bone.parent.getWorldQuaternion(_q2).invert(); bone.quaternion.copy(_q2.multiply(_q)); bone.updateMatrixWorld(true); }
@@ -297,7 +305,10 @@ export class ArmRig {
       if (this.def?.two) { this.two = 1; } else if (this.def) this.two = 0; if (this.two && this.style !== 'sword_shield') { Lp = R.map((x, i) => x - Rt[i] * .11 + (i === 0 ? .05 : 0)); Lt = Rt; } // duas mãos no mesmo cabo
       r = mixv(c.r, R, W); l = mixv(c.l, Lp, wL); const a = norm(mixv(rt, Rt, W)), b = norm(mixv(lt, Lt, wL)); for (let i = 0; i < 3; i++) { rt[i] = a[i]; lt[i] = b[i]; } er = [F[3], F[4], F[5]]; el = [F[12], F[13], F[14]];
     }
-    this.arm('Right', r, rt, er, W); this.arm('Left', l, lt, el, wL);
+    // correndo, a mão segue o braço da própria animação: vai e volta no compasso exato das pernas
+    const free = st.move || st.draw > 0 || st.tuck || st.foot === null || st.swim ? 0 : clamp01(((st.speed || 0) - .7) / 2.2); this.pump = lerp(this.pump || 0, free, dt > 0 ? 1 - Math.exp(-dt * 10) : 1);
+    let pr = 0, pl = 0; if (this.pump * calm > .01) { const w = PUMP[this.style] || PUMP.staff, k = this.pump * calm; pr = w[0] * k; pl = w[1] * k; const a = this.clipArm('Right', r, rt, pr), b = this.clipArm('Left', l, lt, pl); r = a.p; l = b.p; er = er && W > .02 ? er : a.e; el = el && W > .02 ? el : b.e; }
+    this.arm('Right', r, rt, er, Math.max(W, pr)); this.arm('Left', l, lt, el, Math.max(wL, pl));
     for (const it of this.items) {
       const S = it.hand === 'R' ? 'Right' : 'Left'; this.grip(S, it.hand === 'R' ? rt : lt, it.obj.position, it.obj.quaternion); const o = it.obj;
       if (it.kind === 'shield') { // preso ao antebraço, sempre de frente para o inimigo

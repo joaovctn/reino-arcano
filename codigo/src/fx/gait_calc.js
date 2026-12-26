@@ -30,3 +30,13 @@ export const rollAngle = u => Math.PI * 2 * (u < .5 ? 2 * u * u : 1 - 2 * (1 - u
 export const tuck = u => Math.sin(Math.PI * clamp(u, 0, 1)) ** .6;
 // pancada no chão ao pousar: agacha rápido e levanta devagar. t: segundos desde o pouso
 export const landDip = (t, k) => t < 0 || t > .42 ? 0 : k * (t < .09 ? t / .09 : 1 - (t - .09) / .33) ** 1.2;
+
+// Bote do monstro: recolhe o corpo, avança de uma vez e volta. u vai de 0 a 1; a pancada cai em .55, junto com o dano.
+export function biteAt(u) {
+  if (!(u > 0) || u >= 1) return { pitch: 0, push: 0 }; const s = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  const w = u < .40 ? s(u / .40) : 0, go = u < .40 ? 0 : s((u - .40) / .15), back = 1 - s((u - .62) / .38);
+  return u < .40 ? { pitch: -.20 * w, push: -.24 * w } : { pitch: (-.20 + .50 * go) * back, push: (-.24 + .84 * go) * back };
+}
+export function mobLunge(g, u, big) { // só o desenho anda: posição e colisão do monstro continuam as mesmas
+  const m = g.__glbInstance; if (!m) return; const b = biteAt(u), k = big ? .45 : 1; m.userData.z0 ??= m.position.z; m.position.z = m.userData.z0 + b.push * k; g.rotation.x += b.pitch * k;
+}

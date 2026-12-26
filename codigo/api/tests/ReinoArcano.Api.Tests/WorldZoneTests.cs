@@ -488,6 +488,15 @@ public class WorldZoneTests
     }
 
     [Fact]
+    public void Premio_da_missao_sai_em_qualquer_lugar_do_mundo_menos_na_masmorra()
+    {
+        var (z, p) = New(); At(p, "ferro"); p.C.Level = 8; p.C.QuestN = 8; p.X = 68; p.Z = 38; var g = p.C.Gold; // na mina, longe do Varek
+        p.Inst = 7; z.Handle(p, new QuestCmd()); Assert.Equal(g, p.C.Gold); Assert.Equal("ferro", Data.Quests[p.C.Quest].Id); p.Inst = 0;
+        z.Handle(p, new QuestCmd()); Assert.Equal(g + 350, p.C.Gold); Assert.Equal("vozes", Data.Quests[p.C.Quest].Id); Assert.Equal(-1, p.C.QuestN);
+        z.Handle(p, new QuestCmd()); Assert.Equal(g + 350, p.C.Gold); Assert.Equal(0, p.C.QuestN); // o segundo clique aceita a próxima, não paga de novo
+    }
+
+    [Fact]
     public void Historia_anda_com_coleta_masmorra_e_chefe_mundial()
     {
         var (z, p) = New(); At(p, "ferro"); p.C.Level = 1; z.Handle(p, new QuestCmd()); Assert.Equal(-1, p.C.QuestN); p.C.Level = 6; z.Handle(p, new QuestCmd()); Assert.Equal(0, p.C.QuestN); // nível mínimo

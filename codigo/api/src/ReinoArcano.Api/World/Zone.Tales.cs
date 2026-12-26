@@ -7,7 +7,7 @@ public partial class Zone
     private static TaleSide SideOf(TaleDef t, Character c) => c.TaleSide == "b" ? t.B : t.A;
     private void TaleAct(Player p, string what)
     {
-        if (p.Dead || p.Inst != 0 || !Data.Tales.TryGetValue(p.C.Cls, out var t) || p.C.Tale >= 5) return; if (Dist(p.X, p.Z, 10, -8) > 12) { p.Say("msg", "Fale com o Capitão Varek na praça."); return; }
+        if (p.Dead || p.Inst != 0 || !Data.Tales.TryGetValue(p.C.Cls, out var t) || p.C.Tale >= 5) return; if (FarFromVarek(p)) return;
         var c = p.C;
         if (c.Tale == 0) { if (c.Level < Data.TaleLv) { p.Say("msg", $"A história da sua classe começa no nível {Data.TaleLv}."); return; } c.Tale = 1; c.TaleN = 0; p.Say("tale", "start", t.Steps[0].Text); }
         else if (c.Tale == 3 && what is "a" or "b" && c.Tale == 3) { c.TaleSide = what; c.Tale = 4; c.TaleN = 0; p.Say("tale", "step", SideOf(t, c).Step.Text); }

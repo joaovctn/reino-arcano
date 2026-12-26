@@ -10,8 +10,8 @@ export const titanWait = min => (min < 15 ? 15 - min : min < 45 ? 45 - min : 75 
 export function onlineGoal(q, cat, c) { // c = { me, lv, titan, free(i), minute, bossUp(id) }
   const mob = id => cat.mobs.find(m => m.id === id), camps = cat.camps.filter(k => !k.boss), lvOf = k => mob(k.mob)?.lv || 1; if (!q) return null;
   const def = cat.quests[q.id] || {}, min = def.minLv || 1;
-  if (q.n < 0) { if (c.lv >= min) return at(VAREK, 'Fale com o Capitão Varek, na praça'); const h = huntFor(camps, lvOf, c.lv); return at(h, `Chegue ao nível ${min} para continuar. Bom lugar para caçar: siga a estrela`); }
-  if (q.n >= q.count) return at(VAREK, '✅ Volte ao Capitão Varek');
+  if (q.n < 0) { if (c.lv >= min) return at(VAREK, 'Missão nova: toque em 📜 para aceitar'); const h = huntFor(camps, lvOf, c.lv); return at(h, `Chegue ao nível ${min} para continuar. Bom lugar para caçar: siga a estrela`); }
+  if (q.n >= q.count) return at(VAREK, '✅ Pronta: toque em 📜 e receba o prêmio');
   const [kind, id] = q.mob.includes(':') ? q.mob.split(':') : ['mob', q.mob];
   if (kind === 'choice') return at(VAREK, 'Fale com o Capitão Varek e escolha um lado');
   if (kind === 'run') return at(gateOf(id), safe(c.me) ? 'Siga a estrela até o portal, ou entre pelo botão. Dá para ir sozinho' : 'O portal da masmorra fica na praça: siga a estrela', safe(c.me) ? 'run:' + id : '');

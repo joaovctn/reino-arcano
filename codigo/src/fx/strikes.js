@@ -10,6 +10,10 @@ export const STRIKES = {
   swing0: { clip: 'diagonal', dur: .66, hit: .27, step: 4.5, map: [[0, 1], [.17, 9.5], [.27, 12.6], [.36, 15], [1, 30]] },
   swing1: { clip: 'horizontal', dur: .66, hit: .27, step: 4.5, map: [[0, 14], [.17, 11], [.27, 8], [.37, 5.5], [1, 1]] },
   swing2: { clip: 'chop2', dur: .86, hit: .29, step: 7, two: 1, lift: .2, map: [[0, 4], [.2, 18], [.29, 24.6], [.35, 26.5], [.62, 31], [1, 49]] },
+  // segunda volta do combo: estocada e meia-lua, para a luta não repetir sempre os mesmos três golpes
+  swing3: { clip: 'stab', dur: .62, hit: .27, step: 6, map: [[0, 1], [.17, 9.4], [.27, 12.2], [.36, 14], [1, 48]] },
+  swing4: { clip: 'slice2', dur: .7, hit: .27, step: 5, two: 1, map: [[0, 1], [.17, 9.4], [.27, 11.8], [.36, 14], [1, 33]] },
+  'sword_shield:swing4': { clip: 'bash', dur: .64, hit: .28, step: 5, map: [[0, 4], [.18, 11], [.28, 13.2], [.4, 16], [1, 32]] },
   'sword_shield:swing2': { clip: 'chop', dur: .8, hit: .3, step: 7, lift: .14, map: [[0, 1], [.21, 13], [.3, 17.4], [.36, 19.5], [1, 32]] },
   dual0: { clip: 'dchop', dur: .74, hit: .25, hit2: .5, step: 4.5, map: [[0, 3], [.15, 12], [.25, 15.5], [.34, 19], [.44, 24], [.54, 27], [1, 38]] },
   dual1: { clip: 'dstab', dur: .66, hit: .27, step: 5, map: [[0, 1], [.18, 9.5], [.27, 12], [.34, 14], [1, 48]] },
