@@ -13,6 +13,7 @@ import { banner, popNumber } from '../ui/hud.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { V, distXZ } from '../core/util.js';
 import { attachGlbToGroup, syncHeroClassAvatar } from '../core/assets3d.js';
+import { strikeTime } from '../fx/strikes.js';
 import { calcClassSkillDamage, classSkillById, classSkillMul, heroAvatarAssetForClass, heroClassById, nextWarriorStance, starterWeaponForClass, warriorStanceById } from '../meta/classes_calc.js';
 import { classUsesTargetLock, l2ProfileForClass, stepL2AutoAttack } from '../meta/l2_combat_calc.js';
 import { aimPoint } from '../aim.js';
@@ -189,6 +190,15 @@ function playMove(name, dur = .42, spin = 0) {
   player.attackMove = name; player.attackDur = dur; player.attackAnimT = dur; player.attackSpin = spin;
   player.attackNonce = (player.attackNonce || 0) + 1;
 }
+// toca um golpe de corpo inteiro (fx/strikes.js) e devolve quando a lâmina acerta, em segundos
+const heroStyle = () => getActiveHeroClass().id === 'warrior' ? getWarriorStance().id : '';
+function playStrike(name, mul = 1, spin = 0) { const t = strikeTime(name, heroStyle(), mul); playMove(name, t.dur, spin); return t; }
+// passo à frente: só quando há alguém na direção do golpe e um pouco longe; colado no inimigo o pé fica no lugar
+function lunge(speed, near = null) {
+  if (!speed || player.rooted > 0 || (player.jump || 0) > .1) return; const f = flatForward(); let gap = Infinity;
+  for (const e of near ? [near] : enemies) { if (!e?.alive || e.cloak) continue; const dx = e.pos.x - player.x, dz = e.pos.z - player.z, d = Math.hypot(dx, dz) || .01; if (d < 6 && (dx * f.x + dz * f.z) / d > .6) gap = Math.min(gap, d - (e.radius || .9)); }
+  if (gap > 1.1 && gap < 4.5) { const k = speed * Math.min(1, gap / 2.4); player.mx += f.x * k; player.mz += f.z * k; }
+}
 const weaponMove = step => (getWarriorStance().id === 'dual_sword' ? 'dual' : 'swing') + step % 3;
 // de onde saem as flechas e as magias: a mão estendida, não a barriga
 const bowPos = () => { const f = flatForward(); return V(player.x + f.x * .75, groundY(player.x, player.z) + 1.52 + (player.jump || 0), player.z + f.z * .75); };
@@ -348,13 +358,12 @@ function executeWarriorSwing(target) {
 
   const step = classState.comboStep;
   classState.comboStep = (step + 1) % 3;
-  const heavy = step === 2, dur = (heavy ? .50 : .42) * fb.speedMul;
-  playMove(weaponMove(step), dur);
+  const heavy = step === 2, T = playStrike(weaponMove(step), fb.speedMul); lunge(T.step, target);
   classState.trailColor = fb.auraTier > 0 ? fb.auraColor : '#ffd9a8';
   sound.swordSwing?.(step, heavy); onlineCast('basic_sword');
   const reach = prof.range * fb.rangeMul;
   const baseDmg = .8 * (heavy ? 1.18 : 1.0);
-  later(dur * .36, () => { // o dano acontece quando a lâmina passa pelo inimigo, não quando o botão é apertado
+  later(T.hit, () => { // o dano acontece quando a lâmina passa pelo inimigo, não quando o botão é apertado
     const f = flatForward(), at = V(player.x, groundY(player.x, player.z), player.z);
     crescent(at, player.yaw, { r: (heavy ? 2.5 : 2.1) * fb.rangeMul, color: classState.trailColor, tilt: [.62, -.12, Math.PI / 2][step], flip: step === 1, life: .2 });
     let hits = 0;
@@ -385,7 +394,7 @@ function startL2BasicCast(cls, target) {
   if (cls.id === 'archer') {
     player.attackAnimT = 0; sound.bowDraw?.();
   } else {
-    playMove('cast', castDur + .22); player.castT = castDur + 0.12;
+    classState.castN = (classState.castN || 0) + 1; playMove(classState.castN % 2 ? 'cast' : 'cast1', castDur * 2); player.castT = castDur + 0.12;
   }
   classState.cast = {
     label: cls.id === 'archer' ? '🏹 Puxando Arco...' : '🌑 Conjurando Esfera Sombria...',
@@ -536,17 +545,17 @@ export function castClassSkill(skillIdOrIndex) {
   const inFront = (reach, cone) => enemies.filter(e => { if (!e.alive || distXZ(e.pos, player) > reach + (e.radius || .9)) return false; const d = V(e.pos.x - player.x, 0, e.pos.z - player.z); return d.lengthSq() < .01 || d.normalize().dot(f) >= cone; });
   const around = (c, r) => enemies.filter(e => e.alive && distXZ(e.pos, c) <= r);
   if (skill.id === 'heavy_cleave') {
-    playMove(weaponMove(1), .46); sound.cleave?.(); classState.trailColor = '#ffab5e';
-    later(.17, () => {
+    const T = playStrike(weaponMove(1)); lunge(T.step); sound.cleave?.(); classState.trailColor = '#ffab5e';
+    later(T.hit, () => {
       crescent(pos, player.yaw, { r: 3.1, color: '#ff9a45', tilt: .16, life: .34, grow: .25 }); crescent(pos.clone().addScaledVector(f, 1.2), player.yaw, { r: 2.5, color: '#ffc27a', tilt: .16, life: .42, fly: 13 });
       dust(pos.clone().addScaledVector(f, 3), 6, 2, 2); S.shake = Math.max(S.shake, .28);
       const hit = inFront(5.8, .1); if (v.master && hit.some(e => e.hp < e.maxHp * .35)) crescent(pos, player.yaw, { r: 3.4, color: '#ff3a2a', tilt: Math.PI / 2, life: .4, grow: .3 }); for (const e of hit) dealClassDmg(e, 'heavy_cleave', baseDmg, 8, 'blade', '#fb923c');
       if (hit.length) { stats.mp = Math.min(stats.maxMp || 100, stats.mp + hit.length * 6); sound.swordHit?.(true); }
     });
   } else if (skill.id === 'heroic_charge') {
-    playMove('charge', .62); player.mx = f.x * 34; player.mz = f.z * 34; dust(pos, 14, 2, 3); sound.charge?.(); triggerFovPunch?.(4);
+    const T = playStrike('charge'); player.mx = f.x * 34; player.mz = f.z * 34; dust(pos, 14, 2, 3); sound.charge?.(); triggerFovPunch?.(4);
     for (let i = 0; i < 9; i++) later(i * .035, () => { const p = V(player.x, groundY(player.x, player.z), player.z); for (let k = 0; k < 4; k++) glow.add(p.x + rv(.6), p.y + rand(.3, 2), p.z + rv(.6), -f.x * 6, .3, -f.z * 6, .28, .12, .02, [3.2, 1.9, .7], [.6, .2, .05], 1, 1, 0); if (i % 3 === 0) dust(p, 3, 1.2, 2); });
-    later(.34, () => {
+    later(T.hit, () => {
       const p = V(player.x, groundY(player.x, player.z), player.z).addScaledVector(f, 1.6); crescent(p, player.yaw, { r: 2.6, color: '#ffe0a0', tilt: Math.PI / 2, life: .26, fly: 9 }); shockRing(p, [3.4, 2, .7], .6, 5, .35, .35); S.shake = Math.max(S.shake, .5);
       for (const e of enemies) { // caixa de 14 m percorrida pela investida
         if (!e.alive) continue; const dx = e.pos.x - pos.x, dz = e.pos.z - pos.z, along = dx * f.x + dz * f.z, side = Math.abs(dx * right.x + dz * right.z);
@@ -563,8 +572,8 @@ export function castClassSkill(skillIdOrIndex) {
     dome(pos, 1.75, wall, v.master ? '#ff9a4a' : '#d9a441', { follow: true }); decal('rune', pos, 2.6, wall, '#c98f35', true); shockRing(pos, [2.6, 1.8, .6], .8, 4.2, .5, .3);
     popNumber(pos.clone().add(V(0, 2.6, 0)), 'MURALHA', '#fde047'); triggerWarriorTaunt(true);
   } else if (skill.id === 'seismic_slam') {
-    playMove('slam', .72); sound.swordSwing?.(2, true);
-    later(.33, () => {
+    const T = playStrike('slam'); sound.swordSwing?.(2, true);
+    later(T.hit, () => {
       const hitP = pos.clone().addScaledVector(f, 3.2); hitP.y = groundY(hitP.x, hitP.z); sound.groundSlam?.(hitP); decal('crack', hitP, 9.5, 5, '#ff6a1a'); shockRing(hitP, [4.5, 1.9, .5], 1, 13, .6, .35);
       for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + rv(.2), r = 3 + (i % 3) * 2.4; later(r * .022, () => spike(hitP.x + Math.cos(a) * r, hitP.z + Math.sin(a) * r, rand(.35, .75), .5, 1.1)); }
       dust(hitP, 22, 6, 5); embers(hitP, 26, 6); flashLight(hitP.clone().add(V(0, 3, 0)), '#f97316', 260, .35); S.shake = Math.max(S.shake, 1.3); S.hitStop = Math.max(S.hitStop || 0, .07);
@@ -572,8 +581,8 @@ export function castClassSkill(skillIdOrIndex) {
       if (v.master) later(.75, () => { shockRing(hitP, [4.5, 1.9, .5], 1, 15, .6, .35); dust(hitP, 16, 6, 5); sound.groundSlam?.(hitP); S.shake = Math.max(S.shake, .9); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; spike(hitP.x + Math.cos(a) * 9, hitP.z + Math.sin(a) * 9, rand(.4, .8), .5, 1); } for (const e of around(hitP, 14)) dealClassDmg(e, 'seismic_slam', .6, 8, 'earth', '#f97316'); });
     });
   } else if (skill.id === 'war_flame_blade') {
-    playMove(weaponMove(2), .56); sound.flameBlade?.(pos); classState.trailColor = '#ff5a1f';
-    later(.22, () => {
+    const T = playStrike(weaponMove(2)); sound.flameBlade?.(pos); classState.trailColor = '#ff5a1f';
+    later(T.hit, () => {
       const hitP = pos.clone().addScaledVector(f, 4.2); hitP.y = groundY(hitP.x, hitP.z); crescent(pos, player.yaw, { r: 3.6, color: '#ff4a12', tilt: Math.PI / 2, life: .5, fly: 15, fire: true }); crescent(pos, player.yaw, { r: 3, color: '#ff8a2a', tilt: .5, life: .4, fly: 11, fire: true });
       for (let i = 0; i < 6; i++) later(i * .04, () => { const p = pos.clone().addScaledVector(f, 1.5 + i * 1.5); p.y = groundY(p.x, p.z) + .3; fire(p, 4, .6, 3, 1.1, .6); }); embers(hitP, 18, 3); decal('crack', hitP, 4.5, 3, '#ff5a14'); flashLight(hitP.clone().add(V(0, 2, 0)), '#ff6a1a', 240, .35);
       const R = 9.5 * v.radiusMul; for (const e of around(hitP, R)) { dealClassDmg(e, 'war_flame_blade', baseDmg, 11, 'fire', '#ef4444'); inflict(e, 'burn'); }
@@ -614,8 +623,8 @@ export function castClassSkill(skillIdOrIndex) {
 
   // ===== MAGO DAS TREVAS =====
   } else if (skill.id === 'shadow_lance') {
-    playMove('cast', .5); sound.shadowLance?.(); implode(orbPos(), [2, .5, 3], 18, 1.6, .14, .2); const st = softTarget(36), dir = st ? st.pos.clone().sub(player).setY(0).normalize() : f;
-    later(.13, () => spawnClassProjectile({ pos: orbPos(), dir, pierce: v.master, speed: 58, color: '#9a4df0', lance: true, width: .7, trail: 4.2, skillId: 'shadow_lance', baseDmg, kind: 'shadow', curse: true, target: st, wake: [1.7, .35, 2.7] }));
+    playStrike('lance'); sound.shadowLance?.(); implode(orbPos(), [2, .5, 3], 18, 1.6, .14, .2); const st = softTarget(36), dir = st ? st.pos.clone().sub(player).setY(0).normalize() : f;
+    later(.22, () => spawnClassProjectile({ pos: orbPos(), dir, pierce: v.master, speed: 58, color: '#9a4df0', lance: true, width: .7, trail: 4.2, skillId: 'shadow_lance', baseDmg, kind: 'shadow', curse: true, target: st, wake: [1.7, .35, 2.7] }));
   } else if (skill.id === 'soul_drain') {
     playMove('channel', .95); sound.soulDrain?.(); decal('rune', pos, 2.6, 1.2, '#8b3fd6', true); let totalHeal = 0;
     for (const e of inFront(18, .2)) { const dealt = dealClassDmg(e, 'soul_drain', .8, 4, 'shadow', '#c084fc'); totalHeal += dealt * (.35 + v.leech); if (v.master && dealt > 0) { classState.souls = Math.min(6, classState.souls + 1); classState.soulsT = 8; } decal('vortex', e.pos, (e.radius || 1) + 1.2, .9, '#7a2fd0'); for (let i = 0; i < 4; i++) spiritTo(e.pos.clone().add(V(rv(.5), (e.height || 2) * rand(.4, .9), rv(.5))), [2.5, .5, 3.4], i * .09); }

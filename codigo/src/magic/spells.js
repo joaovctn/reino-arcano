@@ -377,7 +377,7 @@ export function styleBreak(reason) {
 }
 export function notifyCast(id) {
   onlineCast(id);
-  player.castT = .42; flashSpellLight(id); // ergue o cajado na terceira pessoa e acende luz dinâmica da magia
+  player.castT = .55; player.castN = (player.castN || 0) + 1; flashSpellLight(id); // ergue o cajado na terceira pessoa e acende luz dinâmica da magia
   styleCast(id); mCast(id); countCast(id); elementHand(id); learn('spell:' + id); // Livro do Aprendiz
   const now = performance.now(), combo = COMBOS.find(c => c.b === id && lastCast.id === c.a && now - lastCast.t < 2500);
   lastCast = combo ? { id: null, t: 0 } : { id, t: now }; stat('casts', 1); if (combo) stat('combos', 1);

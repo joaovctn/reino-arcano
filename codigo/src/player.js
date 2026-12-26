@@ -327,11 +327,11 @@ function updateAvatar(dt) {
     myAvatar.__glbAnim.play(air ? 'run' : g.clip, air ? .12 : .2); myAvatar.__glbAnim.rate(air ? .22 : g.rate); // pernas; os braços e a arma são do fx/armrig.js
     player.landT = (player.landT ?? 9) + dt; st.legs = rolling ? 0 : g.legs; st.tuck = rolling ? tuck(ru) : 0; st.dip = landDip(player.landT, player.landK || 0); st.lean = mounted || rolling ? 0 : g.lean; st.roll = mounted || rolling ? 0 : g.roll; st.foot = air || mounted || rolling ? null : groundY; st.flinch = Math.max(0, stats.hurtT - .25) * 2.8;
     st.look = !fight && !mounted ? (st.look || 0) + (clamp(wrap(aim - g.face), -1, 1) * (Math.abs(wrap(aim - g.face)) < 2 ? .8 : 0) - (st.look || 0)) * Math.min(1, dt * 6) : 0;
-    if ((player.castT || 0) > (st.castPrev || 0) + .02) st.castMax = player.castT; st.castPrev = player.castT || 0;
+    if ((player.castT || 0) > (st.castPrev || 0) + .02) { st.castMax = player.castT; st.castMove = ['staffcast', 'staff1', 'staffcast', 'staff2'][(player.castN || 0) % 4]; } st.castPrev = player.castT || 0;
     st.speed = sp; st.draw = c?.isBow ? Math.min(1, c.t / Math.max(.05, c.dur)) : 0; st.move = null;
-    if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); }
-    else if (rolling) { st.move = 'roll'; st.u = ru; }
-    else if (player.castT > 0 && getActiveHeroClass().id === 'mage') { st.move = 'staffcast'; st.u = 1 - player.castT / (st.castMax || .42); }
+    if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); st.uRaw = atkU; }
+    else if (rolling) { st.move = 'roll'; st.u = st.uRaw = ru; }
+    else if (player.castT > 0 && getActiveHeroClass().id === 'mage') { st.move = st.castMove || 'staffcast'; st.u = st.uRaw = 1 - player.castT / (st.castMax || .42); }
   }
   else myAvatar.rotation.y = player.yaw + Math.PI + spin;
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: Math.max(player.castT || 0, player.attackAnimT || 0) });

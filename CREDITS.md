@@ -30,5 +30,8 @@ Modelos otimizados via pipeline glTF 2.0 / Meshopt a partir de fontes abertas ca
   - **Quaternius**: `spider.glb` (*Giant Spider*), `staff.glb` — `CC0 1.0`.
   - **Poly by Google & Community Rigged Dark-Fantasy Cast** (`CC0 1.0` / `CC-BY 3.0 & 4.0` / `MIT`): `hero.glb`, `npc_blacksmith.glb`, `npc_alchemist.glb`, `npc_gatekeeper.glb`, `royal_guard.glb`, `warhorse.glb`, `goblin.glb`, `orc.glb`, `skeleton.glb`, `bandit.glb`, `archer.glb`, `cursed_knight.glb`, `troll.glb`, `frost_troll.glb`, `gargoyle.glb`, `minotaur.glb`, `magma_elem.glb`, `golem.glb`, `abyss_demon.glb`, `world_boss.glb`, `sword.glb`, `shield.glb`, `orb.glb`.
 
+### Animações de combate
+- **KayKit : Adventurers Character Pack 1.0**, de **Kay Lousberg** (www.kaylousberg.com) — `CC0 1.0`. Só os movimentos de golpe, bloqueio e magia, convertidos por `codigo/tools/bakestrikes.py` para `codigo/src/fx/strikes_data.js`.
+
 ## 4. Bibliotecas de Runtime
 - **Three.js** (`MIT License`), **MeshoptDecoder** (`MIT License`), **Draco** (`Apache-2.0`).

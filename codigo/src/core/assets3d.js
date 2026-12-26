@@ -473,7 +473,7 @@ export function updateAssets3D(dt) {
   const rig = heroRef?.__armRig;
   if (rig && heroRef.visible) {
     rig.update(dt, heroRef.__rigState || PREVIEW_STATE);
-    const m = heroRef.__rigState?.move, u = heroRef.__rigState?.u || 0, hot = !!m && u > .12 && u < .84;
+    const m = heroRef.__rigState?.move, u = heroRef.__rigState?.u || 0, hot = rig.def ? rig.cut : !!m && u > .12 && u < .84;
     if (rig.items.some(i => i.kind === 'sword')) { feedTrail(0, rig.base, rig.tip, hot, classState.trailColor); if (rig.tip2) feedTrail(1, rig.base2, rig.tip2, hot && rig.style === 'dual_sword', classState.trailColor); }
   }
   if (glbBuildings.length) {

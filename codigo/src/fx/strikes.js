@@ -1,0 +1,57 @@
+// Golpes de corpo inteiro (v75): qual movimento cada ataque usa e em que ritmo.
+// @imports-begin
+import { RAW, STRIKE_N } from './strikes_data.js';
+// @imports-end
+// POR QUE EXISTE: os golpes antigos eram 4 ou 5 poses escritas à mão só para os braços, e a mão PARAVA em cada pose.
+// Aqui o movimento vem de animação feita por animador (KayKit, CC0) e mexe quadril, tronco, cabeça, pés e braços juntos.
+// COMO FUNCIONA: "map" liga o tempo do golpe (0..1) ao quadro da animação. A preparação e a recuperação são esticadas e o corte
+// é comprimido: é esse contraste de velocidade que dá peso. "hit" é o instante em que a lâmina passa; o dano usa o mesmo número.
+export const STRIKES = {
+  swing0: { clip: 'diagonal', dur: .66, hit: .27, step: 4.5, map: [[0, 1], [.17, 9.5], [.27, 12.6], [.36, 15], [1, 30]] },
+  swing1: { clip: 'horizontal', dur: .66, hit: .27, step: 4.5, map: [[0, 14], [.17, 11], [.27, 8], [.37, 5.5], [1, 1]] },
+  swing2: { clip: 'chop2', dur: .86, hit: .29, step: 7, two: 1, lift: .2, map: [[0, 4], [.2, 18], [.29, 24.6], [.35, 26.5], [.62, 31], [1, 49]] },
+  'sword_shield:swing2': { clip: 'chop', dur: .8, hit: .3, step: 7, lift: .14, map: [[0, 1], [.21, 13], [.3, 17.4], [.36, 19.5], [1, 32]] },
+  dual0: { clip: 'dchop', dur: .74, hit: .25, hit2: .5, step: 4.5, map: [[0, 3], [.15, 12], [.25, 15.5], [.34, 19], [.44, 24], [.54, 27], [1, 38]] },
+  dual1: { clip: 'dstab', dur: .66, hit: .27, step: 5, map: [[0, 1], [.18, 9.5], [.27, 12], [.34, 14], [1, 48]] },
+  dual2: { clip: 'dslice', dur: .9, hit: .28, hit2: .42, step: 7, map: [[0, 2], [.18, 14.5], [.28, 18], [.38, 22], [.48, 25], [1, 35]] },
+  charge: { clip: 'stab', dur: .72, hit: .47, map: [[0, 1], [.2, 7], [.4, 9.6], [.49, 12.6], [.6, 14], [1, 48]] },
+  slam: { clip: 'chop2', dur: .95, hit: .35, two: 1, lift: .34, map: [[0, 1], [.24, 17], [.35, 25], [.42, 27], [.7, 31], [1, 49]] },
+  'sword_shield:guard': { clip: 'block', dur: .8, hit: .2, map: [[0, 1], [.25, 9], [.8, 14], [1, 20]] },
+  bash: { clip: 'bash', dur: .6, hit: .3, step: 6, map: [[0, 4], [.18, 11], [.3, 13.6], [.42, 16], [1, 32]] },
+  cast: { clip: 'throw', dur: .6, hit: .5, map: [[0, 2], [.36, 15.5], [.5, 21.4], [.6, 24], [1, 41]] },
+  cast1: { clip: 'diagonal', dur: .6, hit: .5, map: [[0, 1], [.36, 9.4], [.5, 12.8], [.6, 15], [1, 30]] },
+  lance: { clip: 'throw', dur: .6, hit: .37, map: [[0, 9], [.25, 16.4], [.37, 21.4], [.48, 24], [1, 41]] },
+  staffcast: { clip: 'shoot', dur: .55, hit: .2, map: [[0, 3], [.1, 5.6], [.2, 8.6], [.36, 11], [1, 28]] },
+  staff1: { clip: 'diagonal', dur: .6, hit: .22, map: [[0, 6], [.11, 9.8], [.22, 12.8], [.33, 15], [1, 30]] },
+  staff2: { clip: 'chop2', dur: .7, hit: .24, two: 1, map: [[0, 14], [.12, 20], [.24, 25], [.32, 26.6], [.65, 31], [1, 49]] },
+  raise: { clip: 'raising', dur: 1, hit: .32, map: [[0, 0], [.14, 5], [.36, 14], [.72, 40], [1, 60]] },
+  channel: { clip: 'long', dur: .95, hit: .4, map: [[0, 1], [.2, 9], [.6, 38], [.72, 47], [.85, 56], [1, 74]] }
+};
+export const strikeOf = (move, style) => STRIKES[style + ':' + move] || STRIKES[move] || null;
+// duração e instante do impacto em segundos: quem causa o dano pergunta aqui, para a pancada e a lâmina nunca se separarem
+export const strikeTime = (move, style, mul = 1) => { const s = strikeOf(move, style); return s ? { dur: s.dur * mul, hit: s.dur * s.hit * mul, step: s.step || 0 } : null; };
+
+const cache = {};
+export function clipData(name) {
+  if (cache[name]) return cache[name]; const s = atob(RAW[name]), n = s.length / 2, out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let q = s.charCodeAt(i * 2) | s.charCodeAt(i * 2 + 1) << 8; if (q > 32767) q -= 65536; out[i] = q / 8000; }
+  return cache[name] = out;
+}
+const smooth = x => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+// curva que passa pelos pontos sem dar tranco nem voltar atrás (Hermite monotônica)
+export function mapTime(map, u) {
+  const n = map.length; if (u <= map[0][0]) return map[0][1]; if (u >= map[n - 1][0]) return map[n - 1][1]; let i = 0; while (u > map[i + 1][0]) i++;
+  const sl = k => (map[k + 1][1] - map[k][1]) / (map[k + 1][0] - map[k][0]), tan = k => { if (k === 0) return sl(0); if (k === n - 1) return 0; const a = sl(k - 1), b = sl(k); return a * b <= 0 ? 0 : 2 * a * b / (a + b); };
+  const h = map[i + 1][0] - map[i][0], t = (u - map[i][0]) / h, t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * map[i][1] + (t3 - 2 * t2 + t) * h * tan(i) + (3 * t2 - 2 * t3) * map[i + 1][1] + (t3 - t2) * h * tan(i + 1);
+}
+export function sampleStrike(def, u, out) {
+  const d = clipData(def.clip), last = d.length / STRIKE_N - 1, f = Math.max(0, Math.min(last, mapTime(def.map, u))), i = Math.min(last - 1, Math.floor(f)), q = f - i, a = i * STRIKE_N, b = a + STRIKE_N;
+  for (let k = 0; k < STRIKE_N; k++) out[k] = d[a + k] + (d[b + k] - d[a + k]) * q; return out;
+}
+// erguida extra na preparação (o personagem original tem cabeça grande e não levanta a arma acima dela)
+export const liftAt = (def, u) => !def.lift || u >= def.hit ? 0 : def.lift * smooth(u / (def.hit * .6)) * (1 - smooth((u - def.hit * .74) / (def.hit * .26)));
+// o rastro da lâmina só existe durante o corte: antes e depois a arma está só se ajeitando
+export const cutting = (def, u) => (u > def.hit - .1 && u < def.hit + .1) || (def.hit2 && u > def.hit2 - .1 && u < def.hit2 + .08) || false;
+// quanto o golpe manda no corpo: entra rápido, sai devagar
+export const strikeWeight = u => smooth(u / .12) * (1 - smooth((u - .62) / .38));

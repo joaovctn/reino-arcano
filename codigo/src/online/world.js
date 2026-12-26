@@ -52,6 +52,7 @@ import { onlineGoal } from '../meta/quest_path_calc.js';
 import { bossSwing, dropBossShow, tickBossShow } from './boss_show.js';
 import { onTale, taleGoal } from './tales.js';
 import { stepGait } from '../fx/gait_calc.js';
+import { strikeTime } from '../fx/strikes.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -234,10 +235,10 @@ function addOther([id, name, cls, lv, stance, eq, tag, mounted, title]) {
   if (o.asset !== asset) { o.asset = asset; o.g.__glbAssetId = asset; attachGlbToGroup(o.g, asset, { targetHeight: 1.98, onReady: () => syncHeroGlbWeapons(o.g, o.eq) }); } else syncHeroGlbWeapons(o.g, o.eq);
 }
 function dropOther(o) { o.horse?.__glbAnim?.dispose?.(); o.g.__armRig?.dispose(); o.g.__glbAnim?.dispose?.(); scene.remove(o.g); o.tag.remove(); }
-const MOVE = { heavy_cleave: ['swing1', .46], heroic_charge: ['charge', .62], whirlwind: ['spin', .78], shield_wall: ['guard', .8], seismic_slam: ['slam', .72], war_flame_blade: ['swing2', .56], war_war_cry: ['shout', 1], arrow_rain: ['rain', .8], soul_drain: ['channel', .95], raise_dead: ['raise', 1.1], abyss_pit: ['raise', .9], shadow_nova: ['raise', .95], dk_abyss_chains: ['raise', .9], dk_necro_pact: ['channel', 1] };
+const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroic_charge: ['charge', .62], whirlwind: ['spin', .78], shield_wall: ['guard', .8], seismic_slam: ['slam', .72], war_flame_blade: ['swing2', .56], war_war_cry: ['shout', 1], arrow_rain: ['rain', .8], soul_drain: ['channel', .95], raise_dead: ['raise', 1.1], abyss_pit: ['raise', .9], shadow_nova: ['raise', .95], dk_abyss_chains: ['raise', .9], dk_necro_pact: ['channel', 1] };
 function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento + efeito principal + som
   if (!o) return; const step = o.step = ((o.step ?? -1) + 1) % 3, dual = o.eq.staff.weaponStyle === 'dual_sword', p = o.g.position.clone(), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V(0, 1.5, 0);
-  const [m, d] = MOVE[id] || (o.cls === 'warrior' ? [(dual ? 'dual' : 'swing') + step, .42] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? ['staffcast', .45] : ['cast', .5]); o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
+  const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [(dual ? 'dual' : 'swing') + step, .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [['staffcast', 'staff1', 'staff2'][step], .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
   if (distXZ(p, player) > 60) return; if (path) pathMark(p, path);
   if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
   else if (o.cls === 'archer' || o.cls === 'dark_mage') {
@@ -285,7 +286,7 @@ export function updateOnline(dt) {
   for (const o of others.values()) {
     const s = sample(o.buf, now - DELAY); if (!s) continue; const g = o.g; if (!g.visible) { g.visible = true; g.position.set(s.x, 0, s.z); }
     const v = Math.hypot(s.x - g.position.x, s.z - g.position.z) / Math.max(dt, .001); g.position.set(s.x, groundY(s.x, s.z), s.z); if (o.horse) { o.horse.visible = true; /* trocar a roupa do herói esconde o que já estava no grupo */ const h = g.__glbInstance; if (h) h.position.y = 1.0; o.horse.__glbAnim?.play(o.st.speed > 9 ? 'run' : o.st.speed > .8 ? 'walk' : 'idle'); } else if (g.__glbInstance?.position.y) g.__glbInstance.position.y = 0; o.st.speed += (Math.min(v, 30) - o.st.speed) * Math.min(1, dt * 9);
-    let spin = 0; if (o.move) { o.move.t += dt; const u = o.move.t / o.move.d; if (u >= 1) o.move = null; else { o.st.move = o.move.name; o.st.u = u; spin = o.move.spin * 6.283 * u; } } if (!o.move) o.st.move = null;
+    let spin = 0; if (o.move) { o.move.t += dt; const u = o.move.t / o.move.d; if (u >= 1) o.move = null; else { o.st.move = o.move.name; o.st.u = o.st.uRaw = u; spin = o.move.spin * 6.283 * u; } } if (!o.move) o.st.move = null;
     const near0 = distXZ(s, player) < 40, down = s.st === 2; if (o.move) o.fightT = 1.4; else o.fightT = Math.max(0, (o.fightT || 0) - dt); const vk = Math.min(1, dt * 9), px = o.px ?? s.x, pz = o.pz ?? s.z; o.vx = (o.vx || 0) + ((s.x - px) / Math.max(dt, .001) - (o.vx || 0)) * vk; o.vz = (o.vz || 0) + ((s.z - pz) / Math.max(dt, .001) - (o.vz || 0)) * vk; o.px = s.x; o.pz = s.z;
     const G = stepGait(o.gait ||= {}, { vx: o.horse || down ? 0 : o.vx, vz: o.horse || down ? 0 : o.vz, aim: s.r + Math.PI, fight: o.fightT > 0 || !!o.horse, dt }); g.rotation.y = G.face + spin; g.rotation.x = down ? -1.5 : 0; g.__glbAnim?.play(o.horse || down ? 'idle' : G.clip); if (!o.horse && !down) g.__glbAnim?.rate(G.rate); o.st.legs = G.legs; o.st.lean = o.horse || down ? 0 : G.lean; o.st.roll = o.horse || down ? 0 : G.roll; o.st.foot = near0 && !o.horse && !down ? groundY : null; g.__armRig?.update(dt, o.st);
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }

@@ -1,6 +1,8 @@
 // Braços, armas e armadura do herói (v59.8).
 // @imports-begin
 import * as THREE from 'three';
+import { cutting, liftAt, sampleStrike, strikeOf, strikeWeight } from './strikes.js';
+import { STRIKE_N } from './strikes_data.js';
 // @imports-end
 // POR QUE EXISTE: os personagens .glb só têm 5 animações (parado, andar, correr, soco e morte), e a arma era
 // presa ao osso da mão com ângulos fixos. Resultado: espada deitada na cintura, arco furando o ombro e o
@@ -16,8 +18,8 @@ import * as THREE from 'three';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, _tmpE = new THREE.Euler();
 const UP = new V3(0, 1, 0), FRONT = new V3(0, 0, 1), LEFT = new V3(1, 0, 0);
 const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const FIELDS = ['r', 'rt', 'l', 'lt', 's']; // punho dir., polegar dir., punho esq., polegar esq., [torção, inclinação, escudo]
-const P = (r, rt, l, lt, s = [0, 0, 0]) => ({ r, rt: norm(rt), l, lt: norm(lt), s });
+const FIELDS = ['r', 'rt', 'l', 'lt', 's', 'b']; // punho dir., polegar dir., punho esq., polegar esq., [torção, inclinação, escudo], corpo [giro do quadril, quanto agacha, quanto avança, abertura dos pés]
+const P = (r, rt, l, lt, s = [0, 0, 0]) => ({ r, rt: norm(rt), l, lt: norm(lt), s, b: [0, 0, 0, 0] });
 
 // ---------- poses de descanso ----------
 const REST = {
@@ -60,14 +62,14 @@ const MOVES = {
     [.78, { r: [-.16, .98, .48], rt: [0, -.4, .92], l: [.16, .98, .48], lt: [0, -.4, .92], s: [0, .36, 0] }], [1, {}]],
   roll: [[0, {}], [.2, { r: [-.22, 1.12, .34], rt: [.5, .5, .7], l: [.22, 1.12, .34], lt: [-.5, .5, .7], s: [0, .2, 0] }], [.8, { r: [-.22, 1.12, .34], rt: [.5, .5, .7], l: [.22, 1.12, .34], lt: [-.5, .5, .7], s: [0, .2, 0] }], [1, {}]],
   charge: [[0, {}], [.18, { r: [-.40, 1.24, -.10], rt: [.10, .10, 1], s: [-.55, .28, .1] }], [.55, { r: [-.36, 1.26, .02], rt: [.10, .06, 1], s: [-.45, .30, .1] }], [.70, { r: [-.10, 1.34, .66], rt: [.04, .02, 1], s: [.35, .26, .1] }], [.86, { r: [-.10, 1.32, .64], rt: [.04, 0, 1], s: [.3, .2, .1] }], [1, {}]],
-  spin: [[0, {}], [.10, { r: [-.50, 1.24, .22], rt: [-.95, .02, .25], l: [.46, 1.26, .10], lt: [.95, .05, .1], s: [-.3, .1, 0] }], [.90, { r: [-.52, 1.20, .16], rt: [-.98, -.05, .1], l: [.48, 1.24, .06], lt: [.98, 0, .05], s: [-.2, .1, 0] }], [1, {}]],
+  spin: [[0, {}], [.10, { r: [-.50, 1.24, .22], rt: [-.95, .02, .25], l: [.46, 1.26, .10], lt: [.95, .05, .1], s: [-.3, .1, 0], b: [0, .13, 0, .7] }], [.90, { r: [-.52, 1.20, .16], rt: [-.98, -.05, .1], l: [.48, 1.24, .06], lt: [.98, 0, .05], s: [-.2, .1, 0], b: [0, .13, 0, .7] }], [1, {}]],
   slam: [[0, {}], [.36, { r: [-.07, 1.92, -.02], rt: [0, .05, -1], l: [.07, 1.86, .02], lt: [0, .05, -1], s: [0, -.3, 0] }], [.52, { r: [-.05, 1.05, .56], rt: [0, -.72, .70], l: [.05, 1.14, .52], lt: [0, -.72, .70], s: [0, .42, 0] }],
     [.84, { r: [-.05, .98, .52], rt: [0, -.80, .60], l: [.05, 1.08, .48], lt: [0, -.80, .60], s: [0, .45, 0] }], [1, {}]],
-  shout: [[0, {}], [.22, { r: [-.26, 1.90, .10], rt: [-.05, 1, .05], l: [.42, 1.30, .22], lt: [.2, .9, .4], s: [0, -.2, .05] }], [.75, { r: [-.26, 1.92, .10], rt: [-.05, 1, .05], l: [.44, 1.30, .20], lt: [.2, .9, .4], s: [0, -.22, .05] }], [1, {}]],
-  guard: [[0, {}], [.18, { r: [-.16, 1.30, .42], rt: [.85, .5, .1], l: [.14, 1.36, .46], lt: [-.2, 1, 0], s: [0, .12, .3] }], [.8, { r: [-.16, 1.30, .42], rt: [.85, .5, .1], l: [.14, 1.36, .46], lt: [-.2, 1, 0], s: [0, .12, .3] }], [1, {}]],
+  shout: [[0, {}], [.22, { r: [-.26, 1.90, .10], rt: [-.05, 1, .05], l: [.42, 1.30, .22], lt: [.2, .9, .4], s: [0, -.2, .05], b: [0, .10, -.04, .9] }], [.75, { r: [-.26, 1.92, .10], rt: [-.05, 1, .05], l: [.44, 1.30, .20], lt: [.2, .9, .4], s: [0, -.22, .05], b: [0, .10, -.04, .9] }], [1, {}]],
+  guard: [[0, {}], [.18, { r: [-.16, 1.30, .42], rt: [.85, .5, .1], l: [.14, 1.36, .46], lt: [-.2, 1, 0], s: [0, .12, .3], b: [0, .13, .02, 1] }], [.8, { r: [-.16, 1.30, .42], rt: [.85, .5, .1], l: [.14, 1.36, .46], lt: [-.2, 1, 0], s: [0, .12, .3], b: [0, .13, .02, 1] }], [1, {}]],
   // arco: 0 → 0,7 soltou a corda; a mão direita recua e o arco balança para a frente
-  shot: [[0, { r: [-.17, 1.56, .10], rt: [.1, .9, .3], l: [.13, 1.52, .66], lt: [.06, 1, .02], s: [-.62, 0, 0] }], [.12, { r: [-.34, 1.56, -.06], rt: [-.2, .9, .3], l: [.13, 1.52, .68], lt: [.04, .98, .18], s: [-.68, 0, 0] }], [.55, { r: [-.36, 1.50, -.02], rt: [-.2, .8, .5], l: [.14, 1.50, .66], lt: [.02, .94, .30], s: [-.6, 0, 0] }], [1, {}]],
-  rain: [[0, { r: [-.10, 1.50, .16], rt: [.1, .8, -.3], l: [.16, 1.78, .50], lt: [.05, .72, -.66], s: [-.5, -.24, 0] }], [.14, { r: [-.30, 1.42, -.08], rt: [-.2, .8, -.3], l: [.16, 1.80, .52], lt: [.05, .74, -.60], s: [-.55, -.26, 0] }], [.7, { r: [-.32, 1.40, -.04], rt: [-.2, .8, 0], l: [.16, 1.76, .52], lt: [.05, .8, -.50], s: [-.5, -.2, 0] }], [1, {}]],
+  shot: [[0, { r: [-.17, 1.56, .10], rt: [.1, .9, .3], l: [.13, 1.52, .66], lt: [.06, 1, .02], s: [-.36, 0, 0], b: [-.5, .07, -.03, 1] }], [.09, { r: [-.44, 1.58, -.24], rt: [-.5, .8, .1], l: [.15, 1.55, .69], lt: [.02, .97, .22], s: [-.52, -.10, 0], b: [-.58, .05, -.10, 1] }], [.30, { r: [-.50, 1.46, -.22], rt: [-.6, .7, .3], l: [.15, 1.43, .66], lt: [.02, .82, .56], s: [-.44, .02, 0], b: [-.54, .09, -.06, 1] }], [.62, { r: [-.42, 1.16, .02], rt: [-.2, .5, .8], l: [.22, 1.22, .52], lt: [-.05, .85, .5], s: [-.25, .06, 0], b: [-.3, .06, 0, .8] }], [1, {}]],
+  rain: [[0, { r: [-.10, 1.52, .14], rt: [.1, .8, -.3], l: [.16, 1.82, .48], lt: [.05, .68, -.70], s: [-.32, -.30, 0], b: [-.45, .12, -.08, 1.2] }], [.09, { r: [-.42, 1.38, -.26], rt: [-.5, .7, -.3], l: [.16, 1.88, .50], lt: [.05, .74, -.62], s: [-.48, -.40, 0], b: [-.55, .10, -.14, 1.2] }], [.4, { r: [-.46, 1.28, -.18], rt: [-.4, .8, 0], l: [.18, 1.78, .52], lt: [.05, .8, -.50], s: [-.42, -.26, 0], b: [-.5, .14, -.08, 1.2] }], [.72, { r: [-.40, 1.10, .04], rt: [-.1, .5, .8], l: [.24, 1.40, .50], lt: [0, .95, 0], s: [-.2, 0, 0], b: [-.25, .07, 0, .8] }], [1, {}]],
   // magia negra
   cast: [[0, {}], [.30, { r: [-.30, 1.40, .10], rt: [-.9, .4, .1], s: [-.42, 0, 0] }], [.50, { r: [-.10, 1.46, .66], rt: [-.8, .6, .1], s: [.32, .12, 0] }], [.75, { r: [-.10, 1.46, .66], rt: [-.8, .6, .1], s: [.3, .1, 0] }], [1, {}]],
   channel: [[0, {}], [.2, { r: [-.18, 1.48, .60], rt: [-1, .2, 0], l: [.24, 1.20, .40], lt: [1, .1, .1], s: [.15, .05, 0] }], [.7, { r: [-.24, 1.34, .42], rt: [-1, .1, 0], l: [.24, 1.22, .38], lt: [1, .1, .1], s: [0, -.08, 0] }], [1, {}]],
@@ -98,11 +100,14 @@ export function samplePose(style, st = {}) {
   const keys = MOVES[st.move];
   if (keys) {
     const u = Math.max(0, Math.min(1, st.u || 0)); let i = 0; while (i < keys.length - 2 && u > keys[i + 1][0]) i++;
-    const [t0, a] = keys[i], [t1, b] = keys[i + 1]; let q = (u - t0) / Math.max(1e-4, t1 - t0); q = Math.max(0, Math.min(1, q)); q = q * q * (3 - 2 * q);
-    for (const f of FIELDS) { const A = a[f] || out[f], B = b[f] || out[f]; out[f] = out[f].map((_, n) => lerp(A[n], B[n], q)); }
+    const [t0, a] = keys[i], [t1, b] = keys[i + 1]; let q = (u - t0) / Math.max(1e-4, t1 - t0); q = Math.max(0, Math.min(1, q)); // a mão passa pelas poses do meio sem parar (Catmull-Rom); só descansa na primeira, na última e quando duas poses vizinhas são quase iguais
+    const h = t1 - t0, z = keys[i - 1], y = keys[i + 2], q2 = q * q, q3 = q2 * q;
+    for (const f of FIELDS) { const O = out[f], A = a[f] || O, B = b[f] || O, Z = z && (z[1][f] || O), Y = y && (y[1][f] || O);
+      out[f] = O.map((_, n) => { const d = B[n] - A[n], m = (v0, v1) => v0 * v1 <= 0 ? 0 : Math.sign(v0) * Math.min(Math.abs(v0 + v1) / 2, 3 * Math.min(Math.abs(v0), Math.abs(v1))), s1 = d / h, ma = Z ? m((A[n] - Z[n]) / (t0 - z[0]), s1) : 0, mb = Y ? m(s1, (Y[n] - B[n]) / (y[0] - t1)) : 0;
+        return (2 * q3 - 3 * q2 + 1) * A[n] + (q3 - 2 * q2 + q) * h * ma + (3 * q2 - 2 * q3) * B[n] + (q3 - q2) * h * mb; }); }
   } else if (st.draw > 0 && style === 'bow') { // puxando a corda
     const d = Math.min(1, st.draw), a = Math.min(1, d * 2.6), pull = Math.max(0, (d - .3) / .7);
-    const T = { r: [lerp(.06, -.17, pull), 1.54, lerp(.50, .10, pull)], rt: [.1, .9, .3], l: [.13, 1.52, .66], lt: [.06, 1, .02], s: [-.62, 0, 0] };
+    const T = { r: [lerp(.06, -.17, pull), 1.54, lerp(.50, .10, pull)], rt: [.1, .9, .3], l: [.13, 1.52, .66], lt: [.06, 1, .02], s: [-.36, 0, 0], b: [-.5, .04 + .05 * pull, -.05 * pull, 1] };
     for (const f of FIELDS) out[f] = out[f].map((v, n) => lerp(v, T[f][n], a));
   }
   out.rt = norm(out.rt); out.lt = norm(out.lt);
@@ -168,6 +173,7 @@ function buildCape(color, tier) {
 }
 
 // ---------- o esqueleto ----------
+const _qa = new Q4(), _qb = new Q4(), _bh = new Q4(), _bt = new Q4(), _bi = new Q4(), NOB = [0, 0, 0, 0];
 const _m = new M4(), _m2 = new M4(), _q = new Q4(), _q2 = new Q4(), _gq = new Q4(), _s = new V3();
 const v = Array.from({ length: 16 }, () => new V3());
 const basis = (x, y, z, out) => out.setFromRotationMatrix(_m.makeBasis(x, y, z));
@@ -218,13 +224,28 @@ export class ArmRig {
   swingBone(bone, from, to) { // gira o osso (no mundo) para que "from" aponte para "to"
     _q.setFromUnitVectors(from, to); bone.getWorldQuaternion(_q2); _q.multiply(_q2); bone.parent.getWorldQuaternion(_q2).invert(); bone.quaternion.copy(_q2.multiply(_q)); bone.updateMatrixWorld(true);
   }
+  // aplica um giro escrito nos eixos do personagem (F[o..o+3]) com peso w; "base" é a orientação do osso-pai já girado
+  turnQ(bone, F, o, w, base, quat = null) {
+    if (w < .002) return; const q = _qa.set(F[o], F[o + 1], F[o + 2], F[o + 3]).normalize(); if (w < 1) q.copy(_qb.identity().slerp(q, w)); q.premultiply(base).multiply(_qb.copy(base).invert());
+    if (quat) { quat.premultiply(q); return; } bone.getWorldQuaternion(_q2); q.multiply(_q2); bone.parent.getWorldQuaternion(_q2).invert(); bone.quaternion.copy(_q2.multiply(q)); bone.updateMatrixWorld(true);
+  }
+  // escolhe o quadro do golpe e o peso dele; um golpe novo nasce da pose em que o anterior estava, sem voltar ao descanso
+  strike(dt, st) {
+    const def = strikeOf(st.move, this.style), F = this.F ||= new Float32Array(STRIKE_N), G = this.G ||= new Float32Array(STRIKE_N), P = this.P ||= new Float32Array(STRIKE_N), u = st.uRaw ?? st.u ?? 0;
+    this.still = (this.still ?? 1) + ((((st.speed || 0) < 2.2 && st.foot !== null) ? 1 : 0) - (this.still ?? 1)) * (1 - Math.exp(-dt * 12)); this.W ||= 0;
+    this.cut = !!def && cutting(def, u); if (!def) { this.def = null; this.W = Math.max(0, this.W - dt / .14); return; }
+    if (def !== this.def || u < this.lastU - .02) { P.set(F); this.W0 = this.W; this.mix = this.W > .05 ? 0 : 1; this.def = def; } this.lastU = u; this.mix = Math.min(1, this.mix + dt / .09);
+    sampleStrike(def, u, G); const x = this.mix * this.mix * (3 - 2 * this.mix); for (let i = 0; i < STRIKE_N; i++) F[i] = P[i] + (G[i] - P[i]) * x; this.W = Math.max(strikeWeight(u), (this.W0 || 0) * (1 - x));
+  }
+  // punho pedido pelo golpe, medido a partir do ombro de verdade (que já girou com o tronco)
+  reach(S, o, out) { const a = v[0].setFromMatrixPosition(this.b[S + 'Arm'].matrixWorld), b = v[1].setFromMatrixPosition(this.b[S + 'ForeArm'].matrixWorld), c = v[2].setFromMatrixPosition(this.b[S + 'Hand'].matrixWorld), L = a.distanceTo(b) + b.distanceTo(c), F = this.F; this.group.worldToLocal(a); out[0] = a.x + F[o] * L; out[1] = a.y + F[o + 1] * L; out[2] = a.z + F[o + 2] * L; return out; }
   turnBone(bone, axis, ang) { if (Math.abs(ang) < 1e-4) return; _q.setFromAxisAngle(axis, ang); bone.getWorldQuaternion(_q2); _q.multiply(_q2); bone.parent.getWorldQuaternion(_q2).invert(); bone.quaternion.copy(_q2.multiply(_q)); bone.updateMatrixWorld(true); }
-  arm(S, p, th) {
+  arm(S, p, th, el = null, ew = 0) {
     const A = this.b[S + 'Arm'], B = this.b[S + 'ForeArm'], C = this.b[S + 'Hand'], g = this.group, side = S === 'Left' ? 1 : -1;
     const a = v[0].setFromMatrixPosition(A.matrixWorld), b = v[1].setFromMatrixPosition(B.matrixWorld), c = v[2].setFromMatrixPosition(C.matrixWorld);
     const la = a.distanceTo(b), lb = b.distanceTo(c), t = g.localToWorld(v[3].set(...p)), d = v[4].copy(t).sub(a); let L = d.length(); const max = (la + lb) * .985; if (L > max) { L = max; } L = Math.max(L, Math.abs(la - lb) + .05); d.normalize(); t.copy(a).addScaledVector(d, L);
     // cotovelo: para baixo, para fora e um pouco para trás
-    const pole = v[5].set(side * .55, -.80, -.42).applyQuaternion(_gq); pole.addScaledVector(d, -pole.dot(d)).normalize();
+    const pole = v[5].set(side * .55, -.80, -.42); if (el) pole.lerp(v[7].set(...el).normalize(), ew); pole.applyQuaternion(_gq); pole.addScaledVector(d, -pole.dot(d)).normalize();
     const x = (la * la - lb * lb + L * L) / (2 * L), h = Math.sqrt(Math.max(0, la * la - x * x)), e = v[6].copy(a).addScaledVector(d, x).addScaledVector(pole, h);
     this.swingBone(A, v[7].copy(b).sub(a).normalize(), v[8].copy(e).sub(a).normalize());
     b.setFromMatrixPosition(B.matrixWorld); c.setFromMatrixPosition(C.matrixWorld);
@@ -240,16 +261,19 @@ export class ArmRig {
     const H = this.b.Hips, L = this.legs, yaw = st.legs || 0; if (!L) return;
     if (this.hipW && H.position.distanceToSquared(this.hipW) < 1e-12) H.position.copy(this.hip0); // se a animação não mexeu no quadril, a correção do quadro passado não pode somar
     (this.hip0 ||= new V3()).copy(H.position); this.hipW = null; this.turnBone(H, upW, yaw); this.turnBone(this.b.Spine, upW, -yaw);
+    const W = this.W || 0, F = this.F, B = this.cur.b || NOB, wl = W * this.still, wb = this.still, leg = this.legLen ||= v[0].setFromMatrixPosition(L[0].a.matrixWorld).distanceTo(v[1].setFromMatrixPosition(L[0].b.matrixWorld)) + v[1].distanceTo(v[2].setFromMatrixPosition(L[0].c.matrixWorld));
+    const busy = W > .01 || Math.abs(B[0]) + Math.abs(B[1]) + Math.abs(B[2]) + Math.abs(B[3]) > .01;
     const gy = this.group.position.y, foot = st.foot, k = 1 - Math.exp(-dt * 16); let low = 0;
-    for (const l of L) { l.p.setFromMatrixPosition(l.c.matrixWorld); l.c.getWorldQuaternion(l.q); const want = foot ? Math.max(-.42, Math.min(.42, foot(l.p.x, l.p.z) - gy)) : 0; l.dy += (want - l.dy) * k; low = Math.min(low, l.dy); }
-    const drop = low - (st.dip || 0) * .3 - (st.tuck || 0) * .12, lean = st.lean || 0, roll = st.roll || 0; if (!st.tuck && Math.abs(drop) + Math.abs(lean) + Math.abs(roll) + Math.abs(L[0].dy) + Math.abs(L[1].dy) < .004) return;
-    const p = v[0].setFromMatrixPosition(H.matrixWorld); p.y += drop; H.parent.worldToLocal(p); H.position.copy(p); this.hipW = p.clone(); H.updateMatrixWorld(true);
-    const leftW = v[15].copy(LEFT).applyQuaternion(_gq), fwdW = v[13].copy(FRONT).applyQuaternion(_gq); this.turnBone(H, leftW, lean + (st.dip || 0) * .3); this.turnBone(H, v[14].copy(fwdW), roll);
+    for (const [i, l] of L.entries()) { l.p.setFromMatrixPosition(l.c.matrixWorld); l.c.getWorldQuaternion(l.q); if (busy) { const o = i ? 37 : 47, sd = i ? -1 : 1; l.p.add(v[3].set(F[o] * leg * wl + sd * .05 * B[3] * wb, Math.max(0, F[o + 1]) * leg * wl, F[o + 2] * leg * wl + sd * .10 * B[3] * wb).applyQuaternion(_gq)); this.turnQ(null, F, o + 6, wl, _gq, l.q); } const want = foot ? Math.max(-.42, Math.min(.42, foot(l.p.x, l.p.z) - gy)) : 0; l.dy += (want - l.dy) * k; low = Math.min(low, l.dy); }
+    const drop = low - (st.dip || 0) * .3 - (st.tuck || 0) * .12, lean = st.lean || 0, roll = st.roll || 0; if (!busy && !st.tuck && Math.abs(drop) + Math.abs(lean) + Math.abs(roll) + Math.abs(L[0].dy) + Math.abs(L[1].dy) < .004) return;
+    const p = v[0].setFromMatrixPosition(H.matrixWorld); p.y += drop - B[1] * wb; if (busy) p.add(v[3].set(F[34] * leg * wl, F[35] * leg * wl, F[36] * leg * wl + B[2] * wb).applyQuaternion(_gq)); H.parent.worldToLocal(p); H.position.copy(p); this.hipW = p.clone(); H.updateMatrixWorld(true);
+    const leftW = v[15].copy(LEFT).applyQuaternion(_gq), fwdW = v[13].copy(FRONT).applyQuaternion(_gq); this.turnBone(H, leftW, lean + (st.dip || 0) * .3); this.turnBone(H, v[14].copy(fwdW), roll); if (busy) { this.turnQ(H, F, 18, wl, _gq); this.turnBone(H, v[14].copy(upW), B[0] * wb); }
+    const kneePole = i => { const o = i ? 40 : 50, q = v[5].copy(knee); if (wl > .01) q.lerp(v[14].set(F[o], F[o + 1], F[o + 2]).applyQuaternion(_gq), wl); return q.addScaledVector(v[3], -q.dot(v[3])).normalize(); };
     const knee = new V3(Math.sin(yaw), 0, Math.cos(yaw)).applyQuaternion(_gq), hipP = v[12];
-    for (const l of L) {
+    for (const [i, l] of L.entries()) {
       const t = l.p; t.y += l.dy; if (st.tuck) { hipP.setFromMatrixPosition(l.a.matrixWorld); hipP.addScaledVector(knee, .34).addScaledVector(v[11].copy(UP).applyQuaternion(_gq), -.34); t.lerp(hipP, st.tuck); }
       const a = v[0].setFromMatrixPosition(l.a.matrixWorld), b = v[1].setFromMatrixPosition(l.b.matrixWorld), c = v[2].setFromMatrixPosition(l.c.matrixWorld), la = a.distanceTo(b), lb = b.distanceTo(c), d = v[3].copy(t).sub(a); let D = d.length(); D = Math.max(Math.abs(la - lb) + .04, Math.min(D, (la + lb) * .995)); d.normalize(); const T = v[4].copy(a).addScaledVector(d, D);
-      const x = (la * la - lb * lb + D * D) / (2 * D), h = Math.sqrt(Math.max(0, la * la - x * x)), pole = v[5].copy(knee).addScaledVector(d, -knee.dot(d)).normalize(), e = v[6].copy(a).addScaledVector(d, x).addScaledVector(pole, h);
+      const x = (la * la - lb * lb + D * D) / (2 * D), h = Math.sqrt(Math.max(0, la * la - x * x)), pole = kneePole(i), e = v[6].copy(a).addScaledVector(d, x).addScaledVector(pole, h);
       this.swingBone(l.a, v[7].copy(b).sub(a).normalize(), v[8].copy(e).sub(a).normalize()); b.setFromMatrixPosition(l.b.matrixWorld); c.setFromMatrixPosition(l.c.matrixWorld); this.swingBone(l.b, v[7].copy(c).sub(b).normalize(), v[8].copy(T).sub(b).normalize());
       l.b.getWorldQuaternion(_q2).invert(); l.c.quaternion.copy(_q2.multiply(l.q)); l.c.updateMatrixWorld(true); // a sola continua como a animação pediu
     }
@@ -261,12 +285,19 @@ export class ArmRig {
   }
   update(dt, st = this.st) {
     if (!this.ok) return; this.phase += dt * ((st.speed || 0) > .8 ? 5.5 + Math.min(9, st.speed * .45) : 1.1); st.phase = this.phase;
-    const target = samplePose(this.style, st), k = 1 - Math.exp(-dt * (st.move ? 60 : st.draw > 0 ? 24 : 13)); for (const f of FIELDS) for (let i = 0; i < 3; i++) this.cur[f][i] = lerp(this.cur[f][i], target[f][i], dt > 0 ? k : 1);
+    const target = samplePose(this.style, st), k = 1 - Math.exp(-dt * (st.move ? 60 : st.draw > 0 ? 24 : 13)); for (const f of FIELDS) for (let i = 0; i < this.cur[f].length; i++) this.cur[f][i] = lerp(this.cur[f][i], target[f][i], dt > 0 ? k : 1);
     const c = this.cur, rt = norm(c.rt), lt = norm(c.lt); this.group.updateWorldMatrix(true, false); this.group.getWorldQuaternion(_gq); this.inst.updateMatrixWorld(true);
-    const upW = v.up ||= new V3(); upW.copy(UP).applyQuaternion(_gq); this.lower(dt, st, upW); this.turnBone(this.b.Spine, upW, c.s[0] * .35); this.turnBone(this.b.Spine2, upW, c.s[0] * .5); this.turnBone(this.b.Head, upW, -c.s[0] * .7);
-    const bend = c.s[1] + (st.tuck || 0) * .75 + (st.dip || 0) * .28 - (st.flinch || 0) * .3; if (Math.abs(bend) > .001) this.turnBone(this.b.Spine1, v[15].copy(LEFT).applyQuaternion(_gq), bend);
+    const upW = v.up ||= new V3(); upW.copy(UP).applyQuaternion(_gq); this.strike(dt, st); const W = this.W, F = this.F, calm = 1 - W; this.lower(dt, st, upW); if (W > .002) this.torso(W); this.turnBone(this.b.Spine, upW, c.s[0] * .35 * calm); this.turnBone(this.b.Spine2, upW, c.s[0] * .5 * calm); this.turnBone(this.b.Head, upW, -c.s[0] * .7 * calm - c.b[0] * .9 * this.still);
+    const bend = c.s[1] * calm + (st.tuck || 0) * .75 + (st.dip || 0) * .28 - (st.flinch || 0) * .3; if (Math.abs(bend) > .001) this.turnBone(this.b.Spine1, v[15].copy(LEFT).applyQuaternion(_gq), bend);
     if (st.look) this.turnBone(this.b.Head, upW, st.look); // parado, a cabeça segue a câmera
-    this.arm('Right', c.r, rt); this.arm('Left', c.l, lt);
+    let r = c.r, l = c.l, er = null, el = null, wL = W;
+    if (W > .002) {
+      const mixv = (a, b, k) => a.map((x, i) => lerp(x, b[i], k)), R = this.reach('Right', 0, []), Rt = norm([F[6], F[7], F[8]]); wL = W * (this.style === 'sword_shield' ? .45 : this.style === 'grimoire_orb' ? .3 : 1); let Lp = this.reach('Left', 9, []), Lt = norm([F[15], F[16], F[17]]);
+      const lift = this.def ? liftAt(this.def, this.lastU) : 0; R[1] += lift; if (this.def?.two || this.style === 'dual_sword') Lp[1] += lift; if (lift) { Rt[2] -= lift * 1.6; const n = norm(Rt); for (let i = 0; i < 3; i++) Rt[i] = n[i]; }
+      if (this.def?.two) { this.two = 1; } else if (this.def) this.two = 0; if (this.two && this.style !== 'sword_shield') { Lp = R.map((x, i) => x - Rt[i] * .11 + (i === 0 ? .05 : 0)); Lt = Rt; } // duas mãos no mesmo cabo
+      r = mixv(c.r, R, W); l = mixv(c.l, Lp, wL); const a = norm(mixv(rt, Rt, W)), b = norm(mixv(lt, Lt, wL)); for (let i = 0; i < 3; i++) { rt[i] = a[i]; lt[i] = b[i]; } er = [F[3], F[4], F[5]]; el = [F[12], F[13], F[14]];
+    }
+    this.arm('Right', r, rt, er, W); this.arm('Left', l, lt, el, wL);
     for (const it of this.items) {
       const S = it.hand === 'R' ? 'Right' : 'Left'; this.grip(S, it.hand === 'R' ? rt : lt, it.obj.position, it.obj.quaternion); const o = it.obj;
       if (it.kind === 'shield') { // preso ao antebraço, sempre de frente para o inimigo
@@ -280,6 +311,11 @@ export class ArmRig {
       else if (it.kind === 'sword') { this.base2 ||= new V3(); this.tip2 ||= new V3(); this.base2.set(0, .16, 0).applyQuaternion(o.quaternion).add(o.position); this.tip2.set(0, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base2); this.group.localToWorld(this.tip2); }
     }
     if (this.cape) this.flow(dt, st);
+  }
+  // quadril → cintura → peito → cabeça. Andando, o quadril fica com as pernas e o giro dele passa inteiro para a cintura.
+  torso(W) {
+    const F = this.F, hq = _bh.copy(_gq), wl = W * this.still, q = _bt; const add = (o, w) => { q.set(F[o], F[o + 1], F[o + 2], F[o + 3]).normalize(); hq.multiply(_bi.identity().slerp(q, w)); };
+    if (wl > .002) add(18, wl); this.turnQ(this.b.Spine, F, 18, W - wl, hq); add(18, W - wl); this.turnQ(this.b.Spine, F, 22, W, hq); add(22, W); this.turnQ(this.b.Spine2, F, 26, W, hq); add(26, W); this.turnQ(this.b.Head, F, 30, W, hq);
   }
   string(bow, st) { // a corda vai até a mão que puxa; solta, volta reta
     const d = st.draw > .28 && !st.move ? 1 : 0, n = v[0]; if (d) { this.grip('Right', this.cur.rt, n, _q); bow.updateMatrix(); n.applyMatrix4(_m2.copy(bow.matrix).invert()); } else n.set(0, 0, TIP.z + .01);
