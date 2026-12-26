@@ -11,7 +11,7 @@ public partial class Zone
     private bool Broken(Mob m) => m.BrokenT > Now;
     private double Opening(Player p, Mob m, Skill s, double dmg, int nth)
     {
-        if (!Broken(m)) return dmg; if (nth > 0 || s.Id.StartsWith("basic_") || !m.Execs.Add(p.Id)) return dmg * BrokenMul;
+        if (!Broken(m) || Shielded(m)) return dmg; if (nth > 0 || s.Id.StartsWith("basic_") || !m.Execs.Add(p.Id)) return dmg * BrokenMul;
         Near(m.X, m.Z, m.Inst, o => o.Say("exec", m.Id, p.Id)); return dmg * ExecMul;
     }
     // "k" é a força do golpe em relação ao ataque do herói: classe lenta que bate forte desequilibra igual à rápida que bate fraco
@@ -22,7 +22,7 @@ public partial class Zone
         var max = PoiseMax(m); // chefe de pouca vida morreria antes de cair: perder 30% da vida também esgota a barra
         m.Poise += Math.Max(Math.Min(26, k) / Math.Sqrt(Math.Max(1, m.Threat.Count)), max * Math.Min(.4, dmg / (m.MaxHp * .30)));
         if (m.Poise < max) { var f = m.Poise / max; if (Math.Abs(f - m.PoiseTold) >= .04) { m.PoiseTold = f; Near(m.X, m.Z, m.Inst, o => o.Say("poise", m.Id, Math.Round(f, 2))); } return; }
-        var t = m.Boss ? BreakBoss : BreakElite; m.Poise = 0; m.PoiseTold = 0; m.Breaks++; m.BrokenT = Now + t; m.Execs.Clear(); m.StunT = Math.Max(m.StunT, t); m.WindT = 0;
+        var t = m.Boss ? BreakBoss : BreakElite; m.Poise = 0; m.PoiseTold = 0; m.Breaks++; m.BrokenT = Now + t; m.Execs.Clear(); m.StunT = Math.Max(m.StunT, t); m.WindT = 0; m.Slam = null; m.Leap = null;
         Near(m.X, m.Z, m.Inst, o => o.Say("pbreak", m.Id, t, p.Id));
     }
     private static void ResetPoise(Mob m) { m.Poise = m.PoiseTold = 0; m.Breaks = 0; m.BrokenT = -9; m.Execs.Clear(); }
