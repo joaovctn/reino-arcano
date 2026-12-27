@@ -26,7 +26,8 @@ public class WorldHub(WorldService world) : Hub
     public void Stance(string s) { if (s is { Length: > 0 and <= 24 }) Go(new StanceCmd(s)); }
     public void Chat(string text) { if (text is { Length: > 0 and <= 240 }) Go(new ChatCmd(text)); }
     public void Act(string what, string[] args) { if (what is { Length: > 0 and <= 24 } && (args is null || args.Length <= 12 && args.All(a => a is null || a.Length <= 40))) Go(new ActCmd(what, args ?? [])); }
+    public Task Bye() => world.LeaveAsync(Context.ConnectionId); // saiu porque quis: não guarda o lugar
     public void Respawn() => Go(new RespawnCmd());
     public void RespawnNear() => Go(new RespawnCmd(true));
-    public override async Task OnDisconnectedAsync(Exception? e) { await world.LeaveAsync(Context.ConnectionId); await base.OnDisconnectedAsync(e); }
+    public override async Task OnDisconnectedAsync(Exception? e) { await world.DropAsync(Context.ConnectionId); await base.OnDisconnectedAsync(e); }
 }

@@ -634,3 +634,6 @@ body.invale #banner{top:116px}@media (max-height:480px) and (orientation:landsca
 #onquest,#compass,#oncount,#onlog,.on-chatbtn,#quickbar,#photobtn,#clipbtn,#soloquest,#toast,#mageed,#unitframe{transition:opacity .5s}
 body.in-fight :is(#onquest,#compass,#oncount,#onlog,.on-chatbtn,#quickbar,#photobtn,#clipbtn,#soloquest,#toast,#mageed){opacity:.2!important}body.in-fight #unitframe{opacity:.45!important}
 .on-cmp{display:flex;flex-wrap:wrap;gap:2px 9px;align-items:baseline}.on-cmp small{white-space:nowrap}
+/* v101: técnica carregando, ficha do herói */
+#l2cluster .l2-sk.hold{overflow:visible;transform:scale(1.08);box-shadow:0 0 0 3px #ffffff40,0 0 14px #fff6}#l2cluster .l2-sk.h1{box-shadow:0 0 0 4px #fde68a,0 0 20px #facc15}#l2cluster .l2-sk.h2{box-shadow:0 0 0 6px #fb923c,0 0 30px #f97316}
+.on-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:6px}.on-facts>div{display:grid;gap:1px;justify-items:center;padding:7px 4px;border-radius:9px;background:#0b0c13;border:1px solid #2c2f3f}.on-facts small{opacity:.75;font-size:11px}

@@ -43,6 +43,7 @@ import { basicHit, classShow, isShown } from './class_show.js';
 import { SKY_LEGENDS, hasLegendShow, legendShow } from './legend_show.js';
 import { SUP2 } from './supreme2.js';
 import { strikeShow } from './weapon_show.js';
+import { held } from './hold_cast.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -819,7 +820,7 @@ export function refreshClassSkillBar() {
 
   const arcBtns = cls.skills.map((sk, idx) => {
     const st = skillState(cls, sk, now), cdTxt = st.over;
-    return `<button class="l2-sk l2-sk-${idx} ${st.cls}" data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
+    return `<button class="l2-sk l2-sk-${idx} ${st.cls}${held.id === sk.id ? ` hold h${held.lv}` : ''}" data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
       <span>${sk.icon}</span>
       <span class="l2-k">${sk.key}</span>
       ${cdTxt}

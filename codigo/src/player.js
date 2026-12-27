@@ -80,6 +80,7 @@ import { dropWing, leap, mayLeap, poseSoar, tickSoar } from './online/soar.js';
 import { roomReach } from './online/home.js';
 import { isWater } from './world/terrain.js';
 import { floorOf } from './core/soundscape.js';
+import { holdDown, holdDrop, holdSlow, holdUp } from './magic/hold_cast.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -146,7 +147,7 @@ addEventListener('keydown', e => {
   const curCls = getActiveHeroClass();
   if (curCls.id !== 'mage') {
     const clsIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
-    if (clsIdx >= 0) { castClassSkill(clsIdx); return; }
+    if (clsIdx >= 0) { if (!e.repeat && !holdDown(curCls.skills[clsIdx], e.code)) castClassSkill(clsIdx); return; }
     if (e.code === 'Digit8' && curCls.supreme) { castClassSkill(curCls.supreme.id); return; }
     if (e.code === 'Digit9' && curCls.supreme2) { castClassSkill(curCls.supreme2.id); return; }
     const extraIdx = ['Digit6', 'Digit7'].indexOf(e.code);
@@ -186,8 +187,8 @@ addEventListener('keydown', e => {
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDodgeRoll(); // Rolamento com i-frames e Stamina
   if (e.code === 'KeyY') placeMark(); // marca o chão ou o inimigo mirado (ui/marks.js)
 });
-addEventListener('keyup', e => { keys[e.code] = false; const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code); if (dn && spellCharge.state.id === dn) releaseCharge(dn, center()); }); // soltar a tecla lança a magia (carregada, se segurou)
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; cancelCharge(); });
+addEventListener('keyup', e => { keys[e.code] = false; holdUp(e.code); const dn = Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code); if (dn && spellCharge.state.id === dn) releaseCharge(dn, center()); }); // soltar a tecla lança a magia (carregada, se segurou)
+addEventListener('blur', () => { holdDrop(); for (const k in keys) keys[k] = false; cancelCharge(); });
 
 const world = $('world');
 world.addEventListener('contextmenu', e => e.preventDefault());
@@ -387,7 +388,7 @@ export function updatePlayer(dt) {
   player.manualMoving = Math.abs(f) > 0.08 || Math.abs(s) > 0.08;
   if (player.rooted > 0) { player.rooted -= dt; f = s = 0; } // preso pelas raízes do duelo
   const len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
-  speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1) * (mods.moveSpeed || 1) * classTempSpeedMul(); // andar na neve cansa; sopa ágil, botas e Olho de Águia aceleram
+  speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1) * (mods.moveSpeed || 1) * classTempSpeedMul() * holdSlow(); // andar na neve cansa; sopa ágil, botas e Olho de Águia aceleram
   if (player.slowT > 0) { player.slowT -= dt; speed *= .6; } // golpe do elemental de gelo
   const { yaw } = player, ox = player.x, oz = player.z;
   const gyNow = groundY(player.x, player.z), wyNow = isWater(player.x, player.z) ? waterLevelAt(player.x, player.z) : -Infinity; // vale seco não é água: antes o herói andava 35% mais devagar e escorregando

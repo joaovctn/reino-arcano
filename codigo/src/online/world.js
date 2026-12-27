@@ -83,6 +83,8 @@ import { onBond, onBonds } from './bond.js';
 import { placeGoal } from './inside.js';
 import { warnArea, warnShot, warnSwing } from '../ui/danger.js';
 import { deathBurst, startFall, tickFall } from '../fx/deathfall.js';
+import { burstOut } from '../magic/hold_cast.js';
+import { onInspect, onKit } from './kits.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -97,27 +99,39 @@ const fail = m => { banner(`🌐 ${m}`, 3.5); };
 
 export async function startOnline(cls) {
   if (!account.token) { fail('Entre com sua conta para jogar no mundo online'); return false; }
-  stopOnline(); leaving = false; wantCls = cls; setOnlineStatus('Conectando ao reino…');
+  stopOnline(); leaving = false; wantCls = cls; setOnlineStatus('Conectando ao reino…'); return connect();
+}
+const BACK = [0, 700, 1300, 2000, 3000, 4000, 5000, 6000, 8000, 10000]; // o servidor guarda o lugar por 45 s: as tentativas cabem nesse tempo
+async function connect(quiet = false) {
   try {
     await loadSignalR();
-    const h = new window.signalR.HubConnectionBuilder().withUrl(API_URL + '/hubs/world', { withCredentials: false, accessTokenFactory: () => account.token || '' }).withAutomaticReconnect([0, 1500, 4000, 8000, 15000, 30000]).configureLogging(window.signalR.LogLevel?.None ?? 6).build();
+    const h = new window.signalR.HubConnectionBuilder().withUrl(API_URL + '/hubs/world', { withCredentials: false, accessTokenFactory: () => account.token || '' }).withAutomaticReconnect(BACK).configureLogging(window.signalR.LogLevel?.None ?? 6).build();
     h.serverTimeoutInMilliseconds = 40000;
-    h.on('s', snapshot); h.on('kicked', () => { leaving = true; endOnline('Sua conta entrou por outro aparelho.'); });
-    h.onreconnecting(() => { online.on = false; clearWorld(); setOnlineStatus('Conexão caiu. Voltando…'); });
-    h.onreconnected(() => enter().catch(() => endOnline('Não foi possível voltar ao reino.')));
+    h.on('s', d => { if (hub === h) snapshot(d); }); h.on('kicked', () => { if (hub !== h) return; leaving = true; endOnline('Sua conta entrou por outro aparelho.'); });
+    h.onreconnecting(() => { if (hub === h) lost(); });
+    h.onreconnected(() => hub === h && enter().catch(() => endOnline('Não foi possível voltar ao reino.')));
     h.onclose(() => { if (hub === h && !leaving) endOnline('Você saiu do reino: a conexão caiu.'); });
     hub = h; await h.start(); return await enter();
-  } catch (e) { hub = null; setOnlineStatus(''); fail(/401|Unauthorized/.test(String(e?.message)) ? 'Sua sessão venceu. Entre de novo com sua conta.' : 'O servidor do reino não respondeu. Ele pode levar 1 minuto para acordar; tente de novo.'); return false; }
+  } catch (e) { hub = null; if (quiet) return false; setOnlineStatus(''); fail(/401|Unauthorized/.test(String(e?.message)) ? 'Sua sessão venceu. Entre de novo com sua conta.' : 'O servidor do reino não respondeu. Ele pode levar 1 minuto para acordar; tente de novo.'); return false; }
 }
+// A conexão caiu: o mundo fica congelado na tela e o seu lugar, guardado no servidor. Voltou, continua de onde estava.
+function lost() { if (!online.lost) online.lost = performance.now(); setOnlineStatus('📶 Conexão caiu. Seu lugar está guardado, voltando…'); }
+let lastSnap = 0, reviving = false;
+// O celular às vezes troca de rede (ou volta do bolso) e a conexão velha fica muda por muito tempo sem avisar. Sete segundos sem foto do mundo: abre outra
+async function revive() {
+  if (reviving || leaving || !hub) return; reviving = true; const old = hub; hub = null; lost(); old.stop().catch(() => { /* já caiu */ });
+  try { for (const wait of BACK) { await new Promise(f => setTimeout(f, wait)); if (leaving) return; if (await connect(true)) return; } endOnline('Não foi possível voltar ao reino.'); } finally { reviving = false; }
+}
+if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => { if (!document.hidden && online.on && hub && performance.now() - lastSnap > 3000) revive(); }); addEventListener('online', () => { if (online.on && hub && performance.now() - lastSnap > 1500) revive(); }); }
 async function enter() {
   early = []; const r = await hub.invoke('Enter', wantCls);
   if (r?.error && /acordando/.test(r.error) && tries++ < 8) { setOnlineStatus('O reino está acordando…'); await new Promise(f => setTimeout(f, 2500)); return hub ? enter() : false; } tries = 0;
   if (!r || r.error) { endOnline(r?.error || 'O servidor recusou a entrada.'); return false; }
   resetMobsMmo(); clearEnemies(); clearWorld();
   online.pid = r.id; online.cat = { nodes: [], mats: {}, recipes: [], cols: [], ...r.cat, /* o site sobe antes da API: por alguns minutos o cliente novo fala com o servidor antigo */ items: Object.fromEntries(r.cat.items.map(i => [i.id, i])), quests: Object.fromEntries(r.cat.quests.map(q => [q.id, q])) };
-  Object.assign(player, { x: r.x, z: r.z, mx: 0, mz: 0, jump: 0, fly: 0 }); lastSent = null; online.dead = false; online.on = true; qolStart(); setOnlineStatus(''); const q = early; early = null; for (const d of q) snapshot(d); return true;
+  Object.assign(player, { x: r.x, z: r.z, mx: 0, mz: 0, jump: 0, fly: 0 }); lastSent = null; online.dead = false; online.on = true; if (online.lost) { online.lost = 0; if (r.back) banner('📶 De volta ao mesmo lugar', 2.2); } else qolStart(); lastSnap = performance.now(); setOnlineStatus(''); const q = early; early = null; for (const d of q) snapshot(d); return true;
 }
-export function stopOnline() { leaving = true; const h = hub; hub = null; if (online.on || h) { online.on = false; online.me = null; online.eq3d = null; online.dead = false; clearWorld(); hideOnlineUi(); mission.marker = null; if (mmoMount.on) dismountMmoMount(); } h?.stop?.().catch(() => { /* já caiu */ }); }
+export function stopOnline() { leaving = true; online.lost = 0; const h = hub; hub = null; if (online.on || h) { online.on = false; online.me = null; online.eq3d = null; online.dead = false; clearWorld(); hideOnlineUi(); mission.marker = null; if (mmoMount.on) dismountMmoMount(); } if (h) Promise.race([h.state === 'Connected' ? h.invoke('Bye') : 0, new Promise(f => setTimeout(f, 800))]).catch(() => { /* API antiga: não conhece a despedida */ }).finally(() => h.stop().catch(() => { /* já caiu */ })); }
 function endOnline(msg) { stopOnline(); setOnlineStatus(''); if (S.playing) onlineLobby?.(); fail(msg); }
 let onlineLobby = null; export function onOnlineEnd(fn) { onlineLobby = fn; }
 function clearWorld() { clearMechFx(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
@@ -140,7 +154,7 @@ online.say = m => banner(`🌐 ${m}`, 2.4);
 
 // ---------- a foto que chega do servidor ----------
 function snapshot(d) {
-  if (!online.on) { early?.push(d); return; } const now = performance.now();
+  if (early || !online.on) { early?.push(d); return; } const now = performance.now(); lastSnap = now;
   if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, lookOf(d.me), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || JSON.stringify(old.look) !== JSON.stringify(d.me.look) || old.stance !== d.me.stance) gearLook(); renderOnlineUi(); if (d.me.mount && mmoMount.on && mmoMount.id !== (d.me.ride || 'warhorse')) dismountMmoMount(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(d.me.ride); else dismountMmoMount(); } if (!d.me.inst) mission.marker = questSpot(); }
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
   onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.vale = d.vale; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
@@ -191,7 +205,7 @@ function event(ev) {
   else if (k === 'xp') { qolEvent(k, a); feed(`+${a} XP`); }
   else if (k === 'loot') { qolEvent(k, a); toast('🎁 Você encontrou', itemName(a)); feed(`Você obteve ${itemName(a)}`); sound.perk(); }
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.win(); } }
-  else if (k === 'cast') remoteCast(others.get(a), b, c, by);
+  else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (ev[5] && o && distXZ(o.g.position, player) < 45) burstOut(ev[5], o.g.position.clone(), o.cls); }
   else if (k === 'fall') { const o = others.get(a); if (o && !online.vale) feed(`${o.name} caiu em combate`); }
   else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }
   else if (k === 'no') { if (b === 'mp') S.noMana = .4; else if (b === 'arena') banner('⚔️ No X1 a técnica suprema não vale', 2); else if (b === 'lv') banner(`🔒 ${skillName(a)} abre no nível ${online.cat.open?.[a] || '?'}`, 1.8); }
@@ -251,7 +265,7 @@ function event(ev) {
   else if (k === 'spec' || k === 'stubborn') { const o = others.get(a), p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : o?.g.position.clone(); if (p) k === 'spec' ? onSpec(p, b) : onStubborn(p, a === online.pid); } else if (k === 'pyre') onPyre(a, b); else if (k === 'gulp') onGulp(a, b); else if (k === 'hydra') onHydra(a, b, c); else if (k === 'vale') onVale(a, b, c, by, ev[5], ev[6]); else if (k === 'home') onHome(a, b, c); else if (k === 'bonds') onBonds(a, b, c, by); else if (k === 'bond') onBond(a, b, c, by, others); else if (k === 'reborn') { const o = others.get(a), p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : o?.g.position.clone(); if (p) onReborn(p, b, a === online.pid); } else if (k === 'carcass') onCarcass(a, b, c); else if (k === 'king') onKing(); else if (k === 'fate') onFate(a);
   else if (k === 'bell') onBell(a, b, c, by, ev[5]); else if (k === 'tale') onTale(a, b, c);
   else if (k === 'crypt') { if (a === 'in') { sound.abyss(); if (b !== 'abismo') banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : b === 'catedral' ? '🔔 A Catedral Submersa' : b === 'raiz' ? '🐍 A Raiz Afogada' : b === 'carcaca' ? '🫀 A Carcaça de Ysgarth' : b === 'trono' ? '👑 A Sala do Trono' : b === 'raide' ? '👹 O salão do Devorador' : b === 'desafio' ? '⏱️ O tempo está correndo!' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
-  else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a);
+  else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a); else if (k === 'kit') onKit(a, b); else if (k === 'insp') onInspect(a);
   else if (k === 'full') banner('🎒 Mochila cheia! Venda algo na praça.', 2.6);
 }
 function onBell(what, x, z, r, fuse) { // Catedral: os círios e o sino
@@ -330,7 +344,7 @@ const foeShots = []; let goalT = 0;
 export function updateOnline(dt) {
   tickFoeShots(dt); updateGhosts(dt); tickTrain(dt); tickRaid(dt, id => (id === online.pid ? player : others.get(id)?.g.position));
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; tickFall(c, dt); if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
-  if (!online.on) return;
+  if (!online.on) return; if (hub && !online.lost && !document.hidden && performance.now() - lastSnap > 7000) revive();
   if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) mission.marker = questSpot(); else { online.goal = { text: placeGoal() }; mission.marker = null; } drawGoal(); } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha
   if (online.dead) player.rooted = .2; if (online.me?.inst && online.me.place !== 'arena') { impact.darkT = Math.max(impact.darkT, .6); const r = online.run, al = online.altar, off = al && al.until > performance.now() ? [al.x, al.z] : r?.seals?.find(x => !x[2]); mission.marker = off ? { x: off[0], z: off[1] } : null; } for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);
   if ((sendT -= dt) <= 0 && !online.dead) { sendT = .1; const m = [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(2)]; if (!lastSent || m.some((v, i) => Math.abs(v - lastSent[i]) > .02)) { lastSent = m; call('Move', ...m); } }
@@ -349,5 +363,7 @@ export function updateOnline(dt) {
   tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }
 export const onlineOthers = () => others;
+export const dropLink = () => hub?.connection?.transport?.webSocket?.close?.() ?? hub?.connection?.transport?._webSocket?.close?.(); // só para o teste: derruba a conexão como a internet derrubaria
+export const muteLink = () => { const h = hub; h.off('s'); };
 export const onlineFalls = () => corpses.map(c => ({ t: +c.t.toFixed(2), v: [c.f?.vx, c.f?.vz].map(v => +(v || 0).toFixed(1)), h: +(c.f?.h || 0).toFixed(2), clip: c.f?.clip }));
 export const onlineMobs = () => mobs;

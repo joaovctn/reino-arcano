@@ -3715,4 +3715,19 @@ export const EN2 = {
   '✦ perde o poder do vestido': '✦ loses the power of the worn one',
   // v100b
   'serra': 'ridge',
+  // v101
+  '📶 Conexão caiu. Seu lugar está guardado, voltando…': '📶 Connection lost. Your spot is saved, coming back…',
+  '📶 De volta ao mesmo lugar': '📶 Back in the same spot',
+  '🎽 Conjuntos': '🎽 Loadouts',
+  'Guarde o que está vestido, os talentos e os botões de magia. Depois, um toque troca tudo. Só não vale no meio da luta.': 'Save what you wear, your talents and spell buttons. Then one tap swaps everything. Just not in the middle of a fight.',
+  'Nome (ex.: Chefe, X1)': 'Name (e.g. Boss, Duel)',
+  '💾 Guardar o de agora': '💾 Save the current one',
+  'Não dá para trocar de conjunto no meio da luta.': 'You can\'t swap loadouts in the middle of a fight.',
+  'Feitos': 'Deeds',
+  'chefes': 'bosses',
+  'andar no Abismo': 'Abyss floor',
+  'caçadas': 'hunts',
+  '👥 Convidar': '👥 Invite',
+  '🤝 Trocar': '🤝 Trade',
+  '💛 Amizade': '💛 Friend',
 };

@@ -20,6 +20,7 @@ import { gemTag, openGems, openLooks } from './jewels.js';
 import { bogButton, fateOf } from './swamp.js';
 import { skyButton } from './sky_isles.js';
 import { placeName } from './inside.js';
+import { openKits } from './kits.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -70,7 +71,7 @@ export function openOnlineBag() {
   if (!online.me) return; openPanel('🎒 Mochila', b => {
     const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `Nível ${me.lv} · ⚔️ ${me.atk} · 🛡️ ${me.def} · ❤️ ${me.hpMax} · 🪙 ${me.gold}`)); bagTools(b);
     const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 Mana ×${me.pots[1]}`, () => online.act('Potion', 'mp'))); b.append(pots);
-    b.append(mkEl('h4', '', 'Vestido')); const worn = Object.values(me.eq); if (!worn.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.')); for (const row of worn) { const [uid, id, plus, enc] = row, r = withEnc(itemRow(cat.items[id], plus, mkBtn('Tirar', () => online.act('Equip', uid))), enc); r.firstChild.append(gemTag(row)); b.append(r); } { const w = mkEl('div', 'on-pots'); w.append(mkBtn('💎 Gemas', openGems), mkBtn('👗 Aparência', openLooks)); b.append(w); }
+    b.append(mkEl('h4', '', 'Vestido')); const worn = Object.values(me.eq); if (!worn.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.')); for (const row of worn) { const [uid, id, plus, enc] = row, r = withEnc(itemRow(cat.items[id], plus, mkBtn('Tirar', () => online.act('Equip', uid))), enc); r.firstChild.append(gemTag(row)); b.append(r); } { const w = mkEl('div', 'on-pots'); w.append(mkBtn('💎 Gemas', openGems), mkBtn('👗 Aparência', openLooks), mkBtn('🎽 Conjuntos', openKits)); b.append(w); }
     drawSets(b); b.append(mkEl('h4', '', `Guardado (${me.bag.length}/${cat.bag})`)); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.'));
     for (const row of sortBag(me.bag, cat)) { const [uid, id, plus, enc] = row, i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; const r = withEnc(itemRow(i, plus, e), enc); r.firstChild.append(gainTag(row), row[4] ? gemTag(row) : ''); b.append(r); }
   });

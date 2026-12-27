@@ -16,23 +16,24 @@ import { mount } from '../world/mount.js';
 import { battle } from '../enemies/battle.js';
 import { openSpellSlots } from './spell_slots.js';
 import { allSkills } from '../meta/classes_calc.js';
+import { held, holdDown, holdUp } from '../magic/hold_cast.js';
 // @imports-end
 // O desenho é de class_skills.js (refreshClassSkillBar); aqui fica o que faz o botão ser fácil de acertar.
 let hold = null, wait = null, mageDown = null; const flash = {};
 export const mageHasPad = () => MOBILE && S.playing && getActiveHeroClass().id === 'mage' && !S.landmarker;
 export function applyPad() { const r = document.documentElement.style, sp = document.getElementById('spells'); r.setProperty('--ck', padScale(innerWidth, innerHeight, clampTouchScale(settings.touchScale))); r.setProperty('--sb', `${sp && sp.style.display !== 'none' ? sp.offsetHeight : 0}px`); }
-export const pressed = id => (flash[id] || 0) > performance.now();
+export const pressed = id => id === held.id || (flash[id] || 0) > performance.now();
 const mark = id => { flash[id] = performance.now() + 140; };
 function run(b, e) {
   const d = b.dataset; if (d.mpage === 'edit') { sound.pickup?.(); openSpellSlots({ page }); return; } if (d.mpage) { page++; sound.pickup?.(); return; } if (d.mex) { mark(d.mex); castExtraSpell(d.mex.slice(3)); return; } if (d.msp === 'slash') { mark('slash'); tryCast('slash', tapSlash); return; } if (d.msp) { mark(d.msp); mageDown = { id: d.msp, pid: e.pointerId }; document.getElementById('sp-' + d.msp)?.onpointerdown(e); return; }
   if (d.cbasic) { mark('atk'); castBasicClassAttack(); hold = { pid: e.pointerId }; return; }
   const cls = getActiveHeroClass(), sk = d.csk !== undefined ? cls.skills[+d.csk] : allSkills(cls).find(s => s.id === d.cskId); if (!sk) return; mark(sk.id); const left = (classState.cooldowns[sk.id] || 0) - performance.now();
-  if (left > 0 && left <= BUFFER_MS || classState.cast) wait = { id: sk.id, until: performance.now() + BUFFER_MS + 250 }; else castClassSkill(sk.id);
+  if (left > 0 && left <= BUFFER_MS || classState.cast) wait = { id: sk.id, until: performance.now() + BUFFER_MS + 250 }; else if (!holdDown(sk, e.pointerId)) castClassSkill(sk.id);
 }
 export function padDown(e) { e.preventDefault(); e.stopPropagation(); run(e.currentTarget, e); refreshClassSkillBar(); }
 const wasCd = {}, NO_DMG = new Set(['heal', 'shield', 'blink', 'storm']); // pulsam só as técnicas que valem guardar para a finalização
 let page = 0; const pages = () => magePages(meta.hotbar, id => !isLocked(id), online.on, online.on ? [] : getExtraHotbarIds());
-function up(e) { if (hold?.pid === e.pointerId) hold = null; if (mageDown?.pid === e.pointerId) { const m = mageDown; mageDown = null; document.getElementById('sp-' + m.id)?.onpointerup(e); } }
+function up(e) { holdUp(e.pointerId); if (hold?.pid === e.pointerId) hold = null; if (mageDown?.pid === e.pointerId) { const m = mageDown; mageDown = null; document.getElementById('sp-' + m.id)?.onpointerup(e); } }
 export function tickPad() {
   if (!S.playing || S.paused || online.dead) { hold = wait = null; if (mageDown) { document.getElementById('sp-' + mageDown.id)?.onpointerleave(); mageDown = null; } return; }
   const now = performance.now(), cls = getActiveHeroClass(); if (hold && cls.id !== 'mage' && !classState.cast && now >= (classState.cooldowns[cls.basicAttack.id] || 0)) castBasicClassAttack(); // segurar = continuar batendo

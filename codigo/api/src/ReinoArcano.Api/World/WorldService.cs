@@ -63,6 +63,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     private readonly Zone zone = new();
     private readonly ConcurrentDictionary<string, Session> byConn = new();
     private readonly ConcurrentDictionary<int, string> byAccount = new();
+    private readonly ConcurrentDictionary<int, Player> away = new(); // caiu da internet: o herói espera no mundo por um tempo
     private readonly ConcurrentDictionary<int, SemaphoreSlim> gates = new();
     // fila com teto: se encher, o pedido novo é recusado em vez de o servidor engolir memória
     private readonly Channel<Action> inbox = Channel.CreateBounded<Action>(new BoundedChannelOptions(4096) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
@@ -88,7 +89,21 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
         {
             // uma sessão por conta: a nova expulsa a antiga. Só carrego o personagem depois que a antiga saiu e foi
             // guardada — é isto que impede duplicar item abrindo o jogo em duas abas.
-            if (byAccount.TryGetValue(account, out var old) && byConn.TryGetValue(old, out var os)) { await hub.Clients.Client(old).SendAsync("kicked"); await LeaveAsync(old); os.Ctx.Abort(); }
+            // Mesma conta e mesma classe: a conexão nova assume o MESMO herói que já está no mundo, no mesmo lugar. Como não há segunda cópia, não há o que duplicar.
+            Player? kept = null;
+            if (byAccount.TryGetValue(account, out var old) && byConn.TryGetValue(old, out var os))
+            {
+                await hub.Clients.Client(old).SendAsync("kicked");
+                if (os.P.C.Cls == cls && byConn.TryRemove(old, out _)) { kept = os.P; byAccount.TryRemove(account, out _); } else await LeaveAsync(old);
+                os.Ctx.Abort();
+            }
+            else if (away.TryRemove(account, out var gone)) { if (gone.C.Cls == cls) kept = gone; else await RunAsync(() => { zone.Leave(gone.Id); saver.Queue([gone], zone.Docs); }); }
+            if (kept is not null)
+            {
+                byConn[ctx.ConnectionId] = new Session(kept, ctx); byAccount[account] = ctx.ConnectionId;
+                await RunAsync(() => zone.Back(kept)); if (ctx.ConnectionAborted.IsCancellationRequested) { await DropAsync(ctx.ConnectionId); return null; }
+                return new { id = kept.Id, x = kept.X, z = kept.Z, cat = Zone.Catalog(), back = 1 };
+            }
             if (byConn.Count >= Data.MaxPlayers) return new { error = "O reino está cheio. Tente de novo em instantes." };
             var c = Character.FromJson(await saver.LoadAsync(account, cls), cls); var p = new Player(Interlocked.Increment(ref nextId), account, name, c) { Vault = Vault.FromJson(await saver.LoadAsync(account, CharacterSaver.VaultKey)) }; var s = new Session(p, ctx);
             if (ctx.ConnectionAborted.IsCancellationRequested) return null;
@@ -105,6 +120,13 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
         await RunAsync(() => { zone.Leave(s.P.Id); saver.Queue([s.P], zone.Docs); });
         byAccount.TryRemove(new KeyValuePair<int, string>(s.P.Account, conn));
     }
+    // a conexão caiu sem a pessoa sair: guarda o lugar dela no mundo
+    public async Task DropAsync(string conn)
+    {
+        if (!byConn.TryRemove(conn, out var s)) return; byAccount.TryRemove(new KeyValuePair<int, string>(s.P.Account, conn));
+        away[s.P.Account] = s.P; await RunAsync(() => { zone.Vanish(s.P); saver.Queue([s.P], zone.Docs); });
+    }
+    private void SweepAway() { foreach (var (acc, p) in away) if (zone.AwayOver(p) && away.TryRemove(new KeyValuePair<int, Player>(acc, p))) { zone.Leave(p.Id); saver.Queue([p], zone.Docs); } }
     public void Send(string conn, Cmd cmd)
     {
         if (!byConn.TryGetValue(conn, out var s)) return; if (!s.Allow()) { health.Cmd(false); return; }
@@ -125,7 +147,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
         {
             while (!stop.IsCancellationRequested)
             {
-                if (byConn.IsEmpty && inbox.Reader.Count == 0) { await awake.WaitAsync(TimeSpan.FromSeconds(30), stop); last = clock.Elapsed.TotalSeconds; } // reino vazio: zero de processador
+                if (byConn.IsEmpty && away.IsEmpty && inbox.Reader.Count == 0) { await awake.WaitAsync(TimeSpan.FromSeconds(30), stop); last = clock.Elapsed.TotalSeconds; } // reino vazio: zero de processador
                 await timer.WaitForNextTickAsync(stop);
                 var now = clock.Elapsed.TotalSeconds; var dt = Math.Clamp(now - last, .001, .25); last = now;
                 var began = clock.Elapsed.TotalMilliseconds; int kills = zone.Kills, deaths = zone.Deaths, waiting = inbox.Reader.Count;
@@ -136,7 +158,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                     var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays; zone.Season = utc.Year * 100 + utc.Month;
                     if (utc.Minute is 0 or 30 && utc.Hour * 60 + utc.Minute != lastInv) { lastInv = utc.Hour * 60 + utc.Minute; zone.StartInvasion(); }
                     if (utc.Minute is 15 or 45 && utc.Hour * 60 + utc.Minute != lastTitan) { lastTitan = utc.Hour * 60 + utc.Minute; zone.StartTitan(); } // e, no meio do caminho, o chefe do reino // a cada meia hora, os tambores
-                    zone.Tick(dt);
+                    zone.Tick(dt); if (!away.IsEmpty) SweepAway();
                     if ((saveT += dt) > 20) { saveT = 0; saver.Queue(zone.Players.Values, zone.Docs); }
                     n++; foreach (var (conn, s) in byConn) Push(conn, s, n);
                 }

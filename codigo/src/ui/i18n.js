@@ -105,6 +105,11 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^🎽 (.+): (\d+) peça\(s\) não estão mais com você$/, '🎽 $1: $2 piece(s) are no longer with you'],
+  [/^📶 (.+) perdeu a conexão\. O lugar fica guardado\.$/, '📶 $1 lost connection. Their spot is saved.'],
+  [/^📶 (.+) voltou\.$/, '📶 $1 is back.'],
+  [/^arena · (\d+)$/, 'arena · $1'],
+  [/^Conjunto (\d+)$/, 'Loadout $1'],
   [/^(.+) é um mercenário: só luta, não conversa\.$/, '$1 is a mercenary: fights only, no talking.'],
   [/^(.+) saiu\. (.+) entrou no lugar\.$/, '$1 left. $2 took the spot.'],
   [/^🎓 (.+) e você agora são mestre e aprendiz$/, '🎓 $1 and you are now master and apprentice'],

@@ -498,7 +498,7 @@ export function beginCharge(id) {
   if (!s || s.hold || id === 'storm' || id === 'horizon' || id === 'slash' || id === 'grab') return false;
   selected.id = id;
   spellCharge.begin(id, performance.now()); chargeMaxTold = false;
-  chargeStart(); chargeSet(0);
+  chargeStart(); chargeSet(0); if (online.on) online.act('Act', 'hold', [id]); // online, quem conta o tempo segurado é o servidor
   return true;
 }
 export function releaseCharge(id, pt) {
