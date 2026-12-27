@@ -105,6 +105,16 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^🌟 Talentos \((\d+)\)$/, '🌟 Talents ($1)'],
+  [/^(\d+) pontos para gastar$/, '$1 points to spend'],
+  [/^Cada nível acima do (\d+) dá um ponto\.$/, 'Each level above $1 gives one point.'],
+  [/^Abre no nível (\d+)\. Dá para ler antes de escolher\.$/, 'Opens at level $1. You can read before choosing.'],
+  [/^A especialização abre no nível (\d+)\.$/, 'Specialization opens at level $1.'],
+  [/^🔒 Nv (\d+)$/, '🔒 Lv $1'],
+  [/^Trocar · (\d+) 🪙$/, 'Swap · $1 🪙'],
+  [/^↩️ Refazer talentos · (\d+) 🪙$/, '↩️ Reset talents · $1 🪙'],
+  [/^🌟 Talentos e especialização · (\d+) para gastar$/, '🌟 Talents and specialization · $1 to spend'],
+  [/^Nv (\d+) a (\d+)$/, 'Lv $1 to $2'],
   [/^🌌 Ilhas do Céu \(Nv (\d+)\)$/, '🌌 Sky Isles (Lv $1)'],
   [/^(?:🌬️ )?O vento só carrega quem tem nível (\d+)\.?$/, '🌬️ The wind only carries those of level $1'],
   [/^Seu grupo tem (\d+)\. Com menos de 4 é ensaio: o chefe tem menos vida, dá para aprender a luta, e o prêmio é pela metade\.$/, 'Your group has $1. With fewer than 4 it is a rehearsal: the boss has less health, you can learn the fight, and the reward is halved.'],

@@ -7,6 +7,7 @@ import { SPELL } from '../magic/spells.js';
 import { closePanel, mkBtn, mkEl, openPanel, redrawPanel } from './ui.js';
 import { drawPlans } from './frost.js';
 import { guideOpen } from './guide.js';
+import { openTalents, talentsLeft } from './talents.js';
 // @imports-end
 // Aqui só se mostra e se pede: quem conta os acertos, cobra o ouro e aplica o dano é o servidor (Zone.Growth.cs).
 let sel = null;
@@ -31,6 +32,7 @@ function draw(b) {
     const t = state(s.id), n = mkBtn('', () => { sel = s.id; redrawPanel(); }, `tr-node${s.id === sel ? ' sel' : ''}${t.lock ? ' lock' : ''}${t.path ? ' p-' + t.path : ''}${t.master ? ' top' : ''}${waiting(s.id) ? ' wait' : ''}`);
     n.title = s.name; n.append(mkEl('i', '', s.icon), mkEl('small', '', t.lock ? '🔒' : '●'.repeat(t.r) + '○'.repeat(t.max - t.r))); row.append(n);
   }
+  if (online.me.talPts || online.me.lv >= online.cat.specLv) { const n = talentsLeft(online.me), x = mkBtn(n ? `🌟 Talentos e especialização · ${n} para gastar` : '🌟 Talentos e especialização', openTalents, 'on-main'); b.append(x); }
   wrap.append(map, detail(l.find(s => s.id === sel))); b.append(wrap); b.append(mkEl('p', 'on-empty', '🎯 Quer comparar? Bata no boneco de treino, dentro da cidade, ao sul da praça.')); drawPlans(b);
 }
 function detail(s) {

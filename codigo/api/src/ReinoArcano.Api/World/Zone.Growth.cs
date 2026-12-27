@@ -47,7 +47,8 @@ public partial class Zone
         string A(int i) => i < a.Length ? a[i] ?? "" : ""; int N(int i) => int.TryParse(A(i), out var n) ? n : 0; double D(int i) => double.TryParse(A(i), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
         switch (what)
         {
-            case "dodge": if (!p.Dead && p.StunT <= 0 && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); } break;
+            case "dodge": if (!p.Dead && p.StunT <= 0 && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); if (Spec(p, "sombra")) p.Buffs["sombra"] = Now + 3; } break;
+            case "talent": TalentAct(p, A(0), A(1)); break;
             case "mount": Mount(p, A(0) == "1"); break;
             case "path": Choose(p, A(0), A(1)); break;
             case "forge": Forge(p, A(0), A(1) == "1"); break;
