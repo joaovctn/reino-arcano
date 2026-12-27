@@ -42,6 +42,7 @@ import { lvl } from '../meta/progress.js';
 import { basicHit, classShow, isShown } from './class_show.js';
 import { SKY_LEGENDS, hasLegendShow, legendShow } from './legend_show.js';
 import { SUP2 } from './supreme2.js';
+import { strikeShow } from './weapon_show.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -365,26 +366,26 @@ function executeWarriorSwing(target) {
 
   const step = classState.comboStep;
   classState.comboStep = (step + 1) % 3; if (step === 0) classState.comboRun = (classState.comboRun || 0) + 1; const alt = step < 2 && classState.comboRun % 2 === 0 && getWarriorStance().id !== 'dual_sword'; // uma volta sim, outra não
-  const heavy = step === 2, T = playStrike(alt ? 'swing' + (3 + step) : weaponMove(step), fb.speedMul); lunge(T.step, target);
+  const heavy = step === 2, T = playStrike(alt ? 'swing' + (3 + step) : weaponMove(step), fb.speedMul, alt && step === 0 && getWarriorStance().id === 'axe_2h' || heavy && getWarriorStance().id === 'spear' ? 1 : 0); lunge(T.step, target);
   classState.trailColor = fb.auraTier > 0 ? fb.auraColor : '#ffd9a8';
-  sound.swordSwing?.(step, heavy); onlineCast('basic_sword');
-  const reach = prof.range * fb.rangeMul;
-  const baseDmg = .8 * (heavy ? 1.18 : 1.0);
+  sound.weaponSwing?.(getWarriorStance().id, step, heavy); onlineCast('basic_sword');
+  const W = getWarriorStance(), reach = (prof.range + (W.reach || 0)) * fb.rangeMul;
+  const baseDmg = .8 * (heavy ? 1.18 : 1.0) * (W.hit || 1);
   later(T.hit, () => { // o dano acontece quando a lâmina passa pelo inimigo, não quando o botão é apertado
     const f = flatForward(), at = V(player.x, groundY(player.x, player.z), player.z);
-    if (!(alt && (step === 0 || getWarriorStance().id === 'sword_shield'))) crescent(at, player.yaw, { r: (heavy ? 2.5 : 2.1) * fb.rangeMul, color: classState.trailColor, tilt: [.62, -.12, Math.PI / 2][step], flip: step === 1 && !alt, life: .2 }); // estocada e escudo não desenham meia-lua
+    strikeShow(W.id, step, alt, at, player.yaw, { color: classState.trailColor, r: fb.rangeMul, mine: true });
     let hits = 0;
     for (const e of enemies) {
       if (!e.alive || distXZ(e.pos, at) > reach + (e.radius || 0.9)) continue;
       const toE = e.pos.clone().sub(at); toE.y = 0;
-      if (e !== target && toE.lengthSq() > 0.01 && toE.normalize().dot(f) < 0.18) continue;
+      if (e !== target && toE.lengthSq() > 0.01 && toE.normalize().dot(f) < (heavy && W.id === 'spear' ? -1 : W.cone ?? .18)) continue;
       dealClassDmg(e, 'basic_sword', baseDmg, heavy ? 7 : 3, 'blade', fb.auraTier > 0 ? fb.auraColor : '#ffd08a', heavy);
       hits++;
     }
     if (hits > 0) {
-      sound.swordHit?.(heavy);
+      sound.weaponHit?.(W.id, heavy);
       stats.mp = Math.min(stats.maxMp || 100, stats.mp + hits * 8);
-      S.hitStop = Math.max(S.hitStop || 0, heavy ? .085 : .05); player.kick = { t: 0, side: alt || step === 1 ? 1 : -1, k: heavy ? 1.7 : 1 }; // a lâmina prende um instante no corpo e a câmera acompanha o lado do corte
+      S.hitStop = Math.max(S.hitStop || 0, (heavy ? .085 : .05) * (W.id === 'axe_2h' ? 1.5 : 1)); player.kick = { t: 0, side: alt || step === 1 ? 1 : -1, k: heavy ? 1.7 : 1 }; // a lâmina prende um instante no corpo e a câmera acompanha o lado do corte
       if (heavy) S.shake = Math.max(S.shake, 0.22);
     } else if (heavy) dust(at.clone().addScaledVector(f, 1.8), 4, .8, 1.6);
   });
@@ -806,7 +807,7 @@ export function refreshClassSkillBar() {
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">APARAR</span>
   </button>`;
 
-  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots + supBtn + sup2Btn;
+  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots + supBtn + sup2Btn; document.body.classList.toggle('csk4', barHtml.split('<button').length > 7); // em retrato, quatro fileiras: as barras de vida sobem uma
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
   const autoCls = `l2-atk${pressed('atk') ? ' press' : ''}`;

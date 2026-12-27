@@ -479,6 +479,7 @@ export function updatePlayer(dt) {
   }
   const K = player.kick, kv = K && !settings.calm ? Math.sin(Math.min(1, (K.t += dt) / .22) * Math.PI) * (1 - Math.min(1, K.t / .22)) * K.k : 0; if (K && K.t > .22) player.kick = null; // tranco curto na direção do corte
   if (!photoMode.on) camera.rotation.set(player.pitch + shakeAt(S.shake)[1] * .01 - kv * .012, yaw, player.roll + shakeAt(S.shake)[2] * .012 + kv * .016 * (K?.side || 0)); // no modo foto a rotação vem do lookAt da órbita
+  if (S.fin && myAvatar && tp) S.fin(myAvatar);
   camera.updateMatrixWorld();
   S.shake *= Math.pow(.03, dt);
   stats.hurtT = Math.max(0, stats.hurtT - dt);

@@ -3448,4 +3448,6 @@ export const EN2 = {
   'Do Fosso Abissal sobe a cabeça de Azhurel: recarrega 35% mais rápido e enfraquece': 'Azhurel\'s head rises from the Abyssal Pit: recharges 35% faster and weakens',
   // v91: botão
   'SUPR. 2': 'SUPR. 2',
+  // v92
+  'Machado de 2 mãos': 'Two-handed axe',
 };

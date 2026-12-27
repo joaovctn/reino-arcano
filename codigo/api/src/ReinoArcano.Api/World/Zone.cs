@@ -110,7 +110,7 @@ public partial class Zone
             case BuyCmd c: Buy(p, c.Id); break;
             case SellCmd c: Sell(p, c.Uid); break;
             case QuestCmd: Talk(p); break;
-            case StanceCmd c: if (p.C.Cls == "warrior" && c.Stance is "sword_1h" or "dual_sword" or "sword_shield") { p.C.Stance = c.Stance; p.Ver++; p.Dirty = true; } break;
+            case StanceCmd c: if (p.C.Cls == "warrior" && Data.Arms.ContainsKey(c.Stance)) { p.C.Stance = c.Stance; p.Ver++; p.Dirty = true; } break;
             case ChatCmd c: Chat(p, c.Text); break;
             case ActCmd a: Act(p, a.What ?? "", a.Args ?? []); break;
             case RespawnCmd { Near: true }: ReviveNear(p); break;
@@ -138,7 +138,8 @@ public partial class Zone
         if (Now < p.Ready.GetValueOrDefault(s.Id) - .12) { p.Say("no", s.Id, "cd"); return; } // 0,12 s de folga para a oscilação da internet
         if (p.Mp < s.Cost - .5) { p.Say("no", s.Id, "mp"); return; }
         if (s.Id == "basic_arrow" && Active(p, "eagle") && MasterOf(p, "eagle_eye") is not null) s = s with { Targets = 6 }; // Tiro Certeiro
-        var speed = (s.Id == "basic_sword" && p.C.Stance == "dual_sword" ? .82 : 1) * (p.C.Has("haste") ? .92 : 1) * (s.Id == "basic_arrow" && Active(p, "gust") ? .7 : 1);
+        if (s.Id == "basic_sword") s = Data.Armed(p.C.Stance, s);
+        var speed = 1.0 * (p.C.Has("haste") ? .92 : 1) * (s.Id == "basic_arrow" && Active(p, "gust") ? .7 : 1);
         p.Ready[s.Id] = Math.Max(Now, p.Ready.GetValueOrDefault(s.Id)) + s.Cd * speed * (1 - Enc(p, "agilidade") - SetV(p, "cd")) * (1 - Math.Min(.36, BlessV(p, "pressa"))) * (Rule(p.Inst, "febre") ? .6 : 1) * TalentHaste(p, s.Id) * (Echoes(p, s) ? 0 : 1); // soma a partir da hora certa: adiantar-se não acumula
         p.Mp = Math.Clamp(p.Mp - s.Cost + s.Gain + (s.Id == "storm" ? 6 : 0), 0, 100); // o golpe básico do Mago também devolve energia, como o das outras classes
         if (s.Id is "basic_arrow" or "basic_shadow") { p.ShotN = Now - p.ShotAt > 2.6 ? 1 : p.ShotN % 3 + 1; p.ShotAt = Now; if (p.ShotN == 3 && MatchOf(p) is null) s = s with { Mult = s.Mult * Data.StrongShot, Targets = Math.Max(s.Targets, s.Id == "basic_shadow" ? 4 : 1) }; } // o terceiro tiro da série (no X1 é só desenho: a conta de lá foi feita sem ele)
@@ -190,7 +191,7 @@ public partial class Zone
     private void Damage(Player p, Mob m, Skill s, string? fx, int nth = 0)
     {
         if (m.State == 4) { p.Say("dmg", m.Id, 0, 0, p.Id); return; } // voltando para casa: não leva dano (senão dá para matar chefe de longe)
-        var stance = p.C.Cls == "warrior" ? p.C.Stance switch { "dual_sword" => 1.15, "sword_shield" => .94, _ => 1.0 } : 1;
+        var stance = p.C.Cls == "warrior" ? Data.ArmOf(p.C.Stance).Dmg : 1;
         var crit = rng.NextDouble() < p.C.Def.Crit + (p.C.Has("king") ? .08 : 0) + (p.Buffs.GetValueOrDefault("eagle") > Now ? .45 : 0) + Enc(p, "precisao") + Gem(p, "topazio") + SetV(p, "crit") + CritOf(p) || p.ShotN == 3 && s.Id == "basic_arrow" && Spec(p, "atirador");
         var dmg = p.C.Atk * s.Mult * stance * (m.Body is null ? 1 + (Data.Rank(p.C.Uses.GetValueOrDefault(s.Id)) - 1) * .05 : 1) * (.92 + rng.NextDouble() * .16) * (crit ? 1.8 : 1);
         var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); var leg = LegendFor(p, s.Id);
@@ -210,7 +211,7 @@ public partial class Zone
         // chama os companheiros: mexeu com um, mexeu com a matilha
         if (m.State is 0 or 1) foreach (var o in Mobs) if (o != m && o.Alive && o.Inst == m.Inst && o.Camp == m.Camp && o.State is 0 or 1 && Dist(o.X, o.Z, m.X, m.Z) < 9) o.Threat.TryAdd(p.Id, 1);
         var leech = p.C.Def.Leech + s.Leech + (p.C.Has("leech") ? .06 : 0) + Enc(p, "sede") + SetV(p, "leech") + BlessV(p, "sede") + Tal(p, "sede"); if (leech > 0) Heal(p, (m.Body is null ? Math.Min(dmg, m.Hp) : p.C.MaxHp * Share(p, dmg, s.Id)) * leech, false);
-        dmg = Opening(p, m, s, dmg, nth); Strike(p, m, dmg, mark != 0 ? mark : crit ? 1 : 0, s.Id); Unbalance(p, m, 4 * dmg / Math.Max(1, p.C.Atk), dmg);
+        dmg = Opening(p, m, s, dmg, nth); Strike(p, m, dmg, mark != 0 ? mark : crit ? 1 : 0, s.Id); Unbalance(p, m, 4 * dmg / Math.Max(1, p.C.Atk) * (p.C.Cls == "warrior" ? Data.ArmOf(p.C.Stance).Poise : 1), dmg);
     }
     // todo dano passa por aqui: golpe, veneno, fogo, espinhos e explosão de combo
     private void Strike(Player p, Mob m, double raw, int kind, string by)
@@ -440,7 +441,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     private void Hurt(Player p, Mob m, double raw, string how)
     {
         if (p.Dead || p.Safe || p.InvulnT > 0) return; if (Parried(p, m, how)) return;
-        var stance = p.C.Cls == "warrior" ? p.C.Stance switch { "sword_shield" => .82, "dual_sword" => 1.05, _ => 1.0 } : 1;
+        var stance = p.C.Cls == "warrior" ? Data.ArmOf(p.C.Stance).Taken : 1;
         raw *= Dealt(m) * (Rule(p.Inst, "vidro") ? 1.6 : 1); p.FoughtT = Now;
         if (Active(p, "wall") && MasterOf(p, "shield_wall") is not null) Strike(p, m, p.C.Atk * .8, 0, "shield_wall"); // Represália
         if (Active(p, "ward") && MasterOf(p, "shield") is not null) Strike(p, m, p.C.Atk * .7, 0, "shield"); // Rebote

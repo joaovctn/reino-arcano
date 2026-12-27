@@ -53,7 +53,7 @@ import { bossSwing, dropBossShow, tickBossShow } from './boss_show.js';
 import { onTale, taleGoal } from './tales.js';
 import { lensGuard, mobLunge, stepGait } from '../fx/gait_calc.js';
 import { castGesture, strikeTime } from '../fx/strikes.js';
-import { execution, poiseBreak, poiseTick } from './poise.js';
+import { poiseBreak, poiseTick } from './poise.js';
 import { levelCard, qolEvent, qolStart } from './qol.js';
 import { triggerFovPunch } from '../fx/cinema34.js';
 import { AIMED, aimedSpot, remoteForm, updateGhosts } from '../magic/mage_forms.js';
@@ -68,6 +68,8 @@ import { onGulp } from './sky_isles.js';
 import { SKY_GATE, inSky } from '../world/sky_isles_calc.js';
 import { onPyre, onSpec, onStubborn, tickSpecs } from './spec_fx.js';
 import { legendShow } from '../magic/legend_show.js';
+import { strikeShow } from '../magic/weapon_show.js';
+import { finisher } from './finisher.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -182,7 +184,7 @@ function event(ev) {
   else if (k === 'parry') { const foe = mobs.get(b), at = a === online.pid ? player : others.get(a)?.g.position; if (at && foe) { parryFx(at, foe.pos); if (a === online.pid) parryWon(); } }
   else if (k === 'poise' && e) e.poise = b;
   else if (k === 'pbreak' && e) poiseBreak(e, b);
-  else if (k === 'exec' && e) execution(e, b === online.pid);
+  else if (k === 'exec' && e) { const o = others.get(b), mine = b === online.pid; if (mine || o && distXZ(o.g.position, player) < 60) finisher(e, mine, mine ? online.me?.cls : o.cls, mine ? null : o.g.position.clone()); }
   else if (k === 'riposte') { if (e) popNumber(e.pos.clone().add(V(0, e.height + .9, 0)), 'CONTRAGOLPE!', '#ffd36b'); parry.riposte = 0; }
   else if (k === 'chain') { online.chain = { n: a, until: performance.now() + b * 1000 }; if (a > 1) feed(`🔗 Corrente do grupo: ${a} de 3`); }
   else if (k === 'final') { const p = V(b, groundY(b, c), c), col = { warrior: '#ff8a3a', archer: '#a9c45a', mage: '#7dd3fc', dark_mage: '#8a35e0' }[by] || '#e5b94c'; banner(`🔗 ${a}!`, 3); dome(p, 11, .9, col, { burst: true }); decal('crack', p, 10, 3, col); beam(p, new THREE.Color(col).toArray().map(v => v * 3), 26, 1.6, 2); shockRing(p, [4, 3, 2], 1.4, 14, .7, .5); sound.groundSlam(p); sound.win(); S.shake = Math.max(S.shake, 1.2); S.hitStop = Math.max(S.hitStop || 0, .1); online.chain = null; }
@@ -260,9 +262,10 @@ const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroi
 function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento + efeito principal + som
   if (!o) return; const step = o.step = ((o.step ?? -1) + 1) % 3, dual = o.eq.staff.weaponStyle === 'dual_sword', p = o.g.position.clone(), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V(0, 1.5, 0);
   if (o.cls === 'warrior' && !MOVE[id] && step === 0) o.run = (o.run || 0) + 1; const alt = !dual && step < 2 && o.run % 2 === 0;
-  const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [castGesture(id, step), .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
+  const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [castGesture(id, step), .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; const ws = o.eq.staff.weaponStyle; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : o.cls === 'warrior' && id === 'basic_sword' && (ws === 'axe_2h' && m === 'swing3' || ws === 'spear' && m === 'swing2') ? 1 : 0 }; o.face = yaw;
   if (distXZ(p, player) > 60) return; if (path?.includes('l')) legendShow(id, AIMED.has(id) ? aimedSpot(p, f, mobs.values()) : p, f); const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values()); if (isSupreme(id)) return;
-  if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
+  if (o.cls === 'warrior' && id === 'basic_sword') { const T = strikeTime(m, ws); later(T?.hit || .2, () => strikeShow(ws, step, alt, p, yaw)); sound.weaponSwing(ws, step, step === 2); }
+  else if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
   else if (o.cls === 'archer' || o.cls === 'dark_mage') {
     if (isShown(id) && near) { const c = id === 'arrow_rain' || id === 'abyss_pit' ? aimedSpot(p, f, mobs.values()) : p.clone(); c.y = groundY(c.x, c.z); classShow(id, c, f, { path: path?.[0] === 'm' ? null : path?.[0], master: !!path?.includes('m'), foes: () => [...mobs.values()].filter(e => e.alive !== false && distXZ(e.pos, p) < 18 && (e.pos.x - p.x) * f.x + (e.pos.z - p.z) * f.z > 0) }); } // a mesma técnica que ele vê na tela dele
     if (id === 'shadow_nova') { later(.3, () => { dome(p, 16, .6, '#5b1fb0', { burst: true }); decal('crack', p, 12, 3, '#8a35e0'); }); return; } if (id === 'soul_drain' || id === 'dk_necro_pact' || id === 'raise_dead' || id === 'dk_abyss_chains') { decal('rune', p, 2.8, 1.3, '#8b3fd6'); return; }

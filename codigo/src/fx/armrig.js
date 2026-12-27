@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { cutting, holdWeight, liftAt, sampleStrike, strikeOf, strikeWeight } from './strikes.js';
 import { STRIKE_N } from './strikes_data.js';
+import { POLE } from './polearms.js';
 // @imports-end
 // POR QUE EXISTE: os personagens .glb só têm 5 animações (parado, andar, correr, soco e morte), e a arma era
 // presa ao osso da mão com ângulos fixos. Resultado: espada deitada na cintura, arco furando o ombro e o
@@ -26,17 +27,21 @@ const REST = {
   sword_1h: P([-.36, .98, .20], [.10, .62, .78], [.34, .93, .06], [-.25, .1, 1], [-.18, .03, 0]),
   dual_sword: P([-.38, 1.0, .22], [.22, .60, .78], [.38, 1.0, .26], [-.22, .60, .78], [0, .06, 0]),
   sword_shield: P([-.38, 1.0, .12], [-.02, .70, .70], [.20, 1.16, .36], [-.3, 1, .1], [-.30, .05, .15]),
+  axe_2h: P([-.36, 1.02, .16], [.16, .86, -.42], [.34, .93, .06], [-.25, .1, 1], [-.14, .05, 0]),
+  spear: P([-.40, 1.02, .12], [.04, .94, .30], [.34, .93, .06], [-.25, .1, 1], [-.18, .03, 0]),
   bow: P([-.33, .95, .08], [.2, .1, 1], [.36, 1.0, .20], [-.30, .80, .52], [.10, .02, 0]),
   grimoire_orb: P([-.33, 1.14, .32], [-1, .05, .1], [.24, 1.10, .34], [1, .1, .1], [0, .05, 0]),
   staff: P([-.37, 1.16, .20], [-.06, 1, .10], [.34, .93, .04], [-.25, .1, 1], [0, .02, 0])
 };
 // Quanto cada braço obedece à animação de corrida [direita, esquerda]. O resto fica com a pose da arma.
 // Antes era 0 para todos: as pernas corriam e as mãos ficavam congeladas na frente do corpo.
-const PUMP = { sword_1h: [.72, 1], dual_sword: [.8, .8], sword_shield: [.75, .45], bow: [.95, .6], grimoire_orb: [.6, .35], staff: [.5, .95] };
+const PUMP = { sword_1h: [.72, 1], dual_sword: [.8, .8], sword_shield: [.75, .45], axe_2h: [.4, 1], spear: [.6, 1], bow: [.95, .6], grimoire_orb: [.6, .35], staff: [.5, .95] };
 const RUN = { // correndo: a arma acompanha o corpo em vez de ficar apontada para a frente
   sword_1h: P([-.40, .98, .04], [-.22, .72, .55], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .10, 0]),
   dual_sword: P([-.44, .98, -.02], [-.55, .25, .60], [.44, .98, -.02], [.55, .25, .60], [0, .16, 0]),
   sword_shield: P([-.42, .98, .02], [-.24, .72, .50], [.24, 1.12, .30], [-.3, 1, .1], [-.16, .10, .15]),
+  axe_2h: P([-.38, 1.06, .10], [.14, .80, -.55], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .12, 0]),
+  spear: P([-.42, .96, .02], [.05, .46, .88], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .10, 0]),
   bow: P([-.30, 1.02, .12], [.2, .3, 1], [.38, 1.0, .16], [-.12, .45, .85], [.05, .10, 0]),
   grimoire_orb: P([-.35, 1.12, .24], [-1, .05, .1], [.25, 1.08, .28], [1, .1, .1], [0, .10, 0]),
   staff: P([-.38, 1.10, .14], [-.10, 1, .42], [.32, 1.0, .10], [-.25, .3, 1], [0, .08, 0])
@@ -214,7 +219,7 @@ export class ArmRig {
       if (opt.rot) turn.rotation.set(...opt.rot); if (opt.off) turn.position.set(...opt.off); this.sz = sz;
     }
     obj.userData.__glbWeapon = true; obj.scale.setScalar(opt.scale || 1); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.group.add(obj);
-    this.items.push({ kind, hand, obj, len: opt.len || 0 }); return obj;
+    this.items.push({ kind, hand, obj, len: opt.len || 0, base: opt.base || .16 }); return obj;
   }
   dress({ armor, gloves, cloak, heavy } = {}) { // peças vestidas por cima do modelo
     this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; }
@@ -302,7 +307,7 @@ export class ArmRig {
     if (W > .002) {
       const mixv = (a, b, k) => a.map((x, i) => lerp(x, b[i], k)), R = this.reach('Right', 0, []), Rt = norm([F[6], F[7], F[8]]); wL = W * (this.style === 'sword_shield' ? .45 : this.style === 'grimoire_orb' ? .3 : 1); let Lp = this.reach('Left', 9, []), Lt = norm([F[15], F[16], F[17]]);
       const lift = this.def ? liftAt(this.def, this.lastU) : 0; R[1] += lift; if (this.def?.two || this.style === 'dual_sword') Lp[1] += lift; if (lift) { Rt[2] -= lift * 1.6; const n = norm(Rt); for (let i = 0; i < 3; i++) Rt[i] = n[i]; }
-      this.two = lerp(this.two || 0, this.def?.two && this.style !== 'sword_shield' ? 1 : 0, 1 - Math.exp(-dt * 18)); if (this.two > .01) { Lp = mixv(Lp, R.map((x, i) => x - Rt[i] * .11 + (i === 0 ? .05 : 0)), this.two); Lt = norm(mixv(Lt, Rt, this.two)); } // duas mãos no mesmo cabo
+      this.two = lerp(this.two || 0, this.def?.two && this.style !== 'sword_shield' ? 1 : 0, 1 - Math.exp(-dt * 18)); if (this.two > .01) { Lp = mixv(Lp, R.map((x, i) => x - Rt[i] * (POLE[this.style]?.grip || .11) + (i === 0 ? .05 : 0)), this.two); Lt = norm(mixv(Lt, Rt, this.two)); } // duas mãos no mesmo cabo
       r = mixv(c.r, R, W); l = mixv(c.l, Lp, wL); const a = norm(mixv(rt, Rt, W)), b = norm(mixv(lt, Lt, wL)); for (let i = 0; i < 3; i++) { rt[i] = a[i]; lt[i] = b[i]; } er = [F[3], F[4], F[5]]; el = [F[12], F[13], F[14]];
     }
     // correndo, a mão segue o braço da própria animação: vai e volta no compasso exato das pernas
@@ -319,7 +324,7 @@ export class ArmRig {
       } else if (it.kind === 'book') { // aberto sobre a palma, virado para o rosto
         o.position.y += .055; frameQuat(v[3].set(0, .82, -.57), v[2].set(0, .57, .82), o.quaternion);
       } else if (it.kind === 'bow') this.string(o, st);
-      else if (it.kind === 'sword' && it.hand === 'R') { this.base.set(0, .16, 0).applyQuaternion(o.quaternion).add(o.position); this.tip.set(0, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base); this.group.localToWorld(this.tip); }
+      else if (it.kind === 'sword' && it.hand === 'R') { this.base.set(0, it.base, 0).applyQuaternion(o.quaternion).add(o.position); this.tip.set(0, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base); this.group.localToWorld(this.tip); }
       else if (it.kind === 'sword') { this.base2 ||= new V3(); this.tip2 ||= new V3(); this.base2.set(0, .16, 0).applyQuaternion(o.quaternion).add(o.position); this.tip2.set(0, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base2); this.group.localToWorld(this.tip2); }
     }
     if (this.cape) this.flow(dt, st);

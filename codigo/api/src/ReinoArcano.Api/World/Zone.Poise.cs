@@ -12,7 +12,7 @@ public partial class Zone
     private double Opening(Player p, Mob m, Skill s, double dmg, int nth)
     {
         if (!Broken(m) || Shielded(m)) return dmg; if (nth > 0 || s.Id.StartsWith("basic_") || !m.Execs.Add(p.Id)) return dmg * BrokenMul;
-        Near(m.X, m.Z, m.Inst, o => o.Say("exec", m.Id, p.Id)); return dmg * ExecMul;
+        p.InvulnT = Math.Max(p.InvulnT, 1.5); Near(m.X, m.Z, m.Inst, o => o.Say("exec", m.Id, p.Id)); return dmg * ExecMul; // a cena da finalização dura 1,35 s: ninguém morre assistindo
     }
     // "k" é a força do golpe em relação ao ataque do herói: classe lenta que bate forte desequilibra igual à rápida que bate fraco
     private void Unbalance(Player p, Mob m, double k, double dmg = 0)

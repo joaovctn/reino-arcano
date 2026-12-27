@@ -5,7 +5,9 @@
 export const WARRIOR_STANCES = [
   { id: 'sword_1h',     icon: '🗡️', label: '1 Espada',         dmgMul: 1.0,  armorMul: 1.0,  cdMul: 1.0  },
   { id: 'dual_sword',   icon: '⚔️', label: '2 Espadas',        dmgMul: 1.15, armorMul: 1.05, cdMul: 0.82 },
-  { id: 'sword_shield', icon: '🛡️', label: 'Espada + Escudo',  dmgMul: 0.94, armorMul: 0.82, cdMul: 1.0  }
+  { id: 'sword_shield', icon: '🛡️', label: 'Espada + Escudo',  dmgMul: 0.94, armorMul: 0.82, cdMul: 1.0  },
+  { id: 'axe_2h',       icon: '🪓', label: 'Machado de 2 mãos', dmgMul: 1.1, armorMul: 1.03, cdMul: 1.28, hit: 1.3, reach: .6, cone: -.15 },
+  { id: 'spear',        icon: '🔱', label: 'Lança',            dmgMul: 1.05, armorMul: 1.0, cdMul: 1.04, hit: 1.02, reach: 2, cone: .72 }
 ];
 
 export const HERO_CLASSES = [
