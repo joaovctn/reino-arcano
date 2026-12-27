@@ -21,6 +21,7 @@ import { MMO_MOUNTS, canBuyMmoMount, chargeDamageFor, mmoMountById } from './mmo
 import { attachGlbToGroup } from '../core/assets3d.js';
 import { online, onlineBlocks } from '../online/state.js';
 import { rideSpeed } from '../online/deeds.js';
+import { lanceSpeed, rideLance } from '../online/field.js';
 // @imports-end
 // Cavalo de Guerra Blindado (Nv 10) → Corcel Sombrio de Aço (Nv 22) → Fenrir de Obsidiana (Nv 35).
 // Sincronizadas em 3D no Cooperativo (códigos 3, 4 e 5 em net/mountsync.js)!
@@ -200,7 +201,7 @@ export function toggleMmoMount(id) {
 }
 
 export function triggerMountCharge() {
-  if (online.on) { if (!mmoMount.on || mmoMount.chargeCd > 0) return false; mmoMount.chargeCd = 12; online.act('Act', 'charge', []); return true; } // quem acerta é o servidor
+  if (online.on) return rideLance(); // investida com lança: quem acerta é o servidor
   if (!mmoMount.on || !S.playing || S.paused) return false;
   if (mmoMount.chargeCd > 0) {
     toast('💥 Investida', `Recarregando (${mmoMount.chargeCd.toFixed(1)} s)...`);
@@ -218,7 +219,7 @@ export function triggerMountCharge() {
 }
 
 export function mmoMountSpeed() {
-  if (online.on) return mmoMount.on ? rideSpeed() : 1;
+  if (online.on) return mmoMount.on ? rideSpeed() * lanceSpeed() : 1;
   if (!mmoMount.on) return 1;
   const spec = mmoMountById(mmoMount.id);
   return spec ? spec.speedMul : 2.0;

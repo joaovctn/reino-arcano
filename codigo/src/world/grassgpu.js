@@ -26,7 +26,7 @@ import { windU } from '../core/materials.js';
 export const grassWaveU = new THREE.Vector4(0, 0, 0, 0);
 export function grassWave(p, k = 1) { if (k < grassWaveU.w * .7) return; grassWaveU.set(p.x, p.z, 1, Math.min(1.2, k)); }
 export function updateGrassWave(dt) { if (grassWaveU.w <= 0) return; grassWaveU.z += 38 * dt; grassWaveU.w = Math.max(0, grassWaveU.w - dt * .9); }
-export const gpuGrass = { on: false, rings: [], hTex: null, fTex: null };
+export const gpuGrass = { on: false, indoor: false, rings: [], hTex: null, fTex: null };
 const PROFILES = [null, [{ R: 18, S: .42, seg: 2, blades: 6 }, { R: 46, S: 1.02, seg: 1, blades: 6 }], [{ R: 24, S: .4, seg: 3, blades: 6 }, { R: 62, S: 1.0, seg: 1, blades: 5 }]];
 
 // tufo: folhas finas e curvas, cada uma com "seg" segmentos (mais segmentos = curva mais suave)
@@ -183,7 +183,7 @@ export function updateGrassGPU(dt = .016) {
     u.fwd.value.set(fwd.x, fwd.z);
     // ligar/desligar suave: em vez de sumir de uma vez, o raio encolhe (ou cresce) em ~1,5 s
     r.k += Math.sign(r.want - r.k) * Math.min(Math.abs(r.want - r.k), dt * .7);
-    r.mesh.visible = r.k > .02; u.R.value = r.ring.R * Math.max(.05, r.k);
+    r.mesh.visible = r.k > .02 && !gpuGrass.indoor; u.R.value = r.ring.R * Math.max(.05, r.k);
     u.sunCol.value.copy(sun.color); u.sunD.value.copy(sunDir); u.sunK.value = .25 + night * .75;
     u.skyCol.value.setRGB(.35 + .3 * night, .42 + .3 * night, .55 + .25 * night);
   }

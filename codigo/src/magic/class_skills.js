@@ -44,6 +44,7 @@ import { SKY_LEGENDS, hasLegendShow, legendShow } from './legend_show.js';
 import { SUP2 } from './supreme2.js';
 import { strikeShow } from './weapon_show.js';
 import { held } from './hold_cast.js';
+import { rideSwing, riding } from '../online/field.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -195,7 +196,7 @@ function facePoint(x, z) {
 
 // Toca um golpe no esqueleto do herói (fx/armrig.js): nome do movimento, duração e quantas voltas o corpo dá
 export const heroMove = (name, dur) => playMove(name, dur); // aparar usa a mesma pose da Muralha (magic/parry.js)
-function playMove(name, dur = .42, spin = 0) {
+export function playMove(name, dur = .42, spin = 0) {
   player.attackMove = name; player.attackDur = dur; player.attackAnimT = dur; player.attackSpin = spin;
   player.attackNonce = (player.attackNonce || 0) + 1;
 }
@@ -459,6 +460,7 @@ function finishL2BasicCast(c) {
 export function castBasicClassAttack() {
   if (!S.playing || S.paused || online.dead || player.soar) return false;
   const cls = getActiveHeroClass();
+  if (riding()) return rideSwing();
   if (cls.id === 'mage') return false;
   const now = performance.now(), left = (classState.cooldowns[cls.basicAttack.id] || 0) - now, lock = classUsesTargetLock(cls.id);
   if (!lock) tgt.e = null;

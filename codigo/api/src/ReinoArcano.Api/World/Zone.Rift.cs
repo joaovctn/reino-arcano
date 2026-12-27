@@ -85,7 +85,7 @@ public partial class Zone
     public const double ChargeCd = 12, ChargeR = 8;
     private void Charge(Player p)
     {
-        if (p.Dead || !p.Mounted || p.StunT > 0 || p.Safe || Now < p.ChargeAt) return; p.ChargeAt = Now + ChargeCd; Mount(p, false); p.FoughtT = Now; Near(p.X, p.Z, p.Inst, o => o.Say("charge", p.Id));
+        if (p.Dead || !p.Mounted || p.StunT > 0 || p.Safe || Now < p.ChargeAt) return; p.ChargeAt = Now + ChargeCd; Mount(p, false); /* cliente antigo: a investida que desmonta */ p.FoughtT = Now; Near(p.X, p.Z, p.Inst, o => o.Say("charge", p.Id));
         foreach (var m in Mobs.ToArray()) if (m.Alive && m.Body is null && m.Inst == p.Inst && m.State != 4 && Dist(m.X, m.Z, p.X, p.Z) < ChargeR && Walls.Clear(p.X, p.Z, m.X, m.Z)) { Strike(p, m, p.C.Atk * 1.6, 1, "investida"); if (m.Alive && !m.Boss) m.StunT = Math.Max(m.StunT, 1); }
     }
 }

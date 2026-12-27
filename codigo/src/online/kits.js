@@ -23,7 +23,7 @@ export function openKits() {
       const ttl = mkEl('b', '', k.name); ttl.translate = false; t.append(ttl, mkEl('small', '', names.join(' · ') || '—'), mkEl('small', '', `🌳 ${k.tal}${spec(k.spec) ? ` · ${spec(k.spec).icon} ${spec(k.spec).name}` : ''}`));
       const use = mkBtn(on ? '✔ Em uso' : 'Usar', () => { act('kit', 'use', n); const h = bars()[mine(n)]; if (h) { if (h.hotbar) meta.hotbar = h.hotbar; if (h.slots) (meta.classSlots ||= {})[me.cls] = h.slots; } }, 'on-main'); r.append(t, use, mkBtn('💾', () => save(n, k.name)), mkBtn('🗑️', () => { act('kit', 'drop', n); })); b.append(r);
     });
-    if (kits.length < (online.cat.kitMax || 4)) { const row = mkEl('div', 'on-two'), i = document.createElement('input'); i.maxLength = 16; i.placeholder = 'Nome (ex.: Chefe, X1)'; row.append(i, mkBtn('💾 Guardar o de agora', () => save(kits.length, i.value.trim()), 'on-main')); b.append(row); }
+    if (kits.length < (online.cat.kitMax || 4)) { const row = mkEl('div', 'on-two'), i = document.createElement('input'); i.className = 'on-input'; i.onkeydown = e => e.stopPropagation(); i.maxLength = 16; i.placeholder = 'Nome (ex.: Chefe, X1)'; row.append(i, mkBtn('💾 Guardar o de agora', () => save(kits.length, i.value.trim()), 'on-main')); b.append(row); }
   });
 }
 function save(n, name) { const all = bars(); all[mine(n)] = { hotbar: meta.hotbar, slots: meta.classSlots?.[online.me.cls] }; try { localStorage.setItem(SLOTKEY, JSON.stringify(all)); } catch { /* sem armazenamento: o servidor guarda o resto */ } act('kit', 'save', n, name); sound.pickup(); }

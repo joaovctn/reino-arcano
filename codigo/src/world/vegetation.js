@@ -198,7 +198,7 @@ export function initGrass() {
   flowers = mk(bladeGeo(4, .25, .45, .12, t => t ? [.9, .9, .9] : [.05, .12, .02]), Math.ceil(cap / 4)); // campo florido da referência: mais flores (antes 1/6 da capacidade)
 }
 export function updateGrass(force) {
-  if (!grass) return;
+  if (!grass) return; if (flowers.visible === gpuGrass.indoor) grass.visible = wheat.visible = flowers.visible = !gpuGrass.indoor; // mato não nasce no chão da masmorra
   const cx = Math.round(player.x / 25) * 25, cz = Math.round(player.z / 25) * 25;
   if (!force && grassCenter && cx === grassCenter.x && cz === grassCenter.z) return;
   grassCenter = { x: cx, z: cz };

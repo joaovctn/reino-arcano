@@ -92,6 +92,7 @@ import { drawInside, placeName } from '../online/inside.js';
 import { freePlate, plateRank } from './hud_calc.js';
 import { cued, drawDanger } from './danger.js';
 import { tickCalmHud } from './calm_hud.js';
+import { cartSpot } from '../online/field.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -583,7 +584,7 @@ export function updateHud(dt, now) {
     if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;
     if (S.playing && hp < 30 && !lowHpCap) { lowHpCap = true; showCaption('❤️ Vida baixa!'); } else if (hp > 35) lowHpCap = false; }
   $('mpbar').classList.toggle('flash', (S.noMana = Math.max(0, (S.noMana || 0) - dt)) > 0);
-  $('hurt').style.opacity = Math.max(stats.hurtT * 1.2, S.mode === 'battle' && stats.hp < stats.maxHp * .3 ? .25 + Math.sin(now / 200) * .1 : 0);
+  $('hurt').style.opacity = Math.max(stats.hurtT * 1.2 * (S.hurtK ?? 1), S.mode === 'battle' && stats.hp < stats.maxHp * .3 ? .25 + Math.sin(now / 200) * .1 : 0);
   // missão: objetivo, barra do alvo protegido
   $('objective').textContent = mission.text ? `🎯 ${mission.text}` : ''; $('objective').style.top = battle.boss?.alive ? '84px' : '60px';
   $('objbar').classList.toggle('hide', !mission.bar);
@@ -602,7 +603,7 @@ export function updateHud(dt, now) {
       for (const k of mapMarks()) targets.push({ x: k.x, z: k.z, icon: k.icon, cls: 'pal' });
       if (battle.boss?.alive) targets.push({ x: battle.boss.pos.x, z: battle.boss.pos.z, icon: '👑', cls: 'boss' });
       if (online.on) for (const c of craftSpots()) if (c.free && c.g.visible && distXZ(c, player) < 70) targets.push({ x: c.x, z: c.z, icon: online.cat.mats[c.kind].icon, cls: 'pal' });
-      if (online.on && online.titan) targets.push({ x: online.titan.x, z: online.titan.z, icon: '👹', cls: 'pal' }); { const rs = riftSpot(); if (rs) targets.push(rs); }
+      if (online.on && online.titan) targets.push({ x: online.titan.x, z: online.titan.z, icon: '👹', cls: 'pal' }); if (cartSpot()) targets.push({ x: online.cart.x, z: online.cart.z, icon: '🛒', cls: 'pal' }); { const rs = riftSpot(); if (rs) targets.push(rs); }
       if (online.on) for (const m of online.party || []) if (m[7]) targets.push({ x: m[5], z: m[6], icon: '💠', cls: 'pal' });
       if (online.on) for (const o of onlineOthers().values()) if (o.g.visible) targets.push({ x: o.g.position.x, z: o.g.position.z, icon: '👥', cls: 'pal' });
       for (const p of peers.values()) if (p.avatar) targets.push({ x: p.avatar.position.x, z: p.avatar.position.z, icon: '👥', cls: 'pal' });

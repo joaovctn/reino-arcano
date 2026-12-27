@@ -105,6 +105,9 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^⚔️ Emboscada! Proteja a carroça \((\d) de 3\)$/, '⚔️ Ambush! Protect the wagon ($1 of 3)'],
+  [/^🎁 Escolta: (\d+)º de (\d+) · carroça com (\d+)% de vida$/, '🎁 Escort: #$1 of $2 · wagon at $3% health'],
+  [/^🛒 Caravana · (\d+)% da estrada · ❤️ (\d+)%(?: · (\d+) ladrões)?( · parada: chegue perto)?(?: · (\d+) m)?$/, (m, k, h, n, stop, d) => `🛒 Caravan · ${k}% of the road · ❤️ ${h}%${n ? ` · ${n} thieves` : ''}${stop ? ' · stopped: get close' : ''}${d ? ` · ${d} m` : ''}`],
   [/^🎽 (.+): (\d+) peça\(s\) não estão mais com você$/, '🎽 $1: $2 piece(s) are no longer with you'],
   [/^📶 (.+) perdeu a conexão\. O lugar fica guardado\.$/, '📶 $1 lost connection. Their spot is saved.'],
   [/^📶 (.+) voltou\.$/, '📶 $1 is back.'],

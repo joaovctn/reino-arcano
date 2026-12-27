@@ -3730,4 +3730,10 @@ export const EN2 = {
   '👥 Convidar': '👥 Invite',
   '🤝 Trocar': '🤝 Trade',
   '💛 Amizade': '💛 Friend',
+  // v102
+  '🪂 Derrubado da ilha!': '🪂 Knocked off the island!',
+  '🐎 Você foi derrubado da montaria': '🐎 You were knocked off your mount',
+  '🛒 Uma caravana sai pela estrada do leste. Escolte-a!': '🛒 A caravan leaves by the east road. Escort it!',
+  '🏆 A caravana chegou inteira ao povoado!': '🏆 The caravan reached the village in one piece!',
+  '🛒 A caravana se perdeu': '🛒 The caravan was lost',
 };

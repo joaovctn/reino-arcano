@@ -24,11 +24,13 @@ export function startFall(e, hit) {
   const boss = e.boss || e.worldBoss || e.huge, F = FALLS[fallKind(hit?.cls, hit?.stance, boss)], k = (hit?.crit ? 1.35 : 1) / Math.max(1, Math.sqrt((e.radius || .6) / .6));
   const dx = hit ? e.pos.x - hit.x : rv(1), dz = hit ? e.pos.z - hit.z : rv(1), d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, s = (hit?.side || (Math.random() < .5 ? -1 : 1));
   const clip = !!e.g.__glbAnim?.actions?.die;
+  if (e.plunge) { const px = e.plunge.x - e.pos.x, pz = e.plunge.z - e.pos.z, l = Math.hypot(px, pz) || 1; return { F: FALLS.heavy, nx: px / l, nz: pz / l, vx: px / l * 9, vz: pz / l * 9, vy: 4, h: 0, turn: 2, roll: 0, rollV: 6, clip, lie: 0, bounced: true, wither: false, yaw: e.g.rotation.y, puff: 9, abyss: e.g.position.y }; } // empurrado da ilha
   return { F, nx, nz, vx: (nx * F.v - nz * s * F.side) * k, vz: (nz * F.v + nx * s * F.side) * k, vy: F.up * k, h: 0, turn: F.turn * s * k, roll: 0, rollV: F.roll * k, clip, lie: 0, bounced: false, wither: F === FALLS.wither, yaw: e.g.rotation.y, puff: 0 };
 }
 const UPV = V(0, 1, 0), AX = V();
 export function tickFall(c, dt) { // c: { g, f: startFall, t, y }
   const f = c.f, g = c.g; if (!f) return;
+  if (f.abyss !== undefined) { f.vy -= 22 * dt; g.position.x += f.vx * dt; g.position.z += f.vz * dt; g.position.y += f.vy * dt; f.roll += f.rollV * dt; AX.set(f.nz, 0, -f.nx); g.quaternion.setFromAxisAngle(AX, f.roll); g.rotateOnAxis(UPV, f.yaw); c.y = g.position.y + Math.max(0, c.t - 1.6) * 1.1; return; }
   if (c.t < 1.6) {
     f.vy -= 24 * dt; f.h += f.vy * dt; const air = f.h > .02;
     if (f.h <= 0) { if (f.vy < -4 && !f.bounced) { f.bounced = true; f.vy *= -.28; dust(g.position, 8, 1.6, 2.6); } else f.vy = 0; f.h = 0; }
