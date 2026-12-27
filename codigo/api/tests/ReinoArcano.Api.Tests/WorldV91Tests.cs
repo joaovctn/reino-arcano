@@ -13,7 +13,7 @@ public class WorldV91Tests
         double t = 0; for (int k = 0; k < 25; k++)
         {
             var (z, p) = Hero(100, cls, k + 1); if (wear is not null) p.C.Eq["Weapon"] = new() { Id = wear }; var m = z.Mobs.First(o => o.S.Id == "wolf"); p.X = 98; p.Z = 24; p.Yaw = 0; m.X = m.HomeX = 98; m.Z = m.HomeZ = 19; m.Hp = m.MaxHp = 1e7; m.StunT = 99; p.Mp = 100;
-            z.Handle(p, new CastCmd(skill, 0)); for (int i = 0; i < 12; i++) z.Handle(p, new HitCmd([m.Id])); end?.Invoke(p, m); t += 1e7 - m.Hp;
+            z.Handle(p, new CastCmd(skill, 0)); for (int i = 0; i < 12; i++) { z.Handle(p, new HitCmd([m.Id])); for (int t2 = 0; t2 < 4; t2++) z.Tick(.1); p.Hp = p.C.MaxHp; p.X = 98; p.Z = 24; m.X = 98; m.Z = 19; m.StunT = Math.Max(m.StunT, 99); } end?.Invoke(p, m); t += 1e7 - m.Hp;
         }
         return t / 25;
     }
