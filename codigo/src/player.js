@@ -79,6 +79,7 @@ import { holdSky, inSky } from './world/sky_isles_calc.js';
 import { dropWing, leap, mayLeap, poseSoar, tickSoar } from './online/soar.js';
 import { roomReach } from './online/home.js';
 import { isWater } from './world/terrain.js';
+import { floorOf } from './core/soundscape.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -447,7 +448,7 @@ export function updatePlayer(dt) {
   // campo de visão ao correr — o cérebro lê isso como velocidade. Tudo suavizado para não enjoar.
   const spd = Math.hypot(player.vx, player.vz), walking = spd > 1 && player.jump === 0 && !(player.fly > 0) && !(player.ride > 0); // montado (lobo/dragão) não há passo: os pés não tocam o chão
   if (stepTick(stepper, dt, spd, walking)) { // item 23: passo por superfície + poeira ao correr
-    const s = surfaceAt(player.x, player.z, flagAt(player.x, player.z), heightAt(player.x, player.z), snowU.value);
+    const s = floorOf() || surfaceAt(player.x, player.z, flagAt(player.x, player.z), heightAt(player.x, player.z), snowU.value);
     sound.step(s, spd > 13);
     const feet = V(player.x, groundY(player.x, player.z) + .2, player.z);
     if (s === 'water') { sparks(feet, 8, [1.6, 1.9, 2.3], 4, .5); addRipple(prints, player.x, player.z, performance.now()); } // respingo ao atravessar água rasa (item 25)

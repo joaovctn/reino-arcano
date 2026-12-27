@@ -1,7 +1,7 @@
 // Facilidades do mundo online (v79): ritmo da sessão, item melhor e volta ao jogo.
 // @imports-begin
 import { online } from './state.js';
-import { bestSwaps, eta, gain, junk, junkGold } from './qol_calc.js';
+import { bestSwaps, eta, gain, junk, junkGold, statDiff, wornIn } from './qol_calc.js';
 import { closePanel, mkBtn, mkEl, openPanel, redrawPanel, renderOnlineUi } from './ui.js';
 import { player, stats } from '../state.js';
 import { banner } from '../ui/hud.js';
@@ -35,7 +35,9 @@ export function bagTools(b) {
   if (bad.length) { const x = mkBtn(`🪙 Vender os piores (${bad.length}) · ${junkGold(bad, cat)}`, () => { if (Math.hypot(player.x, player.z) > 26) { banner('Volte à praça de Valdória para negociar.', 2); return; } if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = tr('Confirmar a venda'); return; } each(bad.map(r => r[0]), 'Sell'); }); row.append(x); }
   if (row.firstChild) b.append(row);
 }
-export function gainTag(row) { const g = gain(online.me, row, online.cat), el = mkEl('small', g > 0 ? 'on-up' : g < 0 ? 'on-down' : 'on-same', g > 0 ? `▲ ${g} que o vestido` : g < 0 ? `▼ ${-g} que o vestido` : 'igual ao vestido'); return el; }
+export function gainTag(row) { const box = mkEl('span', 'on-cmp'), g = gain(online.me, row, online.cat), el = mkEl('small', g > 0 ? 'on-up' : g < 0 ? 'on-down' : 'on-same', g > 0 ? `▲ ${g} que o vestido` : g < 0 ? `▼ ${-g} que o vestido` : 'igual ao vestido'); box.append(el);
+  for (const [ic, d] of statDiff(online.me, row, online.cat)) box.append(mkEl('small', d > 0 ? 'on-up' : 'on-down', `${ic} ${d > 0 ? '+' : '−'}${Math.abs(d)}`));
+  const w = wornIn(online.me, online.cat.items[row[1]].slot, online.cat), lost = w && online.cat.items[w[1]].perk; if (lost && lost !== online.cat.items[row[1]].perk) box.append(mkEl('small', 'on-down', '✦ perde o poder do vestido')); return box; }
 // subiu de nível: mostra o que mudou de verdade, sem tapar a luta
 const locked = () => getActiveHeroClass().skills.filter(s => online.locked?.(s.id)).map(s => s.id);
 export function levelCard(lv) {

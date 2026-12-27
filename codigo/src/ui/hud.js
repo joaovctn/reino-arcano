@@ -90,6 +90,8 @@ import { skyZone } from '../online/sky_isles.js';
 import { ISLES, SKY_BRIDGES, inSky } from '../world/sky_isles_calc.js';
 import { drawInside, placeName } from '../online/inside.js';
 import { freePlate, plateRank } from './hud_calc.js';
+import { cued, drawDanger } from './danger.js';
+import { tickCalmHud } from './calm_hud.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -204,7 +206,7 @@ export function initMenus(actions) {
   $('evobtn').onclick = () => { renderEvolutions(); $('evoov').hidden = false; };
   const showColor = () => { $('colorbtn').textContent = `🎨 Cores: ${{ normal: 'normal', protan: 'protanopia (vermelho)', deutan: 'deuteranopia (verde)', tritan: 'tritanopia (azul)' }[settings.color || 'normal']}`; };
   showColor(); $('colorbtn').onclick = () => { const i = COLOR_MODES.indexOf(settings.color || 'normal'); settings.color = COLOR_MODES[(i + 1) % COLOR_MODES.length]; saveSettings(); applyAccess(); showColor(); };
-  for (const [id, key] of [['setcap', 'captions'], ['setcalm', 'calm'], ['setbig', 'bigText'], ['sethc', 'highContrast'], ['setinverty', 'invertY'], ['setaimhelp', 'aimHelp'], ['settorch', 'torches'], ['setnpcvoice', 'npcVoice'], ['setnocam', 'noCam'], ['setclips', 'autoClips']]) $(id).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyAccess(); };
+  for (const [id, key] of [['setcap', 'captions'], ['setcalm', 'calm'], ['setbig', 'bigText'], ['sethc', 'highContrast'], ['setinverty', 'invertY'], ['setaimhelp', 'aimHelp'], ['sethudcalm', 'hudCalm'], ['settorch', 'torches'], ['setnpcvoice', 'npcVoice'], ['setnocam', 'noCam'], ['setclips', 'autoClips']]) $(id).onchange = e => { settings[key] = e.target.checked; saveSettings(); applyAccess(); };
   $('coophost').onclick = () => hostRoom();
   $('coopdiagbtn').onclick = () => diagnose();
   $('coopdiagcopy').onclick = () => { navigator.clipboard?.writeText($('coopdiag').textContent).then(() => banner('📋 Diagnóstico copiado', 1.5)); };
@@ -823,7 +825,7 @@ function drawOverlay(dt) {
         g2d.fillStyle = '#000a'; g2d.fillRect(s.x - 20, s.y, 40, 5); g2d.fillStyle = e.frozen > 0 ? '#7dd3fc' : '#ef4444'; g2d.fillRect(s.x - 20, s.y, 40 * Math.max(0, e.hp) / e.maxHp, 5); }
     } else {
       // fora da tela: seta na borda. Mais forte quando perto; pisca quando vai atacar você
-      const dist = distXZ(e.pos, player); if (!foes.has(e)) continue;
+      const dist = distXZ(e.pos, player); if (!foes.has(e) || cued(e)) continue; // o arco de perigo já mostra este
       const a = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), rx = innerWidth * (MOBILE ? .2 : .42), ry = innerHeight * (MOBILE ? .27 : .34); // no celular fica fora dos botões · elipse: não cobre a barra de magias
       const danger = dist < (e.reach || 2) + 5 || (e.role === 'ranged' && e.cdT < .7 && dist < 60) || e.breath > 0;
       g2d.save(); g2d.translate(innerWidth / 2 + Math.sin(a) * rx, innerHeight * .46 - Math.cos(a) * ry);
@@ -838,7 +840,7 @@ function drawOverlay(dt) {
   // aviso antecipado: inimigo perto e FORA da tela vira uma seta na borda (vermelha se está no golpe)
   for (const e of enemies) {
     if (!e.alive || e.cloak) continue;
-    const d = distXZ(e.pos, player); if (d > 16 || foes.has(e)) continue; // a seta de cima já avisa
+    const d = distXZ(e.pos, player); if (d > 16 || foes.has(e) || cued(e)) continue; // a seta de cima já avisa
     const s = toScreen(e.pos.clone().setY(e.pos.y + 1)); if (s.front && s.x > 0 && s.x < innerWidth && s.y > 0 && s.y < innerHeight) continue;
     const ang = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), atk = e.swing > 0, R2 = Math.min(innerWidth, innerHeight) * .42;
     g2d.save(); g2d.translate(innerWidth / 2, innerHeight / 2); g2d.rotate(ang); g2d.translate(0, -R2);
@@ -846,6 +848,7 @@ function drawOverlay(dt) {
     g2d.beginPath(); g2d.moveTo(0, -14); g2d.lineTo(11, 6); g2d.lineTo(-11, 6); g2d.closePath(); g2d.fill(); g2d.restore();
   }
   g2d.globalAlpha = 1;
+  drawDanger(g2d, dt); tickCalmHud();
   // direção de onde veio o último golpe
   if (stats.hurtT > 0 && S.hurtFrom !== undefined) {
     const a = player.yaw + Math.PI - S.hurtFrom, r = Math.min(innerWidth, innerHeight) * .3;
@@ -871,7 +874,7 @@ function syncSettings() {
   $('setmusic').value = settings.music; $('setsfx').value = settings.sfx; $('setsens').value = settings.sens; $('setmouse').value = settings.mouseSens; $('setgesture').value = settings.gestureSens ?? 1; $('vmouse').textContent = settings.mouseSens.toFixed(2) + '×'; $('vgesture').textContent = (settings.gestureSens ?? 1).toFixed(2) + 'x';
   $('settorch').checked = settings.torches === true; // v27: tochas (opcional)
   $('setnocam').checked = !!settings.noCam; $('setadv').checked = settings.visual === 'aventura'; if ($('setpostfx')) $('setpostfx').value = settings.postfx || 'cinema'; $('setclips').checked = settings.autoClips !== false;
-  $('setleft').checked = settings.left; $('setall').checked = !!settings.allSpells; $('setfps').checked = settings.fps; $('setfpcap').checked = settings.fpsCap === 30; $('setvoice').checked = !!voice.on; $('settouch').checked = !!settings.touch; $('settele').checked = settings.telemetry !== false; $('setcap').checked = !!settings.captions; $('setcalm').checked = !!settings.calm; $('setbig').checked = !!settings.bigText; $('sethc').checked = !!settings.highContrast; $('setinverty').checked = !!settings.invertY; $('setaimhelp').checked = settings.aimHelp !== false; $('setnpcvoice').checked = settings.npcVoice !== false;
+  $('sethudcalm').checked = settings.hudCalm !== false; $('setleft').checked = settings.left; $('setall').checked = !!settings.allSpells; $('setfps').checked = settings.fps; $('setfpcap').checked = settings.fpsCap === 30; $('setvoice').checked = !!voice.on; $('settouch').checked = !!settings.touch; $('settele').checked = settings.telemetry !== false; $('setcap').checked = !!settings.captions; $('setcalm').checked = !!settings.calm; $('setbig').checked = !!settings.bigText; $('sethc').checked = !!settings.highContrast; $('setinverty').checked = !!settings.invertY; $('setaimhelp').checked = settings.aimHelp !== false; $('setnpcvoice').checked = settings.npcVoice !== false;
   $('vmusic').textContent = Math.round(settings.music * 100) + '%'; $('vsfx').textContent = Math.round(settings.sfx * 100) + '%'; $('vsens').textContent = settings.sens.toFixed(2) + 'x';
   $('setuiscale').value = settings.uiScale ?? 1; $('vui').textContent = Math.round((settings.uiScale ?? 1) * 100) + '%';
   $('settouchsize').value = settings.touchScale ?? 1; $('vtouch').textContent = Math.round((settings.touchScale ?? 1) * 100) + '%';

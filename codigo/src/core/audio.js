@@ -11,7 +11,7 @@ try { SFX.on = localStorage.getItem('reino-som') !== '0'; } catch {}
 export function audioInit() {
   if (SFX.ctx) { SFX.ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-  const ctx = SFX.ctx = new AC(), comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination);
+  const ctx = SFX.ctx = new AC(), comp = ctx.createDynamicsCompressor(); comp.connect(ctx.destination); SFX.comp = comp;
   SFX.out = ctx.createGain(); SFX.out.gain.value = SFX.on ? .7 * settings.sfx : 0; SFX.out.connect(comp);
   const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -27,7 +27,7 @@ export function audioInit() {
   const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
   src.buffer = buf; src.loop = true; f.type = 'lowpass'; f.frequency.value = 380; g.gain.value = .06;
   lfo.frequency.value = .08; lg.gain.value = 180; lfo.connect(lg); lg.connect(f.frequency); lfo.start();
-  src.connect(f); f.connect(g); g.connect(SFX.out); src.start();
+  src.connect(f); f.connect(g); g.connect(SFX.out); src.start(); SFX.wind = g;
 }
 // ===== som espacial =====
 // Se o som tem posição no mundo, ele passa por um PannerNode com HRTF ("função de transferência
@@ -102,6 +102,7 @@ export const sound = {
   hurt: () => { tn(.35, { f0: 180, f1: 55, gain: .6 }); nz(.2, { f0: 600, f1: 200, gain: .3 }); },
   die: p => nz(.5, { type: 'bandpass', f0: 700, f1: 120, q: 2, gain: .5 * vol(p) }),
   pickup: () => { tn(.25, { f0: 700, f1: 1400, gain: .18 }); tn(.3, { f0: 1050, f1: 2100, gain: .12, delay: .08 }); },
+  warn: p => { tn(.11, { type: 'triangle', f0: 880, f1: 620, gain: .16 * Math.max(.6, vol(p)) }); tn(.09, { type: 'triangle', f0: 880, f1: 620, gain: .12, delay: .12 }); }, // golpe vindo de fora da tela: dois toques, do lado de onde vem
   nomana: () => tn(.25, { type: 'triangle', f0: 220, f1: 140, gain: .25 }),
   banner: () => { tn(.5, { type: 'triangle', f0: 330, gain: .2 }); tn(.7, { type: 'triangle', f0: 495, gain: .2, delay: .15 }); },
   baa: p => tn(.5, { type: 'sawtooth', f0: 420, f1: 360, gain: .05 * vol(p) }),

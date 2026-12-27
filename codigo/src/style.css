@@ -630,3 +630,7 @@ body.invale #banner{top:116px}@media (max-height:480px) and (orientation:landsca
 @media (orientation:landscape) and (max-height:500px){body.mage-pad #petbtn{right:calc(76px + 213px * var(--ck,1));bottom:116px}body.mage-pad :is(#breathbtn,#plungebtn){right:calc(76px + 213px * var(--ck,1))!important;bottom:10px!important}body.class-bar-active #petbtn{bottom:122px}body.class-bar-active :is(#breathbtn,#plungebtn){right:calc(20px + 213px * var(--ck,1))!important;bottom:174px!important}body.class-bar-active #chargebtn{bottom:228px!important}}
 @media (orientation:portrait) and (max-width:560px){#petbtn{right:14px;bottom:calc(var(--cb,0px) + 170px * var(--ck,1) + 112px)}body.mage-pad #petbtn{right:122px;bottom:calc(var(--cb,0px) + 170px * var(--ck,1) + 112px)}}
 @media (min-width:561px) and (min-height:501px){#magepg{right:70px;bottom:calc(var(--cb) + 170px * var(--ck,1) + 112px)}#mageed{right:122px;bottom:calc(var(--cb) + 170px * var(--ck,1) + 112px)}}
+/* v100: na luta, o que não ajuda a lutar fica quase transparente (ui/calm_hud.js; mesma lista de lá) */
+#onquest,#compass,#oncount,#onlog,.on-chatbtn,#quickbar,#photobtn,#clipbtn,#soloquest,#toast,#mageed,#unitframe{transition:opacity .5s}
+body.in-fight :is(#onquest,#compass,#oncount,#onlog,.on-chatbtn,#quickbar,#photobtn,#clipbtn,#soloquest,#toast,#mageed){opacity:.2!important}body.in-fight #unitframe{opacity:.45!important}
+.on-cmp{display:flex;flex-wrap:wrap;gap:2px 9px;align-items:baseline}.on-cmp small{white-space:nowrap}

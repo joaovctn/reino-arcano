@@ -5,6 +5,8 @@ const worth = (r, cat) => itemScore(cat.items[r[1]], r[2], r[3]);
 export const wornIn = (me, slot, cat) => Object.values(me.eq).find(r => cat.items[r[1]]?.slot === slot) || null;
 // diferença em relação ao que está vestido naquele lugar (>0 é melhor)
 export function gain(me, row, cat) { const i = cat.items[row[1]], w = wornIn(me, i.slot, cat); return Math.round((worth(row, cat) - (w ? worth(w, cat) : 0)) * 10) / 10; }
+// a troca, número por número: [ícone, diferença]. A forja vale 8% por nível, como no dano
+export function statDiff(me, row, cat) { const i = cat.items[row[1]], w = wornIn(me, i.slot, cat), j = w && cat.items[w[1]], v = (it, p, k) => it ? Math.round((it[k] || 0) * (1 + (p || 0) * .08)) : 0; return [['⚔️', 'atk'], ['🛡️', 'def'], ['❤️', 'hp']].map(([ic, k]) => [ic, v(i, row[2], k) - v(j, w?.[2], k)]).filter(d => d[1]); }
 // melhor peça que dá para vestir em cada lugar
 export function bestSwaps(me, cat) { const best = {}; for (const r of me.bag) { const i = cat.items[r[1]]; if (!i || i.lv > me.lv) continue; const g = gain(me, r, cat); if (g > .4 && g > (best[i.slot]?.g || 0)) best[i.slot] = { uid: r[0], id: r[1], g }; } return Object.values(best); }
 // o que pode ir embora sem dó: comum ou incomum, sem forja, sem encanto, sem poder, e pior do que o vestido

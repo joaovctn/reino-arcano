@@ -3710,4 +3710,9 @@ export const EN2 = {
   'Vencido! A saída abre em instantes': 'Beaten! The exit opens in a moment',
   // v98
   'Limite de gemas atingido.': 'Gem limit reached.',
+  // v100
+  '🫥 Tela limpa na luta (missão e atalhos ficam transparentes)': '🫥 Clean screen in combat (quest and shortcuts fade)',
+  '✦ perde o poder do vestido': '✦ loses the power of the worn one',
+  // v100b
+  'serra': 'ridge',
 };
