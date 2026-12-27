@@ -75,7 +75,7 @@ public partial class Zone
         p.Say("insp", new
         {
             id = o.Id, name = o.Name, cls = c.Cls, lv = c.Level, born = c.Reborn, title = TitleOf(c), spec = c.Spec, clan = clan is null ? "" : $"[{clan.Tag}] {clan.Name}", stance = c.Stance, pet = c.Pet,
-            atk = Math.Round(c.Atk), def = Math.Round(c.Armor), hp = c.MaxHp, eq = c.Eq.ToDictionary(e => e.Key, e => new object[] { "", e.Value.Id, e.Value.Plus, e.Value.Enc ?? [], e.Value.Gem ?? "" }),
+            atk = Math.Round(c.Atk), def = Math.Round(c.Armor), hp = c.MaxHp, eq = c.Eq.ToDictionary(e => e.Key, e => new object[] { "", e.Value.Id, e.Value.Plus, e.Value.Enc ?? [], e.Value.Gem ?? "", e.Value.By ?? "" }),
             ach = c.Ach.Count, achs = Data.Achs.Length, bosses = c.Bosses, kills = c.Kills, abyss = c.Abyss, elo = c.Elo, won = c.ArenaW, lost = c.ArenaL, hunts = c.Hunts, last = c.Ach.TakeLast(3).ToArray(), prof = c.Prof
         });
     }

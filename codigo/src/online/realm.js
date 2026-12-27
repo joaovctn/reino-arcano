@@ -8,7 +8,6 @@ import { sound } from '../core/audio.js';
 import { banner } from '../ui/hud.js';
 import { mission } from '../meta/missions.js';
 import { player } from '../state.js';
-import { openWorkshop } from './craft.js';
 import { toast } from '../meta/achievements.js';
 import { openSecrets } from '../world/secrets.js';
 import { drawPlans, openTitles, travelButton } from './frost.js';
@@ -29,6 +28,7 @@ import { openHome } from './home.js';
 import { openBond } from './bond.js';
 import { openVale } from './vale.js';
 import { cartLine, cartSpot } from './field.js';
+import { hallSection, openMarket, openWorkshop } from './trade.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -96,22 +96,11 @@ function openTrade() {
   }, () => { if (trade) { trade = null; act('trade', 'cancel'); } });
 }
 
-// ---------- mercado ----------
-export function onMarket(rows) { market = rows || []; redrawPanel(); }
-export function openMarket() {
-  if (!online.me) return; act('market', 'list'); openPanel('🏷️ Mercado dos jogadores', b => {
-    const me = online.me; b.append(el0(`🪙 ${me.gold} · O reino fica com ${online.city?.[0] === 'a' ? 2 : 5}% de cada venda.`), mkEl('h4', '', 'À venda')); if (!market.length) b.append(mkEl('p', 'on-empty', 'Nenhum anúncio ainda. Seja o primeiro.'));
-    for (const [id, who, it, plus, price, own, enc] of market) { const x = mkBtn(own ? 'Retirar' : `${price} 🪙`, () => act('market', own ? 'cancel' : 'buy', id)); x.disabled = !own && me.gold < price; const r = withEnc(itemRow(item(it), plus, x), enc); r.firstChild.append(mkEl('small', '', `Vendedor: ${who}`)); b.append(r); }
-    b.append(mkEl('h4', '', 'Anunciar')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.'));
-    for (const [uid, id, plus, enc] of me.bag) { const p = input('number', 'Preço', 7); p.classList.add('on-price'); p.value = Math.max(1, Math.round(item(id).price * (1 + plus * .3))); const w = mkEl('div', 'on-two'); w.append(p, mkBtn('Anunciar', () => { const v = Math.floor(+p.value); if (v > 0) act('market', 'sell', uid, v); })); b.append(withEnc(itemRow(item(id), plus, w), enc)); }
-  });
-}
-
 // ---------- clã e ranking ----------
 export function onClan(c) { clan = c; redrawPanel(); }
 export function openClan() {
   if (!online.me) return; act('clan', 'info'); openPanel('🏰 Clã', b => {
-    if (clan) { const h = mkEl('h4', '', `[${clan.tag}] ${clan.name}`); h.style.color = clan.color; b.append(h, el0(`🏆 ${clan.score} pontos · ${clan.members.length} membros`)); for (const m of clan.members) b.append(line(m)); if (clan.owner) b.append(mkEl('p', 'on-empty', 'Convide pelo painel do Grupo.')); b.append(mkBtn('Sair do clã', () => { act('clan', 'leave'); setTimeout(() => act('clan', 'info'), 300); })); return; }
+    if (clan) { const h = mkEl('h4', '', `[${clan.tag}] ${clan.name}`); h.style.color = clan.color; b.append(h, el0(`🏆 ${clan.score} pontos · ${clan.members.length} membros`)); hallSection(b, clan); b.append(mkEl('h4', '', 'Membros')); for (const m of clan.members) b.append(line(m)); if (clan.owner) b.append(mkEl('p', 'on-empty', 'Convide pelo painel do Grupo.')); b.append(mkBtn('Sair do clã', () => { act('clan', 'leave'); setTimeout(() => act('clan', 'info'), 300); })); return; }
     const tag = input('text', 'Sigla (2 a 4)', 4), name = input('text', 'Nome do clã', 24), col = input('color', ''); col.value = '#c89b3c'; b.append(el0(`Fundar custa ${online.cat.clanPrice} 🪙. Chefes, cripta e invasões dão pontos ao clã.`), tag, name, col, mkBtn('Fundar clã', () => { act('clan', 'create', tag.value, name.value, col.value); setTimeout(() => act('clan', 'info'), 400); }, 'on-main'));
   });
 }

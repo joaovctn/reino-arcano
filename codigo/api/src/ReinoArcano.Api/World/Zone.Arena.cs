@@ -61,7 +61,7 @@ public partial class Zone
         for (int t = 0; t < 2; t++) for (int i = 0; i < m.Teams[t].Count; i++)
         {
             var p = m.Teams[t][i]; p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.X = ArenaX + (i - (m.Teams[t].Count - 1) / 2.0) * 5; p.Z = ArenaZ + (t == 0 ? -13 : 13); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = 0; p.StunT = p.SlowT = p.SlowImm = p.StunImm = 0; p.SoulsT = 0;
-            p.Ready.Clear(); p.Buffs.Clear(); p.Windows.Clear(); var b = m.Body[p]; b.Hp = b.MaxHp; b.Fx.Clear(); b.X = p.X; b.Z = p.Z; p.Say("fix", p.X, p.Z, p.Yaw); p.Say("arena", "round", m.Round); SendMe(p);
+            p.Ready.Clear(); CalmBuffs(p); p.Windows.Clear(); var b = m.Body[p]; b.Hp = b.MaxHp; b.Fx.Clear(); b.X = p.X; b.Z = p.Z; p.Say("fix", p.X, p.Z, p.Yaw); p.Say("arena", "round", m.Round); SendMe(p);
         }
     }
     private void TickArena(double dt)

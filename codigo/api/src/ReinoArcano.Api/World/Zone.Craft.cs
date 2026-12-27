@@ -30,13 +30,14 @@ public partial class Zone
     private void Craft(Player p, string id)
     {
         if (p.Dead || p.Trade is not null) return; if (!NearShop(p)) { p.Say("msg", "A oficina fica na praça de Valdória."); return; }
-        var r = Data.Recipes.FirstOrDefault(x => x.Id == id); if (r is null) return; var c = p.C;
+        var r = Data.Recipes.FirstOrDefault(x => x.Id == id); if (r is null) return; var c = p.C; if (r.Job != "" && JobLvOf(c, r.Job) < r.Need) { p.Say("msg", $"Pede {Data.Jobs.First(j => j.Id == r.Job).Name} nível {r.Need}."); return; } if (id.StartsWith("elx_") && c.Elix.GetValueOrDefault(id) >= Data.ElixirMax) { p.Say("msg", "Você já carrega o máximo desse elixir."); return; }
         if (c.Gold < r.Gold || r.Cost.Any(k => c.Mats.GetValueOrDefault(k.Key) < k.Value)) { p.Say("msg", "Faltam materiais ou ouro."); return; }
         // confere o espaço ANTES de gastar: material nunca some sem entregar
         if (r.Item is not null && c.Bag.Count >= Data.BagSize) { p.Say("full"); return; } if (id == "hp" && c.HpPots + 2 > Data.MaxPotions || id == "mp" && c.MpPots + 2 > Data.MaxPotions) { p.Say("msg", "Você já carrega poções demais."); return; }
-        if (r.Item is null && id is not ("hp" or "mp") && c.Mats.GetValueOrDefault(id) >= Data.MatMax) { p.Say("msg", "Você já carrega o máximo desse material."); return; }
+        if (r.Item is null && id is not ("hp" or "mp" or "gema1" or "gema2") && !id.StartsWith("elx_") && c.Mats.GetValueOrDefault(id) >= Data.MatMax) { p.Say("msg", "Você já carrega o máximo desse material."); return; }
         c.Gold -= r.Gold; foreach (var (k, v) in r.Cost) c.Mats[k] -= v;
-        if (r.Item is not null) GiveItem(p, r.Item); else if (id == "hp") c.HpPots += 2; else if (id == "mp") c.MpPots += 2; else AddMat(c, id, 1);
+        var good = JobLvOf(c, r.Job) >= 5 ? 3 : 2; if (r.Item is not null) MakeItem(p, r); else if (id == "hp") c.HpPots = Math.Min(Data.MaxPotions, c.HpPots + good); else if (id == "mp") c.MpPots = Math.Min(Data.MaxPotions, c.MpPots + good); else if (id.StartsWith("elx_")) c.Elix[id] = c.Elix.GetValueOrDefault(id) + 1; else if (id.StartsWith("gema")) { var kinds = Gems.All.Keys.ToArray(); var gem = $"{kinds[rng.Next(kinds.Length)]}:{(id == "gema2" ? 2 : 1)}"; AddGem(c, gem); p.Say("gem", gem); } else AddMat(c, id, 1);
+        Learned(p, r);
         p.Say("craft", id); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }
 

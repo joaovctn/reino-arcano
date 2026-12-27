@@ -6,7 +6,7 @@ import { BONES, BONE_R } from './carcass_calc.js';
 import { onlineMobs, onlineOthers } from './world.js';
 // @imports-end
 export const PLACES = { cripta: '🕯️ Cripta de Valdória', fornalha: '🌋 Fornalha', catedral: '🔔 Catedral Submersa', raiz: '🐍 Raiz Afogada', trono: '👑 Sala do Trono', carcaca: '🫀 Carcaça de Ysgarth', raide: '👹 Raide', desafio: '⏱️ Desafio da Semana', abismo: '🕳️ Abismo', arena: '🏟️ Arena', vale: '🔥 Vale das Três Chamas', casa: '🏠 Casa' };
-export const placeName = () => { const m = online.on && online.me?.inst ? online.me : null; return m ? m.place === 'casa' && m.house && !m.house.mine ? `🏠 Casa de ${m.house.name}` : PLACES[m.place] || PLACES.cripta : ''; };
+export const placeName = () => { const m = online.on && online.me?.inst ? online.me : null; return m ? m.house?.hall ? `🏰 Sede de ${m.house.name}` : m.place === 'casa' && m.house && !m.house.mine ? `🏠 Casa de ${m.house.name}` : PLACES[m.place] || PLACES.cripta : ''; };
 export const placeGoal = () => { const p = online.me?.place, r = online.run; if (p === 'casa') return ''; if (p === 'vale') return 'Fique dentro dos círculos para acender as chamas'; if (p === 'arena') return 'Derrube o rival'; if (p === 'abismo') return 'Desça o mais fundo que puder'; return r?.done ? 'Vencido! A saída abre em instantes' : 'Avance até o fim e derrote o chefe'; };
 // metade da largura e do comprimento de cada lugar, em metros
 export function placeSize(cat, me) { if (me.place === 'vale') return [cat.vale.w, cat.vale.d]; if (me.place === 'casa') { const h = cat.homes[me.house?.tier || 0]; return [h.w, h.d]; } return me.place === 'arena' ? [21, 21] : [30, 62]; }

@@ -7,7 +7,7 @@ public partial class Zone
 {
     // ---------- casa própria ----------
     private readonly Dictionary<int, int> homes = []; // conta do dono → cópia do lugar, enquanto houver alguém dentro
-    private Homestead? HomeOf(int acc) => Docs.Homes.GetValueOrDefault(acc);
+    private Homestead? HomeOf(int acc) => acc < 0 ? Docs.Clans.FirstOrDefault(c => c.Id == -acc && c.HallLv > 0)?.Hall : Docs.Homes.GetValueOrDefault(acc); // conta negativa: a sede de um clã
     private void Refresh(Player p) { if (HomeOf(p.Account) is not { } h) return; h.Name = p.Name; h.Cls = p.C.Cls; h.Lv = p.C.Level; h.Born = p.C.Reborn; h.Title = TitleOf(p.C); h.Trophies = [.. h.Trophies.Union(Data.TrophiesOf(p.C))]; }
     private void HomeAct(Player p, string what, int n)
     {
@@ -36,7 +36,7 @@ public partial class Zone
     private object? HouseRow(Player p)
     {
         if (HomeOf(p.HomeIn != 0 ? p.HomeIn : p.Account) is not { } h) return null; if ((p.HomeIn == 0 || p.HomeIn == p.Account) && h.Likes.Count > p.C.Deeds.GetValueOrDefault("coracoes")) p.C.Deeds["coracoes"] = h.Likes.Count; // corações que chegaram com o dono fora
-        return new { inside = p.HomeIn != 0 ? 1 : 0, mine = p.HomeIn == 0 || p.HomeIn == p.Account ? 1 : 0, name = h.Name, cls = h.Cls, lv = h.Lv, born = h.Born, title = h.Title, tier = h.Tier, theme = h.Theme, trophies = h.Trophies, likes = h.Likes.Count, visits = h.Visits, liked = h.Likes.Contains(p.Account) ? 1 : 0 };
+        return new { hall = p.HomeIn < 0 ? Docs.Clans.First(c => c.Id == -p.HomeIn).HallLv : 0, color = p.HomeIn < 0 ? Docs.Clans.First(c => c.Id == -p.HomeIn).Color : "", inside = p.HomeIn != 0 ? 1 : 0, mine = p.HomeIn == 0 || p.HomeIn == p.Account ? 1 : 0, name = h.Name, cls = h.Cls, lv = h.Lv, born = h.Born, title = h.Title, tier = h.Tier, theme = h.Theme, trophies = h.Trophies, likes = h.Likes.Count, visits = h.Visits, liked = h.Likes.Contains(p.Account) ? 1 : 0 };
     }
 
     // ---------- mestre e aprendiz ----------

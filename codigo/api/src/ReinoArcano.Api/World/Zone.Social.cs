@@ -4,15 +4,16 @@ namespace ReinoArcano.Api.World;
 
 public class Party { public List<Player> Members = []; public int ChainN; public double ChainT; }
 public class Trade { public required Player A, B; public List<string> ItemsA = [], ItemsB = []; public long GoldA, GoldB; public bool OkA, OkB; }
-public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public List<string>? Enc { get; set; } public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } }
-public class Clan { public int Id { get; set; } public string Tag { get; set; } = ""; public string Name { get; set; } = ""; public string Color { get; set; } = "#c89b3c"; public int Owner { get; set; } public Dictionary<int, string> Members { get; set; } = []; public long Score { get; set; } }
+public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public List<string>? Enc { get; set; } public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } public string? By { get; set; } public long End { get; set; } public long Bid { get; set; } public int BidAcc { get; set; } public string BidName { get; set; } = ""; public long Buy { get; set; } } // End > 0: é leilão, e Price vira o lance mínimo
+public class Clan { public int Id { get; set; } public string Tag { get; set; } = ""; public string Name { get; set; } = ""; public string Color { get; set; } = "#c89b3c"; public int Owner { get; set; } public Dictionary<int, string> Members { get; set; } = []; public long Score { get; set; }
+    public int HallLv { get; set; } public Homestead Hall { get; set; } = new(); public long Fund { get; set; } public Dictionary<string, int> Mats { get; set; } = []; public Dictionary<int, long> Gave { get; set; } = []; public int Week { get; set; } public int Hunt { get; set; } public HashSet<int> Paid { get; set; } = []; } // sede, cofre e meta da semana
 public class RankRow { public int Born { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Cls { get; set; } = ""; public int Lv { get; set; } public int Bosses { get; set; } public int Elo { get; set; } = 1000; public int W { get; set; } public int L { get; set; } public int Season { get; set; } }
 public class MailBox { public long Gold { get; set; } public List<BagItem> Items { get; set; } = []; }
 // O que é do reino, e não de um jogador só. Vai para o banco junto com os personagens, na mesma transação.
 public class WorldDocs
 {
     public int FacWeek { get; set; } public Dictionary<string, long> FacPts { get; set; } = []; public string FacWin { get; set; } = "";
-    public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = []; public Dictionary<int, Homestead> Homes { get; set; } = []; public Dictionary<int, Bond> Bonds { get; set; } = []; public Dictionary<int, int> Formed { get; set; } = [];
+    public int Seq { get; set; } public List<Listing> Market { get; set; } = []; public Dictionary<string, List<Sale>> Sales { get; set; } = []; public List<Clan> Clans { get; set; } = []; public List<RankRow> Ranks { get; set; } = []; public Dictionary<int, MailBox> Mail { get; set; } = []; public Dictionary<int, Homestead> Homes { get; set; } = []; public Dictionary<int, Bond> Bonds { get; set; } = []; public Dictionary<int, int> Formed { get; set; } = [];
     public Dictionary<string, Ballot> City { get; set; } = []; public Dictionary<int, Dictionary<int, string>> Friends { get; set; } = []; public Dictionary<int, List<Letter>> Letters { get; set; } = [];
     public int ArenaSeason { get; set; } public List<PodiumRow> Podium { get; set; } = []; public int AbyssWeek { get; set; } public List<AbyssRow> Abyss { get; set; } = []; public AbyssRow? AbyssKing { get; set; }
     public int WeekNo { get; set; } public string WeekKing { get; set; } = ""; public List<WeekRow> WeekSolo { get; set; } = []; public List<WeekRow> WeekTeam { get; set; } = []; public HashSet<int> WeekCrown { get; set; } = [];
@@ -83,36 +84,37 @@ public partial class Zone
     private MailBox Box(int acc) => Docs.Mail.TryGetValue(acc, out var b) ? b : Docs.Mail[acc] = new MailBox();
     private void ClaimMail(Player p)
     {
-        foreach (var l in Docs.Market.Where(l => l.Acc == p.Account && Day - l.Day > 7).ToArray()) { Docs.Market.Remove(l); Box(p.Account).Items.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus, Enc = Enchants.Clean(Data.Items[l.Item], l.Enc) }); } // uma semana sem comprador: volta para o dono
+        foreach (var l in Docs.Market.Where(l => l.End == 0 && l.Acc == p.Account && Day - l.Day > 7).ToArray()) { Docs.Market.Remove(l); Box(p.Account).Items.Add(FromListing(l)); } // uma semana sem comprador: volta para o dono
         if (!Docs.Mail.TryGetValue(p.Account, out var m)) return; var got = m.Gold > 0;
         if (m.Gold > 0) { p.C.Gold += m.Gold; p.Say("msg", $"Seu correio trouxe {m.Gold} de ouro."); m.Gold = 0; }
         while (m.Items.Count > 0 && p.C.Bag.Count < Data.BagSize) { p.C.Bag.Add(m.Items[0]); m.Items.RemoveAt(0); got = true; }
         if (m.Items.Count == 0) Docs.Mail.Remove(p.Account); if (got) Settle(p);
     }
     private static string Uid() => Guid.NewGuid().ToString("N")[..12];
-    private void MarketAct(Player p, string what, string arg, int price)
+    private void MarketAct(Player p, string what, string arg, int price, int hours = 0, int buyNow = 0)
     {
-        if (p.Dead || p.Trade is not null) return; if (what != "list" && !NearShop(p)) { p.Say("msg", "O mercado fica na praça de Valdória."); return; } var id = int.TryParse(arg, out var n) ? n : 0;
+        if (p.Dead || p.Trade is not null) return; if (what == "hist") { SalesOf(p, arg); return; } if (what != "list" && !NearShop(p)) { p.Say("msg", "O mercado fica na praça de Valdória."); return; } var id = int.TryParse(arg, out var n) ? n : 0;
         if (what == "sell")
         {
             var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
-            KeepGem(p, b); p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, Price = price, Day = Day }); Settle(p);
+            KeepGem(p, b); p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, By = b.By, Price = price, Day = Day }); Settle(p);
         }
+        else if (what is "auction" or "bid") AuctionAct(p, what, arg, price, hours, buyNow);
         else if (what is "buy" or "cancel")
         {
-            var l = Docs.Market.FirstOrDefault(x => x.Id == id); if (l is null) { p.Say("msg", "Este item já saiu do mercado."); MarketList(p); return; } if (p.C.Bag.Count >= Data.BagSize) { p.Say("full"); return; }
+            var l = Docs.Market.FirstOrDefault(x => x.Id == id); if (l is { End: > 0 } && (what == "buy" || l.Bid > 0)) { p.Say("msg", what == "buy" ? "Isto é um leilão: dê um lance." : "Já há lance: o leilão vai até o fim."); return; } if (l is null) { p.Say("msg", "Este item já saiu do mercado."); MarketList(p); return; } if (p.C.Bag.Count >= Data.BagSize) { p.Say("full"); return; }
             if (what == "cancel" ? l.Acc != p.Account : l.Acc == p.Account) return; if (what == "buy" && p.C.Gold < l.Price) { p.Say("msg", "Ouro insuficiente."); return; }
-            Docs.Market.Remove(l); p.C.Bag.Add(new BagItem { Uid = Uid(), Id = l.Item, Plus = l.Plus, Enc = Enchants.Clean(Data.Items[l.Item], l.Enc) });
+            Docs.Market.Remove(l); p.C.Bag.Add(FromListing(l)); Remember(p.C);
             if (what == "cancel") Settle(p);
             else
             {
-                p.C.Gold -= l.Price; var pay = l.Price - (long)Math.Floor(l.Price * Tax); p.Say("loot", l.Item); // taxa de 5% (2% se a cidade acolheu as famílias): tira ouro do mundo e segura a inflação
+                p.C.Gold -= l.Price; Sold(l, l.Price); var pay = l.Price - (long)Math.Floor(l.Price * Tax); p.Say("loot", l.Item); // taxa de 5% (2% se a cidade acolheu as famílias): tira ouro do mundo e segura a inflação
                 if (Players.Values.FirstOrDefault(o => o.Account == l.Acc) is { } s) { s.C.Gold += pay; s.Say("msg", $"{p.Name} comprou {Data.Items[l.Item].Name} por {l.Price}."); Settle(p, s); } else { Box(l.Acc).Gold += pay; Settle(p); }
             }
         }
         MarketList(p);
     }
-    private void MarketList(Player p) => p.Say("market", Docs.Market.OrderByDescending(l => l.Id).Take(80).Select(l => new object[] { l.Id, l.Name, l.Item, l.Plus, l.Price, l.Acc == p.Account ? 1 : 0, l.Enc ?? [] }).ToArray());
+    private void MarketList(Player p) => p.Say("market", Docs.Market.OrderByDescending(l => l.Id).Take(120).Select(l => new object[] { l.Id, l.Name, l.Item, l.Plus, l.Price, l.Acc == p.Account ? 1 : 0, l.Enc ?? [], l.By ?? "", l.End > 0 ? Math.Max(0, l.End - Clock) : -1, l.Bid, l.BidAcc == p.Account ? 1 : 0, l.Bid > 0 ? l.BidName : "", l.Buy, l.End > 0 ? NextBid(l) : 0 }).ToArray());
 
     // ---------- clã e ranking ----------
     public Clan? ClanOf(int acc) => Docs.Clans.FirstOrDefault(c => c.Members.ContainsKey(acc));
@@ -136,8 +138,8 @@ public partial class Zone
             case "invite": if (mine is not null && mine.Owner == p.Account && int.TryParse(a, out var id) && Players.TryGetValue(id, out var g) && ClanOf(g.Account) is null) { g.ClanInvite = mine.Id; g.Say("invite", "clan", mine.Id, $"{p.Name} · [{mine.Tag}] {mine.Name}"); p.Say("msg", $"Convite enviado para {g.Name}."); } break;
             case "accept": if (mine is null && int.TryParse(a, out var cid) && cid == p.ClanInvite && Docs.Clans.FirstOrDefault(c => c.Id == cid) is { Members.Count: < 40 } j) { p.ClanInvite = 0; j.Members[p.Account] = p.Name; mine = j; See(); } break;
             case "leave":
-                if (mine is null) return; mine.Members.Remove(p.Account); if (mine.Members.Count == 0) Docs.Clans.Remove(mine); else if (mine.Owner == p.Account) mine.Owner = mine.Members.Keys.First(); See(); break;
-            case "info": p.Say("clan", mine is null ? null! : new { mine.Tag, mine.Name, mine.Color, mine.Score, owner = mine.Owner == p.Account, members = mine.Members.Values.ToArray() }); break;
+                if (mine is null) return; if (p.HomeIn == -mine.Id) { GoOut(p); Home(p); } mine.Members.Remove(p.Account); if (mine.Members.Count == 0) Docs.Clans.Remove(mine); else if (mine.Owner == p.Account) mine.Owner = mine.Members.Keys.First(); See(); break;
+            case "info": ClanInfo(p); break;
         }
     }
 }

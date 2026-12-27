@@ -49,7 +49,7 @@ public partial class Zone
         switch (what)
         {
             case "dodge": if (!p.Dead && p.StunT <= 0 && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); if (Spec(p, "sombra")) p.Buffs["sombra"] = Now + 3; } break;
-            case "ride": RideAct(p, A(0), A(1)); break; case "smash": Smash(p, N(0)); break; case "hold": HoldAct(p, A(0)); break; case "kit": KitAct(p, A(0), N(1), A(2)); break; case "inspect": Inspect(p, N(0)); break; case "talent": TalentAct(p, A(0), A(1)); break; case "pet": PetAct(p, A(0), A(1)); break; case "puzzle": PuzzleAct(p, A(0), A(1), A(2)); break; case "soar": SoarAct(p, A(0)); break; case "reborn": Rebirth(p); break; case "vale": ValeAct(p, A(0)); break; case "home": HomeAct(p, A(0), N(1)); break; case "bond": BondAct(p, A(0), N(1)); break;
+            case "hall": HallAct(p, A(0), A(1), N(2)); break; case "elixir": Drink(p, A(0)); break; case "ride": RideAct(p, A(0), A(1)); break; case "smash": Smash(p, N(0)); break; case "hold": HoldAct(p, A(0)); break; case "kit": KitAct(p, A(0), N(1), A(2)); break; case "inspect": Inspect(p, N(0)); break; case "talent": TalentAct(p, A(0), A(1)); break; case "pet": PetAct(p, A(0), A(1)); break; case "puzzle": PuzzleAct(p, A(0), A(1), A(2)); break; case "soar": SoarAct(p, A(0)); break; case "reborn": Rebirth(p); break; case "vale": ValeAct(p, A(0)); break; case "home": HomeAct(p, A(0), N(1)); break; case "bond": BondAct(p, A(0), N(1)); break;
             case "mount": Mount(p, A(0) == "1"); break;
             case "path": Choose(p, A(0), A(1)); break;
             case "forge": Forge(p, A(0), A(1) == "1"); break;
@@ -77,7 +77,7 @@ public partial class Zone
             case "craft": Craft(p, A(0)); break;
             case "party": PartyAct(p, A(0), N(1)); break;
             case "trade": TradeAct(p, A(0), a.Skip(1).ToArray()); break;
-            case "market": MarketAct(p, A(0), A(1), N(2)); break;
+            case "market": MarketAct(p, A(0), A(1), N(2), N(3), N(4)); break;
             case "clan": ClanAct(p, A(0), A(1), A(2), A(3)); break;
             case "crypt": CryptAct(p, A(0), A(1)); break;
             case "who": p.Say("who", Players.Values.Where(o => o != p && o.Brain is null).Take(60).Select(o => new object[] { o.Id, o.Name, o.C.Cls, o.C.Level, o.Party is null ? 0 : 1, ClanOf(o.Account)?.Tag ?? "" }).ToArray()); break;

@@ -49,13 +49,3 @@ export function onGather(what, a, b) {
 }
 export function onCraft(id) { const r = online.cat.recipes.find(x => x.id === id); if (!r) return; banner(`🛠️ Você fez: ${r.name || online.cat.items[r.item].name}`, 2.4); sound.shieldWall(); }
 export const matsLine = () => Object.entries(online.cat.mats).map(([k, m]) => `${m.icon} ${online.me.mats[k] || 0}`).join('  ');
-
-export function openWorkshop() {
-  if (!online.me) return; openPanel('🛠️ Oficina', b => {
-    const me = online.me; b.append(mkEl('p', 'on-sum', `${matsLine()}  🪙 ${me.gold}`), mkEl('p', 'on-empty', 'Colha pedras, ervas e lenha pelo mapa. Quanto mais você colhe, mais rende.'));
-    for (const r of online.cat.recipes) {
-      const it = r.item && online.cat.items[r.item], cost = Object.entries(r.cost).map(([k, n]) => `${online.cat.mats[k].icon} ${me.mats[k] || 0}/${n}`).join('  ') + (r.gold ? `  🪙 ${r.gold}` : ''), ok = me.gold >= r.gold && Object.entries(r.cost).every(([k, n]) => (me.mats[k] || 0) >= n), x = mkBtn('Fazer', () => act('craft', r.id)); x.disabled = !ok;
-      if (it) { const row = itemRow(it, 0, x); row.firstChild.append(mkEl('small', '', cost)); b.append(row); } else { const row = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); t.append(mkEl('b', '', `${r.icon} ${r.name}`), mkEl('small', '', cost)); row.append(t, x); b.append(row); }
-    }
-  });
-}

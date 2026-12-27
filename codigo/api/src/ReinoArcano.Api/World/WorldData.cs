@@ -22,7 +22,7 @@ public record MasterDef(string Skill, string Name, string Text, double Mult = 1,
 public record ClassDef(string Id, double HpMul, double DmgMul, double Def, double Crit, double Regen, double Leech);
 
 public record Node(double X, double Z, string Kind);
-public record Recipe(string Id, string Name, string Icon, Dictionary<string, int> Cost, int Gold, string? Item = null);
+public record Recipe(string Id, string Name, string Icon, Dictionary<string, int> Cost, int Gold, string? Item = null) { public string Job { get; init; } = ""; public int Need { get; init; } = 1; public int Pts { get; init; } = 1; }
 
 public static partial class Data
 {
@@ -95,9 +95,9 @@ public static partial class Data
     ];
     public static readonly Recipe[] Recipes =
     [
-        new("hp", "2 Poções de Vida", "🧪", new() { ["erva"] = 3 }, 0), new("mp", "2 Poções de Mana", "💧", new() { ["erva"] = 2, ["madeira"] = 1 }, 0),
-        new("pedra", "Pedra de Forja", "🔶", new() { ["ferro"] = 6, ["madeira"] = 3 }, 40), new("manto_folhas", "", "", new() { ["erva"] = 12, ["madeira"] = 6 }, 80, "manto_folhas"),
-        new("arma_artesao", "", "", new() { ["ferro"] = 14, ["madeira"] = 8 }, 180, "arma_artesao"), new("couraca_artesao", "", "", new() { ["ferro"] = 18, ["madeira"] = 6, ["erva"] = 4 }, 220, "couraca_artesao"),
+        new("hp", "2 Poções de Vida", "🧪", new() { ["erva"] = 3 }, 0) { Job = "alquimista" }, new("mp", "2 Poções de Mana", "💧", new() { ["erva"] = 2, ["madeira"] = 1 }, 0) { Job = "alquimista" },
+        new("pedra", "Pedra de Forja", "🔶", new() { ["ferro"] = 6, ["madeira"] = 3 }, 40) { Job = "ferreiro", Pts = 2 }, new("manto_folhas", "", "", new() { ["erva"] = 12, ["madeira"] = 6 }, 80, "manto_folhas") { Job = "joalheiro", Pts = 4 },
+        new("arma_artesao", "", "", new() { ["ferro"] = 14, ["madeira"] = 8 }, 180, "arma_artesao") { Job = "ferreiro", Pts = 6 }, new("couraca_artesao", "", "", new() { ["ferro"] = 18, ["madeira"] = 6, ["erva"] = 4 }, 220, "couraca_artesao") { Job = "ferreiro", Pts = 7 }, .. JobRecipes,
     ];
     // colunas da Cripta (as mesmas de src/online/crypt.js)
     public static readonly (double X, double Z)[] CryptColumns = Enumerable.Range(0, 9).SelectMany(i => new[] { (CryptX - 31, CryptZ - 6 + i * 14), (CryptX + 3, CryptZ - 6 + i * 14.0) }).ToArray();
@@ -137,7 +137,7 @@ public static partial class Data
         new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
         new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
         new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
-    }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(SkyLegendItems).Concat(CarcassItems).Concat(NightItems).Concat(RuinItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
+    }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(SkyLegendItems).Concat(CarcassItems).Concat(NightItems).Concat(RuinItems).Concat(JobItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
     public static readonly (string Mob, string Item, double P)[] Drops =

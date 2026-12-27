@@ -10,6 +10,7 @@ import { toScreen } from '../aim.js';
 import { S, player } from '../state.js';
 import { distXZ } from '../core/util.js';
 import { meta } from '../meta/talents.js';
+import { signed } from './trade.js';
 // @imports-end
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String));
 const SLOTKEY = 'reino-kit-botoes'; // a barra de magias é do aparelho, não do servidor: guardada aqui, uma por conjunto
@@ -36,7 +37,7 @@ export function onInspect(d) {
   openPanel(`${cls?.icon || '⚔️'} ${d.name}`, b => {
     b.append(mkEl('p', 'on-sum', [`Nível ${d.lv}`, cls?.name, sp && `${sp.icon} ${sp.name}`, d.born && `🔆 ×${d.born}`].filter(Boolean).join(' · '))); if (d.title) b.append(mkEl('p', 'on-perk', `« ${d.title} »`)); if (d.clan) { const c = mkEl('p', 'on-sum', `⚜️ ${d.clan}`); b.append(c); }
     b.append(mkEl('p', 'on-sum', `⚔️ ${d.atk} · 🛡️ ${d.def} · ❤️ ${d.hp}${pet ? ` · ${pet.icon} ${pet.name}` : ''}`)); b.append(mkEl('h4', '', 'Vestido')); const eq = Object.values(d.eq); if (!eq.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.'));
-    for (const [, iid, plus, enc] of eq) if (online.cat.items[iid]) b.append(withEnc(itemRow(online.cat.items[iid], plus), enc));
+    for (const [, iid, plus, enc, , by] of eq) if (online.cat.items[iid]) b.append(signed(withEnc(itemRow(online.cat.items[iid], plus), enc), by));
     b.append(mkEl('h4', '', 'Feitos')); const g = mkEl('div', 'on-facts'); for (const [ic, n, t] of [['🏅', `${d.ach}/${d.achs}`, 'conquistas'], ['💀', d.bosses, 'chefes'], ['🗡️', d.kills, 'monstros'], ['🕳️', d.abyss, 'andar no Abismo'], ['🏟️', `${d.won}–${d.lost}`, `arena · ${d.elo}`], ['🐾', d.hunts, 'caçadas']]) { const x = mkEl('div'); x.append(mkEl('b', '', `${ic} ${n}`), mkEl('small', '', t)); g.append(x); } b.append(g);
     const last = (d.last || []).map(a => online.cat.achs?.find(x => x.id === a)).filter(Boolean); if (last.length) b.append(mkEl('p', 'on-sum', last.map(a => `${a.icon} ${a.name}`).join(' · ')));
     const r = mkEl('div', 'on-pots'); r.append(mkBtn('👥 Convidar', () => { act('party', 'invite', id); closePanel(); }), mkBtn('🤝 Trocar', () => { act('trade', 'ask', id); closePanel(); }), mkBtn('💛 Amizade', () => { act('friend', 'ask', id); closePanel(); }), mkBtn('⚔️ Duelo', () => { act('arena', 'ask', id); closePanel(); })); b.append(r);

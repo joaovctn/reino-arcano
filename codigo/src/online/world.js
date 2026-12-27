@@ -30,7 +30,7 @@ import { mission } from '../meta/missions.js';
 import { dismountMmoMount, mmoMount, rideOnline } from '../world/mmo_mounts.js';
 import { raidSys } from '../world/raid_systems.js';
 import { impact } from '../fx/impact.js';
-import { onClan, onFriends, onMarket, onRanks, onTell, onTrade, onWho, showInvite } from './realm.js';
+import { onClan, onFriends, onRanks, onTell, onTrade, onWho, showInvite } from './realm.js';
 import { craftSpots, onCraft, onGather } from './craft.js';
 import { JOBS, MECH_TEXT } from '../enemies/tactics_calc.js';
 import { dressJob } from '../enemies/tactics.js';
@@ -86,6 +86,7 @@ import { deathBurst, startFall, tickFall } from '../fx/deathfall.js';
 import { burstOut } from '../magic/hold_cast.js';
 import { onInspect, onKit } from './kits.js';
 import { onBoom, onCart, onPlunge, onRide, smashAhead, tickField } from './field.js';
+import { onAuc, onElixir, onHall, onJob, onMarket, onSales } from './trade.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -266,7 +267,7 @@ function event(ev) {
   else if (k === 'spec' || k === 'stubborn') { const o = others.get(a), p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : o?.g.position.clone(); if (p) k === 'spec' ? onSpec(p, b) : onStubborn(p, a === online.pid); } else if (k === 'pyre') onPyre(a, b); else if (k === 'gulp') onGulp(a, b); else if (k === 'hydra') onHydra(a, b, c); else if (k === 'vale') onVale(a, b, c, by, ev[5], ev[6]); else if (k === 'home') onHome(a, b, c); else if (k === 'bonds') onBonds(a, b, c, by); else if (k === 'bond') onBond(a, b, c, by, others); else if (k === 'reborn') { const o = others.get(a), p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : o?.g.position.clone(); if (p) onReborn(p, b, a === online.pid); } else if (k === 'carcass') onCarcass(a, b, c); else if (k === 'king') onKing(); else if (k === 'fate') onFate(a);
   else if (k === 'bell') onBell(a, b, c, by, ev[5]); else if (k === 'tale') onTale(a, b, c);
   else if (k === 'crypt') { if (a === 'in') { sound.abyss(); if (b !== 'abismo') banner(b === 'fornalha' ? '🌋 A Fornalha Profunda' : b === 'catedral' ? '🔔 A Catedral Submersa' : b === 'raiz' ? '🐍 A Raiz Afogada' : b === 'carcaca' ? '🫀 A Carcaça de Ysgarth' : b === 'trono' ? '👑 A Sala do Trono' : b === 'raide' ? '👹 O salão do Devorador' : b === 'desafio' ? '⏱️ O tempo está correndo!' : '🕯️ A Cripta dos Esquecidos', 3.4); } else if (a === 'win') { banner(`🏆 Masmorra vencida em ${Math.floor(b / 60)}m${String(b % 60).padStart(2, '0')}s! Volta à praça em 40 s`, 5); sound.win(); } }
-  else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a); else if (k === 'boom') onBoom(a, b, c); else if (k === 'plunge') onPlunge(e, b, c, by); else if (k === 'ride') onRide(a, b, c); else if (k === 'cart') onCart(a, b, c, by); else if (k === 'kit') onKit(a, b); else if (k === 'insp') onInspect(a);
+  else if (k === 'invite') showInvite(a, b, c); else if (k === 'trade') onTrade(a, b); else if (k === 'market') onMarket(a); else if (k === 'clan') onClan(a); else if (k === 'ranks') onRanks(a, b, c); else if (k === 'who') onWho(a); else if (k === 'auc') onAuc(a, b, c); else if (k === 'sales') onSales(a, b); else if (k === 'job') onJob(a, b); else if (k === 'hall') onHall(a, b, c); else if (k === 'elixir') onElixir(a); else if (k === 'boom') onBoom(a, b, c); else if (k === 'plunge') onPlunge(e, b, c, by); else if (k === 'ride') onRide(a, b, c); else if (k === 'cart') onCart(a, b, c, by); else if (k === 'kit') onKit(a, b); else if (k === 'insp') onInspect(a);
   else if (k === 'full') banner('🎒 Mochila cheia! Venda algo na praça.', 2.6);
 }
 function onBell(what, x, z, r, fuse) { // Catedral: os círios e o sino

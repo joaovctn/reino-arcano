@@ -48,7 +48,7 @@ public partial class Zone
     {
         var c = p.C; if (p.Dead || c.Level < Data.MaxLevel) return; if (!p.Safe || p.Inst != 0) { p.Say("msg", "Só se renasce na praça de Valdória."); return; } if (p.Trade is not null) return;
         if (c.Bag.Count + c.Eq.Count > Data.BagSize) { p.Say("msg", $"Abra {c.Bag.Count + c.Eq.Count - Data.BagSize} espaço(s) na mochila: o equipamento sai do corpo."); return; }
-        c.Bag.AddRange(c.Eq.Values); c.Eq.Clear(); c.Level = 1; c.Xp = 0; c.Tal.Clear(); c.Spec = ""; c.Pet = ""; c.BountyMob = ""; c.BountyN = 0; c.FacMob = ""; c.FacN = 0; c.Reborn++; DropValeQ(p); foreach (var q in queue.Where(q => q.Contains(p)).ToArray()) Dequeue(q); Mount(p, false); p.Buffs.Clear(); p.Hp = c.MaxHp; p.Mp = 100; p.InvulnT = 4;
+        c.Bag.AddRange(c.Eq.Values); c.Eq.Clear(); c.Level = 1; c.Xp = 0; c.Tal.Clear(); c.Spec = ""; c.Pet = ""; c.BountyMob = ""; c.BountyN = 0; c.FacMob = ""; c.FacN = 0; c.Reborn++; DropValeQ(p); foreach (var q in queue.Where(q => q.Contains(p)).ToArray()) Dequeue(q); Mount(p, false); CalmBuffs(p); p.Hp = c.MaxHp; p.Mp = 100; p.InvulnT = 4;
         if (!GiveItem(p, "arma_ferro")) { c.Eq["Weapon"] = new BagItem { Uid = Guid.NewGuid().ToString("N")[..12], Id = "arma_ferro" }; Remember(c); }
         AddMat(c, "essencia", 30); p.Ver++; Near(p.X, p.Z, 0, o => o.Say("reborn", p.Id, c.Reborn)); foreach (var o in Players.Values) o.Say("sys", $"{p.Name} renasceu pela {c.Reborn}ª vez!"); RankUp(p); SendMe(p); Checkpoint?.Invoke(p);
     }

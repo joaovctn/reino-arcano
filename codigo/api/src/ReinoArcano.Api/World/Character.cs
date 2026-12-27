@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ReinoArcano.Api.World;
 
 // O personagem que vale: nível, ouro e mochila moram aqui, no servidor. O navegador só mostra.
-public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } public string? Gem { get; set; } } // Enc: "forca:2" (encantamento e grau)
+public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } public string? Gem { get; set; } public string? By { get; set; } } // Enc: "forca:2" (encantamento e grau)
 
 public class Character
 {
@@ -37,7 +37,7 @@ public class Character
     public string Fac { get; set; } = ""; public Dictionary<string, int> Rep { get; set; } = []; public string FacMob { get; set; } = ""; public int FacN { get; set; } public int FacDay { get; set; } public int FacDone { get; set; } // facção jurada, respeito em cada uma e tarefa do dia
     public List<string> Mounts { get; set; } = []; public string Mount { get; set; } = ""; public List<string> Ach { get; set; } = []; public int Abyss { get; set; } // montarias compradas, a escolhida, conquistas e o andar mais fundo
     public int BountyDay { get; set; } public int BountyDone { get; set; }
-    public Dictionary<string, int> Tal { get; set; } = []; public string Spec { get; set; } = ""; public string Pet { get; set; } = ""; public int Reborn { get; set; } public List<Kit> Kits { get; set; } = []; public int ValeDay { get; set; } public int ValePaid { get; set; } // talentos (pontos em cada um) e especialização
+    public Dictionary<string, int> Tal { get; set; } = []; public string Spec { get; set; } = ""; public string Pet { get; set; } = ""; public int Reborn { get; set; } public List<Kit> Kits { get; set; } = []; public Dictionary<string, int> Jobs { get; set; } = []; public Dictionary<string, int> Elix { get; set; } = []; public int ValeDay { get; set; } public int ValePaid { get; set; } // talentos (pontos em cada um) e especialização
 
     public string ToJson() => JsonSerializer.Serialize(this);
 
@@ -63,6 +63,7 @@ public class Character
         c.Fac = Data.Fac(c.Fac)?.Id ?? ""; c.Rep = (c.Rep ?? []).Where(u => Data.Fac(u.Key) is not null).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 20_000)); if (Data.Fac(c.Fac)?.Foes.Contains(c.FacMob ?? "") != true) c.FacMob = ""; c.FacN = Math.Clamp(c.FacN, 0, Data.FacNeed);
         c.Mounts = (c.Mounts ?? []).Where(m => Data.Mounts.Any(x => x.Id == m)).Distinct().ToList(); c.Mount ??= ""; c.Ach = (c.Ach ?? []).Where(a => Data.Achs.Any(x => x.Id == a)).Distinct().ToList(); c.Abyss = Math.Clamp(c.Abyss, 0, 999);
         c.Elo = Math.Clamp(c.Elo, 100, 5000); c.Reborn = Math.Clamp(c.Reborn, 0, 999); c.Tal = Data.CleanTalents(c); c.Spec ??= ""; if (Data.PetOf(c.Pet) is null || c.Level < Data.PetLv) c.Pet = ""; if (Data.SpecOf(c) is null || c.Level < Data.SpecLv) c.Spec = "";
+        c.Jobs = (c.Jobs ?? []).Where(j => Data.Jobs.Any(x => x.Id == j.Key)).ToDictionary(j => j.Key, j => Math.Clamp(j.Value, 0, 100_000)); c.Elix = (c.Elix ?? []).Where(e => Data.Elixirs.Any(x => x.Id == e.Key) && e.Value > 0).ToDictionary(e => e.Key, e => Math.Min(e.Value, Data.ElixirMax));
         c.Kits = (c.Kits ?? []).Where(k => k is not null).Take(Data.KitMax).ToList(); foreach (var k in c.Kits) { k.Name = Zone.Clean(k.Name); k.Eq ??= []; k.Tal ??= []; k.Spec ??= ""; k.Stance ??= ""; k.Pet ??= ""; }
         c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
         c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
