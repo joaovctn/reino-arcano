@@ -23,6 +23,8 @@ import { placeName } from './inside.js';
 import { openKits } from './kits.js';
 import { elixirRow, signed } from './trade.js';
 import { openOnlineShop } from './bag.js';
+import { toggleMeter } from './fight_hud.js';
+import { bountyLine, openTracker, shownRow, starOn } from './tracker.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -33,7 +35,7 @@ export const mkBtn = (txt, fn, cls = '') => { const b = mkEl('button', cls, txt)
 function ensure() {
   if (root) return root; root = mkEl('div'); root.id = 'onlineui';
   const q = mkEl('div', 'on-quest'); q.id = 'onquest'; const log = mkEl('div', 'on-log'); log.id = 'onlog';
-  const row = mkEl('div', 'on-row'); const count = mkEl('span', 'on-count'); count.id = 'oncount'; row.append(count, mkBtn('💬', () => openOnlineChat(), 'on-chatbtn'), mkBtn('⚜️', () => openRealmMenu(), 'on-chatbtn'));
+  const row = mkEl('div', 'on-row'); const count = mkEl('span', 'on-count'); count.id = 'oncount'; row.append(count, mkBtn('💬', () => openOnlineChat(), 'on-chatbtn'), mkBtn('⚜️', () => openRealmMenu(), 'on-chatbtn'), mkBtn('📊', toggleMeter, 'on-chatbtn on-mt')); row.lastChild.id = 'onmtbtn'; row.lastChild.hidden = true; row.lastChild.setAttribute('aria-label', 'Dano do grupo');
   const f = mkEl('form', 'on-chat'); f.id = 'onchat'; f.hidden = true; const inp = mkEl('input'); inp.maxLength = 120; inp.placeholder = 'Fale com o reino…'; inp.enterKeyHint = 'send'; inp.setAttribute('aria-label', 'Mensagem'); f.append(inp); f.onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); if (t) online.act('Chat', t); inp.value = ''; closeChat(); }; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); }; inp.onblur = () => setTimeout(closeChat, 150);
   const pt = mkEl('div', 'on-party'); pt.id = 'onparty'; const evb = mkEl('div', 'on-event'); evb.id = 'onevent'; root.append(row, evb, q, pt, log, f); document.body.append(root);
   addEventListener('keydown', e => { if (!online.on || chatOpen || e.target?.tagName === 'INPUT') return; if (e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); openOnlineChat(); } if (e.code === 'Escape' && panel) { e.stopImmediatePropagation(); closePanel(); } }, true);
@@ -57,8 +59,10 @@ export function drawGoal() { const g = online.goal, box = document.getElementByI
 export function renderOnlineUi() {
   ensure(); root.hidden = false; const me = online.me, q = document.getElementById('onquest'); q.replaceChildren(); q.hidden = me.inst !== 0 && me.place === 'casa';
   if (me.inst) { q.append(mkEl('b', '', placeName())); const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; q.append(goal); goalSig = ''; drawGoal(); qolRows(q); redrawPanel(); return; } // lá dentro interessa o lugar, não a missão de fora
-  if (me.quest) { const d = online.cat.quests[me.quest.id]; q.append(mkEl('b', '', `📜 ${d.name}`), mkEl('span', '', me.quest.n >= 0 && me.quest.n < me.quest.count ? `${me.quest.n} / ${me.quest.count}` : '')); const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; q.append(goal); goalSig = ''; } else q.append(mkEl('b', '', '🏆 Todas as missões cumpridas'));
-  if (me.bounty.mob) q.append(mkEl('span', '', `🎯 ${online.cat.mobs.find(m => m.id === me.bounty.mob)?.name}: ${me.bounty.n >= me.bounty.count ? '✅' : `${me.bounty.n} / ${me.bounty.count}`}`)); const fl = facLine(); drawGoal(); if (fl) q.append(mkEl('span', '', fl)); const tn = trialNow(); if (tn) q.append(mkEl('span', '', tn)); const tl = taleLine(); if (tl) q.append(mkEl('span', '', tl)); const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far); qolRows(q);
+  const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; goalSig = '';
+  if (shownRow('main') && me.quest) { const d = online.cat.quests[me.quest.id]; q.append(mkEl('b', '', `📜 ${d.name}`), mkEl('span', '', me.quest.n >= 0 && me.quest.n < me.quest.count ? `${me.quest.n} / ${me.quest.count}` : '')); } else if (shownRow('main')) q.append(mkEl('b', '', '🏆 Todas as missões cumpridas'));
+  q.append(goal); drawGoal(); for (const [id, line] of [['bounty', bountyLine], ['fac', facLine], ['trial', trialNow], ['tale', taleLine]]) { const t = shownRow(id) && line(); if (t) q.append(mkEl('span', starOn(id) ? 'on-starred' : '', t)); }
+  const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far); qolRows(q);
   redrawPanel();
 }
 
@@ -77,7 +81,7 @@ export function openChronicle() {
   openPanel('📖 O que já aconteceu', b => { let ch = 0; for (const x of chronicle(online.cat.quests, online.me?.quest?.id)) { if (x.chapter !== ch) { ch = x.chapter; b.append(mkEl('p', 'on-chap', `Capítulo ${ch} · ${online.cat.chapters?.[ch - 1] || ''}`)); } const t = mkEl('div', 'on-tell'); t.append(mkEl('small', '', x.name), document.createTextNode(tr(x.text))); b.append(t); } });
 }
 export function openOnlineQuest() {
-  if (!online.me) return; openPanel('📜 Capitão Varek', b => {
+  if (!online.me) return; openPanel('📜 Capitão Varek', b => { b.append(mkBtn('📌 O que fica na tela', openTracker, 'on-pin'));
     const q = online.me.quest; const past = chronicle(online.cat.quests, q?.id); if (online.tell && TALES_AFTER[online.tell]) { const t = mkEl('div', 'on-tell'); t.append(mkEl('small', '', 'Capitão Varek conta'), document.createTextNode(tr(TALES_AFTER[online.tell]))); b.append(t); }
     if (past.length) setTimeout(() => { if (!b.isConnected || b.querySelector('.on-past')) return; const x = mkBtn('📖 O que já aconteceu', openChronicle, 'on-past'); b.append(x); });
     if (!q) { b.append(mkEl('p', 'on-sum', 'Você fez mais por Valdória do que um exército. Descanse, herói.')); drawTrial(b); drawTale(b); drawBounty(b); return; }

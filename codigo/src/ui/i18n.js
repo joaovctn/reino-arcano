@@ -105,6 +105,8 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^✅ Todos prontos! Falta chegar na praça: (.+)$/, '✅ Everyone is ready! Not at the square yet: $1'],
+  [/^✋ Ainda não: (.+)$/, '✋ Not yet: $1'],
   [/^Abre no nível (\d+)$/, 'Opens at level $1'],
   [/^📚 Coleção (\d+)\/(\d+)$/, '📚 Collection $1/$2'],
   [/^(\d+) de (\d+) espaços · toque numa peça para ver o que ela muda$/, '$1 of $2 slots · tap a piece to see what it changes'],

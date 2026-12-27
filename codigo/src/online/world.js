@@ -88,6 +88,8 @@ import { onInspect, onKit } from './kits.js';
 import { onBoom, onCart, onPlunge, onRide, smashAhead, tickField } from './field.js';
 import { onAuc, onElixir, onHall, onJob, onMarket, onSales } from './trade.js';
 import { lootFound } from './bag.js';
+import { castMech, castSlam, dropFightHud, onEffects, onMeter, onReady, tickFightHud } from './fight_hud.js';
+import { starGoal } from './tracker.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -137,7 +139,7 @@ async function enter() {
 export function stopOnline() { leaving = true; online.lost = 0; const h = hub; hub = null; if (online.on || h) { online.on = false; online.me = null; online.eq3d = null; online.dead = false; clearWorld(); hideOnlineUi(); mission.marker = null; if (mmoMount.on) dismountMmoMount(); } if (h) Promise.race([h.state === 'Connected' ? h.invoke('Bye') : 0, new Promise(f => setTimeout(f, 800))]).catch(() => { /* API antiga: não conhece a despedida */ }).finally(() => h.stop().catch(() => { /* já caiu */ })); }
 function endOnline(msg) { stopOnline(); setOnlineStatus(''); if (S.playing) onlineLobby?.(); fail(msg); }
 let onlineLobby = null; export function onOnlineEnd(fn) { onlineLobby = fn; }
-function clearWorld() { clearMechFx(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
+function clearWorld() { clearMechFx(); dropFightHud(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
 const call = (m, ...a) => { if (hub?.state === 'Connected') hub.send(m, ...a).catch(() => { /* a próxima foto corrige */ }); };
 
 // ---------- o que o combate avisa ----------
@@ -160,7 +162,7 @@ function snapshot(d) {
   if (early || !online.on) { early?.push(d); return; } const now = performance.now(); lastSnap = now;
   if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, lookOf(d.me), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || JSON.stringify(old.look) !== JSON.stringify(d.me.look) || old.stance !== d.me.stance) gearLook(); renderOnlineUi(); if (d.me.mount && mmoMount.on && mmoMount.id !== (d.me.ride || 'warhorse')) dismountMmoMount(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(d.me.ride); else dismountMmoMount(); } if (!d.me.inst) mission.marker = questSpot(); }
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
-  onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.vale = d.vale; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.pd = d.pd; online.cart = d.cart; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
+  onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; if (d.ef) onEffects(d.ef); if (d.mt) onMeter(d.mt); online.run = d.run; online.vale = d.vale; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.pd = d.pd; online.cart = d.cart; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
   const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); if (st === 3 && e.rawSt !== 3 && !e.hop) { strikeCue(e); warnSwing(e); if (!d.ev.some(v => v[0] === 'tele' || v[0] === 'mech')) bossSwing(e); } e.rawSt = st; e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
   for (const ev of d.ev) try { if (online.me?.inst) { if (ev[0] === 'inv' || ev[0] === 'hunt' && ev[1] !== 'win') continue; S.hush = AFAR.has(ev[0]); } event(ev); } catch (e) { console.warn('[online]', ev[0], e); } finally { S.hush = false; }
@@ -212,7 +214,7 @@ function event(ev) {
   else if (k === 'fall') { const o = others.get(a); if (o && !online.vale) feed(`${o.name} caiu em combate`); }
   else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }
   else if (k === 'no') { if (b === 'mp') S.noMana = .4; else if (b === 'arena') banner('⚔️ No X1 a técnica suprema não vale', 2); else if (b === 'lv') banner(`🔒 ${skillName(a)} abre no nível ${online.cat.open?.[a] || '?'}`, 1.8); }
-  else if (k === 'tele') { warnArea(a, b, c, by); const p = V(a, groundY(a, b), b); fillRing(a, b, c, by, '#e0452a'); later(by, () => { decal('crack', p, c, 3, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.2, .5, .3); dust(p, 18, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, .9); }); }
+  else if (k === 'ready') onReady(a, b, c, by); else if (k === 'tele') { warnArea(a, b, c, by); castSlam(a, b, by); const p = V(a, groundY(a, b), b); fillRing(a, b, c, by, '#e0452a'); later(by, () => { decal('crack', p, c, 3, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.2, .5, .3); dust(p, 18, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, .9); }); }
   else if (k === 'leap' && e) { const [, , lx, lz, r, wind, air, up] = ev, p = V(lx, groundY(lx, lz), lz); e.hop = { t: -(DELAY / 1000), wind, air, up }; decal('mark', p, r, wind + air + .1, '#ff6a2a'); sound.mobSwing(e, e.pos); later(wind + air, () => { dust(p, 8, 1.8, 3); decal('crack', p, r * .9, 1.2, '#7a4a2a'); }); }
   else if (k === 'shot' && e) { const [, , x, z, fly, kind] = ev; warnShot(e, x, z, fly); enemyShot(e, V(x, groundY(x, z) + 1.2, z), fly, kind); }
   else if (k === 'mcast' && e) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), '✚ curando…', '#86efac'); decal('rune', V(e.pos.x, 0, e.pos.z), 1.8, b, '#3ddc7a'); }
@@ -277,7 +279,7 @@ function onBell(what, x, z, r, fuse) { // Catedral: os círios e o sino
   else if (what === 'toll') { online.altar = null; const b = battle.boss?.pos || player, p = V(b.x, groundY(b.x, b.z), b.z); shockRing(p, [.6, 2, 3.4], 1.6, 46, .9, .5); S.shake = Math.max(S.shake, 1.1); sound.bell(p); }
 }
 function onMech(e, what, frac) { // mecânica própria do chefe (o servidor decide; aqui só o desenho)
-  if (!e) return; const drop = broken => { e.guardDome?.end(broken); e.guardDome = null; e.shieldF = 0; };
+  if (!e) return; castMech(e, what); const drop = broken => { e.guardDome?.end(broken); e.guardDome = null; e.shieldF = 0; };
   if (what === 'rachou') { e.shieldF = frac; e.guardDome?.set(frac); return; }
   if (what === 'off') { drop(false); return; }
   if (what === 'quebrou') { drop(true); banner('💥 O escudo quebrou! Ataque com tudo!', 2.4); return; }
@@ -338,7 +340,7 @@ export function skillName(id) { for (const c of HERO_CLASSES) for (const s of [c
 // para onde a missão manda: vira a estrela da bússola e a distância no quadro da missão
 export function questGoal() {
   const me = online.me; if (!me || me.inst || !online.cat) return null; const q = me.quest, up = id => { const c = online.cat.camps.find(k => k.id === id); for (const e of mobs.values()) if (e.alive && e.worldBoss && Math.hypot(e.pos.x - c.x, e.pos.z - c.z) < 90) return true; return false; };
-  const tg = taleGoal(); if (tg) return tg;
+  const tg = taleGoal() || starGoal(); if (tg) return tg;
   if (q) return onlineGoal(q, online.cat, { me: player, lv: me.lv, titan: online.titan, free: i => !(online.nd || []).includes(i), minute: new Date().getUTCMinutes(), bossUp: up });
   const b = me.bounty, camps = online.cat.camps.filter(c => !c.boss && c.mob === b.mob).sort((a, z) => Math.hypot(a.x - player.x, a.z - player.z) - Math.hypot(z.x - player.x, z.z - player.z)); return b.mob && b.n < b.count && camps[0] ? { ...(inSky(camps[0].x) && !inSky(player.x) ? SKY_GATE : { x: camps[0].x, z: camps[0].z }), text: '' } : { x: 10, z: -8, text: '' };
 }
@@ -363,7 +365,7 @@ export function updateOnline(dt) {
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
-  tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
+  tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }
 export const onlineOthers = () => others;
 export const dropLink = () => hub?.connection?.transport?.webSocket?.close?.() ?? hub?.connection?.transport?._webSocket?.close?.(); // só para o teste: derruba a conexão como a internet derrubaria

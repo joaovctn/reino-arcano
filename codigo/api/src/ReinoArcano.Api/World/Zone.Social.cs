@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace ReinoArcano.Api.World;
 
-public class Party { public List<Player> Members = []; public int ChainN; public double ChainT; }
+public class Party { public List<Player> Members = []; public int ChainN; public double ChainT, ReadyT = -99; public readonly Dictionary<int, bool> Ready = []; public readonly Meter Meter = new(); }
 public class Trade { public required Player A, B; public List<string> ItemsA = [], ItemsB = []; public long GoldA, GoldB; public bool OkA, OkB; }
 public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public List<string>? Enc { get; set; } public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } public string? By { get; set; } public long End { get; set; } public long Bid { get; set; } public int BidAcc { get; set; } public string BidName { get; set; } = ""; public long Buy { get; set; } } // End > 0: é leilão, e Price vira o lance mínimo
 public class Clan { public int Id { get; set; } public string Tag { get; set; } = ""; public string Name { get; set; } = ""; public string Color { get; set; } = "#c89b3c"; public int Owner { get; set; } public Dictionary<int, string> Members { get; set; } = []; public long Score { get; set; }

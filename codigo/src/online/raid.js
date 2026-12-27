@@ -15,6 +15,7 @@ import { beam, embers, shockRing } from '../fx/spellfx.js';
 import { dust, glow, sparks } from '../fx/particles.js';
 import { impact } from '../fx/impact.js';
 import { rand, rv } from '../core/math.js';
+import { bossCast } from './fight_hud.js';
 // @imports-end
 const act = (what, ...a) => online.act('Act', what, a.map(String)), clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, ICO = { warrior: '⚔️', archer: '🏹', mage: '🧙', dark_mage: '☠️' };
 const row = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); t.append(mkEl('b', '', title)); if (sub) t.append(mkEl('small', '', sub)); r.append(t, ...bs); return r; };
@@ -52,7 +53,7 @@ export function openWeek() {
 const mine = cls => online.me?.cls === cls, core = () => battle.boss?.pos || player; let crush = null;
 export function onRaid(what, a, b, c) {
   const p0 = core(), p = V(p0.x, groundY(p0.x, p0.z), p0.z);
-  if (what === 'crush') { crush = { id: a, t: c }; const me = a === online.pid; banner(mine('warrior') ? '🛡️ SUA VEZ: entre no círculo e levante a Muralha!' : me ? '🎯 O Esmagar é em você! Fique perto do Guerreiro!' : `🎯 O Esmagar vai cair em ${b}!`, c); sound.warCry(); }
+  if (what === 'crush') { crush = { id: a, t: c }; bossCast('Esmagar', 'Muralha dentro do círculo', c); const me = a === online.pid; banner(mine('warrior') ? '🛡️ SUA VEZ: entre no círculo e levante a Muralha!' : me ? '🎯 O Esmagar é em você! Fique perto do Guerreiro!' : `🎯 O Esmagar vai cair em ${b}!`, c); sound.warCry(); }
   else if (what === 'stopped') { crush = null; const q = V(b, groundY(b, c), c); dome(q, 7, .8, '#ffcf6a', { burst: true }); shockRing(q, [4, 3, 1], 1, 14, .6, .4); beam(q, [3.4, 2.4, .8], 18, 1.4, .7); sound.block?.(); sound.groundSlam(q); S.shake = Math.max(S.shake, 1.4); S.hitStop = Math.max(S.hitStop || 0, .12); banner(`🛡️ ${a} segurou o golpe! Ataquem!`, 3); }
   else if (what === 'eyes') { banner(mine('archer') ? '🏹 SUA VEZ: derrube os Olhos, eles curam o chefe!' : '👁️ Os Olhos se abriram! Protejam o Arqueiro!', 3.4); sound.roar(p); }
   else if (what === 'souls') { banner(mine('dark_mage') ? '☠️ SUA VEZ: pare as Almas antes que ele as coma!' : '👻 As Almas estão andando para a boca dele!', 3.4); sound.abyss(); }
