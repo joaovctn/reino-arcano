@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ReinoArcano.Api.World;
 
 // O personagem que vale: nível, ouro e mochila moram aqui, no servidor. O navegador só mostra.
-public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } public string? Gem { get; set; } public string? By { get; set; } } // Enc: "forca:2" (encantamento e grau)
+public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } public string? Gem { get; set; } public string? By { get; set; } public bool Lock { get; set; } } // Enc: "forca:2" (encantamento e grau)
 
 public class Character
 {
@@ -80,6 +80,6 @@ public class Character
     public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul * (1 + Enchants.Sum(Eq.Values, "forca") + World.Gems.Sum(Eq.Values, "rubi") + SetB("atk")) * Data.RebornK(this);
     public double Armor => Def.Def + ((Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K)) * (1 + Enchants.Sum(Eq.Values, "muralha") + World.Gems.Sum(Eq.Values, "diamante") + SetB("def"));
     public int SetCount(SetDef s) => Eq.Values.Count(b => s.Items.Contains(b.Id));
-    public double SetB(string key) { double t = Data.Sigils(this, key); if (Eq.Count > 1) foreach (var s in Data.Sets) { var n = SetCount(s); if (n > 1) foreach (var q in s.Tiers) if (q.Key == key && n >= q.N) t += q.V; } return t; }
+    public double SetB(string key) { double t = Data.Sigils(this, key) + Data.AlbumBonus(this, key); if (Eq.Count > 1) foreach (var s in Data.Sets) { var n = SetCount(s); if (n > 1) foreach (var q in s.Tiers) if (q.Key == key && n >= q.N) t += q.V; } return t; }
     public double TakenMul => 60 / (60 + Armor); // 60 de defesa = metade do dano; nunca chega a zero
 }

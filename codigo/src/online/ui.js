@@ -22,6 +22,7 @@ import { skyButton } from './sky_isles.js';
 import { placeName } from './inside.js';
 import { openKits } from './kits.js';
 import { elixirRow, signed } from './trade.js';
+import { openOnlineShop } from './bag.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -41,8 +42,11 @@ function ensure() {
 export function openOnlineChat() { chatOpen = true; const f = document.getElementById('onchat'); f.hidden = false; if (document.pointerLockElement) document.exitPointerLock(); f.firstChild.focus(); }
 function closeChat() { chatOpen = false; const f = document.getElementById('onchat'); if (f) f.hidden = true; }
 export function feed(text, who = '') {
-  ensure(); const log = document.getElementById('onlog'), l = mkEl('div', who ? 'say' : ''); if (who) l.append(mkEl('b', '', who + ': ')); l.append(String(text).slice(0, 160)); log.append(l); while (log.children.length > 5) log.firstChild.remove(); log.style.opacity = 1; logT = 9;
+  ensure(); const log = document.getElementById('onlog'), l = mkEl('div', who ? 'say' : ''); if (who) l.append(mkEl('b', '', who + ': ')); l.append(String(text).slice(0, 160)); log.append(l); while (log.children.length > 5) log.firstChild.remove(); log.style.opacity = 1; logT = 9; xpLine = null; return l;
 }
+// experiência seguida soma na mesma linha: sete lobos viram um número, não sete avisos
+let xpLine = null;
+export function feedXp(n) { if (xpLine?.el.isConnected && performance.now() - xpLine.at < 7000) { xpLine.n += n; xpLine.k++; xpLine.at = performance.now(); xpLine.el.textContent = `+${xpLine.n} XP · ${xpLine.k} seguidos`; document.getElementById('onlog').style.opacity = 1; logT = 9; return; } const el = feed(`+${n} XP`); xpLine = { el, n, k: 1, at: performance.now() }; }
 export function setOnlineStatus(t) { if (!statusEl) { statusEl = mkEl('div', 'on-status'); document.body.append(statusEl); } statusEl.hidden = !t; statusEl.textContent = t ? '🌐 ' + t : ''; }
 export function hideOnlineUi() { if (root) root.hidden = true; closePanel(); closeFightCard(); document.getElementById('ondeath')?.remove(); }
 export function tickOnlineUi(dt) { qolTick(dt); if (logT > 0 && (logT -= dt) <= 0) document.getElementById('onlog').style.opacity = 0; const c = document.getElementById('oncount'), t = `${skyIcon()} 🌐 ${online.count} no reino`.trim(); if (c && c.textContent !== t) c.textContent = t; if (!online.dead) document.getElementById('ondeath')?.remove(); tickRealm(dt); }
@@ -68,23 +72,6 @@ export const itemStat = i => [i.lv > 1 ? `Nv ${i.lv}` : '', i.atk ? `+${i.atk} a
 export function itemRow(i, plus, ...bs) { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); const n = mkEl('b', '', `${i.icon} ${i.name}${plus ? ` +${plus}` : ''}`); n.style.color = RAR[i.rar] || '#fff'; t.append(n, mkEl('small', '', `${SLOT[i.slot]} · ${itemStat(i)}`), ...(i.perk ? [mkEl('small', 'on-perk', `✦ ${i.perk}`)] : []), ...[setLine(i.id)].filter(Boolean)); r.append(t, ...bs); return r; }
 export const enchantDefs = () => Object.fromEntries((online.cat?.enchants || []).map(e => [e.id, e]));
 export const withEnc = (row, enc) => { if (enc?.length) row.firstChild.append(...enc.map(e => mkEl('small', 'on-enc', enchantText(e, enchantDefs())))); return row; };
-export function openOnlineBag() {
-  if (!online.me) return; openPanel('🎒 Mochila', b => {
-    const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `Nível ${me.lv} · ⚔️ ${me.atk} · 🛡️ ${me.def} · ❤️ ${me.hpMax} · 🪙 ${me.gold}`)); bagTools(b);
-    const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 Mana ×${me.pots[1]}`, () => online.act('Potion', 'mp'))); b.append(pots); elixirRow(b);
-    b.append(mkEl('h4', '', 'Vestido')); const worn = Object.values(me.eq); if (!worn.length) b.append(mkEl('p', 'on-empty', 'Nada equipado ainda.')); for (const row of worn) { const [uid, id, plus, enc] = row, r = withEnc(itemRow(cat.items[id], plus, mkBtn('Tirar', () => online.act('Equip', uid))), enc); r.firstChild.append(gemTag(row)); b.append(signed(r, row[5])); } { const w = mkEl('div', 'on-pots'); w.append(mkBtn('💎 Gemas', openGems), mkBtn('👗 Aparência', openLooks), mkBtn('🎽 Conjuntos', openKits)); b.append(w); }
-    drawSets(b); b.append(mkEl('h4', '', `Guardado (${me.bag.length}/${cat.bag})`)); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.'));
-    for (const row of sortBag(me.bag, cat)) { const [uid, id, plus, enc] = row, i = cat.items[id], e = mkBtn(me.lv >= i.lv ? 'Vestir' : `Nv ${i.lv}`, () => online.act('Equip', uid)); e.disabled = me.lv < i.lv; const r = withEnc(itemRow(i, plus, e), enc); r.firstChild.append(gainTag(row), row[4] ? gemTag(row) : ''); b.append(signed(r, row[5])); }
-  });
-}
-const potCost = i => Math.ceil(online.cat.potions[i] * (online.city?.[1] === 'b' ? .7 : 1) * (fateOf() === 'a' ? .7 : 1)); // a mesma conta do servidor
-export function openOnlineShop() {
-  if (!online.me) return; openPanel('⚒️ Mercado de Valdória', b => {
-    const me = online.me, cat = online.cat; b.append(mkEl('p', 'on-sum', `🪙 ${me.gold} de ouro`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 Vida · ${potCost(0)} 🪙 (${me.pots[0]})`, () => online.act('Buy', 'hp')), mkBtn(`💧 Mana · ${potCost(1)} 🪙 (${me.pots[1]})`, () => online.act('Buy', 'mp'))); b.append(pots);
-    b.append(mkEl('h4', '', 'Comprar')); for (const i of Object.values(cat.items)) if (i.rar <= 2) { const e = mkBtn(`${i.price * 2} 🪙`, () => online.act('Buy', i.id)); e.disabled = me.gold < i.price * 2; b.append(itemRow(i, 0, e)); }
-    b.append(mkEl('h4', '', 'Vender')); if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.')); for (const [uid, id, plus, enc] of me.bag) { const i = cat.items[id]; b.append(withEnc(itemRow(i, plus, mkBtn(`Vender · ${Math.floor(i.price / 2)} 🪙`, () => online.act('Sell', uid))), enc)); }
-  });
-}
 // a história até aqui, para quem pulou ou esqueceu
 export function openChronicle() {
   openPanel('📖 O que já aconteceu', b => { let ch = 0; for (const x of chronicle(online.cat.quests, online.me?.quest?.id)) { if (x.chapter !== ch) { ch = x.chapter; b.append(mkEl('p', 'on-chap', `Capítulo ${ch} · ${online.cat.chapters?.[ch - 1] || ''}`)); } const t = mkEl('div', 'on-tell'); t.append(mkEl('small', '', x.name), document.createTextNode(tr(x.text))); b.append(t); } });

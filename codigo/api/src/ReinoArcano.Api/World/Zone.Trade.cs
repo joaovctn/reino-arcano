@@ -54,7 +54,7 @@ public partial class Zone
     {
         if (what == "auction")
         {
-            var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000 || !Data.AuctionHours.Contains(hours) || buy != 0 && (buy < price || buy > 5_000_000)) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
+            var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000 || !Data.AuctionHours.Contains(hours) || buy != 0 && (buy < price || buy > 5_000_000) || Held(p, b)) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
             var fee = Math.Max(5, (long)Math.Ceiling(price * Data.AuctionFee)); if (p.C.Gold < fee) { p.Say("msg", "Ouro insuficiente."); return; } p.C.Gold -= fee; KeepGem(p, b); p.C.Bag.Remove(b);
             Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, By = b.By, Price = price, Buy = buy, End = Clock + hours * 3600L, Day = Day }); Settle(p); return;
         }

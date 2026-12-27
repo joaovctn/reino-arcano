@@ -6,4 +6,4 @@ test('as gemas do servidor têm três graus crescentes', () => {
   else assert.match(src('api/src/ReinoArcano.Api/World/Zone.Jewels.cs'), /rubi[\s\S]*ametista/);
 });
 test('o corpo do próprio herói usa a aparência escolhida', () => { const w = src('src/online/world.js'); assert.match(w, /eqFor3d\(d\.me\.cls, d\.me\.stance, lookOf\(d\.me\)/); assert.match(w, /old\.look/); assert.match(w, /k === 'gem'/); });
-test('mochila mostra a gema sem confundir com encantamento', () => { const u = src('src/online/ui.js'); assert.match(u, /gemTag\(row\)/); assert.match(u, /openGems/); assert.match(u, /openLooks/); });
+test('mochila mostra a gema sem confundir com encantamento', () => { const u = src('src/online/bag.js'); assert.match(u, /gemTag\(row\)/); assert.match(u, /openGems/); assert.match(u, /openLooks/); });

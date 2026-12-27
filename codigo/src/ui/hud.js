@@ -401,7 +401,9 @@ export function togglePause() {
 let quitAction = null;
 export const onGameOver = fn => quitAction = fn;
 export function gameOver() { S.playing = false; quitAction?.(); }
-export function banner(text, t = 2.5) { if (S.hush) return; $('banner').textContent = text; $('banner').style.opacity = 1; bannerT = t; }
+// com uma janela aberta o aviso entra numa faixa DENTRO dela, abaixo do título: nada tapado
+function panelNote(body, text, t) { let n = body.parentElement.querySelector('.on-note'); if (!n) { n = document.createElement('div'); n.className = 'on-note'; n.setAttribute('role', 'status'); body.before(n); } n.textContent = text; clearTimeout(n.__t); n.__t = setTimeout(() => n.remove(), t * 1000); }
+export function banner(text, t = 2.5) { if (S.hush) return; const box = document.querySelector('.on-ov .on-box .on-body'); if (box) { panelNote(box, text, t); return; } $('banner').textContent = text; $('banner').style.opacity = 1; document.body.classList.add('bannering'); bannerT = t; }
 export function popNumber(p, value, color) { if (nums.length < 40) nums.push({ p: p.clone(), value: typeof value === 'string' ? tr(value) : Math.round(value * 10) / 10, color, t: 1 }); } // desenhado no canvas: o tradutor da página não enxerga, então traduz aqui
 
 // ---------- cartas de melhoria ----------
@@ -512,7 +514,7 @@ function drawMap(dt) {
 export function resizeOverlay() { fx.width = innerWidth; fx.height = innerHeight; }
 let lowHpCap = false; // legenda de vida baixa: uma vez por queda (não a cada quadro)
 export function updateHud(dt, now) {
-  if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').style.opacity = 0;
+  if (bannerT > 0 && (bannerT -= dt) <= 0) { $('banner').style.opacity = 0; document.body.classList.remove('bannering'); }
   const lines = [];
   const mmoMode = S.mode === 'mmorpg';
   const curHeroCls = getActiveHeroClass();

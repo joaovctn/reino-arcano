@@ -3801,4 +3801,16 @@ export const EN2 = {
   'Na arena não vale elixir.': 'Elixirs don\'t count in the arena.',
   'O cofre do clã ainda não tem o bastante.': 'The clan vault doesn\'t have enough yet.',
   'O clã ainda não ergueu a sede.': 'The clan hasn\'t built its hall yet.',
+  // v104: mochila
+  '🔓 Pôr cadeado': '🔓 Lock',
+  '🔒 Abrir cadeado': '🔒 Unlock',
+  '📚 Coleção': '📚 Collection',
+  'Todos os marcos cumpridos. Que coleção!': 'All milestones reached. What a collection!',
+  'Vendeu sem querer? As últimas 8 peças voltam pelo mesmo preço, até você sair do jogo.': 'Sold by mistake? The last 8 pieces come back at the same price until you leave the game.',
+  'Recomprar': 'Buy back',
+  'Nada para recomprar.': 'Nothing to buy back.',
+  'Raro': 'Rare',
+  'Comum': 'Common',
+  'Incomum': 'Uncommon',
+  'Esta peça está com cadeado. Abra o cadeado na mochila primeiro.': 'This piece is locked. Unlock it in your bag first.',
 };

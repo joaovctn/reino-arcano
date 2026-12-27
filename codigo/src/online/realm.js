@@ -1,7 +1,7 @@
 // Painéis do reino: grupo, técnicas, forja, mercado, clã, ranking, troca, cripta e contratos.
 // @imports-begin
 import { online, techRank } from './state.js';
-import { closePanel, enchantDefs, feed, itemRow, mkBtn, mkEl, openOnlineBag, openOnlineQuest, openPanel, redrawPanel, withEnc } from './ui.js';
+import { closePanel, enchantDefs, feed, itemRow, mkBtn, mkEl, openOnlineQuest, openPanel, redrawPanel, withEnc } from './ui.js';
 import { HERO_CLASSES } from '../meta/classes_calc.js';
 import { skillName } from './world.js';
 import { sound } from '../core/audio.js';
@@ -29,6 +29,7 @@ import { openBond } from './bond.js';
 import { openVale } from './vale.js';
 import { cartLine, cartSpot } from './field.js';
 import { hallSection, openMarket, openWorkshop } from './trade.js';
+import { openOnlineBag } from './bag.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -53,7 +54,7 @@ export function openOnlineForge() {
     const me = online.me, all = [...Object.values(me.eq), ...me.bag]; b.append(el0(`🪙 ${me.gold} · Cada nível soma 8% aos atributos. Se falhar, você perde só o ouro.`), el0(`✨ ${me.mats.essencia || 0} de essência. Ela vem de reciclar itens e das caçadas, e serve para encantar.`)); const gems = me.mats.pedra || 0; if (!gems) useStone = false; const sw = mkBtn(`${useStone ? '✅' : '⬜'} Usar pedra de forja (+20%) · 🔶 ${gems}`, () => { useStone = !useStone; redrawPanel(); }); sw.disabled = !gems; b.append(sw); if (!all.length) b.append(mkEl('p', 'on-empty', 'Você ainda não tem equipamento.'));
     for (const [uid, id, plus, enc] of all) { const i = item(id), base = online.cat.forge[plus], odds = base === undefined ? base : Math.min(1, base + (useStone ? .2 : 0)), cost = Math.ceil((30 + Math.floor(i.price / 6)) * (plus + 1) * (online.city?.[1] === 'a' ? .8 : 1) * (fateOf() === 'b' ? .8 : 1)), x = mkBtn(odds === undefined ? 'Máximo' : `+${plus + 1} · ${Math.round(odds * 100)}% · ${cost} 🪙`, () => act('forge', uid, useStone && base < 1 ? 1 : 0)); x.disabled = odds === undefined || me.gold < cost; const r = withEnc(itemRow(i, plus), enc), w = mkEl('div', 'on-forge'), room = i.rar >= 4 ? 3 : i.rar >= 2 ? 2 : 1, has = enc?.length || 0, ess = 3 + i.rar * 2 + has * 2, eg = 60 * (i.rar + 1), poor = (me.mats.essencia || 0) < ess || me.gold < eg; w.append(x);
       if (has < room) { const n = mkBtn(`✨ Encantar · ${ess} ✨ ${eg} 🪙`, () => act('enchant', uid, -1)); n.disabled = poor; w.append(n); } else enc.forEach((e, at) => { const n = mkBtn(`Refazer ${enchantDefs()[e.split(':')[0]]?.icon || ''} · ${ess} ✨ ${eg} 🪙`, () => act('enchant', uid, at)); n.disabled = poor; w.append(n); });
-      if (me.bag.some(q => q[0] === uid)) { const n = mkBtn(`♻️ Reciclar +${i.rar + 1 + Math.floor(plus / 2) + has} ✨`, () => { if (i.rar >= 3 && !n.dataset.sure) { n.dataset.sure = 1; n.textContent = 'Confirmar?'; return; } act('recycle', uid); }); w.append(n); }
+      if (me.bag.some(q => q[0] === uid && !q[6])) { const n = mkBtn(`♻️ Reciclar +${i.rar + 1 + Math.floor(plus / 2) + has} ✨`, () => { if (i.rar >= 3 && !n.dataset.sure) { n.dataset.sure = 1; n.textContent = 'Confirmar?'; return; } act('recycle', uid); }); w.append(n); }
       r.append(w); r.classList.add('on-wide'); b.append(r); }
   });
 }
@@ -91,7 +92,7 @@ function openTrade() {
   openPanel('🤝 Troca', b => {
     if (!trade) return; const me = online.me, mine = new Set(trade.mine.map(m => m[0])), gold = input('number', '0'); gold.value = trade.myGold || ''; const offer = () => act('trade', 'offer', Math.max(0, Math.floor(+gold.value || 0)), ...mine); gold.onchange = offer;
     b.append(mkEl('h4', '', `${trade.with} oferece ${trade.theirOk ? '✅' : ''}`), el0(`🪙 ${trade.theirGold}`)); for (const [, id, plus, enc] of trade.theirs) b.append(withEnc(itemRow(item(id), plus), enc)); b.append(mkEl('h4', '', `Você oferece ${trade.myOk ? '✅' : ''}`), gold);
-    for (const [uid, id, plus, enc] of me.bag) { const on = mine.has(uid); b.append(withEnc(itemRow(item(id), plus, mkBtn(on ? '✔ Na oferta' : 'Colocar', () => { if (on) mine.delete(uid); else mine.add(uid); offer(); })), enc)); }
+    for (const [uid, id, plus, enc, , , lock] of me.bag) { if (lock) continue; const on = mine.has(uid); b.append(withEnc(itemRow(item(id), plus, mkBtn(on ? '✔ Na oferta' : 'Colocar', () => { if (on) mine.delete(uid); else mine.add(uid); offer(); })), enc)); }
     const r = mkEl('div', 'on-two'); const okb = mkBtn(trade.myOk ? 'Esperando…' : 'Confirmar', () => act('trade', 'ok'), 'on-main'); okb.disabled = trade.myOk; r.append(okb, mkBtn('Cancelar', () => act('trade', 'cancel'))); b.append(r);
   }, () => { if (trade) { trade = null; act('trade', 'cancel'); } });
 }

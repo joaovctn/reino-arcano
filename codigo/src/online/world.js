@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { banner, popNumber } from '../ui/hud.js';
 import { account } from '../meta/account.js';
-import { drawGoal, enchantDefs, feed, hideOnlineUi, redrawPanel, renderOnlineUi, setOnlineStatus, showOnlineDeath, tickOnlineUi } from './ui.js';
+import { drawGoal, enchantDefs, feed, feedXp, hideOnlineUi, redrawPanel, renderOnlineUi, setOnlineStatus, showOnlineDeath, tickOnlineUi } from './ui.js';
 import { loadSignalR } from '../net/rtc.js';
 import { API_URL } from '../config.js';
 import { eqFor3d, mageSkill, online, pushSample, sample, techRank } from './state.js';
@@ -87,6 +87,7 @@ import { burstOut } from '../magic/hold_cast.js';
 import { onInspect, onKit } from './kits.js';
 import { onBoom, onCart, onPlunge, onRide, smashAhead, tickField } from './field.js';
 import { onAuc, onElixir, onHall, onJob, onMarket, onSales } from './trade.js';
+import { lootFound } from './bag.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -204,8 +205,8 @@ function event(ev) {
   else if (k === 'heal') popNumber(V(player.x, groundY(player.x, player.z) + 2.5, player.z), `+${a}`, '#4ade80');
   else if (k === 'healed') { feed(`💚 ${a} curou você`); shockRing(V(player.x, groundY(player.x, player.z), player.z), [.6, 2.2, .6], 1, 5, .6, .25); sound.heal(); }
   else if (k === 'gold') { qolEvent(k, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.8, player.z), `+${a} 🪙`, '#fde047'); sound.pickup(); }
-  else if (k === 'xp') { qolEvent(k, a); feed(`+${a} XP`); }
-  else if (k === 'loot') { qolEvent(k, a); toast('🎁 Você encontrou', itemName(a)); feed(`Você obteve ${itemName(a)}`); sound.perk(); }
+  else if (k === 'xp') { qolEvent(k, a); feedXp(a); }
+  else if (k === 'loot') { qolEvent(k, a); lootFound(a); }
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.win(); } }
   else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (ev[5] && o && distXZ(o.g.position, player) < 45) burstOut(ev[5], o.g.position.clone(), o.cls); }
   else if (k === 'fall') { const o = others.get(a); if (o && !online.vale) feed(`${o.name} caiu em combate`); }

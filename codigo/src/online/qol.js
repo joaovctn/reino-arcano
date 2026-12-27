@@ -30,7 +30,7 @@ export function qolTick(dt) {
 export function sessionLine() { if (!sess) return ''; const m = Math.floor(sess.t / 60), e = eta(online.me.xp, online.me.need, sess.xp, sess.t); return `Nesta sessão: ${sess.xp} XP · ${sess.kills} monstros · ${m} min` + (e ? ` · próximo nível em ~${e} min` : ''); }
 const each = (list, what) => list.forEach((uid, n) => setTimeout(() => online.on && online.act(what, uid), n * 160));
 export function bagTools(b) {
-  const me = online.me, cat = online.cat, best = bestSwaps(me, cat), bad = junk(me, cat), row = mkEl('div', 'on-pots'); const l = sessionLine(); if (l) b.append(mkEl('p', 'on-empty', l));
+  const me = online.me, cat = online.cat, best = bestSwaps(me, cat), bad = junk(me, cat), row = mkEl('div', 'on-pots'); 
   if (best.length) row.append(mkBtn(`✨ Vestir o melhor (${best.length})`, () => each(best.map(s => s.uid), 'Equip')));
   if (bad.length) { const x = mkBtn(`🪙 Vender os piores (${bad.length}) · ${junkGold(bad, cat)}`, () => { if (Math.hypot(player.x, player.z) > 26) { banner('Volte à praça de Valdória para negociar.', 2); return; } if (!x.dataset.sure) { x.dataset.sure = 1; x.textContent = tr('Confirmar a venda'); return; } each(bad.map(r => r[0]), 'Sell'); }); row.append(x); }
   if (row.firstChild) b.append(row);

@@ -105,6 +105,15 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^Abre no nível (\d+)$/, 'Opens at level $1'],
+  [/^📚 Coleção (\d+)\/(\d+)$/, '📚 Collection $1/$2'],
+  [/^(\d+) de (\d+) espaços · toque numa peça para ver o que ela muda$/, '$1 of $2 slots · tap a piece to see what it changes'],
+  [/^Você usa no nível (\d+)$/, 'You can wear it at level $1'],
+  [/^(\d+) de (\d+) peças · bônus de \+(\d+)% de vida, ataque e defesa$/, '$1 of $2 pieces · +$3% health, attack and defense'],
+  [/^Faltam (\d+) para o próximo marco\. Toda peça que já passou pela sua mão conta para sempre, mesmo vendida\.$/, '$1 to the next milestone. Every piece you ever held counts forever, even if sold.'],
+  [/^\+(\d+) XP · (\d+) seguidos$/, '+$1 XP · $2 in a row'],
+  [/^Recomprar \((\d+)\)$/, 'Buy back ($1)'],
+  [/^Você obteve (.+)$/, 'You got $1'],
   [/^(\d+) vendas · de (\d+) a (\d+) · média (\d+) 🪙$/, '$1 sales · from $2 to $3 · average $4 🪙'],
   [/^🔨 Você arrematou (.+) por (\d+)$/, '🔨 You won $1 for $2'],
   [/^🪙 Leilão vendido: (.+) por (\d+)$/, '🪙 Auction sold: $1 for $2'],

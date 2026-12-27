@@ -60,7 +60,7 @@ public partial class Zone
         if (what == "cancel") { CancelTrade(p); return; }
         if (what == "offer") // oferta inteira de novo: [ouro, item, item…]
         {
-            var gold = a.Length > 0 && long.TryParse(a[0], out var g) ? Math.Clamp(g, 0, p.C.Gold) : 0; var items = a.Skip(1).Distinct().Where(u => p.C.Bag.Any(b => b.Uid == u)).Take(8).ToList();
+            var gold = a.Length > 0 && long.TryParse(a[0], out var g) ? Math.Clamp(g, 0, p.C.Gold) : 0; var items = a.Skip(1).Distinct().Where(u => p.C.Bag.Any(b => b.Uid == u && !b.Lock)).Take(8).ToList();
             if (isA) { t.GoldA = gold; t.ItemsA = items; } else { t.GoldB = gold; t.ItemsB = items; }
             t.OkA = t.OkB = false; TradeShow(t); return; // mudou a oferta: as duas confirmações caem (evita o golpe de trocar no último segundo)
         }
@@ -71,7 +71,7 @@ public partial class Zone
         foreach (var i in ga) A.C.Bag.Remove(i); foreach (var i in gb) B.C.Bag.Remove(i); A.C.Bag.AddRange(gb); B.C.Bag.AddRange(ga); A.C.Gold += t.GoldB - t.GoldA; B.C.Gold += t.GoldA - t.GoldB;
         A.Trade = B.Trade = null; A.Say("trade", "done"); B.Say("trade", "done"); Settle(A, B);
     }
-    private static List<BagItem> Pick(Player p, List<string> ids) => p.C.Bag.Where(b => ids.Contains(b.Uid)).ToList();
+    private static List<BagItem> Pick(Player p, List<string> ids) => p.C.Bag.Where(b => !b.Lock && ids.Contains(b.Uid)).ToList();
     private static void TradeShow(Trade t)
     {
         object[] rows(Player p, List<string> ids) => Pick(p, ids).Select(b => new object[] { b.Uid, b.Id, b.Plus, b.Enc ?? [] }).ToArray();
@@ -96,7 +96,7 @@ public partial class Zone
         if (p.Dead || p.Trade is not null) return; if (what == "hist") { SalesOf(p, arg); return; } if (what != "list" && !NearShop(p)) { p.Say("msg", "O mercado fica na praça de Valdória."); return; } var id = int.TryParse(arg, out var n) ? n : 0;
         if (what == "sell")
         {
-            var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
+            var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000 || Held(p, b)) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
             KeepGem(p, b); p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, By = b.By, Price = price, Day = Day }); Settle(p);
         }
         else if (what is "auction" or "bid") AuctionAct(p, what, arg, price, hours, buyNow);

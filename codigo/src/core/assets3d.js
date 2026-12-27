@@ -300,6 +300,7 @@ export function findModelBoneSockets(root) {
 }
 
 // Substitui a malha procedural dentro de um THREE.Group por um .glb animado ou estático mantendo hitbox/IA/física!
+export const heroAvatar = () => heroRef;
 export function attachGlbToGroup(containerGroup, assetId, opts = {}) {
   if (!containerGroup) return Promise.resolve(false);
   const id = resolveAssetId(assetId);

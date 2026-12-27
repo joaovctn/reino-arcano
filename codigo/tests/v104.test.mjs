@@ -1,0 +1,6 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { itemSvg } from '../src/online/item_art.js'; import { junk } from '../src/online/qol_calc.js';
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+test('desenho da peça só aceita cor de verdade e nunca repete id', () => { const a = itemSvg({ slot: 'Weapon', color: '"/><script>', plate: '#fff', trim: '#c89b3c' }, 'archer'), b = itemSvg({ slot: 'Gloves', color: '#123456' }); assert.ok(!a.includes('script')); assert.ok(!/url\(#[CPT]\)/.test(a)); const ids = [...(a + b).matchAll(/id="(\w+)"/g)].map(m => m[1]); assert.equal(new Set(ids).size, 6); });
+test('peça com cadeado não entra na venda dos piores', () => { const cat = { items: { a: { id: 'a', slot: 'Weapon', rar: 1, atk: 5, price: 10, lv: 1 } } }, me = { lv: 5, eq: { Weapon: ['w', 'a', 0, []] }, bag: [['x', 'a', 0, [], '', '', 1], ['y', 'a', 0, [], '', '', 0]] }; assert.deepEqual(junk(me, cat).map(r => r[0]), ['y']); });
+test('preço de venda: a conta da tela é a do servidor', () => { assert.match(read('api/src/ReinoArcano.Api/World/Zone.Bag.cs'), /\(int\)\(Items\[b\.Id\]\.Price \/ 2 \* \(1 \+ b\.Plus \* \.15\)\)/); const f = new Function(`return ${read('src/online/bag.js').match(/sellGold = (.*?);/)[1]}`)(); assert.equal(f({ price: 181 }, 3), 130); });

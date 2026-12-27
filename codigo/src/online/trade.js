@@ -49,7 +49,7 @@ export function openMarket() {
 let selling = null;
 function sellTab(b, me) {
   if (!me.bag.length) { b.append(txt('on-empty', 'Sua mochila está vazia.')); return; }
-  for (const [uid, id, plus, enc, , by] of me.bag) {
+  for (const [uid, id, plus, enc, , by, lock] of me.bag) { if (lock) continue;
     const base = Math.max(1, Math.round(item(id).price * (1 + plus * .3))), r = signed(withEnc(itemRow(item(id), plus, mkBtn(selling === uid ? '▲' : 'Vender', () => { selling = selling === uid ? null : uid; if (selling) { sales.open = id; act('market', 'hist', id); } redrawPanel(); })), enc), by); b.append(r); if (selling !== uid) continue;
     const box = mkEl('div', 'on-sell'), p = field('number', 'Preço', base); box.append(histBox(id)); const one = mkEl('div', 'on-two'); one.append(p, mkBtn('🏷️ Preço fixo', () => { const v = Math.floor(+p.value); if (v > 0) { act('market', 'sell', uid, v); selling = null; } }, 'on-main')); box.append(mkEl('b', '', 'Venda direta'), one);
     const min = field('number', 'Lance mínimo', Math.max(1, Math.round(base * .5))), buy = field('number', 'Arremate (opcional)'), h = pick((online.cat.aucH || [1, 6, 24]).map(x => [x, `${x} h`]), 6), two = mkEl('div', 'on-two'); two.append(min, h, buy); box.append(mkEl('b', '', 'Leilão'), two, mkBtn('🔨 Abrir leilão', () => { const m = Math.floor(+min.value), y = Math.floor(+buy.value) || 0; if (m > 0 && (!y || y >= m)) { act('market', 'auction', uid, m, h.value, y); selling = null; tab = 'leilao'; } }, 'on-main'), mkEl('small', '', 'Abrir custa 2% do lance mínimo. Sem lance, o item volta para você.')); b.append(box);

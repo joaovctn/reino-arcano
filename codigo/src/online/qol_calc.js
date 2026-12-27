@@ -10,7 +10,7 @@ export function statDiff(me, row, cat) { const i = cat.items[row[1]], w = wornIn
 // melhor peça que dá para vestir em cada lugar
 export function bestSwaps(me, cat) { const best = {}; for (const r of me.bag) { const i = cat.items[r[1]]; if (!i || i.lv > me.lv) continue; const g = gain(me, r, cat); if (g > .4 && g > (best[i.slot]?.g || 0)) best[i.slot] = { uid: r[0], id: r[1], g }; } return Object.values(best); }
 // o que pode ir embora sem dó: comum ou incomum, sem forja, sem encanto, sem poder, e pior do que o vestido
-export function junk(me, cat) { return me.bag.filter(r => { const i = cat.items[r[1]]; return i && i.rar <= 1 && !i.perk && !r[2] && !r[3]?.length && wornIn(me, i.slot, cat) && gain(me, r, cat) <= 0; }); }
+export function junk(me, cat) { return me.bag.filter(r => { const i = cat.items[r[1]]; return i && !r[6] && i.rar <= 1 && !i.perk && !r[2] && !r[3]?.length && wornIn(me, i.slot, cat) && gain(me, r, cat) <= 0; }); }
 export const junkGold = (rows, cat) => rows.reduce((s, r) => s + Math.floor(cat.items[r[1]].price / 2), 0);
 export const sortBag = (rows, cat) => rows.slice().sort((a, b) => cat.items[b[1]].rar - cat.items[a[1]].rar || worth(b, cat) - worth(a, cat) || (a[0] < b[0] ? -1 : 1));
 // ritmo da sessão: minutos até o próximo nível, ou null enquanto não dá para saber
