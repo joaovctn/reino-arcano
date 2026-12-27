@@ -25,7 +25,7 @@ public class CharacterSaver(ICharacterStore store, ILogger<CharacterSaver> log, 
     // tudo que mudou no mesmo instante entra na fila de uma vez; a gravação nunca enxerga metade de uma troca
     public void Queue(IEnumerable<Player> ps, WorldDocs? docs)
     {
-        var rows = new List<SaveRow>(); foreach (var p in ps) { Zone.StorePos(p); p.Dirty = false; rows.Add(new SaveRow(p.Account, p.C.Cls, p.C.ToJson(), p.C.Level, p.C.Gold)); if (p.Vault.Used) rows.Add(new SaveRow(p.Account, VaultKey, p.Vault.ToJson(), 0, p.Vault.Gold)); }
+        var rows = new List<SaveRow>(); foreach (var p in ps) { if (p.Brain is not null) continue; Zone.StorePos(p); p.Dirty = false; rows.Add(new SaveRow(p.Account, p.C.Cls, p.C.ToJson(), p.C.Level, p.C.Gold)); if (p.Vault.Used) rows.Add(new SaveRow(p.Account, VaultKey, p.Vault.ToJson(), 0, p.Vault.Gold)); }
         if (docs is not null) rows.Add(new SaveRow(0, DocKey, docs.ToJson(), 0, 0));
         lock (gate) foreach (var r in rows) pending[(r.Account, r.Cls)] = r;
     }

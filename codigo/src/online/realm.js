@@ -25,6 +25,9 @@ import { fateOf } from './swamp.js';
 import { openRaid, openWeek, raidLine } from './raid.js';
 import { openTalents, talentsLeft } from './talents.js';
 import { openReborn } from './reborn.js';
+import { openHome } from './home.js';
+import { openBond } from './bond.js';
+import { openVale } from './vale.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -36,7 +39,7 @@ export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
     add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add(`🌟 Talentos${talentsLeft(me) ? ` (${talentsLeft(me)})` : ''}`, openTalents); add(`✦ Renascer${me.reborn ? ` (${me.reborn})` : ''}`, openReborn); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('📖 Bestiário', openBeasts); add('💎 Gemas', openGems); add('👗 Aparência', openLooks); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('👹 Raide', openRaid); add('⏱️ Desafio da Semana', openWeek); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
-    add(me.place === 'arena' ? '🏳️ Desistir da luta' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act(me.place === 'arena' ? 'arena' : 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
+    add('🏠 Minha casa', openHome); add('🎓 Mestre e aprendiz', openBond); add('🔥 Vale das Três Chamas', openVale); add(me.place === 'arena' || me.place === 'vale' ? '🏳️ Desistir da luta' : me.place === 'casa' ? '🚪 Sair de casa' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act({ arena: 'arena', vale: 'vale', casa: 'home' }[me.place] || 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
 
@@ -77,8 +80,8 @@ export function onWho(rows) { whoRows = rows || []; redrawPanel(); }
 
 // ---------- convites ----------
 export function showInvite(kind, id, from) {
-  document.getElementById('oncard')?.remove(); const c = mkEl('div', 'on-card'); c.id = 'oncard'; const t = { party: 'convidou você para o grupo', trade: 'quer trocar com você', clan: 'chamou você para o clã', arena: 'desafiou você na arena', friend: 'quer ser seu amigo' }[kind]; if (!t) return;
-  c.append(mkEl('b', '', String(from).slice(0, 60)), mkEl('span', '', t)); const r = mkEl('div', 'on-two'); r.append(mkBtn('Aceitar', () => { act(kind, 'accept', id); c.remove(); }, 'on-main'), mkBtn('Recusar', () => c.remove())); c.append(r); document.body.append(c); cardT = 20; sound.banner();
+  document.getElementById('oncard')?.remove(); const c = mkEl('div', 'on-card'); c.id = 'oncard'; const t = { party: 'convidou você para o grupo', trade: 'quer trocar com você', clan: 'chamou você para o clã', arena: 'desafiou você na arena', mestre: 'quer ser seu mestre', friend: 'quer ser seu amigo' }[kind]; if (!t) return;
+  c.append(mkEl('b', '', String(from).slice(0, 60)), mkEl('span', '', t)); const r = mkEl('div', 'on-two'); r.append(mkBtn('Aceitar', () => { act(kind === 'mestre' ? 'bond' : kind, 'accept', id); c.remove(); }, 'on-main'), mkBtn('Recusar', () => c.remove())); c.append(r); document.body.append(c); cardT = 20; sound.banner();
 }
 
 // ---------- troca: os dois veem as duas ofertas; mexeu, as confirmações caem ----------
@@ -149,12 +152,12 @@ export function tickRealm(dt) {
   if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('oncard')?.remove(); const box = document.getElementById('onparty'), evb = document.getElementById('onevent'); if (!box) return;
   const m = mission.marker, far = document.getElementById('onfar'); if (far) { const t = m ? `➤ ${Math.round(Math.hypot(m.x - player.x, m.z - player.z))} m` : ''; if (far.textContent !== t) far.textContent = t; }
   const ar = online.arena; if (ar) { const ev = `🏟️ Rodada ${ar.round} · Você ${ar.me} × ${ar.foe} Rival · ${ar.s === 1 ? ar.t + ' s' : ar.s === 0 ? 'começa em ' + ar.t : '…'}`; if (evb.textContent !== ev) { evb.textContent = ev; evb.hidden = false; } }
-  document.body.classList.toggle('in-run', !!online.run); const v = online.inv, r = online.run, w = !r && online.titan, rf = !r && !w && !v && online.rift, h = !r && !w && !v && !rf && online.hunt, ev = rf ? riftLine() : h ? `🐾 ${h.name} · Nv ${h.lv} · ${h.r ? 'procure na região' : h.hp + '%'} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m` : w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.kind === 'abismo' ? r.done ? '⌛ Voltando à praça' : abyssLine(r) : (r.kind === 'raide' || r.kind === 'desafio') && !r.done ? raidLine(r) : r.done ? '🏆 Masmorra vencida' : `${r.hero ? '💀 ' : ''}${r.kind === 'fornalha' ? '🌋 Fornalha' : r.kind === 'catedral' ? '🔔 Catedral' : r.kind === 'raiz' ? '🐍 Raiz Afogada' : r.kind === 'carcaca' ? '🫀 Carcaça' : r.kind === 'trono' ? '👑 Trono' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
+  document.body.classList.toggle('in-run', !!online.run); const v = online.inv, r = online.run, w = !r && online.titan, rf = !r && !w && !v && online.rift, h = !r && !w && !v && !rf && online.hunt, ev = online.me?.inst && !r ? '' : rf ? riftLine() : h ? `🐾 ${h.name} · Nv ${h.lv} · ${h.r ? 'procure na região' : h.hp + '%'} · ${Math.round(Math.hypot(h.x - player.x, h.z - player.z))} m` : w && !v ? `👹 Chefe mundial · ${w.hp}% · ${Math.round(Math.hypot(w.x - player.x, w.z - player.z))} m · ${w.t} min` : v ? `🥁 Invasão · onda ${v.wave}/3 · portão ${v.gate}%${v.wait ? ` · em ${v.wait}s` : ` · ${v.left} inimigos`}` : r ? r.kind === 'abismo' ? r.done ? '⌛ Voltando à praça' : abyssLine(r) : (r.kind === 'raide' || r.kind === 'desafio') && !r.done ? raidLine(r) : r.done ? '🏆 Masmorra vencida' : `${r.hero ? '💀 ' : ''}${r.kind === 'fornalha' ? '🌋 Fornalha' : r.kind === 'catedral' ? '🔔 Catedral' : r.kind === 'raiz' ? '🐍 Raiz Afogada' : r.kind === 'carcaca' ? '🫀 Carcaça' : r.kind === 'trono' ? '👑 Trono' : '🕯️ Cripta'} · ${r.n}/${r.total} · ${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}` : ''; if (!ar && evb.textContent !== ev) { evb.textContent = ev; evb.hidden = !ev; }
   const sig = JSON.stringify(online.party); if (sig === seen) return; if ((online.party || []).length !== box.childElementCount) redrawPanel(); seen = sig; box.classList.toggle('many', (online.party || []).length > 3); box.replaceChildren(); for (const p of online.party || []) { const d = mkEl('div', 'on-mate' + (p[7] ? '' : ' away')); d.append(mkEl('span', '', `${p[8] ? '👑' : ''}${clsIcon(p[2])} ${p[1]} ${p[3]}`)); const bar = mkEl('i'), fill = mkEl('i'); fill.style.width = p[4] * 100 + '%'; bar.append(fill); d.append(bar); box.append(d); }
 }
 
 // ---------- amigos ----------
-const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena', abismo: 'no Abismo', catedral: 'na Catedral', raiz: 'na Raiz Afogada', trono: 'na Sala do Trono', carcaca: 'na Carcaça', raide: 'na raide', desafio: 'no Desafio' };
+const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena', vale: 'no Vale', casa: 'em casa', abismo: 'no Abismo', catedral: 'na Catedral', raiz: 'na Raiz Afogada', trono: 'na Sala do Trono', carcaca: 'na Carcaça', raide: 'na raide', desafio: 'no Desafio' };
 export function onFriends(rows) { pals = rows || []; redrawPanel(); }
 export function onTell(acc, name, text, mine) { feed(text, mine ? `💌 para ${name}` : `💌 ${name}`); if (!mine) { toast(`💌 ${name}`, text.slice(0, 90)); sound.banner(); } }
 export function openFriends() {
@@ -163,7 +166,7 @@ export function openFriends() {
     for (const [acc, name, id, cls, lv, place, busy] of pals) {
       const bs = mkEl('div', 'on-two'), inp = input('text', 'Escreva um recado…', 110), send = () => { const t = inp.value.trim(); if (!t) return; online.act('Chat', `/t ${acc} ${t}`); inp.value = ''; }; const wrap = mkEl('div', 'on-tell'); wrap.append(inp, mkBtn('Enviar', send)); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') send(); };
       if (id) { const inv = mkBtn(busy ? 'Em grupo' : 'Chamar', () => act('party', 'invite', id)); inv.disabled = !!busy; bs.append(inv, mkBtn('⚔️ Duelo', () => { act('arena', 'ask', id); closePanel(); })); }
-      const del = mkBtn('Remover', () => { if (del.dataset.sure) act('friend', 'remove', acc); else { del.dataset.sure = 1; del.textContent = 'Confirmar?'; } }); bs.append(del);
+      bs.append(mkBtn('🏠', () => { online.act('Act', 'home', ['enter', String(acc)]); closePanel(); })); const del = mkBtn('Remover', () => { if (del.dataset.sure) act('friend', 'remove', acc); else { del.dataset.sure = 1; del.textContent = 'Confirmar?'; } }); bs.append(del);
       b.append(line(`${id ? '🟢' : '⚪'} ${id ? clsIcon(cls) + ' ' : ''}${name}`, id ? `Nível ${lv} · ${PLACE[place] || 'no reino'}` : 'Fora do reino. O recado fica guardado.', bs), wrap);
     }
   });

@@ -25,7 +25,7 @@ import { meta } from '../meta/talents.js';
 export const parry = { t: 0, cd: 0, riposte: 0 };
 const GOLD = '#ffd36b';
 export function parryPress() {
-  if (!S.playing || S.paused || online.dead || mmoMount.on || parry.cd > 0) return false; if (online.on && online.arena) { banner('Na arena não dá para aparar: role', 1.4); return false; }
+  if (!S.playing || S.paused || online.dead || mmoMount.on || parry.cd > 0) return false; if (online.on && (online.arena || online.vale)) { banner('Na arena não dá para aparar: role', 1.4); return false; }
   parry.t = PARRY.window; parry.cd = PARRY.cd; heroMove('guard', .4); sound.swordSwing?.(1, false); if (online.on) online.act('Act', 'parry', []); return true;
 }
 export function tickParry(dt) { for (const k in parry) if (parry[k] > 0) parry[k] = Math.max(0, parry[k] - dt); }

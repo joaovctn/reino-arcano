@@ -1,6 +1,6 @@
 namespace ReinoArcano.Api.World;
 
-public class Match { public required int Inst; public required List<Player>[] Teams; public int[] Wins = [0, 0]; public int Round = 1, State; public double T = 5; public Dictionary<Player, Mob> Body = []; public string[] Names = ["", ""]; public double[] TeamElo = [1000, 1000]; public bool Paid; }
+public class Match { public required int Inst; public required List<Player>[] Teams; public int[] Wins = [0, 0]; public int Round = 1, State; public double T = 5; public Dictionary<Player, Mob> Body = []; public string[] Names = ["", ""]; public double[] TeamElo = [1000, 1000]; public bool Paid; public bool Vale; public Flame[] Flames = []; public double[] Score = [0, 0]; public Dictionary<Player, double> Back = []; public Dictionary<Player, int> Kills = [], Falls = [], Lit = []; }
 
 // Arena: melhor de três, de 1 contra 1 até 3 contra 3. Cada lutador tem um "corpo" na lista de monstros,
 // então mira, recarga, alcance e efeitos passam pelas mesmas conferências do resto do mundo.
@@ -41,7 +41,7 @@ public partial class Zone
             case "accept":
                 if (p.ArenaFrom != id || !Players.TryGetValue(id, out var c)) return; p.ArenaFrom = 0; if (TeamOf(p) is not { } b) return;
                 if (TeamOf(c, false) is not { } d || d.Count != b.Count || d.Intersect(b).Any()) { p.Say("msg", "O desafio não vale mais."); return; } StartMatch(d, b); break;
-            case "leave": if (MatchOf(p) is { } mt) { Forfeit(p, mt); Home(p); } break;
+            case "leave": if (MatchOf(p) is { Vale: false } mt) { Forfeit(p, mt); Home(p); } break;
         }
     }
     private double Elo(Player p) { if (p.C.Season != Season) { p.C.Season = Season; p.C.Elo = 1000 + (p.C.Elo - 1000) / 3; p.C.ArenaW = p.C.ArenaL = 0; } return p.C.Elo; }
@@ -69,7 +69,7 @@ public partial class Zone
         foreach (var m in matches.Values.ToArray())
         {
             foreach (var (p, b) in m.Body) { b.X = p.X; b.Z = p.Z; b.Yaw = p.Yaw; b.State = p.Moving > 0 ? 1 : 0; b.Hp = p.Dead || p.Inst != m.Inst ? 0 : Math.Max(.001, p.Hp / p.C.MaxHp * 1000); }
-            m.T -= dt;
+            if (m.Vale) { TickVale(m, dt); continue; } m.T -= dt;
             if (m.State == 0) { foreach (var p in m.Body.Keys) if (p.Inst == m.Inst) p.Budget = 0; if (m.T <= 0) { m.State = 1; m.T = 120; foreach (var p in m.Body.Keys) if (p.Inst == m.Inst) { p.Budget = MoveCap; p.InvulnT = 0; p.Say("arena", "go"); } } }
             else if (m.State == 1)
             {
@@ -94,7 +94,7 @@ public partial class Zone
         foreach (var p in w.Concat(l)) { p.Dirty = true; RankUp(p); SendMe(p); Checkpoint?.Invoke(p); }
         foreach (var o in Players.Values) o.Say("sys", $"Arena: {m.Names[win]} venceu {m.Names[1 - win]} por {m.Wins[win]} a {m.Wins[1 - win]}.");
     }
-    private void EndMatch(Match m) { matches.Remove(m.Inst); foreach (var p in m.Teams[0].Concat(m.Teams[1])) if (p.Inst == m.Inst) Home(p); foreach (var p in m.Body.Keys) p.StunT = 0; Purge(x => x.Inst == m.Inst); }
+    private void EndMatch(Match m) { matches.Remove(m.Inst); foreach (var p in m.Teams[0].Concat(m.Teams[1])) if (p.Brain is not null) Players.Remove(p.Id); else if (p.Inst == m.Inst) Home(p); foreach (var p in m.Body.Keys) p.StunT = 0; Purge(x => x.Inst == m.Inst); }
     private void Forfeit(Player p, Match m)
     {
         var t = m.Teams[0].Contains(p) ? 0 : 1; if (!m.Paid) { p.C.Elo = Math.Max(100, (int)Elo(p) - 16); p.C.ArenaL++; p.Dirty = true; RankUp(p); } // sair no meio custa pontos
@@ -109,7 +109,7 @@ public partial class Zone
         if (t.InvulnT > 0) { Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, 0, 9, p.Id)); return; } // rolou na hora certa
         var stance = t.C.Cls == "warrior" && t.C.Stance == "sword_shield" ? .85 : 1; var dmg = Math.Max(1, Math.Round(t.C.MaxHp * Math.Min(DuelCap, Share(p, raw, by) * Data.DuelAgainst(p.C.Cls, t.C.Cls) * stance * Dulled(mt.Body[p])) * (t.Buffs.GetValueOrDefault("wall") > Now ? .4 : t.Buffs.GetValueOrDefault("ward") > Now ? .55 : 1)));
         t.Hp -= dmg; t.HurtT = 0; if (t.C.Cls == "warrior") t.Mp = Math.Min(100, t.Mp + 8); t.Say("hurt", dmg, mt.Body[p].Id); Dealt(p, by, dmg); Suffered(t, p.Name, by, dmg); Near(m.X, m.Z, m.Inst, o => { if (o != t) o.Say("dmg", m.Id, dmg, kind, p.Id); });
-        if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.StunT = 0; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); t.Say("dead", p.Name, 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
+        if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.StunT = 0; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); if (mt.Vale) { mt.Kills[p] = mt.Kills.GetValueOrDefault(p) + 1; mt.Falls[t] = mt.Falls.GetValueOrDefault(t) + 1; foreach (var o in mt.Teams[0].Concat(mt.Teams[1])) o.Say("vale", "kill", p.Name, t.Name, mt.Teams[0].Contains(p) == mt.Teams[0].Contains(o) ? 1 : 0); } t.Say("dead", p.Name, mt.Vale ? 2 : 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
     }
     // atordoar jogador: curto e com imunidade depois, para ninguém ficar preso até morrer
     private void Daze(Mob m, double s) { if (m.Body is not { } t || s <= 0 || t.Dead || t.InvulnT > 0 || Now < t.StunImm) return; t.StunT = Math.Min(.9, s * .5); t.StunImm = Now + 5; t.Budget = 0; t.Say("stun", Math.Round(t.StunT, 2)); }
@@ -118,6 +118,6 @@ public partial class Zone
     private static double Dulled(Mob me) => me.Fx.Count == 0 ? 1 : (me.Fx.ContainsKey("weak") ? .85 : 1) * (me.Fx.ContainsKey("curse") ? .93 : 1); // fraqueza e maldição em quem ataca: metade do que fazem num monstro
     private object? ArenaRow(Player p)
     {
-        if (MatchOf(p) is not { } m) return null; var t = m.Teams[0].Contains(p) ? 0 : 1; return new { s = m.State, t = Math.Ceiling(Math.Max(0, m.T)), round = m.Round, me = m.Wins[t], foe = m.Wins[1 - t], size = m.Body.Count / 2 };
+        if (MatchOf(p) is not { Vale: false } m) return null; var t = m.Teams[0].Contains(p) ? 0 : 1; return new { s = m.State, t = Math.Ceiling(Math.Max(0, m.T)), round = m.Round, me = m.Wins[t], foe = m.Wins[1 - t], size = m.Body.Count / 2 };
     }
 }

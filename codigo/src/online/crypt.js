@@ -13,10 +13,12 @@ import { decal } from '../fx/classfx.js';
 import { fbm } from '../world/noise.js';
 import { stumps } from './swamp.js';
 import { buildCarcass, leaveCarcass, tickCarcass } from './carcass.js';
+import { buildVale, tickValeScene } from './vale.js';
+import { buildHome, leaveHome, tickHomeRoom } from './home.js';
 // @imports-end
 // O servidor decide quem está na cripta (me.inst); aqui é só cenário e a parede que segura o herói.
 const HALF_W = 30, HALF_L = 62, RING = 21; let hall = null, gate = null, pulse = 0; const torches = [];
-const LOOK = { cripta: ['#0d0a14', .021, [3.4, 1.4, .35]], fornalha: ['#1c0904', .017, [4.2, 1.1, .15]], catedral: ['#04141a', .026, [.5, 2.4, 2.9]], raide: ['#2a0e10', .012, [3.6, .7, .3]], desafio: ['#1a1626', .017, [2.6, 1.6, 3.2]], carcaca: ['#1f0c0b', .0125, [2.4, .5, .3]], raiz: ['#172a12', .021, [.9, 2.4, .5]], trono: ['#1c2033', .015, [1.5, 1.9, 3]], arena: ['#2a2230', .0075, [3.4, 1.6, .5]] };
+const LOOK = { cripta: ['#0d0a14', .021, [3.4, 1.4, .35]], fornalha: ['#1c0904', .017, [4.2, 1.1, .15]], catedral: ['#04141a', .026, [.5, 2.4, 2.9]], raide: ['#2a0e10', .012, [3.6, .7, .3]], desafio: ['#1a1626', .017, [2.6, 1.6, 3.2]], vale: ['#5a4a4e', .0085, [2.6, 1.2, .5]], casa: ['#1a120c', .002, [3, 1.6, .6]], carcaca: ['#1f0c0b', .0125, [2.4, .5, .3]], raiz: ['#172a12', .021, [.9, 2.4, .5]], trono: ['#1c2033', .015, [1.5, 1.9, 3]], arena: ['#2a2230', .0075, [3.4, 1.6, .5]] };
 // arena: areia em roda, muro baixo, colunas com estandarte e arquibancada na sombra
 function buildRing() {
   const c = online.cat.crypt, cx = c[0] - 14, cz = c[1] + 50, g = new THREE.Group(), R = 34;
@@ -31,7 +33,7 @@ function buildRing() {
 }
 const ALTARS = c => [[c[0] - 25, c[1] + 93], [c[0] - 3, c[1] + 93], [c[0] - 14, c[1] + 107]]; // os mesmos do servidor (Zone.Cathedral.cs)
 function buildHall(place) {
-  if (place === 'arena') return buildRing(); if (place === 'carcaca') { const c = online.cat.crypt, x = c[0] - 14, z = c[1] + 50, g = buildCarcass(x, z, torches); g.userData = { cx: x, cz: z }; return g; } const hot = place === 'fornalha', sea = place === 'catedral', bog = place === 'raiz', king = place === 'trono', maw = place === 'raide';
+  if (place === 'arena') return buildRing(); if (place === 'vale' || place === 'casa') { const c = online.cat.crypt, x = c[0] - 14, z = c[1] + 50, g = (place === 'vale' ? buildVale : buildHome)(x, z, torches); g.userData = { cx: x, cz: z, look: place === 'casa' ? homeLook() : '' }; return g; } if (place === 'carcaca') { const c = online.cat.crypt, x = c[0] - 14, z = c[1] + 50, g = buildCarcass(x, z, torches); g.userData = { cx: x, cz: z }; return g; } const hot = place === 'fornalha', sea = place === 'catedral', bog = place === 'raiz', king = place === 'trono', maw = place === 'raide';
   const c = online.cat.crypt, cx = c[0] - 14, cz = c[1] + 50, g = new THREE.Group(), base = groundY(cx, cz);
   const fg = new THREE.PlaneGeometry(HALF_W * 2, HALF_L * 2, 30, 62).rotateX(-Math.PI / 2), pos = fg.attributes.position, uv = fg.attributes.uv; // a laje acompanha o terreno: os pés não afundam
   for (let i = 0; i < pos.count; i++) { pos.setY(i, groundY(cx + pos.getX(i), cz + pos.getZ(i)) + .05); uv.setXY(i, pos.getX(i) / 5, pos.getZ(i) / 5); } fg.computeVertexNormals();
@@ -73,7 +75,8 @@ function buildHall(place) {
     const pit = new THREE.Mesh(new THREE.CircleGeometry(17.5, 40).scale(1, .5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .16, .06) })); pit.position.set(cx, base + 7.4, cz + 61.2); pit.rotation.y = Math.PI; g.add(pit); }
   g.add(floor, shell, lit); g.userData = { cx, cz, bell: g.userData0 }; scene.add(g); return g;
 }
-function dropHall() { if (!hall) return; if (hall.userData.place === 'carcaca') leaveCarcass(); scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && o.material !== M.stone) o.material.dispose?.(); }); hall = gate = null; }
+const homeLook = () => { const h = online.me?.house; return h ? `${h.tier}|${h.theme}|${h.trophies.join()}` : ''; }; // cresceu, mudou de cor ou ganhou troféu: monta de novo
+function dropHall() { if (!hall) return; if (hall.userData.place === 'carcaca') leaveCarcass(); else if (hall.userData.place === 'casa') leaveHome(); scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && o.material !== M.stone) o.material.dispose?.(); }); hall = gate = null; }
 // grade da Fornalha: a mesma linha que o servidor não deixa passar
 function showGate(z) {
   if (!z) { if (gate) { hall.remove(gate); gate.geometry.dispose(); gate.material.dispose(); gate = null; } return; }
@@ -89,9 +92,10 @@ function candles(r, dt) {
 }
 // chamada depois do dia e da noite: lá dentro a névoa é a do lugar
 export function tickCrypt(dt = 0) {
-  const place = online.on && online.me?.inst ? online.me.place || 'cripta' : ''; if (hall && hall.userData.place !== place) dropHall(); if (!place) return;
+  const place = online.on && online.me?.inst ? online.me.place || 'cripta' : ''; if (hall && (hall.userData.place !== place || place === 'casa' && hall.userData.look !== homeLook())) dropHall(); if (!place) return;
   if (!hall) { hall = buildHall(place); hall.userData.place = place; } const { cx, cz } = hall.userData, [fog, dens, flame] = LOOK[place] || LOOK.cripta, r = online.run; scene.fog.color.set(fog); scene.fog.density = dens;
-  if (place === 'arena') { const q = Math.hypot(player.x - cx, player.z - cz); if (q > RING) { player.x = cx + (player.x - cx) / q * RING; player.z = cz + (player.z - cz) / q * RING; } if (online.arena?.s === 0) player.rooted = .15; }
+  if (place === 'vale') tickValeScene(dt, cx, cz); else if (place === 'casa') tickHomeRoom(dt, cx, cz);
+  else if (place === 'arena') { const q = Math.hypot(player.x - cx, player.z - cz); if (q > RING) { player.x = cx + (player.x - cx) / q * RING; player.z = cz + (player.z - cz) / q * RING; } if (online.arena?.s === 0) player.rooted = .15; }
   else {
     const maxZ = r?.gate ? Math.min(cz + HALF_L - 2, r.gate - .8) : cz + HALF_L - 2; player.x = Math.min(cx + HALF_W - 3, Math.max(cx - HALF_W + 3, player.x)); player.z = Math.min(maxZ, Math.max(cz - HALF_L + 2, player.z)); showGate(r?.gate || 0);
     for (const c of online.cat.cols) { const q = Math.hypot(player.x - c[0], player.z - c[1]); if (q < 1.9 && q > .01) { player.x = c[0] + (player.x - c[0]) / q * 1.9; player.z = c[1] + (player.z - c[1]) / q * 1.9; } }

@@ -77,6 +77,7 @@ import { castGesture } from './fx/strikes.js';
 import { battle } from './enemies/battle.js';
 import { holdSky, inSky } from './world/sky_isles_calc.js';
 import { dropWing, leap, mayLeap, poseSoar, tickSoar } from './online/soar.js';
+import { roomReach } from './online/home.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -465,7 +466,7 @@ export function updatePlayer(dt) {
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
     const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), big = battle.boss?.alive && Math.hypot(battle.boss.pos.x - player.x, battle.boss.pos.z - player.z) < 26 ? 1.9 : 0, full = (innerWidth < innerHeight ? 8.5 : 6) + (player.camBig = (player.camBig || 0) + ((player.soar ? 3.2 : big) - (player.camBig || 0)) * (1 - Math.exp(-dt * 2))); // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
     // parede atrás do herói: a câmera chega mais perto na hora e volta devagar, em vez de entrar na casa
-    const reach = player.soar ? full : cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, (player.camD ?? full) + dt * 7);
+    const reach = player.soar ? full : cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, roomReach(-fx, -fz), (player.camD ?? full) + dt * 7);
     const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 2.1;
     // espremida contra a parede, a câmera passa por cima do ombro em vez de ficar com as costas do herói tapando a tela
     const tight = Math.max(0, Math.min(1, (4.2 - dist) / 2.4)), side = .62 * tight * tight * (3 - 2 * tight);
