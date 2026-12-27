@@ -63,7 +63,7 @@ export function onVale(what, a, b, c, d, e) {
   else if (what === 'go') { banner('⚔️ ÀS CHAMAS!', 1.6); sound.shieldWall(); }
   else if (what === 'flame') { const f = online.vale?.flames[a]; if (!f) return; const p = V(f[0], groundY(f[0], f[1]), f[1]), k = b ? MINE : FOE; beam(p, k, 26, 2, 1.4); shockRing(p, k, 1.4, 13, .8, .5); for (let i = 0; i < 50; i++) glow.add(p.x + rv(1.4), p.y + rand(2, 5), p.z + rv(1.4), rv(5), rand(3, 11), rv(5), rand(.7, 1.6), .22, .04, k, k.map(q => q * .15), 1, .5, 4); banner(b ? ['🔵 A chama do oeste é nossa!', '🔵 A chama do meio é nossa!', '🔵 A chama do leste é nossa!'][a] : ['🔴 Perdemos a chama do oeste', '🔴 Perdemos a chama do meio', '🔴 Perdemos a chama do leste'][a], 2.2); (b ? sound.perk : sound.crumble)(); }
   else if (what === 'kill') feed(`${c ? '🔵' : '🔴'} ${a} ⚔️ ${b}`);
-  else if (what === 'end') { banner(a ? '🏆 VITÓRIA NO VALE!' : 'Derrota no Vale', 4); (a ? sound.win : sound.crumble)(); if (a) { const p = here(); for (let i = 0; i < 3; i++) setTimeout(() => shockRing(p, MINE, 1, 10 + i * 6, .8, .5), i * 160); } setTimeout(() => results(a, b, c, d, e), 1500); }
+  else if (what === 'end') { banner(a ? '🏆 VITÓRIA NO VALE!' : 'Derrota no Vale', 4); (a ? sound.win : sound.crumble)(); if (a) { const p = here(); for (let i = 0; i < 3; i++) setTimeout(() => { if (online.on) shockRing(p, MINE, 1, 10 + i * 6, .8, .5); }, i * 160); } setTimeout(() => { if (online.on) results(a, b, c, d, e); }, 1500); }
 }
 function results(won, mine, foe, rows, team) {
   openPanel(won ? '🏆 Vitória no Vale' : '🔥 Fim da batalha', b => {

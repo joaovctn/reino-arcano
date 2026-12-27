@@ -94,7 +94,7 @@ public partial class Zone
     public void Leave(int id)
     {
         if (!Players.Remove(id, out var p)) return;
-        if (MatchOf(p) is { } mt) { if (mt.Vale) ValeQuit(p, mt); else Forfeit(p, mt); } valeQ.RemoveAll(q => q.T.Contains(p)); if (p.HomeIn != 0) GoOut(p); queue.RemoveAll(q => q.Contains(p)); CancelTrade(p); LeaveParty(p); StorePos(p); foreach (var m in Mobs) { m.Threat.Remove(id); if (m.TargetId == id) m.TargetId = 0; }
+        if (MatchOf(p) is { } mt) { if (mt.Vale) ValeQuit(p, mt); else Forfeit(p, mt); } DropValeQ(p); if (p.HomeIn != 0) GoOut(p); queue.RemoveAll(q => q.Contains(p)); CancelTrade(p); LeaveParty(p); StorePos(p); foreach (var m in Mobs) { m.Threat.Remove(id); if (m.TargetId == id) m.TargetId = 0; }
     }
     public static void StorePos(Player p) { if (p.SoarAt > 0) (p.X, p.Z) = p.Perch; (p.C.X, p.C.Z) = p.Dead || p.Inst != 0 ? (Data.SpawnX, Data.SpawnZ) : (Math.Round(p.X, 1), Math.Round(p.Z, 1)); p.C.Hp = p.Dead ? -1 : Math.Round(p.Hp); }
 

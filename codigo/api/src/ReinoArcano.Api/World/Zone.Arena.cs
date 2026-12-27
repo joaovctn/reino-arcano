@@ -47,7 +47,7 @@ public partial class Zone
     private double Elo(Player p) { if (p.C.Season != Season) { p.C.Season = Season; p.C.Elo = 1000 + (p.C.Elo - 1000) / 3; p.C.ArenaW = p.C.ArenaL = 0; } return p.C.Elo; }
     private void StartMatch(List<Player> a, List<Player> b)
     {
-        queue.RemoveAll(q => q.Any(m => a.Contains(m) || b.Contains(m))); var m = new Match { Inst = ++instSeq, Teams = [a.ToList(), b.ToList()], Names = [string.Join(", ", a.Select(p => p.Name)), string.Join(", ", b.Select(p => p.Name))], TeamElo = [a.Average(Elo), b.Average(Elo)] }; matches[m.Inst] = m;
+        queue.RemoveAll(q => q.Any(m => a.Contains(m) || b.Contains(m))); foreach (var p in a.Concat(b)) DropValeQ(p); var m = new Match { Inst = ++instSeq, Teams = [a.ToList(), b.ToList()], Names = [string.Join(", ", a.Select(p => p.Name)), string.Join(", ", b.Select(p => p.Name))], TeamElo = [a.Average(Elo), b.Average(Elo)] }; matches[m.Inst] = m;
         foreach (var p in a.Concat(b))
         {
             CancelTrade(p); Mount(p, false); p.GatherT = 0; p.Inst = m.Inst; p.Ver++;

@@ -20,7 +20,7 @@ public partial class Zone
             case "theme": if (h is null || n < 0 || n >= Data.HomeThemes || h.Theme == n) return; h.Theme = n; Settle(p); Redraw(p.Account); break;
             case "enter":
                 var acc = n == 0 ? p.Account : n; if (p.Dead || p.Trade is not null || p.Inst != 0 && p.HomeIn == 0 || p.HomeIn == acc) return; if (p.Inst == 0 && !p.Safe) { p.Say("msg", "A porta fica na praça de Valdória."); return; }
-                if (HomeOf(acc) is not { } door) { p.Say("msg", acc == p.Account ? "Você ainda não tem casa." : "Esse herói ainda não tem casa."); return; } if (acc != p.Account && !Pals(p.Account).ContainsKey(acc)) { p.Say("msg", "Só amigos entram na casa um do outro."); return; }
+                if (HomeOf(acc) is not { } door) { p.Say("msg", acc == p.Account ? "Você ainda não tem casa." : "Esse herói ainda não tem casa."); return; } if (acc != p.Account && !(Docs.Friends.TryGetValue(p.Account, out var pals) && pals.ContainsKey(acc))) { p.Say("msg", "Só amigos entram na casa um do outro."); return; }
                 if (acc == p.Account) Refresh(p); else door.Visits++; if (!homes.TryGetValue(acc, out var inst)) homes[acc] = inst = ++instSeq; var t = Data.HomeTiers[door.Tier];
                 Mount(p, false); if (p.HomeIn != 0) GoOut(p); p.Inst = inst; p.HomeIn = acc; p.X = p.LX = ArenaX; p.Z = p.LZ = ArenaZ + t.D * .3; p.Yaw = 0; p.Budget = MoveCap; p.InvulnT = 3; p.Ver++; p.Say("fix", Math.Round(p.X, 2), Math.Round(p.Z, 2), 0.0); p.Say("home", "in", acc == p.Account ? 1 : 0, door.Name); SendMe(p);
                 if (acc != p.Account && ByAccount(acc) is { } host) host.Say("msg", $"{p.Name} entrou na sua casa."); break;

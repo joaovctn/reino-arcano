@@ -22,9 +22,20 @@ public partial class Zone
         List<Player> a = [], b = []; foreach (var q in valeQ.OrderBy(q => q.At).Take(8).OrderByDescending(q => q.T.Count).ToArray()) { var into = a.Count <= b.Count ? a : b; if (into.Count + q.T.Count > Data.ValeSize) into = into == a ? b : a; if (into.Count + q.T.Count > Data.ValeSize) continue; into.AddRange(q.T); valeQ.Remove(q); }
         StartVale(a, b);
     }
+    private void DropValeQ(Player p)
+    {
+        foreach (var q in valeQ.Where(q => q.T.Contains(p)).ToArray())
+        {
+            valeQ.Remove(q);
+            foreach (var o in q.T) if (o != p && Players.ContainsKey(o.Id)) SendMe(o);
+        }
+    }
     private Player Mercenary(int lv, string cls, HashSet<string> used)
     {
-        string name; do name = MercNames[rng.Next(MercNames.Length)]; while (!used.Add(name)); var c = new Character { Cls = cls, Level = lv, Stance = cls == "warrior" ? new[] { "sword_1h", "sword_shield", "axe_2h", "spear" }[rng.Next(4)] : "sword_1h" };
+        var free = MercNames.Where(n => !used.Contains(n)).ToArray();
+        var name = free.Length > 0 ? free[rng.Next(free.Length)] : $"Mercenário {botSeq + 1}";
+        used.Add(name);
+        var c = new Character { Cls = cls, Level = lv, Stance = cls == "warrior" ? new[] { "sword_1h", "sword_shield", "axe_2h", "spear" }[rng.Next(4)] : "sword_1h" };
         foreach (var slot in Enum.GetNames<Slot>()) if (Data.Items.Values.Where(i => i.Slot.ToString() == slot && i.Lv <= lv && i.Rar < 5).OrderByDescending(i => i.Lv).ThenBy(i => i.Id).Take(2).ToArray() is { Length: > 0 } fit) c.Eq[slot] = new BagItem { Uid = "m" + slot, Id = fit[rng.Next(fit.Length)].Id };
         var p = new Player(-(++botSeq), -botSeq, name, c) { Brain = new Brain { Side = rng.Next(2) * 2 - 1 } }; Players[p.Id] = p; return p;
     }

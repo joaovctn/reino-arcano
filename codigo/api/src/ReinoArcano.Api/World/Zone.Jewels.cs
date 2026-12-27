@@ -45,9 +45,11 @@ public partial class Zone
                 AddGem(c, gem, -1); b.Gem = gem; break;
             case "pull": if (b?.Gem is null) return; var cost = Gems.PullGold * Gems.Parse(b.Gem)!.Value.G; if (c.Gold < cost) { p.Say("msg", "Ouro insuficiente."); return; } c.Gold -= cost; KeepGem(p, b); break;
             case "join":
-                if (Gems.Parse(gem) is not { } g || g.G >= 3 || c.Gems.GetValueOrDefault(gem) < Gems.Need) return; if (c.Gold < Gems.JoinGold[g.G]) { p.Say("msg", "Ouro insuficiente."); return; }
-                c.Gold -= Gems.JoinGold[g.G]; AddGem(c, gem, -Gems.Need); AddGem(c, $"{g.D.Id}:{g.G + 1}"); p.Say("gem", $"{g.D.Id}:{g.G + 1}"); break;
-            case "buy": if (Gems.Parse(gem) is not { G: 1 }) return; if (c.Gold < Gems.BuyPrice) { p.Say("msg", "Ouro insuficiente."); return; } c.Gold -= Gems.BuyPrice; AddGem(c, gem); p.Say("gem", gem); break;
+                if (Gems.Parse(gem) is not { } g || g.G >= 3 || c.Gems.GetValueOrDefault(gem) < Gems.Need) return;
+                var next = $"{g.D.Id}:{g.G + 1}"; if (c.Gems.GetValueOrDefault(next) >= 999) { p.Say("msg", "Limite de gemas atingido."); return; }
+                if (c.Gold < Gems.JoinGold[g.G]) { p.Say("msg", "Ouro insuficiente."); return; }
+                c.Gold -= Gems.JoinGold[g.G]; AddGem(c, gem, -Gems.Need); AddGem(c, next); p.Say("gem", next); break;
+            case "buy": if (Gems.Parse(gem) is not { G: 1 }) return; if (c.Gems.GetValueOrDefault(gem) >= 999) { p.Say("msg", "Limite de gemas atingido."); return; } if (c.Gold < Gems.BuyPrice) { p.Say("msg", "Ouro insuficiente."); return; } c.Gold -= Gems.BuyPrice; AddGem(c, gem); p.Say("gem", gem); break;
             default: return;
         }
         p.Hp = Math.Min(p.Hp, c.MaxHp); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);

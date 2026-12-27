@@ -33,7 +33,7 @@ public partial class Zone
     {
         var rules = WeekRules; var team = Players.Values.Where(p => p.Inst == r.Inst && !p.Dead).ToArray();
         if (rules.Contains("sangria")) foreach (var p in team) if (p.InvulnT <= 0 && p.Hp > p.C.MaxHp * .08) p.Hp -= p.C.MaxHp * .015 * dt; // sangra, mas não mata sozinha
-        if (rules.Contains("brasa") && (r.CastT -= dt) <= 0) { r.CastT = 7; foreach (var p in team) { shots.Add(new EnemyShot { M = r.Core ?? Mobs.FirstOrDefault(m => m.Inst == r.Inst && m.Alive) ?? Mobs[0], X = p.X, Z = p.Z, T = 1.5, Dmg = p.C.MaxHp * .22 / Math.Max(.05, p.C.TakenMul), Inst = r.Inst, R = 4.5, All = true, How = "brasa" }); Near(p.X, p.Z, p.Inst, o => o.Say("tele", Math.Round(p.X, 1), Math.Round(p.Z, 1), 4.5, 1.5)); } }
+        if (rules.Contains("brasa") && (r.CastT -= dt) <= 0) { r.CastT = 7; var src = r.Core ?? Mobs.FirstOrDefault(m => m.Inst == r.Inst && m.Alive); if (src is not null) foreach (var p in team) { shots.Add(new EnemyShot { M = src, X = p.X, Z = p.Z, T = 1.5, Dmg = p.C.MaxHp * .22 / Math.Max(.05, p.C.TakenMul), Inst = r.Inst, R = 4.5, All = true, How = "brasa" }); Near(p.X, p.Z, p.Inst, o => o.Say("tele", Math.Round(p.X, 1), Math.Round(p.Z, 1), 4.5, 1.5)); } }
     }
     private void WeekFell(Mob m) { if (!Rule(m.Inst, "estopim") || m.Boss) return; shots.Add(new EnemyShot { M = m, X = m.X, Z = m.Z, T = 1.1, Dmg = m.Dmg * 1.7, Inst = m.Inst, R = 5.5, All = true, How = "explosão" }); Near(m.X, m.Z, m.Inst, o => o.Say("ring", Math.Round(m.X, 1), Math.Round(m.Z, 1), 0, 5.5, 1.1, 0)); }
     private void WeekWin(Run r)
@@ -49,7 +49,7 @@ public partial class Zone
     }
     private void TurnWeekly()
     {
-        var w = WeekOf(Day); if (Docs.WeekNo == w) return; var first = Docs.WeekNo == 0; Docs.WeekNo = w; if (first) return; var boards = new[] { Docs.WeekSolo, Docs.WeekTeam }; Docs.WeekSolo = []; Docs.WeekTeam = []; Docs.WeekKing = "";
+        var w = WeekOf(Day); if (Docs.WeekNo == w) return; var first = Docs.WeekNo == 0; Docs.WeekNo = w; if (first) { Settle(); return; } var boards = new[] { Docs.WeekSolo, Docs.WeekTeam }; Docs.WeekSolo = []; Docs.WeekTeam = []; Docs.WeekKing = "";
         for (int b = 0; b < 2; b++)
         {
             var top = boards[b].OrderBy(x => x.Secs).Take(Data.WeekPrize.Length).ToArray(); if (b == 0 && top.Length > 0) Docs.WeekKing = top[0].Name;
@@ -59,6 +59,7 @@ public partial class Zone
                 if (i == 0) Docs.WeekCrown.Add(top[i].Acc); if (ByAccount(top[i].Acc) is { } o) { o.C.Gold += Data.WeekPrize[i]; WeekCrownFor(o); ReadLetters(o); Settle(o); } else Box(top[i].Acc).Gold += Data.WeekPrize[i];
             }
         }
+        Settle();
     }
     private void WeekCrownFor(Player p) { if (Docs.WeekCrown.Remove(p.Account)) Deed(p, "rei_semana"); }
     private void WeekAct(Player p) { TurnWeekly(); object[] rows(List<WeekRow> l) => l.OrderBy(x => x.Secs).Take(10).Select(x => (object)new object[] { x.Name, x.Cls, x.Secs, x.Team, x.Acc == p.Account ? 1 : 0 }).ToArray(); p.Say("week", "top", rows(Docs.WeekSolo), rows(Docs.WeekTeam), 7 - (Day + 3) % 7, WeekRules, Docs.WeekKing, Data.WeekBosses[Math.Abs(WeekOf(Day)) % Data.WeekBosses.Length].Name); }
