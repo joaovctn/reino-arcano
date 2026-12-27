@@ -7,6 +7,7 @@ export const GATES = [
   { id: 'fornalha', icon: '🌋', name: 'Fornalha Profunda', lv: 'furnaceLv', color: [3, .75, .18], ...at(-3.5) },
   { id: 'catedral', icon: '🔔', name: 'Catedral Submersa', lv: 'cathedralLv', color: [.25, 1, 2.4], ...at(3.5) },
   { id: 'raiz', icon: '🐍', name: 'Raiz Afogada', lv: 'rootLv', color: [.7, 2.2, .5], ...at(-17.5) },
+  { id: 'carcaca', icon: '🫀', name: 'Carcaça de Ysgarth', lv: 'carcassLv', color: [2.8, .35, .3], ...at(17.5) },
   { id: 'abismo', icon: '🕳️', name: 'Abismo', lv: 'abyssLv', color: [1.5, .5, 2.6], ...at(10.5) },
 ];
 export const gateOf = id => GATES.find(g => g.id === (id === 'trono' ? 'raiz' : id)) || GATES[0];

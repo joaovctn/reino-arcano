@@ -34,7 +34,8 @@ export const TALES_AFTER = {
   asas: 'As serpes empurravam a noite para longe de nós. A gente matou doze. Espero que você saiba o que está fazendo.',
   cinzas: 'Contei as estrelas com a Íris. Faltam quarenta e uma. Ela disse que faltavam trinta na semana passada.',
   serafins: 'De noite ouvi cantarem. Baixo, desafinado, como quem reaprende. Foi a primeira noite que dormi inteira em anos.',
-  azhurel: 'Olhe para cima. Não, sério. Olhe. Eu tinha esquecido que eram tantas.'
+  azhurel: 'Olhe para cima. Não, sério. Olhe. Eu tinha esquecido que eram tantas.',
+  carcaca: 'Desde que você voltou de lá eu durmo ouvindo o meu. Está tudo bem. Agora só tem um batendo aqui dentro.'
 };
 // o que já foi contado até a missão atual, na ordem da história
 // quests: o catálogo do servidor { id: {name, chapter} }, que vem na ordem; now: a missão atual (sem ela, a história acabou)

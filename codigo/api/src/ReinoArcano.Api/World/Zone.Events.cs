@@ -1,6 +1,6 @@
 namespace ReinoArcano.Api.World;
 
-public class Run { public string Kind = "cripta"; public int Lv; public double HpK = 1, GateZ = 1e9, TwinT, ShareT, ShareX, ShareZ, CastT; public bool Shield, Hero, Lit; public Mob? Bell; public double TollT, OpenT, AuraT; public bool Real; public int Shell, ShellMax, Turn, Size; public int? Crush; public int Altar; public List<Plate> Plates = []; public Mob[] Twins = []; public Mob? Core;
+public class Run { public string Kind = "cripta"; public int Lv; public double HpK = 1, GateZ = 1e9, TwinT, ShareT, ShareX, ShareZ, CastT; public bool Shield, Hero, Lit; public Mob? Bell; public double TollT, OpenT, AuraT; public bool Real; public int Shell, ShellMax, Turn, Size; public int? Crush; public int Altar; public List<Plate> Plates = []; public double Tide, BeatT; public int Bites; public List<Spurt> Spurts = []; public Mob[] Twins = []; public Mob? Core;
     public required int Inst; public double T, EndT, Left, PauseT; public int Floor; public int Stage, Total; public bool Done; public string Boss = "O Guardião Esquecido"; }
 
 // Acontecimentos: fases dos chefes, a Cripta (masmorra particular do grupo) e a invasão que ataca a cidade.
@@ -18,14 +18,14 @@ public partial class Zone
     private void Phases(Mob m)
     {
         if (m.Camp.Id == "gemeo") return; if (m.Camp.Id == "raide") { if (runs.TryGetValue(m.Inst, out var rr)) RaidPhase(rr, m); return; } var k = m.Hp / m.MaxHp; var next = k < .25 ? 3 : k < .55 ? 2 : 1; if (next <= m.Phase) return; m.Phase = next;
-        Near(m.X, m.Z, m.Inst, o => o.Say("phase", m.Id, next, m.Camp.Id)); Encase(m);
+        Near(m.X, m.Z, m.Inst, o => o.Say("phase", m.Id, next, m.Camp.Id)); Encase(m); if (m.Camp.Id == "coracao") { Clots(m); return; }
         if (next != 2) { m.SpecialT = 1; if (m.Camp.Id == "azhurel") SkyKing(m); return; } // fúria: mais rápido e golpes no chão sem descanso
         if (m.Camp.Id == "azhurel") { SkyKing(m); return; } if (m.Camp.Id == "rei") { Shades(m); return; } if (m.Camp.Id == "hidra") return; var sp = m.S.Id is "hag" or "bogtoad" ? "drowned" : m.S.Id == "orc" ? "goblin" : "skeleton"; var who = m.Threat.Keys.FirstOrDefault(Players.ContainsKey);
         for (int i = 0; i < 4; i++) { var a = i * Math.PI / 2 + .6; var h = Spawn(sp, m.X + Math.Cos(a) * 7, m.Z + Math.Sin(a) * 7, Math.Max(1, m.Lv - 2), m.Inst, Math.Max(1, m.Lv / (double)Data.MobById[sp].Lv) * .7, m.Inst == 0 ? 1 : .9); if (who != 0) h.Threat[who] = 1; }
     }
     private void Fallen(Mob m)
     {
-        if (m.Inst != 0 && runs.TryGetValue(m.Inst, out var r)) { if (r.Kind == "fornalha") FurnaceFallen(r, m); else if (r.Kind == "catedral") CathedralStep(r); else if (r.Kind == "raiz") RootsStep(r, m); else if (r.Kind == "raide") RaidFallen(r, m); else if (r.Kind == "desafio") { WeekFell(m); WeekStep(r); } else if (r.Kind == "abismo") AbyssStep(r); else CryptStep(r); }
+        if (m.Inst != 0 && runs.TryGetValue(m.Inst, out var r)) { if (r.Kind == "fornalha") FurnaceFallen(r, m); else if (r.Kind == "catedral") CathedralStep(r); else if (r.Kind == "raiz") RootsStep(r, m); else if (r.Kind == "carcaca") CarcassStep(r, m); else if (r.Kind == "raide") RaidFallen(r, m); else if (r.Kind == "desafio") { WeekFell(m); WeekStep(r); } else if (r.Kind == "abismo") AbyssStep(r); else CryptStep(r); }
         if (m == titan) TitanFell(m);
         if (m.Camp.Id == "invasao" && inv is not null) foreach (var (pid, thr) in m.Threat) if (thr >= 1) inv.Heroes.Add(pid); // só estar perto não conta como defesa
     }
@@ -43,7 +43,7 @@ public partial class Zone
         double hp(string s) => Scale(lv, s) * (1 + .65 * (n - 1)); double dm(string s) => Scale(lv, s) * .9;
         void Pack(double x, double z, params string[] who) { for (int i = 0; i < who.Length; i++) { var a = i * Math.Tau / who.Length; var s = who[i].Split(':'); GiveJob(Spawn(s[0], x + Math.Cos(a) * 3.2, z + Math.Sin(a) * 3.2, lv, run.Inst, hp(s[0]) * 1.5, dm(s[0]) * 1.15, camp: "cripta" + x), s.Length > 1 ? s[1] : null); run.Total++; } }
         if (hero) lv += 2; var (cx, cz) = (Data.CryptX, Data.CryptZ); run.Lv = lv; run.HpK = 1 + .65 * (n - 1); run.Size = n;
-        if (kind == "fornalha") Furnace(run); else if (kind == "catedral") Cathedral(run); else if (kind == "raiz") Roots(run); else if (kind == "trono") Throne(run); else if (kind == "raide") Raid(run, n); else if (kind == "desafio") Weekly(run); else if (kind == "abismo") run.Kind = "abismo"; else {
+        if (kind == "fornalha") Furnace(run); else if (kind == "catedral") Cathedral(run); else if (kind == "raiz") Roots(run); else if (kind == "trono") Throne(run); else if (kind == "carcaca") Carcass(run); else if (kind == "raide") Raid(run, n); else if (kind == "desafio") Weekly(run); else if (kind == "abismo") run.Kind = "abismo"; else {
         Pack(cx - 6, cz + 26, "skeleton", "skeleton", "skeleton"); Pack(cx - 24, cz + 46, "spider", "spider", "skeleton", "skeleton:curandeiro"); Pack(cx - 8, cz + 72, "skeleton:atirador", "cursed_knight:escudeiro", "skeleton", "cursed_knight");
         Spawn("cursed_knight", cx - 14, cz + 98, lv + 1, run.Inst, hp("cursed_knight") * 20, dm("cursed_knight") * 1.4, 1.7, run.Boss, "guardiao"); run.Total++; }
         foreach (var m in team) { CancelTrade(m); Mount(m, false); m.Inst = run.Inst; m.X = cx; m.Z = cz; m.Budget = MoveCap; m.InvulnT = 4; m.Hp = m.C.MaxHp; m.Say("fix", m.X, m.Z); m.Say("crypt", "in", run.Kind); m.Ver++; SendMe(m); }
@@ -61,8 +61,8 @@ public partial class Zone
         r.Done = true; r.EndT = 40;
         foreach (var p in Players.Values.Where(p => p.Inst == r.Inst).ToArray())
         {
-            var deep = r.Kind != "cripta"; var gold = (120 + p.C.Level * 30) * (r.Kind == "trono" ? 14 : r.Kind == "raiz" ? 12 : r.Kind == "catedral" ? 10 : deep ? 8 : 5) / 5; if (deep) AddMat(p.C, "pedra", 2); var pool = r.Kind == "trono" ? Data.ThroneLoot : r.Kind == "raiz" ? Data.RootLoot : r.Kind == "catedral" ? Data.CathedralLoot : deep ? Data.FurnaceLoot : Data.CryptLoot; Deed(p, "run_" + r.Kind); if (r.Hero) HeroReward(p, r, gold, pool); p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * (r.Hero ? .33 : .22))); ClanScore(p, 5); Advance(p, "run:" + r.Kind); if (r.Kind == "trono" && rng.NextDouble() < .15) GiveItem(p, Data.LegendOfKing[p.C.Cls]);
-            if (rng.NextDouble() < .45) GiveItem(p, pool[rng.Next(pool.Length)]); else if (r.Kind is "raiz" or "trono") { AddMat(p.C, "essencia", 6); p.Say("gather", "done", "essencia", 6); } else GiveItem(p, rng.Next(2) == 0 ? "manoplas" : "arma_runica");
+            var deep = r.Kind != "cripta"; var gold = (120 + p.C.Level * 30) * (r.Kind == "carcaca" ? 30 : r.Kind == "trono" ? 14 : r.Kind == "raiz" ? 12 : r.Kind == "catedral" ? 10 : deep ? 8 : 5) / 5; if (deep) AddMat(p.C, "pedra", 2); var pool = r.Kind == "carcaca" ? Data.CarcassLoot : r.Kind == "trono" ? Data.ThroneLoot : r.Kind == "raiz" ? Data.RootLoot : r.Kind == "catedral" ? Data.CathedralLoot : deep ? Data.FurnaceLoot : Data.CryptLoot; Deed(p, "run_" + r.Kind); if (r.Hero) HeroReward(p, r, gold, pool); p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * (r.Hero ? .33 : .22))); ClanScore(p, 5); Advance(p, "run:" + r.Kind); if (r.Kind == "trono" && rng.NextDouble() < .15) GiveItem(p, Data.LegendOfKing[p.C.Cls]); if (r.Kind == "carcaca" && rng.NextDouble() < .08) GiveItem(p, Data.LegendOfSky[p.C.Cls]);
+            if (rng.NextDouble() < .45) GiveItem(p, pool[rng.Next(pool.Length)]); else if (r.Kind is "raiz" or "trono" or "carcaca") { AddMat(p.C, "essencia", 6); p.Say("gather", "done", "essencia", 6); } else GiveItem(p, rng.Next(2) == 0 ? "manoplas" : "arma_runica");
             p.Say("crypt", "win", Math.Round(r.T)); SendMe(p); Checkpoint?.Invoke(p);
         }
     }
@@ -90,7 +90,7 @@ public partial class Zone
     {
         foreach (var r in runs.Values.ToArray())
         {
-            if (!r.Done) { r.T += dt; if (r.Kind == "fornalha") TickFurnace(r, dt); if (r.Kind == "catedral") TickCathedral(r, dt); if (r.Kind == "raiz") TickRoots(r, dt); if (r.Kind == "raide") TickRaid(r, dt); if (r.Kind == "desafio") TickWeekly(r, dt); if (r.Kind == "abismo") TickAbyss(r, dt); } var team = Players.Values.Where(p => p.Inst == r.Inst).ToArray(); var over = team.Length == 0 || r.T > 1200 && r.Kind != "abismo" || r.Done && (r.EndT -= dt) <= 0;
+            if (!r.Done) { r.T += dt; if (r.Kind == "fornalha") TickFurnace(r, dt); if (r.Kind == "catedral") TickCathedral(r, dt); if (r.Kind == "raiz") TickRoots(r, dt); if (r.Kind == "carcaca") TickCarcass(r, dt); if (r.Kind == "raide") TickRaid(r, dt); if (r.Kind == "desafio") TickWeekly(r, dt); if (r.Kind == "abismo") TickAbyss(r, dt); } var team = Players.Values.Where(p => p.Inst == r.Inst).ToArray(); var over = team.Length == 0 || r.T > 1200 && r.Kind != "abismo" || r.Done && (r.EndT -= dt) <= 0;
             if (!over) continue; foreach (var p in team) { if (!r.Done) p.Say("msg", "O tempo da cripta acabou."); Home(p); }
             Purge(m => m.Inst == r.Inst); runs.Remove(r.Inst);
         }

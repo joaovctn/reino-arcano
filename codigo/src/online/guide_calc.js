@@ -15,4 +15,4 @@ export const GUIDE = [
 ];
 export const forMe = (g, s) => !g?.only || g.only === 'mage' && !!s.mage; // passo que só serve para uma classe
 export const guideStep = (i, s) => { while (i < GUIDE.length && (!forMe(GUIDE[i], s) || GUIDE[i].ok(s))) i++; return i; }; // quem já fez o passo seguinte não repete
-export const wantsGuide = (saved, me) => saved === null && !!me && me.lv <= 2 && !me.questsDone; // só herói novo, e só até a pessoa fechar
+export const wantsGuide = (saved, me) => saved === null && !!me && me.lv <= 2 && !me.questsDone && !me.reborn; // só herói novo, e só até a pessoa fechar

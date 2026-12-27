@@ -31,7 +31,7 @@ const thud = (f, dur, gain, delay = 0) => tn(dur, { f0: f, f1: f * .38, gain, at
 export function creatureKind(e = {}) {
   const s = String(e.mmoSpecies || e.type || '').toLowerCase();
   if (/dragon|drake|wyrm|wyvern|vaelgor|sky_king/.test(s)) return 'dragon';
-  if (/seraph/.test(s)) return 'glass'; if (/hollow/.test(s)) return 'hollow'; if (/toad|hydra|watcher|devourer|star_eater/.test(s)) return 'wet'; if (/ash_lord|nameless/.test(s)) return 'human'; if (/drowned|hag/.test(s)) return 'undead'; if (/night_stalker/.test(s)) return 'undead'; if (/hunger_moon/.test(s)) return 'beast'; if (/lost_soul/.test(s)) return 'spirit';
+  if (/seraph/.test(s)) return 'glass'; if (/hollow/.test(s)) return 'hollow'; if (/worm|clot|serpe_heart|toad|hydra|watcher|devourer|star_eater/.test(s)) return 'wet'; if (/ash_lord|nameless/.test(s)) return 'human'; if (/drowned|hag/.test(s)) return 'undead'; if (/night_stalker/.test(s)) return 'undead'; if (/hunger_moon/.test(s)) return 'beast'; if (/lost_soul/.test(s)) return 'spirit';
   if (/golem|gargoyle|titan|magma|stone|statue|digger/.test(s)) return 'stone';
   if (/skeleton|lich|bone/.test(s)) return 'bone';
   if (/slime/.test(s)) return 'slime';
@@ -141,6 +141,12 @@ registerSounds({
   iceTrap: p => { const v = vol(p); modal('plate', 900, .12, .2 * v); sound.freeze(p); air(.3, 300, 1500, .3 * v); },
   eagle: () => { voice({ f0: 1500, f1: 2350, f2: 1250, dur: .85, form: [2400, 3400, 4800], gain: .16, rough: 33, breath: .35, attack: .02, rev: 1.3 }); nz(.8, { type: 'bandpass', f0: 500, f1: 1800, q: 1, gain: .22, attack: .3 }); },
   venom: p => { const v = p ? vol(p) : 1; for (let i = 0; i < 7; i++) tn(.09, { f0: rand(260, 520), f1: rand(700, 1100), gain: .11 * v, attack: .02, delay: i * .055 + rand(0, .03) }); nz(.7, { type: 'highpass', f0: 3400, f1: 1800, gain: .16 * v, attack: .08 }); },
+  // ===== dentro de Ysgarth =====
+  heartbeat: (k = 1) => { for (const [d, g, f] of [[0, 1, 54], [.24, .62, 46]]) { thud(f, .5, 1.05 * k * g, d); tn(.55, { f0: f * 1.5, f1: f * .7, gain: .5 * k * g, attack: .008, delay: d, rev: .5 }); nz(.16, { f0: 420, f1: 90, gain: .3 * k * g, delay: d }); } if (k > .6) nz(.9, { type: 'bandpass', f0: 240, f1: 620, q: 2, gain: .22 * k, attack: .2, delay: .4, rev: .4 }); },
+  acid: s => { nz(s + 1.6, { type: 'bandpass', f0: 260, f1: 1500, q: 1.4, gain: .5, attack: s * .8, rev: .3 }); for (let i = 0; i < 22; i++) tn(.12, { f0: rand(140, 420), f1: rand(500, 900), gain: .09, attack: .03, delay: rand(0, s + 1.2) }); },
+  splat: p => { const v = vol(p); thud(70, .3, .8 * v); nz(.3, { f0: 1500, f1: 160, gain: .7 * v, attack: .002 }); grains(9, .3, { f: 700, spread: .6, q: 5, gain: .22 * v, len: .05 }); },
+  reborn: () => { riser(1.25, .5); tn(1.3, { f0: 60, f1: 190, gain: .3, attack: 1 }); setTimeout(() => { thud(46, 1.2, 1); [261.6, 329.6, 392, 523.3, 659.3].forEach((f, i) => tn(4.5, { type: 'triangle', f0: f, gain: .075, attack: .04 + i * .05, delay: i * .07, rev: 1.3 })); nz(2.4, { type: 'highpass', f0: 3200, f1: 7000, gain: .14, attack: .3, rev: 1 }); }, 1300); },
+  heartStop: () => { sound.heartbeat(1); setTimeout(() => { tn(5, { f0: 62, f1: 30, gain: .5, attack: .02, rev: .9 }); nz(4.6, { f0: 900, f1: 60, gain: .4, attack: .05, rev: .8 }); }, 900); setTimeout(() => { for (const f of [196, 246.9, 293.7, 392]) tn(5.5, { type: 'triangle', f0: f, gain: .06, attack: 1.6, rev: 1.2 }); }, 2300); },
   gust: () => { nz(.7, { type: 'bandpass', f0: 380, f1: 2700, q: 1.3, gain: .55, attack: .2, rev: .3 }); nz(.5, { type: 'bandpass', f0: 2500, f1: 700, q: 2, gain: .25, attack: .05, delay: .3 }); },
   // ===== mago das trevas =====
   darkCast: () => { voice({ f0: 74, f1: 98, f2: 58, dur: .42, form: [260, 1500, 2700], gain: .2, rough: 11, breath: 1.4, rev: .9 }); tn(.35, { type: 'triangle', f0: 210, f1: 78, gain: .24, attack: .02, rev: .5 }); nz(.3, { type: 'bandpass', f0: 2400, f1: 420, q: 4, gain: .22, attack: .04, rev: .6 }); },

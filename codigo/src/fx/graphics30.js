@@ -15,6 +15,7 @@ import { windField } from './physics.js';
 import { selected } from '../magic/spells.js';
 import { mount } from '../world/mount.js';
 import { settings } from '../core/settings.js';
+import { online } from '../online/state.js';
 // @imports-end
 // #1 Raios de sol volumétricos (God Rays)
 // #2 Contorno estilo anime/Zelda (Outline seletivo)
@@ -193,8 +194,8 @@ export function updateGraphics30(dt) {
   }
 
   // #6 Flores silvestres + pétalas flutuantes
-  if (Math.hypot(player.x - lastFlowerX, player.z - lastFlowerZ) > 14) scatterFlowers(player.x, player.z);
-  if (!S.dungeon && !S.ar && day.k > 0.25 && rain < 0.4 && (petalT -= dt) <= 0) {
+  flowerMesh.visible = !online.me?.inst; if (Math.hypot(player.x - lastFlowerX, player.z - lastFlowerZ) > 14) scatterFlowers(player.x, player.z);
+  if (!S.dungeon && !S.ar && !online.me?.inst && day.k > 0.25 && rain < 0.4 && (petalT -= dt) <= 0) {
     petalT = 0.26;
     const px = player.x + rv(14), pz = player.z + rv(14);
     const py = groundY(px, pz) + rand(1.0, 4.5);

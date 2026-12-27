@@ -34,9 +34,13 @@ export const LORE = {
   hollow_giant: ['🗽', 'Não há ninguém dentro da armadura. Ela continua andando.', 'As luzes no peito já foram gente. Ainda conversam entre si.', 'Carregou o sino do coro nas costas até o sino cair.'],
   night_stalker: ['👁️', 'De longe são só dois olhos. De perto, tarde demais.', 'Anda curvado porque aprendeu a passar por janelas.', 'Copia o jeito de andar de quem ele seguiu por último.'],
   hanged: ['🪢', 'A corda não está presa em nada. Ela segura a corda.', 'Cochicha o nome de quem fez o nó. São muitos nomes.', 'Foi inocentada no dia seguinte. Leram a carta para a praça vazia.'],
-  hunger_moon: ['🌘', 'A lua mingua porque isto aqui come.', 'A luz na barriga é de quem saiu para procurar outra pessoa no escuro.', 'Nas noites sem lua ela está dormindo. É quando dá para viajar.']
+  hunger_moon: ['🌘', 'A lua mingua porque isto aqui come.', 'A luz na barriga é de quem saiu para procurar outra pessoa no escuro.', 'Nas noites sem lua ela está dormindo. É quando dá para viajar.'],
+  marrow_worm: ['🪱', 'Come o osso por dentro. Por fora, nem um risco.', 'Nasce sem olhos: nunca houve o que ver lá dentro.', 'Tem quatro pálpebras em volta da boca. Ela é o que ele usa para olhar.'],
+  rib_warden: ['🦴', 'A serpe morreu, mas as costelas continuaram protegendo.', 'Desgarrou-se sozinha da parede e aprendeu a andar.', 'O coração pequeno no peito bate junto com o grande. Nunca depois, nunca antes.'],
+  clot: ['🩸', 'Não ataca ninguém. Só quer chegar.', 'Procura a ferida mais próxima. Quase sempre é o Coração.', 'Se você ficar parado o bastante, a ferida mais próxima pode ser a sua.'],
+  serpe_heart: ['🫀', 'Ysgarth morreu há cem anos. Ninguém contou a ele.', 'A cicatriz é da mordida de Azhurel. Ele mastigou tudo, menos isto.', 'Bate no ritmo de quem está ouvindo. Preste atenção no seu.']
 };
-const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : ({ minotaur: ['Minotauro de Tarkan', 14], night_stalker: ['Espreitador', 20], hanged: ['A Enforcada', 22], hunger_moon: ['Fome da Lua', 24] })[id] || null; };
+const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : ({ minotaur: ['Minotauro de Tarkan', 14], night_stalker: ['Espreitador', 20], hanged: ['A Enforcada', 22], hunger_moon: ['Fome da Lua', 24], marrow_worm: ['Verme de Tutano', 70], rib_warden: ['Costela-Viva', 72], clot: ['Coágulo', 70], serpe_heart: ['Coração de Ysgarth', 74] })[id] || null; };
 export const beastRank = (n, at) => { let r = 0; while (r < at.length && n >= at[r]) r++; return r; };
 export function openBeasts() {
   if (!online.me) return; openPanel('📖 Bestiário', b => {

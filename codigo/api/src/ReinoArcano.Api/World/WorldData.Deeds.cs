@@ -20,7 +20,7 @@ public static partial class Data
         new("geada", "🧊", "Inverno que Anda", ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"], [new(2, "def", .10, "+10% de defesa"), new(3, "crit", .05, "+5% de crítico"), new(4, "cd", .08, "Técnicas recarregam 8% mais rápido")]),
         new("lodo", "🐍", "Filhos do Lodo", ["presa_hidra", "casco_lodo", "dedos_raiz", "veu_brejo"], [new(2, "hp", .08, "+8% de vida"), new(3, "leech", .03, "3% do dano vira vida"), new(4, "atk", .08, "+8% de ataque")]),
         new("apagada", "👑", "A Casa Apagada", ["lamina_vazia", "couraca_real", "manopla_real", "manto_real"], [new(2, "atk", .07, "+7% de ataque"), new(3, "def", .12, "+12% de defesa"), new(4, "cd", .10, "Técnicas recarregam 10% mais rápido")]),
-        RaidSet, .. SkySets, .. NightSets,
+        RaidSet, .. SkySets, .. NightSets, .. CarcassSets,
         new("vigilia", "🛡️", "Farda da Vigília", ["fac_manto_vigilia", "fac_bastiao"], [new(2, "def", .15, "+15% de defesa")]),
         new("cinza", "🌑", "Luto da Cinza", ["fac_luvas_cinza", "fac_sudario"], [new(2, "atk", .07, "+7% de ataque")]),
         new("trilha", "🐾", "Pele da Trilha", ["fac_capuz", "fac_garras"], [new(2, "leech", .02, "2% do dano vira vida")]),

@@ -105,6 +105,13 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^\+(\d+)% de experiência$/, '+$1% experience'],
+  [/^✦ Renascer \((\d+)\)$/, '✦ Rebirth ($1)'],
+  [/^✦ Você renasceu\. Vida (\d+): a força das outras ficou$/, '✦ You are reborn. Life $1: the strength of the others stayed'],
+  [/^Você já renasceu (\d+) vez\(es\): \+(\d+)% de vida e de ataque para sempre\.$/, 'You have been reborn $1 time(s): +$2% health and attack forever.'],
+  [/^\+(\d+)% de vida e ataque \(até (\d+) vezes\)$/, '+$1% health and attack (up to $2 times)'],
+  [/^(.+) renasceu pela (\d+)ª vez!$/, '$1 was reborn (life $2)!'],
+  [/^Abra (\d+) espaço\(s\) na mochila: o equipamento sai do corpo\.$/, 'Free $1 bag slot(s): your equipment comes off.'],
   [/^As letras só fazem sentido a partir do nível (\d+)\.$/, 'The letters only make sense from level $1.'],
   [/^A pedra não responde\. Volte no nível (\d+)\.$/, 'The stone does not answer. Come back at level $1.'],
   [/^🏛️ Valdória cresceu: (.+)$/, '🏛️ Valdoria has grown: $1'],

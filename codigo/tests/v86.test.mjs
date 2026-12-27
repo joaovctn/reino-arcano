@@ -7,7 +7,7 @@ test('cada classe tem uma suprema que abre no 20, igual no cliente e no servidor
   assert.ok(ONLINE_PAD.includes('cataclysm')); assert.ok(mageOrder(['storm'], () => true, true).includes('cataclysm'));
 });
 test('a Raiz e o Trono têm porta, e a missão do pântano mostra o caminho', () => {
-  assert.equal(GATES.length, 5); assert.equal(gateOf('trono').id, 'raiz');
+  assert.equal(GATES.length, 6); assert.equal(gateOf('trono').id, 'raiz');
   const cat = { mobs: [{ id: 'drowned', lv: 21 }], camps: [{ id: 'afogados', x: 586, z: 668, mob: 'drowned' }], quests: { agua: { minLv: 20 } }, nodes: [] }, c = { lv: 21, me: { x: 0, z: 0 }, free: () => true, minute: 0, bossUp: () => true };
   assert.equal(onlineGoal({ id: 'agua', mob: 'drowned', n: 0, count: 10 }, cat, c).go, 'bog'); assert.equal(onlineGoal({ id: 'agua', mob: 'drowned', n: 0, count: 10 }, cat, { ...c, me: { x: 522, z: 652 } }).go, undefined);
 });
