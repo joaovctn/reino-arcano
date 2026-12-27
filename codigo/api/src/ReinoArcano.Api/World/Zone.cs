@@ -31,7 +31,7 @@ public class Player(int id, int account, string name, Character c)
     public readonly List<Window> Windows = [];
     public readonly List<object[]> Ev = [];
     public readonly Dictionary<int, int> KnownP = []; public readonly HashSet<int> KnownM = [];
-    public bool MeChanged = true; public int ShotN; public double LX = c.X, LZ = c.Z, Vx, Vz, Turn, LeapAt, ParryT = -9, ParryAt, ShotAt = -9, Riposte = -9, PingAt, StubbornAt; public Fight? Fight;
+    public bool MeChanged = true; public int ShotN; public double LX = c.X, LZ = c.Z, Vx, Vz, Turn, LeapAt, ParryT = -9, ParryAt, PetAt, ShotAt = -9, Riposte = -9, PingAt, StubbornAt; public Fight? Fight;
     public bool Safe => X * X + Z * Z < Data.SafeR * Data.SafeR || Inst == 0 && Data.InHaven(X, Z); public double GestAt, ChargeAt, ShellAt; public readonly Dictionary<string, int> Bless = []; public string[] Offer = []; public Training? Train;
     public void Say(params object[] e) { if (Ev.Count < 400) Ev.Add(e); }
 }
@@ -51,6 +51,7 @@ public class Mob
     public double Cap = double.MaxValue; public double Full => Math.Min(MaxHp, Cap); // na masmorra, quem levou dano só recupera metade dele quando a luta para
     public bool Poor; // gêmeo que se levantou: não paga de novo
     public double Poise, PoiseTold, PoiseAt, BrokenT = -9; public int Breaks; public readonly HashSet<int> Execs = []; // postura (Zone.Poise.cs)
+    public int Rank, Victims; public string Given = ""; public double GrudgeT, SawAt = -99; public (double MaxHp, double Dmg, int Lv, double Scale, Species S)? Origin; public readonly HashSet<int> Prey = []; public readonly List<string> Knows = []; public readonly Dictionary<string, double> Pains = []; // rancor (Zone.Wild.cs)
     public string? Aura; public double AuraT, ReactAt; // elemento no corpo e a próxima reação (Zone.React.cs)
     public Player? Body; // arena: este "monstro" é um jogador
     public double Reach => 1.9 + S.Radius * Scale;
@@ -68,7 +69,7 @@ public partial class Zone
 
     public Zone(int seed = 0)
     {
-        rng = seed == 0 ? new Random() : new Random(seed);
+        rng = seed == 0 ? new Random() : new Random(seed); if (seed != 0) HourFixed = .5; // com semente (testes) é sempre meio-dia: a hora de verdade mudaria o resultado
         foreach (var c in Data.Camps) for (int i = 0; i < c.Count; i++)
         {
             var s = c.Mob == Data.Dummy ? Data.DummyKind : Data.MobById[c.Mob]; var lv = c.Lv > 0 ? c.Lv : s.Lv;
@@ -85,7 +86,7 @@ public partial class Zone
             var a = rng.NextDouble() * Math.Tau; var r = m.Camp.R * Math.Sqrt(rng.NextDouble());
             m.X = m.HomeX = m.GoalX = m.Camp.X + Math.Cos(a) * r; m.Z = m.HomeZ = m.GoalZ = m.Camp.Z + Math.Sin(a) * r; if (!Walls.Blocked(m.X, m.Z)) break;
         }
-        m.Hp = m.MaxHp; m.Phase = 1; m.Fx.Clear(); m.State = 0; m.TargetId = 0; m.StunT = m.SlowT = m.WindT = 0; m.Threat.Clear(); m.Slam = null; m.SpecialT = 6; ResetTactics(m); m.Yaw = rng.NextDouble() * Math.Tau;
+        m.Hp = m.MaxHp; m.Phase = 1; m.Fx.Clear(); m.State = 0; m.TargetId = 0; m.StunT = m.SlowT = m.WindT = 0; m.Threat.Clear(); m.Slam = null; m.SpecialT = 6; m.Pains.Clear(); ResetTactics(m); m.Yaw = rng.NextDouble() * Math.Tau;
     }
     public static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 
@@ -211,6 +212,7 @@ public partial class Zone
         // chama os companheiros: mexeu com um, mexeu com a matilha
         if (m.State is 0 or 1) foreach (var o in Mobs) if (o != m && o.Alive && o.Inst == m.Inst && o.Camp == m.Camp && o.State is 0 or 1 && Dist(o.X, o.Z, m.X, m.Z) < 9) o.Threat.TryAdd(p.Id, 1);
         var leech = p.C.Def.Leech + s.Leech + (p.C.Has("leech") ? .06 : 0) + Enc(p, "sede") + SetV(p, "leech") + BlessV(p, "sede") + Tal(p, "sede"); if (leech > 0) Heal(p, (m.Body is null ? Math.Min(dmg, m.Hp) : p.C.MaxHp * Share(p, dmg, s.Id)) * leech, false);
+        dmg *= Remembered(m, s.Id); if (nth == 0 && m.Knows.Contains(s.Id)) Near(m.X, m.Z, m.Inst, o => o.Say("knows", m.Id)); Study(m, s.Id, dmg);
         dmg = Opening(p, m, s, dmg, nth); Strike(p, m, dmg, mark != 0 ? mark : crit ? 1 : 0, s.Id); Unbalance(p, m, 4 * dmg / Math.Max(1, p.C.Atk) * (p.C.Cls == "warrior" ? Data.ArmOf(p.C.Stance).Poise : 1), dmg);
     }
     // todo dano passa por aqui: golpe, veneno, fogo, espinhos e explosão de combo
@@ -251,10 +253,10 @@ public partial class Zone
                 p.C.Bosses++; ClanScore(p, 10); RankUp(p); if (Data.BossDrop.TryGetValue(m.Camp.Id, out var bd) && rng.NextDouble() < .5) GiveItem(p, bd); p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 2);
             }
             else { foreach (var (mob, item, chance) in Data.Drops) if (mob == m.S.Id && rng.NextDouble() < chance) { GiveItem(p, item); break; } if (rng.NextDouble() < .10) p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 1); }
-            Progress(p, m); SendMe(p); if (big) Report(p, "boss", m.Camp.BossName!); if (prey) PreyReward(p, m);
+            NightReward(p, m); GrudgeReward(p, m); Progress(p, m); SendMe(p); if (big) Report(p, "boss", m.Camp.BossName!); if (prey) PreyReward(p, m);
         }
         if (m.Boss && m.Inst == 0) foreach (var o in Players.Values) o.Say("sys", $"{m.Camp.BossName} caiu!");
-        if (prey) PreyFell(m); Fallen(m); m.Threat.Clear(); // nesta ordem: Fallen precisa saber quem lutou
+        if (prey) PreyFell(m); GrudgeFell(m); Fallen(m); m.Threat.Clear(); // nesta ordem: Fallen precisa saber quem lutou
     }
 
     private void Progress(Player p, Mob m)
@@ -363,7 +365,7 @@ public partial class Zone
             p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8) && !Rule(p.Inst, "jejum") && !Rule(p.Inst, "sangria")) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);
         }
-        searches = 0; TickSky(dt); TickShots(dt); TickHunt(dt); TickRift(dt); TickDeeds(dt); TickSeeks(dt); TickSecrets(dt); TickTales(dt); TickEvents(dt); TickCraft(dt); TickArena(dt);
+        searches = 0; TickSky(dt); TickShots(dt); TickHunt(dt); TickRift(dt); TickDeeds(dt); TickSeeks(dt); TickSecrets(dt); TickTales(dt); TickEvents(dt); TickCraft(dt); TickArena(dt); TickNight(dt); TickGrudges(dt); TickPets();
         foreach (var m in Mobs.ToArray()) if (m.Alive) { Afflict(m); if (m.S.Id == Data.Dummy) TickDummy(m, dt); else if (m.Alive && m.Body is null) Think(m, dt); } else if (!m.Temp && (m.RespawnT -= dt) <= 0) { Place(m); if (m.Boss) foreach (var o in Players.Values) o.Say("sys", $"{m.Camp.BossName} voltou ao reino."); }
     }
 
@@ -455,7 +457,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg);
         if (p.Hp > 0 || Stubborn(p)) return;
         Deaths++; p.Hp = 0; p.Dead = true; p.StunT = 0; p.Windows.Clear(); p.Buffs.Clear(); foreach (var o in Mobs) o.Threat.Remove(p.Id);
-        Report(p, "dead", NameOf(m)); p.Say("dead", NameOf(m)); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });
+        Report(p, "dead", NameOf(m)); p.Say("dead", NameOf(m)); Grow(m, p); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });
     }
     private void Near(double x, double z, int inst, Action<Player> f) { foreach (var o in Players.Values) if (o.Inst == inst && Dist(o.X, o.Z, x, z) < Data.View) f(o); }
 
@@ -465,7 +467,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     {
         var c = p.C; var q = c.Quest < Data.Quests.Length ? Data.Quests[c.Quest] : null;
         return new { id = p.Id, name = p.Name, cls = c.Cls, stance = c.Stance, lv = c.Level, xp = c.Xp, need = Data.XpNeed(c.Level), gold = c.Gold, hpMax = c.MaxHp, atk = Math.Round(c.Atk), def = Math.Round(c.Armor), pots = new[] { c.HpPots, c.MpPots },
-            gems = c.Gems, ward = c.Ward, look = c.Look, bag = c.Bag.Select(b => new object[] { b.Uid, b.Id, b.Plus, b.Enc ?? [], b.Gem ?? "" }), eq = c.Eq.ToDictionary(e => e.Key, e => new object[] { e.Value.Uid, e.Value.Id, e.Value.Plus, e.Value.Enc ?? [], e.Value.Gem ?? "" }), combos = c.Combos, reacts = c.Reacts, beast = c.Beast, hunts = c.Hunts, seek = SeekOf(p), fac = new { id = c.Fac, rep = c.Rep, mob = c.FacMob, n = c.FacN, left = Data.FacTasks - (c.FacDay == Day ? c.FacDone : 0) }, trial = TrialRow(c), tale = TaleRow(c), affix = HeroAffix, chest = c.RaidWeek == WeekOf(Day) ? 0 : 1, week1 = c.WeekDone == WeekOf(Day) ? 0 : 1, heroDone = c.HeroDay == Day ? c.HeroDone : [], secrets = c.Secrets, title = c.Title, titles = Data.Titles.Where(t => t.Has(c)).Select(t => t.Id), uses = c.Uses, path = c.Path, mats = c.Mats, prof = c.Prof, mount = p.Mounted, ride = Data.MountOf(c).Id, mounts = Data.Mounts.Where(m => Data.Owns(c, m)).Select(m => m.Id), tal = c.Tal, talPts = Data.TalentPoints(c), spec = c.Spec, ach = c.Ach, achn = Data.Achs.Select(a => Math.Min(a.Goal, a.Count(c))), abyss = c.Abyss, bless = p.Bless, offer = p.Offer, inst = p.Inst, place = PlaceOf(p), elo = c.Elo, arena = new[] { c.ArenaW, c.ArenaL }, queued = queue.Any(q => q.Contains(p)), bosses = c.Bosses, clan = ClanOf(p.Account)?.Tag, bounty = new { mob = c.BountyMob, n = c.BountyN, count = c.BountyCount, left = Data.BountiesPerDay - (c.BountyDay == Day ? c.BountyDone : 0) }, quest = q is null ? null : new { id = q.Id, mob = q.Mob, n = c.QuestN, count = q.Count }, questsDone = c.Quest };
+            gems = c.Gems, ward = c.Ward, look = c.Look, bag = c.Bag.Select(b => new object[] { b.Uid, b.Id, b.Plus, b.Enc ?? [], b.Gem ?? "" }), eq = c.Eq.ToDictionary(e => e.Key, e => new object[] { e.Value.Uid, e.Value.Id, e.Value.Plus, e.Value.Enc ?? [], e.Value.Gem ?? "" }), combos = c.Combos, reacts = c.Reacts, beast = c.Beast, hunts = c.Hunts, seek = SeekOf(p), fac = new { id = c.Fac, rep = c.Rep, mob = c.FacMob, n = c.FacN, left = Data.FacTasks - (c.FacDay == Day ? c.FacDone : 0) }, trial = TrialRow(c), tale = TaleRow(c), affix = HeroAffix, chest = c.RaidWeek == WeekOf(Day) ? 0 : 1, week1 = c.WeekDone == WeekOf(Day) ? 0 : 1, heroDone = c.HeroDay == Day ? c.HeroDone : [], secrets = c.Secrets, title = c.Title, titles = Data.Titles.Where(t => t.Has(c)).Select(t => t.Id), uses = c.Uses, path = c.Path, mats = c.Mats, prof = c.Prof, mount = p.Mounted, ride = Data.MountOf(c).Id, mounts = Data.Mounts.Where(m => Data.Owns(c, m)).Select(m => m.Id), tal = c.Tal, talPts = Data.TalentPoints(c), spec = c.Spec, pet = c.Pet, ach = c.Ach, achn = Data.Achs.Select(a => Math.Min(a.Goal, a.Count(c))), abyss = c.Abyss, bless = p.Bless, offer = p.Offer, inst = p.Inst, place = PlaceOf(p), elo = c.Elo, arena = new[] { c.ArenaW, c.ArenaL }, queued = queue.Any(q => q.Contains(p)), bosses = c.Bosses, clan = ClanOf(p.Account)?.Tag, bounty = new { mob = c.BountyMob, n = c.BountyN, count = c.BountyCount, left = Data.BountiesPerDay - (c.BountyDay == Day ? c.BountyDone : 0) }, quest = q is null ? null : new { id = q.Id, mob = q.Mob, n = c.QuestN, count = q.Count }, questsDone = c.Quest };
     }
     public object View(Player p)
     {
@@ -473,18 +475,18 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         foreach (var o in Players.Values)
         {
             if (o == p || o.Inst != p.Inst || Dist(o.X, o.Z, p.X, p.Z) > Data.View) continue;
-            seenP.Add(o.Id); if (p.KnownP.GetValueOrDefault(o.Id) != o.Ver) { p.KnownP[o.Id] = o.Ver; who.Add([o.Id, o.Name, o.C.Cls, o.C.Level, o.C.Stance, Looks(o.C).ToArray(), ClanOf(o.Account)?.Tag ?? "", o.Mounted ? Data.MountOf(o.C).Id : "", TitleOf(o.C), o.C.Spec]); }
+            seenP.Add(o.Id); if (p.KnownP.GetValueOrDefault(o.Id) != o.Ver) { p.KnownP[o.Id] = o.Ver; who.Add([o.Id, o.Name, o.C.Cls, o.C.Level, o.C.Stance, Looks(o.C).ToArray(), ClanOf(o.Account)?.Tag ?? "", o.Mounted ? Data.MountOf(o.C).Id : "", TitleOf(o.C), o.C.Spec, o.C.Pet]); }
             ps.Add([o.Id, Math.Round(o.X, 2), Math.Round(o.Z, 2), Math.Round(o.Yaw, 2), Math.Round(o.Hp / o.C.MaxHp, 2), o.Dead ? 2 : o.Moving > 0 ? 1 : 0]);
         }
         foreach (var k in p.KnownP.Keys.Where(k => !seenP.Contains(k)).ToArray()) p.KnownP.Remove(k);
         foreach (var m in Mobs)
         {
             if (!m.Alive || m.Body is { } bp && (bp == p || MatchOf(p)?.Teams.Any(x => x.Contains(p) && x.Contains(bp)) == true) || m.Inst != p.Inst || Dist(m.X, m.Z, p.X, p.Z) > Data.View) { p.KnownM.Remove(m.Id); continue; }
-            if (p.KnownM.Add(m.Id)) mobs.Add([m.Id, m.S.Id, NameOf(m), m.Lv, m.Scale, m.S.Passive ? 1 : 0, m.Body?.Id ?? 0, m.Camp.Id == "presa" ? "presa" : m.Camp.Id == "ladrao" ? "ladrao" : m.Broken ? "" : m.Job ?? ""]);
+            if (p.KnownM.Add(m.Id)) mobs.Add([m.Id, m.S.Id, NameOf(m), m.Lv, m.Scale, m.S.Passive ? 1 : 0, m.Body?.Id ?? 0, m.Camp.Id == "presa" ? "presa" : m.Rank > 0 ? "rancor" : m.Camp.Id == "ladrao" ? "ladrao" : m.Broken ? "" : m.Job ?? ""]);
             ms.Add([m.Id, Math.Round(m.X, 2), Math.Round(m.Z, 2), Math.Round(m.Yaw, 2), Math.Round(m.Hp / m.MaxHp, 3), m.State, FxBits(m)]);
         }
         var ev = p.Ev.ToArray(); p.Ev.Clear(); var me = p.MeChanged ? Me(p) : null; p.MeChanged = false;
-        return new { t = Math.Round(Now, 2), hp = Math.Round(p.Hp), mp = Math.Round(p.Mp), dead = p.Dead, st = Math.Round(p.Stam), on = Players.Count, pt = PartyRows(p), run = RunRow(p), arena = ArenaRow(p), inv = InvasionRow(), titan = TitanRow(), hunt = HuntRow(), rift = RiftRow(), city = City("refugiados") + "," + City("coracao"), nd = NodesDown(), sky = SkyOver(p.X, p.Z, p.Inst), p = ps, m = ms, who, mobs, ev, me };
+        return new { t = Math.Round(Now, 2), hp = Math.Round(p.Hp), mp = Math.Round(p.Mp), dead = p.Dead, st = Math.Round(p.Stam), on = Players.Count, pt = PartyRows(p), run = RunRow(p), arena = ArenaRow(p), inv = InvasionRow(), titan = TitanRow(), gr = GrudgeRows(p), hunt = HuntRow(), rift = RiftRow(), city = City("refugiados") + "," + City("coracao"), nd = NodesDown(), sky = SkyOver(p.X, p.Z, p.Inst), p = ps, m = ms, who, mobs, ev, me };
     }
-    public static object Catalog() => new { sets = Data.Sets.Select(x => new { x.Id, x.Icon, x.Name, x.Items, tiers = x.Tiers.Select(t => new object[] { t.N, t.Text }) }), mounts = Data.Mounts.Select(x => new { x.Id, x.Icon, x.Name, x.Lv, x.Price, x.Speed, x.Text, need = x.NeedText }), achs = Data.Achs.Select(a => new { a.Id, a.Icon, a.Group, a.Name, a.Text, a.Goal, a.Gold }), blessings = Data.Blessings.Select(x => new { x.Id, x.Icon, x.Name, x.Text }), abyssLv = Data.AbyssLv, nodes = Data.Nodes.Select(n => new object[] { n.X, n.Z, n.Kind }), mats = Data.Mats.ToDictionary(m => m.Key, m => new { name = m.Value.Name, icon = m.Value.Icon }), recipes = Data.Recipes.Select(r => new { r.Id, r.Name, r.Icon, r.Cost, r.Gold, r.Item }), items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item, q.Chapter, q.MinLv, q.Mob }), chapters = Data.Chapters, choices = Data.Choices, camps = Data.Camps.Where(c => c.Mob != Data.Dummy).Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, c.Lv, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, masters = Data.Masters, masterRank = Data.MasterRank, open = Data.OpenLv, reactions = Data.Reacts, gems = Gems.All.Values, gemCost = new { need = Gems.Need, buy = Gems.BuyPrice, join = Gems.JoinGold, pull = Gems.PullGold }, beastAt = Data.BeastAt, dummy = new[] { Data.DummyX, Data.DummyZ }, skills = Data.Skills.ToDictionary(k => k.Key, k => new { k.Value.Mult, k.Value.Cd, k.Value.Cost, k.Value.Ticks }), rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, furnaceLv = Data.FurnaceLv, cathedralLv = Data.CathedralLv, rootLv = Data.RootLv, raidLv = Data.RaidLv, weeklyLv = Data.WeeklyLv, raidMin = Data.RaidMin, partyMax = Data.PartyMax, rules = Data.Rules, weekPrize = Data.WeekPrize, throneLv = Data.ThroneLv, swampLv = Data.SwampLv, skyLv = Data.SkyLv, dock = new[] { Data.DockX, Data.DockZ, Data.Isles[0].R }, bog = new[] { Data.BogX, Data.BogZ, Data.BogR }, supreme = Data.Supreme, maxLv = Data.MaxLevel, talents = Data.Talents, specs = Data.Specs, specLv = Data.SpecLv, talReset = Data.TalentReset, specSwap = Data.SpecSwap, talFrom = Data.TalentFrom, heroUp = HeroUp, seasonPrize = SeasonPrize, seasonMin = SeasonMin, crypt = new[] { Data.CryptX, Data.CryptZ }, cols = Data.CryptColumns.Select(c => new[] { c.X, c.Z }), gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }), combos = Combos.Select(c => new { c.Id, c.Fx, c.Cls, c.Name, c.Text }), enchants = Enchants.All.Values.Select(e => new { e.Id, e.Name, e.Icon, e.V, e.Text }), leaves = Data.Leaves, post = new[] { Data.PostX, Data.PostZ, Data.PostR }, frostLv = Data.FrostLv, legends = Data.Legends.Values.Select(l => new { l.Perk, l.Cls, l.Skill, l.Echo, l.Cd, l.Fx }), secrets = Data.Secrets, finds = Data.Finds, factions = Data.Factions, facAt = Data.FacAt, facLv = Data.FacLv, facSwap = Data.FacSwap, facNeed = Data.FacNeed, facPrice = new[] { Data.FacPriceA, Data.FacPriceB }, titles = Data.Titles.Select(t => new { t.Id, t.Name, t.Text }) };
+    public static object Catalog() => new { sets = Data.Sets.Select(x => new { x.Id, x.Icon, x.Name, x.Items, tiers = x.Tiers.Select(t => new object[] { t.N, t.Text }) }), mounts = Data.Mounts.Select(x => new { x.Id, x.Icon, x.Name, x.Lv, x.Price, x.Speed, x.Text, need = x.NeedText }), achs = Data.Achs.Select(a => new { a.Id, a.Icon, a.Group, a.Name, a.Text, a.Goal, a.Gold }), blessings = Data.Blessings.Select(x => new { x.Id, x.Icon, x.Name, x.Text }), abyssLv = Data.AbyssLv, nodes = Data.Nodes.Select(n => new object[] { n.X, n.Z, n.Kind }), mats = Data.Mats.ToDictionary(m => m.Key, m => new { name = m.Value.Name, icon = m.Value.Icon }), recipes = Data.Recipes.Select(r => new { r.Id, r.Name, r.Icon, r.Cost, r.Gold, r.Item }), items = Data.Items.Values.Select(i => new { i.Id, i.Name, i.Icon, slot = i.Slot.ToString(), i.Tier, i.Rar, i.Lv, i.Atk, i.Def, i.Hp, i.Price, i.Color, i.Plate, i.Trim, perk = i.PerkText }), quests = Data.Quests.Select(q => new { q.Id, q.Name, q.Text, q.Count, q.Xp, q.Gold, q.Item, q.Chapter, q.MinLv, q.Mob }), chapters = Data.Chapters, choices = Data.Choices, camps = Data.Camps.Where(c => c.Mob != Data.Dummy).Select(c => new { c.Id, c.X, c.Z, c.R, c.Mob, c.Lv, boss = c.BossName }), potions = new[] { Data.HpPotionPrice, Data.MpPotionPrice }, bag = Data.BagSize, paths = Data.Paths, masters = Data.Masters, masterRank = Data.MasterRank, open = Data.OpenLv, reactions = Data.Reacts, gems = Gems.All.Values, gemCost = new { need = Gems.Need, buy = Gems.BuyPrice, join = Gems.JoinGold, pull = Gems.PullGold }, beastAt = Data.BeastAt, dummy = new[] { Data.DummyX, Data.DummyZ }, skills = Data.Skills.ToDictionary(k => k.Key, k => new { k.Value.Mult, k.Value.Cd, k.Value.Cost, k.Value.Ticks }), rankAt = Data.RankAt, forge = Data.ForgeOdds, swap = Data.PathSwapPrice, clanPrice = Data.ClanPrice, mountLv = Data.MountLv, cryptLv = Data.CryptLv, furnaceLv = Data.FurnaceLv, cathedralLv = Data.CathedralLv, rootLv = Data.RootLv, raidLv = Data.RaidLv, weeklyLv = Data.WeeklyLv, raidMin = Data.RaidMin, partyMax = Data.PartyMax, rules = Data.Rules, weekPrize = Data.WeekPrize, throneLv = Data.ThroneLv, swampLv = Data.SwampLv, skyLv = Data.SkyLv, dock = new[] { Data.DockX, Data.DockZ, Data.Isles[0].R }, bog = new[] { Data.BogX, Data.BogZ, Data.BogR }, supreme = Data.Supreme, maxLv = Data.MaxLevel, talents = Data.Talents, pets = Data.Pets, petLv = Data.PetLv, nightLv = Data.NightLv, specs = Data.Specs, specLv = Data.SpecLv, talReset = Data.TalentReset, specSwap = Data.SpecSwap, talFrom = Data.TalentFrom, heroUp = HeroUp, seasonPrize = SeasonPrize, seasonMin = SeasonMin, crypt = new[] { Data.CryptX, Data.CryptZ }, cols = Data.CryptColumns.Select(c => new[] { c.X, c.Z }), gate = new[] { Data.GateX, Data.GateZ }, mobs = Data.Mobs.Select(m => new { m.Id, m.Name, m.Lv }), combos = Combos.Select(c => new { c.Id, c.Fx, c.Cls, c.Name, c.Text }), enchants = Enchants.All.Values.Select(e => new { e.Id, e.Name, e.Icon, e.V, e.Text }), leaves = Data.Leaves, post = new[] { Data.PostX, Data.PostZ, Data.PostR }, frostLv = Data.FrostLv, legends = Data.Legends.Values.Select(l => new { l.Perk, l.Cls, l.Skill, l.Echo, l.Cd, l.Fx }), secrets = Data.Secrets, finds = Data.Finds, factions = Data.Factions, facAt = Data.FacAt, facLv = Data.FacLv, facSwap = Data.FacSwap, facNeed = Data.FacNeed, facPrice = new[] { Data.FacPriceA, Data.FacPriceB }, titles = Data.Titles.Select(t => new { t.Id, t.Name, t.Text }) };
 }

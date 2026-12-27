@@ -733,7 +733,7 @@ function drawOverlay(dt) {
         const diff = targetDifficulty(mLv, myLv);
         const label = e.mmoName || e.eliteName || e.nemesisName || e.label || e.type;
         const prefix = e.raidGroupBoss ? '☠️ [RAIDE] ' : (e.raidGroupMob ? '⚔️ [GRUPO] ' : (e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '')));
-        const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : jobI.icon) + ' ' : ''}[Nv ${mLv}] ${label}`;
+        const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : e.grudge ? '😈 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : jobI.icon) + ' ' : ''}[Nv ${mLv}] ${label}`;
         g2d.font = (e.worldBoss || e.raidGroupBoss) ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
         const tw = Math.min(220, g2d.measureText(tag).width + 10);
         g2d.fillStyle = e.raidGroupBoss ? 'rgba(40,6,14,0.82)' : 'rgba(10,12,18,0.68)';

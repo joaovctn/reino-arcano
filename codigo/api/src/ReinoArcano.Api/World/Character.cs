@@ -37,7 +37,7 @@ public class Character
     public string Fac { get; set; } = ""; public Dictionary<string, int> Rep { get; set; } = []; public string FacMob { get; set; } = ""; public int FacN { get; set; } public int FacDay { get; set; } public int FacDone { get; set; } // facção jurada, respeito em cada uma e tarefa do dia
     public List<string> Mounts { get; set; } = []; public string Mount { get; set; } = ""; public List<string> Ach { get; set; } = []; public int Abyss { get; set; } // montarias compradas, a escolhida, conquistas e o andar mais fundo
     public int BountyDay { get; set; } public int BountyDone { get; set; }
-    public Dictionary<string, int> Tal { get; set; } = []; public string Spec { get; set; } = ""; // talentos (pontos em cada um) e especialização
+    public Dictionary<string, int> Tal { get; set; } = []; public string Spec { get; set; } = ""; public string Pet { get; set; } = ""; // talentos (pontos em cada um) e especialização
 
     public string ToJson() => JsonSerializer.Serialize(this);
 
@@ -62,7 +62,7 @@ public class Character
         c.Tale = Math.Clamp(c.Tale, 0, 5); c.TaleN = Math.Clamp(c.TaleN, 0, 1000); c.TaleSide = c.TaleSide is "a" or "b" ? c.TaleSide : ""; if (c.Tale >= 4 && c.TaleSide == "") c.Tale = 3; c.HeroDone = (c.HeroDone ?? []).Take(8).ToList(); c.Trial = Math.Clamp(c.Trial, 0, 4); c.TrialN = Math.Clamp(c.TrialN, 0, 1000); c.Secrets = (c.Secrets ?? []).Where(s => Data.Secrets.Any(x => x.Id == s)).Distinct().ToList(); c.Deeds = (c.Deeds ?? []).Take(80).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 1_000_000)); c.Title = Data.Titles.Any(t => t.Id == c.Title) ? c.Title : "";
         c.Fac = Data.Fac(c.Fac)?.Id ?? ""; c.Rep = (c.Rep ?? []).Where(u => Data.Fac(u.Key) is not null).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 20_000)); if (Data.Fac(c.Fac)?.Foes.Contains(c.FacMob ?? "") != true) c.FacMob = ""; c.FacN = Math.Clamp(c.FacN, 0, Data.FacNeed);
         c.Mounts = (c.Mounts ?? []).Where(m => Data.Mounts.Any(x => x.Id == m)).Distinct().ToList(); c.Mount ??= ""; c.Ach = (c.Ach ?? []).Where(a => Data.Achs.Any(x => x.Id == a)).Distinct().ToList(); c.Abyss = Math.Clamp(c.Abyss, 0, 999);
-        c.Elo = Math.Clamp(c.Elo, 100, 5000); c.Tal = Data.CleanTalents(c); c.Spec ??= ""; if (Data.SpecOf(c) is null || c.Level < Data.SpecLv) c.Spec = "";
+        c.Elo = Math.Clamp(c.Elo, 100, 5000); c.Tal = Data.CleanTalents(c); c.Spec ??= ""; if (Data.PetOf(c.Pet) is null || c.Level < Data.PetLv) c.Pet = ""; if (Data.SpecOf(c) is null || c.Level < Data.SpecLv) c.Spec = "";
         c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
         c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         if (!Data.MobById.ContainsKey(c.BountyMob ?? "")) c.BountyMob = "";

@@ -35,7 +35,7 @@ public partial class Zone
     // só contra monstro
     private double Mastery(Player p, Mob m, Skill s)
     {
-        var k = 1 + Tal(p, "lamina"); var life = m.Hp / m.MaxHp; if (m.Boss || m.Camp.Id == "presa" || m.Affix is { Length: > 0 }) k += Tal(p, "algoz"); if (life < .20) k += Tal(p, "executor");
+        var k = 1 + Tal(p, "lamina") + NightEdge(p); var life = m.Hp / m.MaxHp; if (m.Boss || m.Camp.Id == "presa" || m.Affix is { Length: > 0 }) k += Tal(p, "algoz"); if (life < .20) k += Tal(p, "executor");
         if (p.C.Spec == "" || MatchOf(p) is not null) return k; double far = Dist(p.X, p.Z, m.X, m.Z), b = 0;
         switch (Data.SpecOf(p.C)?.Id)
         {

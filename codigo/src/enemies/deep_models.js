@@ -5,6 +5,7 @@ import { online } from '../online/state.js';
 import { glow } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { SKY_COAT, SKY_TYPES, skyCoat, skyModel } from './sky_models.js';
+import { NIGHT_TYPES } from './night_models.js';
 // @imports-end
 export const DEEP_TYPES = {
   drowned:    { hp: 60, speed: 5, dmg: 30, reach: 2.2, cd: 1.1, points: 150, role: 'melee', dodge: .1, height: 2.0, radius: .55 },
@@ -17,7 +18,7 @@ export const DEEP_TYPES = {
   watcher:    { hp: 60, speed: 3, dmg: 30, reach: 20, cd: 2, points: 60, role: 'melee', dodge: 0, height: 4.6, radius: .9 },
   lost_soul:  { hp: 40, speed: 3, dmg: 0, reach: 1, cd: 9, points: 30, role: 'melee', dodge: 0, height: 2.2, radius: .6 },
   nameless:   { hp: 400, speed: 5, dmg: 50, reach: 3, cd: 1.2, points: 1200, role: 'melee', dodge: .2, height: 3.4, radius: .9 },
-  ...SKY_TYPES
+  ...SKY_TYPES, ...NIGHT_TYPES
 };
 const glowOf = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) });
 // casca com relevo: cor por vértice (barriga clara, dorso escuro) e verrugas ou escamas empurradas para fora

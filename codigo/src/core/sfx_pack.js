@@ -31,7 +31,7 @@ const thud = (f, dur, gain, delay = 0) => tn(dur, { f0: f, f1: f * .38, gain, at
 export function creatureKind(e = {}) {
   const s = String(e.mmoSpecies || e.type || '').toLowerCase();
   if (/dragon|drake|wyrm|wyvern|vaelgor|sky_king/.test(s)) return 'dragon';
-  if (/seraph/.test(s)) return 'glass'; if (/hollow/.test(s)) return 'hollow'; if (/toad|hydra|watcher|devourer|star_eater/.test(s)) return 'wet'; if (/ash_lord|nameless/.test(s)) return 'human'; if (/drowned|hag/.test(s)) return 'undead'; if (/lost_soul/.test(s)) return 'spirit';
+  if (/seraph/.test(s)) return 'glass'; if (/hollow/.test(s)) return 'hollow'; if (/toad|hydra|watcher|devourer|star_eater/.test(s)) return 'wet'; if (/ash_lord|nameless/.test(s)) return 'human'; if (/drowned|hag/.test(s)) return 'undead'; if (/night_stalker/.test(s)) return 'undead'; if (/hunger_moon/.test(s)) return 'beast'; if (/lost_soul/.test(s)) return 'spirit';
   if (/golem|gargoyle|titan|magma|stone|statue|digger/.test(s)) return 'stone';
   if (/skeleton|lich|bone/.test(s)) return 'bone';
   if (/slime/.test(s)) return 'slime';
@@ -107,6 +107,15 @@ registerSounds({
     else if (w === 'sword_shield' && heavy) { modal('plate', 360, .5, .15, { rev: .4 }); sound.swordHit(true); }
     else sound.swordHit(heavy);
   },
+  // madrugada, rancor e companheiros
+  nightfall: () => { voice({ f0: 66, f1: 52, f2: 38, dur: 3, form: [200, 620, 1500], gain: .3, breath: 1.3, attack: .9, rev: 1.6, type: 'triangle' }); [110, 116.5, 164.8].forEach((f, i) => tn(4, { type: 'triangle', f0: f, f1: f * .94, gain: .05, attack: 1.2 + i * .3, rev: 1.3 })); nz(3.6, { type: 'bandpass', f0: 240, f1: 900, q: 2, gain: .2, attack: 1.6, rev: .8 }); },
+  dawn: () => { [262, 330, 392, 523].forEach((f, i) => tn(2, { type: 'triangle', f0: f, gain: .05, attack: .5, delay: i * .22, rev: 1.2 })); crackles(14, 1.6, { f: 3000, gain: .1 }); },
+  whisper: () => { for (let i = 0; i < 4; i++) nz(rand(.12, .3), { type: 'bandpass', f0: rand(1500, 3400), f1: rand(900, 2600), q: 6, gain: rand(.03, .08), attack: .05, delay: i * .22 + rand(0, .1), rev: 1.2 }); if (Math.random() < .5) voice({ f0: 180, f1: 230, f2: 140, dur: 1.4, form: [420, 1500, 2600], gain: .04, breath: 2, attack: .5, delay: .4, rev: 1.6, type: 'triangle' }); },
+  grudge: () => { voice({ f0: 58, f1: 78, f2: 44, dur: 1.3, form: [300, 880, 2000], gain: .42, rough: 19, breath: .8, attack: .08, rev: .8 }); tn(1.6, { f0: 46, f1: 31, gain: .5, attack: .02 }); bell([220, 233], 2, .05, 1.2, .1); },
+  petGo: (k, p) => { const v = vol(p); if (k === 'corvo') { voice({ f0: 620, f1: 760, f2: 480, dur: .3, form: [1100, 2100, 3300], gain: .2 * v, rough: 58, breath: .5, attack: .01, rev: .4 }); for (let i = 0; i < 4; i++) air(.1, 300, 900, .2 * v, { delay: .06 + i * .08 }); } else if (k === 'lobo') voice({ f0: 140, f1: 185, f2: 120, dur: .4, form: [560, 1250, 2600], gain: .3 * v, rough: 34, breath: .7, attack: .02, rev: .2 }); else grains(10, .4, { f: 1700, q: 10, gain: .24 * v, len: .035 }); },
+  petBite: p => { const v = vol(p); voice({ f0: 190, f1: 240, f2: 130, dur: .18, form: [650, 1400, 2700], gain: .24 * v, rough: 40, breath: .6, attack: .008 }); thud(150, .12, .45 * v); grains(4, .06, { f: 1400, q: 8, gain: .32 * v, len: .03 }); },
+  petCrow: p => { const v = vol(p); air(.18, 500, 3000, .4 * v); nz(.12, { type: 'highpass', f0: 5000, f1: 2400, gain: .24 * v, delay: .04 }); voice({ f0: 700, f1: 880, f2: 520, dur: .26, form: [1200, 2300, 3500], gain: .2 * v, rough: 62, breath: .4, attack: .01, delay: .05, rev: .5 }); },
+  petBone: p => { const v = vol(p); thud(78, .34, .85 * v); modal('bone', 420, .2, .3 * v); grains(12, .3, { f: 1500, q: 9, gain: .3 * v, len: .035 }); modal('sword', 620, .4, .06 * v, { rev: .4 }); },
   // finalização: respiração presa, o golpe, e o corpo cedendo
   finish: (cls, e) => { const p = e.pos, v = vol(p), k = creatureKind(e); riser(.5, .3 * v); tn(.5, { f0: 42, f1: 96, gain: .4 * v, attack: .4 }); if (cls === 'archer') grains(12, .42, { f: 520, spread: .2, q: 14, gain: .2 * v, len: .03 }); if (cls === 'mage') bell([1318, 1760, 2637], .8, .04 * v, .9, .05); if (cls === 'dark_mage') grains(14, .5, { f: 1700, q: 10, gain: .24 * v, len: .04 });
     setTimeout(() => { thud(52, .9, 1.1 * v); nz(.07, { type: 'highpass', f0: 5200, f1: 1800, gain: .6 * v }); nz(.32, { f0: 1300, f1: 120, gain: .8 * v, attack: .002, rev: .3 }); if (k === 'stone' || k === 'bone' || k === 'glass' || k === 'hollow') grains(26, .6, { f: k === 'glass' ? 4200 : 900, q: 4, gain: .4 * v, len: .06 }); else { nz(.22, { type: 'bandpass', f0: 420, f1: 1300, q: 4, gain: .6 * v, attack: .015, delay: .04 }); grains(5, .12, { f: 1500, q: 9, gain: .4 * v, len: .04, delay: .05 }); } cry(e, 'die', p, .8); }, 560); },

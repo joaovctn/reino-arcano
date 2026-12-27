@@ -17,6 +17,7 @@ import { rand, rv } from '../core/math.js';
 import { withKind } from '../magic/spells.js';
 import { zap } from '../magic/alts.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
+import { online } from '../online/state.js';
 // @imports-end
 //
 // COMO ELE "PENSA" (uma máquina de estados bem simples):
@@ -59,7 +60,7 @@ function findTarget() {
   return best;
 }
 export function updatePet(dt, now) {
-  const on = S.playing && meta.pet.on && !S.ar;
+  const on = S.playing && meta.pet.on && !S.ar && !(online.on && online.me?.pet); // com companheiro de batalha, a Faísca descansa
   if (!pet.g) { if (!on) return; build(); learn('pet'); }
   pet.g.visible = on; if (!on) return;
   // escolhe o que fazer

@@ -31,9 +31,12 @@ export const LORE = {
   ash_lord: ['🔥', 'Onde ele pisa, a noite fica com um buraco.', 'Era o acendedor das estrelas. Trocou de lado no serviço.', 'Sopra as velas em Valdória quando venta do norte.'],
   broken_seraph: ['🎭', 'Tinha rosto. Foi arrancado para que não dissesse um nome.', 'Seis asas, e nenhuma serve mais para voar.', 'Os olhos do halo não piscam juntos. Um deles está olhando para você agora.'],
   star_eater: ['🌌', 'Corre com braços porque comeu quem tinha pernas.', 'O brilho dentro da boca é tudo o que falta no céu.', 'Quando morre, por um segundo, a noite fica com uma estrela a mais.'],
-  hollow_giant: ['🗽', 'Não há ninguém dentro da armadura. Ela continua andando.', 'As luzes no peito já foram gente. Ainda conversam entre si.', 'Carregou o sino do coro nas costas até o sino cair.']
+  hollow_giant: ['🗽', 'Não há ninguém dentro da armadura. Ela continua andando.', 'As luzes no peito já foram gente. Ainda conversam entre si.', 'Carregou o sino do coro nas costas até o sino cair.'],
+  night_stalker: ['👁️', 'De longe são só dois olhos. De perto, tarde demais.', 'Anda curvado porque aprendeu a passar por janelas.', 'Copia o jeito de andar de quem ele seguiu por último.'],
+  hanged: ['🪢', 'A corda não está presa em nada. Ela segura a corda.', 'Cochicha o nome de quem fez o nó. São muitos nomes.', 'Foi inocentada no dia seguinte. Leram a carta para a praça vazia.'],
+  hunger_moon: ['🌘', 'A lua mingua porque isto aqui come.', 'A luz na barriga é de quem saiu para procurar outra pessoa no escuro.', 'Nas noites sem lua ela está dormindo. É quando dá para viajar.']
 };
-const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : id === 'minotaur' ? ['Minotauro de Tarkan', 14] : null; };
+const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : ({ minotaur: ['Minotauro de Tarkan', 14], night_stalker: ['Espreitador', 20], hanged: ['A Enforcada', 22], hunger_moon: ['Fome da Lua', 24] })[id] || null; };
 export const beastRank = (n, at) => { let r = 0; while (r < at.length && n >= at[r]) r++; return r; };
 export function openBeasts() {
   if (!online.me) return; openPanel('📖 Bestiário', b => {

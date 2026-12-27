@@ -596,3 +596,8 @@ body:has(.on-ov) #banner{top:auto!important;bottom:12px}
 /* finalização: os botões saem da frente por um instante e a tela ganha faixas de cinema */
 body.finishing>:not(#world):not(#fx){opacity:0!important}body.finishing::before,body.finishing::after{content:'';position:fixed;left:0;right:0;height:7vh;background:#000;z-index:19;pointer-events:none}body.finishing::before{top:0}body.finishing::after{bottom:0}
 @media (min-width:1px) and (max-width:560px){body.class-bar-active.csk4 #bars{bottom:calc(239px * var(--touchscale,1))}body.class-bar-active.csk4 #l2castbar{bottom:calc(291px * var(--touchscale,1))}body.class-bar-active.csk4 #gatherbtn{bottom:calc(361px * var(--touchscale,1))}body.class-bar-active.csk4 #npcprompt{bottom:calc(317px * var(--touchscale,1))}}
+
+/* v93: companheiro */
+#petbtn{position:fixed;right:70px;bottom:calc(var(--cb,0px) + 170px * var(--ck,1) + 56px);width:48px;height:48px;padding:0;border-radius:50%;z-index:12;font-size:23px;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#3a3426,#12100c);border:2px solid #b8a06a;box-shadow:0 0 10px #b8a06a44;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#petbtn[hidden]{display:none}#petbtn:active{transform:scale(.9);filter:brightness(1.4)}#petbtn>*{grid-area:1/1}#petbtn b{font-size:15px;color:#fde68a;text-shadow:0 0 4px #000,0 0 4px #000}#petbtn.cool>span{opacity:.25}
+@media (orientation:landscape) and (max-height:500px){#petbtn{right:calc(20px + 213px * var(--ck,1));bottom:122px;width:46px;height:46px}}
+.pet-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}@media (max-width:620px){.pet-three{grid-template-columns:1fr}}

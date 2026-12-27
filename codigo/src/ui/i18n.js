@@ -105,6 +105,16 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^Abre no nível (\d+)\.$/, 'Opens at level $1.'],
+  [/^😈 (.+) está por perto$/, '😈 $1 is nearby'],
+  [/^😈 (.+) lembrou de você$/, '😈 $1 remembers you'],
+  [/^😈 (.+) ficou ainda mais forte$/, '😈 $1 has grown even stronger'],
+  [/^😈 Ele agora tem nome: (.+)$/, '😈 It has a name now: $1'],
+  [/^😈 (.+) tomou nome e aprendeu a se defender de (.+)$/, '😈 $1 took a name and learned to defend against $2'],
+  [/^😈 (.+) tomou nome$/, '😈 $1 took a name'],
+  [/^🐾 Companheiro: (.+)$/, '🐾 Companion: $1'],
+  [/^🐾 (.+): ao seu lado\. Aperte o botão para ele atacar$/, '🐾 $1: at your side. Press the button to make it attack'],
+  [/^(\S+) Mire num inimigo e aperte de novo$/, '$1 Aim at an enemy and press again'],
   [/^🌟 Talentos \((\d+)\)$/, '🌟 Talents ($1)'],
   [/^(\d+) pontos para gastar$/, '$1 points to spend'],
   [/^Cada nível acima do (\d+) dá um ponto\.$/, 'Each level above $1 gives one point.'],

@@ -4,6 +4,7 @@ import { online } from './state.js';
 import { mkBtn, mkEl, openPanel, redrawPanel } from './ui.js';
 import { SPEC_COLOR } from './spec_fx.js';
 import { tr } from '../ui/i18n.js';
+import { openPets } from './companions.js';
 // @imports-end
 const act = (...a) => online.act('Act', 'talent', a), BRANCH = { furia: ['🔥 Fúria', '#e0563a'], ferro: ['⛰️ Ferro', '#7fa3c8'], astucia: ['🌀 Astúcia', '#b79be8'] };
 export const talentsLeft = me => Math.max(0, (me?.talPts || 0) - Object.values(me?.tal || {}).reduce((a, n) => a + n, 0));
@@ -11,7 +12,7 @@ export const specOf = me => online.cat?.specs?.find(s => s.id === me?.spec) || n
 let sure = '';
 export function openTalents() {
   if (!online.me) return; sure = ''; openPanel('🌟 Talentos', b => {
-    b.parentNode.classList.add('on-tree'); const me = online.me, cat = online.cat, left = talentsLeft(me), mine = cat.specs.filter(s => s.cls === me.cls);
+    b.parentNode.classList.add('on-tree'); { const p = online.cat.pets?.find(x => x.id === online.me.pet); if (online.me.lv >= online.cat.petLv) b.append(mkBtn(p ? `🐾 Companheiro: ${tr(p.name)}` : '🐾 Escolher companheiro', openPets)); } const me = online.me, cat = online.cat, left = talentsLeft(me), mine = cat.specs.filter(s => s.cls === me.cls);
     // ---------- especialização ----------
     b.append(mkEl('h4', '', '⚜️ Especialização')); const low = me.lv < cat.specLv; if (low) b.append(mkEl('p', 'on-empty', `Abre no nível ${cat.specLv}. Dá para ler antes de escolher.`));
     const two = mkEl('div', 'spec-two'); for (const s of mine) {

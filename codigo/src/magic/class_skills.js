@@ -303,7 +303,7 @@ function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = 
 // O Mago das Trevas atirava reto na horizontal: qualquer morro engolia a magia e qualquer descida fazia passar por cima.
 const STRONG = 1.7; // força do terceiro tiro da série (servidor: Data.StrongShot)
 const AIM_CONE = .94; // Arqueiro: ~20° para cada lado. Mais fechado que o das outras classes, porque a graça dele é mirar
-function softTarget(range = 34, cone = .86) {
+export function softTarget(range = 34, cone = .86) {
   if (classUsesTargetLock(meta.heroClass) && tgt.e?.alive && distXZ(player, tgt.e.pos) < 42) return tgt.e;
   const f = flatForward(); let best = null, bs = Infinity;
   for (const e of enemies) {

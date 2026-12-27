@@ -70,6 +70,8 @@ import { onPyre, onSpec, onStubborn, tickSpecs } from './spec_fx.js';
 import { legendShow } from '../magic/legend_show.js';
 import { strikeShow } from '../magic/weapon_show.js';
 import { finisher } from './finisher.js';
+import { onPet, tickCompanions } from './companions.js';
+import { onDawn, onGrudge, onNight, tickWild } from './wild.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -122,6 +124,7 @@ online.act = (m, ...a) => call(m, ...a);
 online.tech = id => { const me = online.me, k = me?.path?.[id]; if (!k) return null; const p = online.cat?.paths?.[id]?.find(x => x.key === k); return p ? { ...p, master: techRank(me.uses[id], online.cat.rankAt) >= (online.cat.masterRank || 99) && !!online.cat.masters?.[id] } : null; };
 online.legend = id => { const me = online.me; if (!me || me.place === 'arena') return null; for (const l of online.cat?.legends || []) if (l.skill === id && l.cls === me.cls && Object.values(me.eq).some(e => e[1] === l.perk)) return l; return null; };
 online.locked = id => { const me = online.me; if (me?.place === 'arena') return 0; /* no duelo as duas classes têm o kit inteiro */ const lv = online.cat?.open?.[id] || 1; return me && me.lv < lv && !(id in (me.uses || {})) ? lv : 0; }; // quem já usava a técnica continua com ela (mesma regra do servidor)
+online.mobOf = id => mobs.get(id);
 online.say = m => banner(`🌐 ${m}`, 2.4);
 
 // ---------- a foto que chega do servidor ----------
@@ -129,7 +132,7 @@ function snapshot(d) {
   if (!online.on) { early?.push(d); return; } const now = performance.now();
   if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, lookOf(d.me), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || JSON.stringify(old.look) !== JSON.stringify(d.me.look) || old.stance !== d.me.stance) gearLook(); renderOnlineUi(); if (d.me.mount && mmoMount.on && mmoMount.id !== (d.me.ride || 'warhorse')) dismountMmoMount(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(d.me.ride); else dismountMmoMount(); } if (!d.me.inst) mission.marker = questSpot(); }
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
-  onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.rift = d.rift; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
+  onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
   const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); if (st === 3 && e.rawSt !== 3 && !e.hop) { strikeCue(e); if (!d.ev.some(v => v[0] === 'tele' || v[0] === 'mech')) bossSwing(e); } e.rawSt = st; e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
   for (const ev of d.ev) try { event(ev); } catch (e) { console.warn('[online]', ev[0], e); }
@@ -138,10 +141,12 @@ function snapshot(d) {
   for (const [id, o] of others) if (!ps.has(id)) { dropOther(o); others.delete(id); }
 }
 function addMob([id, sp, name, lv, scale, passive, pid, job]) {
-  if (mobs.has(id)) return; online.spawning = true; let e; try { e = spawnEnemy(pid ? 'bandit' : sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
+  const old = mobs.get(id); if (old) { if (old.mmoName === name && old.mobLevel === lv) return; mobs.delete(id); old.alive = false; old.gone = true; scene.remove(old.g); } // ganhou nome e tamanho: corpo novo no mesmo lugar
+  online.spawning = true; let e; try { e = spawnEnemy(pid ? 'bandit' : sp, { x: player.x, z: player.z - 60 }); } finally { online.spawning = false; }
   if (!e) return; Object.assign(e, { netId: id, puppet: true, online: true, mmoName: name, mmoSpecies: sp, mobLevel: lv, passive: !!passive, worldBoss: scale > 1.5 || sp === 'hydra' || sp === 'nameless' || sp === 'sky_king' || sp === 'devourer', buf: [], hp: 100, maxHp: 100, elite: null });
   if (scale > 1) { e.g.scale.multiplyScalar(scale); e.height *= scale; e.radius *= scale; e.huge = true; }
   if (pid) { e.rival = pid; e.g.scale.setScalar(.0001); e.height = 1.9; } // arena: o corpo que se mira é invisível; quem aparece é o herói do outro jogador
+  if (old) { e.pos.copy(old.pos); e.buf = old.buf; e.g.position.copy(old.g.position); } if (job === 'rancor') { e.grudge = true; e.elite = 'rancor'; }
   if (job === 'presa') { e.prey = true; e.elite = 'presa'; e.affix = online.hunt?.af || []; } // presa da caçada
   if (job && JOBS[job]) dressJob(e, job); // curandeiro, escudeiro ou atirador
   e.g.visible = false; mobs.set(id, e);
@@ -184,6 +189,8 @@ function event(ev) {
   else if (k === 'parry') { const foe = mobs.get(b), at = a === online.pid ? player : others.get(a)?.g.position; if (at && foe) { parryFx(at, foe.pos); if (a === online.pid) parryWon(); } }
   else if (k === 'poise' && e) e.poise = b;
   else if (k === 'pbreak' && e) poiseBreak(e, b);
+  else if (k === 'pet') onPet(a, b, c, by); else if (k === 'night') onNight(a); else if (k === 'dawn' && e) onDawn(e); else if (k === 'grudge') onGrudge(a, b, c, by, ev[5], ev[6], ev[7]);
+  else if (k === 'knows' && e) popNumber(e.pos.clone().add(V(0, e.height + .9, 0)), 'ele conhece esse golpe', '#c4b5d8');
   else if (k === 'exec' && e) { const o = others.get(b), mine = b === online.pid; if (mine || o && distXZ(o.g.position, player) < 60) finisher(e, mine, mine ? online.me?.cls : o.cls, mine ? null : o.g.position.clone()); }
   else if (k === 'riposte') { if (e) popNumber(e.pos.clone().add(V(0, e.height + .9, 0)), 'CONTRAGOLPE!', '#ffd36b'); parry.riposte = 0; }
   else if (k === 'chain') { online.chain = { n: a, until: performance.now() + b * 1000 }; if (a > 1) feed(`🔗 Corrente do grupo: ${a} de 3`); }
@@ -250,11 +257,11 @@ function questEvent(what, id) {
 }
 
 // ---------- os outros jogadores ----------
-function addOther([id, name, cls, lv, stance, eq, tag, mounted, title, spec]) {
+function addOther([id, name, cls, lv, stance, eq, tag, mounted, title, spec, pet]) {
   let o = others.get(id); const asset = heroAvatarAssetForClass(cls);
   if (!o) { const tag = document.createElement('div'); tag.className = 'plazatag'; document.body.appendChild(tag); o = { id, g: new THREE.Group(), tag, buf: [], st: { speed: 0 }, move: null, talk: '', talkT: 0, hp: 1 }; o.g.add(createContactShadow(.86, .85)); o.g.visible = false; scene.add(o.g); others.set(id, o); }
   o.clan = String(tag || '').slice(0, 4); o.title = String(title || '').slice(0, 24); const beast = mounted ? 'mount_' + (typeof mounted === 'string' ? mounted : 'warhorse') : ''; if (beast !== (o.beast || '')) { if (o.horse) { o.horse.__glbAnim?.dispose?.(); o.g.remove(o.horse); o.horse = null; } o.beast = beast; if (mounted) { o.horse = new THREE.Group(); o.g.add(o.horse); attachGlbToGroup(o.horse, beast, { targetHeight: 2.15 }); } }
-  o.spec = spec || ''; o.name = String(name).slice(0, 16); o.cls = cls; o.lv = lv; o.eq = eqFor3d(cls, stance, eq, online.cat.items); o.label = '';
+  o.spec = spec || ''; o.pet = pet || ''; o.name = String(name).slice(0, 16); o.cls = cls; o.lv = lv; o.eq = eqFor3d(cls, stance, eq, online.cat.items); o.label = '';
   if (o.asset !== asset) { o.asset = asset; o.g.__glbAssetId = asset; attachGlbToGroup(o.g, asset, { targetHeight: 1.98, onReady: () => syncHeroGlbWeapons(o.g, o.eq) }); } else syncHeroGlbWeapons(o.g, o.eq);
 }
 function dropOther(o) { o.horse?.__glbAnim?.dispose?.(); o.g.__armRig?.dispose(); o.g.__glbAnim?.dispose?.(); scene.remove(o.g); o.tag.remove(); }
@@ -319,7 +326,7 @@ export function updateOnline(dt) {
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !(online.arena && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
-  tickSpecs(dt, others); tickOnlineUi(dt); tickDeeds(dt); tickGuide(dt);
+  tickSpecs(dt, others); tickCompanions(dt, others); tickWild(dt); tickOnlineUi(dt); tickDeeds(dt); tickGuide(dt);
 }
 export const onlineOthers = () => others;
 export const onlineMobs = () => mobs;
