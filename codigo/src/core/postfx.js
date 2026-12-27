@@ -61,5 +61,5 @@ export function updatePostFx() {
   rays.uniforms.sun.value.set(tmp.x * .5 + .5, tmp.y * .5 + .5);
   const s = up ? Math.max(0, facing) ** 1.5 * Math.min(1, sunDir.y * 6) * (1 - weather.k.cloud * .8) * (1 - weather.k.fog * .5) : 0;
   rays.uniforms.strength.value = s * (level === 2 ? 1 : .8);
-  rays.enabled = s > .01;
+  rays.enabled = s > .01 && (S.fxTier || 0) < 1;
 }

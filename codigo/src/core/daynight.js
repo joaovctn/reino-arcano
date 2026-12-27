@@ -30,6 +30,15 @@ for (let i = 0; i < 1600; i++) {
 }
 starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
 const starMat = new THREE.PointsMaterial({ color: '#ffffff', size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0, depthWrite: false });
+// estrela redonda, cada uma com seu tamanho e um piscar próprio (o ponto cru da placa de vídeo é um quadrado)
+const starU = { value: 0 };
+starMat.onBeforeCompile = sh => {
+  sh.uniforms.st = starU;
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float st; varying float vTw;')
+    .replace('#include <fog_vertex>', '#include <fog_vertex>\nfloat sh0 = fract(sin(dot(position.xy, vec2(12.9898, 78.233))) * 43758.5453); gl_PointSize *= .7 + sh0 * sh0 * 1.5; vTw = .55 + .45 * sh0 + .25 * sin(st * (1.0 + sh0 * 2.0) + sh0 * 40.0);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTw;')
+    .replace('#include <opaque_fragment>', 'diffuseColor.a *= (1.0 - smoothstep(.12, .5, length(gl_PointCoord - .5))) * min(1.0, vTw);\n#include <opaque_fragment>');
+};
 const stars = new THREE.Points(starGeo, starMat);
 stars.frustumCulled = false;
 scene.add(stars);
@@ -79,7 +88,7 @@ export function updateDayNight(dt) {
   { const c = weather.k.cloud || 0, g = 1 - c * .45; cloudU.time.value = (performance.now() / 1000) % 40000; cloudU.cover.value = .40 + c * .6; cloudU.night.value = 1 - smooth(0, .35, k);
     cloudU.lit.value.setRGB(lerp(.075, 1.02, k) + dusk * .45, lerp(.10, .98, k) - dusk * .22, lerp(.16, .93, k) - dusk * .48).multiplyScalar(g); cloudU.shade.value.setRGB(lerp(.006, .30, k) + dusk * .10, lerp(.012, .35, k) - dusk * .09, lerp(.030, .43, k) - dusk * .10).multiplyScalar(g); }
   starMat.opacity = clamp(1 - k * 1.6, 0, 1) * (1 - (weather.k.cloud || 0) * .8);
-  stars.position.set(player.x, 0, player.z);
+  stars.position.set(player.x, 0, player.z); starU.value = performance.now() / 1000;
   nightU.value = smooth(.35, .8, day.night); M.lantern.emissiveIntensity = lerp(.6, 3.8, day.night);
   M.lit.emissiveIntensity = lerp(.4, 2.6, day.night);
   grade.uniforms.tint.value.set(...tintFor(k, dusk));

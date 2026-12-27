@@ -15,11 +15,12 @@ export let qAuto = true;
 try { qAuto = localStorage.getItem('reino-qauto') !== '0'; } catch { /* sem armazenamento */ }
 export function setQualityLevel(n) { try { localStorage.setItem('reino-q2', clamp(n, 0, 2)); } catch { /* ignora */ } }
 export function setQAuto(on) { try { localStorage.setItem('reino-qauto', on ? '1' : '0'); } catch { /* ignora */ } }
+// ratio: resolução em que o jogo abre; peak: até onde ela sobe sozinha quando a placa de vídeo está folgada (o ratio 1 num celular de 1080p desenha só 432 linhas)
 // cells: quadrados por bloco de terreno de 200 m (80 = detalhe de 2,5 m)
 export const Q = [
-  { ratio: .75, shadow: 0, bloom: false, fxaa: false, cells: 32, lodK: 4, hiDist: 120, trees: 1500, treeNear: 90, cards: 0, grassR: 0, grassN: 0, parts: 700, debris: 60, enemies: 7, clouds: 14, envEvery: 30 },
-  { ratio: 1, shadow: 2048, bloom: true, fxaa: true, cells: 50, lodK: 5, hiDist: 190, trees: 2600, treeNear: 110, cards: 36, grassR: 65, grassN: 2, parts: 1400, debris: 110, enemies: 10, clouds: 24, envEvery: 15 },
-  { ratio: 1.25, shadow: 4096, bloom: true, fxaa: false, cells: 80, lodK: 5, hiDist: 250, trees: 4200, treeNear: 150, cards: 64, grassR: 95, grassN: 3, parts: 2600, debris: 200, enemies: 14, clouds: 36, envEvery: 8 }
+  { ratio: .75, peak: .9, shadow: 0, bloom: false, fxaa: false, cells: 32, lodK: 4, hiDist: 120, trees: 1500, treeNear: 90, cards: 0, grassR: 0, grassN: 0, parts: 700, debris: 60, enemies: 7, clouds: 14, envEvery: 30 },
+  { ratio: 1, peak: 1.5, shadow: 2048, bloom: true, fxaa: true, cells: 50, lodK: 5, hiDist: 190, trees: 2600, treeNear: 110, cards: 36, grassR: 65, grassN: 2, parts: 1400, debris: 110, enemies: 10, clouds: 24, envEvery: 15 },
+  { ratio: 1.25, peak: 1.8, shadow: 4096, bloom: true, fxaa: false, cells: 80, lodK: 5, hiDist: 250, trees: 4200, treeNear: 150, cards: 64, grassR: 95, grassN: 3, parts: 2600, debris: 200, enemies: 14, clouds: 36, envEvery: 8 }
 ][level];
 export function cycleQuality() { // ciclo: Automático → Baixo → Médio → Alto → Automático…
   const next = qAuto ? 0 : level >= 2 ? -1 : level + 1; // -1 = voltar ao Automático
@@ -40,4 +41,4 @@ export const DIFFS = [
 export const diff = { i: (() => { try { const v = +localStorage.getItem('reino-dif'); return v >= 0 && v <= 2 && localStorage.getItem('reino-dif') !== null ? v : 1; } catch { return 1; } })() };
 export const D = () => DIFFS[diff.i];
 export function cycleDifficulty() { diff.i = (diff.i + 1) % 3; try { localStorage.setItem('reino-dif', diff.i); } catch { /* ignora */ } return D(); }
-export const VERSION = 'v98.0'; // aparece no menu e no diagnóstico (ajuda a saber qual versão a pessoa tem)
+export const VERSION = 'v99.0'; // aparece no menu e no diagnóstico (ajuda a saber qual versão a pessoa tem)

@@ -5,6 +5,9 @@
 // - Escalonamento dinâmico de resolução (DRS) mais responsivo
 
 export const DRS_MIN_RATIO = 0.58;
+// Piso da resolução em cada nível de efeitos: antes de deixar a imagem quadriculada, saem a sombra da vegetação e a grama de longe.
+// (Antes a resolução ia direto ao mínimo e só depois os efeitos saíam: o celular ficava com sombra bonita numa imagem borrada.)
+export const DRS_FLOOR = [.84, .78, .7, DRS_MIN_RATIO];
 
 export function bloomResolution(w, h, ratio = 1) {
   const r = Math.max(0.5, ratio || 1);
@@ -29,8 +32,8 @@ export function spellLightPoolSize(mobile = false) {
 }
 
 // DRS: baixa a resolução suavemente antes de sacrificar sombras/bloom; sobe só com 4s estáveis.
-export function stepPerfAdapt({ fps, ratio, maxRatio, tier, bad = 0, good = 0, mobile = false }) {
-  const softDrop = mobile ? 36 : 42;
+export function stepPerfAdapt({ fps, ratio, maxRatio, tier, bad = 0, good = 0, mobile = false, base = Infinity }) { // acima de base a resolução é luxo: exige folga para subir e sai ao primeiro sinal de peso
+  const extra = ratio > base + .01, softDrop = extra ? 50 : mobile ? 36 : 42;
   const hardDrop = 28;
   let nextRatio = ratio, nextTier = tier, nextBad = bad, nextGood = good;
   let changedRatio = false, changedTier = false;
@@ -40,17 +43,18 @@ export function stepPerfAdapt({ fps, ratio, maxRatio, tier, bad = 0, good = 0, m
     nextBad = bad + 1;
     if (nextBad >= 2) {
       nextBad = 0;
-      if (ratio > DRS_MIN_RATIO + 0.01) {
-        nextRatio = Math.max(DRS_MIN_RATIO, Number((ratio - 0.12).toFixed(2)));
+      const floor = Math.min(base, DRS_FLOOR[tier] ?? DRS_MIN_RATIO);
+      if (ratio > floor + 0.01) {
+        nextRatio = Math.max(floor, Number((ratio - 0.12).toFixed(2)));
         changedRatio = true;
-      } else if (fps < hardDrop && tier < 3) {
+      } else if (fps < (tier ? hardDrop : softDrop) && tier < 3) {
         nextTier = tier + 1;
         changedTier = true;
       }
     }
   } else {
     nextBad = 0;
-    if (fps >= 52) {
+    if (fps >= (ratio >= base - .01 ? 56 : 52)) {
       nextGood = good + 1;
       if (nextGood >= 4) {
         nextGood = 0;
@@ -68,3 +72,6 @@ export function stepPerfAdapt({ fps, ratio, maxRatio, tier, bad = 0, good = 0, m
   }
   return { ratio: nextRatio, tier: nextTier, bad: nextBad, good: nextGood, changedRatio, changedTier };
 }
+
+// Teto aprendido: se a resolução alta pesou, não insiste nela a cada 4 s (subir e descer sem parar aparece na tela).
+export const learnCeil = (ceil, from, to, base) => to < from && from > base + .01 ? Math.max(base, Number((from - .1).toFixed(2))) : ceil;

@@ -21,10 +21,13 @@ import { $, V } from './util.js';
 // de travar — e o resto do módulo não tenta usar um renderizador que não existe.
 export let rendererError = null;
 export let renderer = null;
-let ratio = Math.min(devicePixelRatio, Q.ratio);
+let ratio = Math.min(devicePixelRatio, (() => { try { const v = +localStorage.getItem('reino-res'); return v >= .7 ? Math.min(v, Q.peak) : Q.ratio; } catch { return Q.ratio; } })()); // começa na resolução que este aparelho aguentou da última vez
+// Com pós-processamento, a tela tem tamanho FIXO (outRatio) e só o desenho 3D muda de resolução. O último passe amplia com um filtro
+// que respeita as bordas. Antes a própria tela encolhia e o navegador esticava a imagem: era o borrão quadriculado no celular.
+const outRatio = Q.bloom ? Math.min(devicePixelRatio, 1.75) : 0;
 try {
   renderer = new THREE.WebGLRenderer({ canvas: $('world'), antialias: !Q.bloom, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(ratio);
+  renderer.setPixelRatio(outRatio || ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // comprime luz forte como uma câmera de cinema
   renderer.toneMappingExposure = .64;
   renderer.shadowMap.enabled = Q.shadow > 0;
@@ -234,7 +237,24 @@ const GradeShader = {
 };
 export let composer = null, bloom = null;
 let handPass = null; // declarada antes do compositor (que é montado aqui mesmo, ao carregar o módulo)
-let fxaa = null;
+let fxaa = null, upscale = null;
+// Ampliação nítida: Catmull-Rom com 5 leituras (as dos cantos quase não pesam), presa entre o mais claro e o mais escuro dos vizinhos
+// para não criar auréola em volta do que contrasta. Na resolução cheia vira só uma cópia.
+const UpscaleShader = {
+  uniforms: { tDiffuse: { value: null }, src: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 src; varying vec2 vUv;
+    void main(){
+      vec2 p = vUv * src, c = floor(p - .5) + .5, f = p - c, px = 1.0 / src;
+      vec2 w0 = f * (-.5 + f * (1.0 - .5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-.5 + .5 * f), w12 = w1 + w2;
+      vec2 t0 = (c - 1.0) * px, t3 = (c + 2.0) * px, t12 = (c + w2 / w12) * px;
+      vec3 m = texture2D(tDiffuse, t12).rgb, a = texture2D(tDiffuse, vec2(t12.x, t0.y)).rgb, b = texture2D(tDiffuse, vec2(t0.x, t12.y)).rgb, d = texture2D(tDiffuse, vec2(t3.x, t12.y)).rgb, e = texture2D(tDiffuse, vec2(t12.x, t3.y)).rgb;
+      float wm = w12.x * w12.y, wa = w12.x * w0.y, wb = w0.x * w12.y, wd = w3.x * w12.y, we = w12.x * w3.y;
+      vec3 col = (m * wm + a * wa + b * wb + d * wd + e * we) / (wm + wa + wb + wd + we);
+      vec3 lo = min(m, min(min(a, b), min(d, e))), hi = max(m, max(max(a, b), max(d, e)));
+      gl_FragColor = vec4(clamp(col, lo, hi), 1.0);
+    }`
+};
 export const grade = new ShaderPass(GradeShader);
 if (Q.bloom && renderer) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: level === 2 ? 4 : 0 });
@@ -258,18 +278,20 @@ if (Q.bloom && renderer) {
   composer.addPass(new OutputPass());
   composer.addPass(grade);
   if (Q.fxaa) { fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa); } // suaviza serrilhado sem custo de MSAA
+  composer.addPass(upscale = new ShaderPass(UpscaleShader));
 }
 
 const resizeHooks = [];
 export const onResize = fn => resizeHooks.push(fn);
 export function getRatio() { return ratio; }
-export function setRatio(r) { if (!renderer) return; ratio = r; renderer.setPixelRatio(r); resize(); }
+export function setRatio(r) { if (!renderer) return; ratio = r; if (!outRatio) renderer.setPixelRatio(r); resize(); }
 export function resize() {
   if (!renderer) return; // sem WebGL não há nada para redimensionar (o boot já abortou com erro)
-  renderer.setSize(innerWidth, innerHeight, false);
+  { const w = Math.floor(innerWidth * renderer.getPixelRatio()), h = Math.floor(innerHeight * renderer.getPixelRatio()), c = renderer.domElement; if (c.width !== w || c.height !== h) renderer.setSize(innerWidth, innerHeight, false); } // mexer no tamanho da tela engasga: só quando ele mudou mesmo
   composer?.setPixelRatio(ratio); composer?.setSize(innerWidth, innerHeight);
   // v41.0: bloom em meia resolução (4x menos pixels no desfoque = enorme ganho de GPU e halo mais cinematográfico!)
   if (bloom) { const br = bloomResolution(innerWidth, innerHeight, ratio); bloom.setSize(br.w, br.h); }
+  upscale?.uniforms.src.value.set(Math.floor(innerWidth * ratio), Math.floor(innerHeight * ratio));
   grade.uniforms.texel.value.set(1 / (innerWidth * ratio), 1 / (innerHeight * ratio)); // nitidez de 1 pixel real (era fixa em 1280×720 e borrava/serrilhava no celular)
   fxaa?.material.uniforms.resolution.value.set(1 / (innerWidth * ratio), 1 / (innerHeight * ratio));
   for (const c of [camera, handCam]) { c.aspect = innerWidth / innerHeight; c.updateProjectionMatrix(); }

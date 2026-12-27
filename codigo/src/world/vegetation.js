@@ -156,7 +156,7 @@ export function restoreTree(tr) {
 export function takeTree(tr) {
   if (tr.group) return tr.group;
   tr.dead = true; treeDirty = true;
-  const T = TREE[tr.type], lm = T.leaf.clone(); lm.color.copy(tr.color);
+  const T = TREE[tr.type], lm = T.leaf.clone(); lm.onBeforeCompile = T.leaf.onBeforeCompile; lm.customProgramCacheKey = T.leaf.customProgramCacheKey; lm.color.copy(tr.color); // clone() não leva o shader junto: a árvore cortada mudava de cor na hora
   const g = new THREE.Group(); g.add(new THREE.Mesh(T.hi[0], T.bark), new THREE.Mesh(T.hi[1], lm));
   if (T.cards) { const cm = cardMat.clone(); cm.color.copy(tr.color); g.add(new THREE.Mesh(T.cards, cm)); }
   g.children.forEach(c => c.castShadow = !!Q.shadow);

@@ -17,17 +17,26 @@ export const riverTex = TEX.water.clone(); riverTex.repeat.set(1, 1);
 export const riverMat = waterMat.clone(); riverMat.normalMap = riverTex; riverMat.color.set('#1f4a55'); riverMat.polygonOffset = true; riverMat.polygonOffsetFactor = -2;
 // Lago do Médio/Baixo: duas camadas de ondas andando em sentidos diferentes, mais espelho quanto mais rasante o olhar (Fresnel)
 const lakeU = { wt: { value: 0 }, deep: { value: new THREE.Color('#0c2733') } };
-const lakeMat = waterMat.clone(); lakeMat.envMapIntensity = 1.5; lakeMat.roughness = .09; lakeMat.metalness = 0; lakeMat.opacity = .94;
+const lakeMat = waterMat.clone(); lakeMat.envMapIntensity = .85; lakeMat.roughness = .13; lakeMat.metalness = 0; lakeMat.opacity = .94;
 lakeMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, lakeU);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float wt; uniform vec3 deep;')
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float depth; varying float vDepth;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDepth = depth;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float wt; uniform vec3 deep; varying float vDepth;')
     .replace('#include <normal_fragment_maps>', `vec3 mapN = texture2D(normalMap, vNormalMapUv * 1.7 + vec2(wt * .021, wt * .013)).xyz + texture2D(normalMap, vNormalMapUv * 4.1 - vec2(wt * .017, wt * .029)).xyz - 1.0;
       mapN.xy *= normalScale * .55; normal = normalize(tbn * mapN);`)
     .replace('#include <opaque_fragment>', `float fr = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
-      outgoingLight = mix(outgoingLight * .8 + deep * .12, outgoingLight, fr); diffuseColor.a = mix(.88, 1.0, fr);
+      outgoingLight = mix(outgoingLight * .7 + deep * .12, outgoingLight * vec3(.80, .90, .96), fr); float wd = max(vDepth + (mapN.x + mapN.y) * .05, 0.0), body = 1.0 - exp(-wd * .85); // quanto mais fundo, menos se vê o chão (a luz é absorvida no caminho)
+      vec3 shoal = vec3(.10, .34, .34) * (dot(outgoingLight, vec3(.33)) * 1.6 + .10); outgoingLight = mix(mix(shoal, outgoingLight, smoothstep(.2, 3.0, wd)), outgoingLight, fr);
+      diffuseColor.a = smoothstep(0.0, .14, wd) * mix(mix(.22, .95, body), 1.0, fr * body);
       #include <opaque_fragment>`);
 };
-lakeMat.customProgramCacheKey = () => 'lake1';
+lakeMat.customProgramCacheKey = () => 'lake2'; lakeMat.depthWrite = false;
+riverMat.onBeforeCompile = sh => { // rio: a beirada é rasa, some aos poucos na terra em vez de acabar numa linha
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBank;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBank = 1.0 - abs(uv.x / .7 - 1.0);');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBank;').replace('#include <opaque_fragment>', `float rf = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0), rb = smoothstep(.0, .42, vBank + normal.x * .06); diffuseColor.a = rb * mix(.82, 1.0, rf); outgoingLight = mix(outgoingLight * vec3(1.05, 1.18, 1.12) + vec3(.004, .012, .011), outgoingLight, rb);
+      #include <opaque_fragment>`);
+};
+riverMat.customProgramCacheKey = () => 'river1'; riverMat.depthWrite = false;
 export function buildWater() {
   // Reflexo espelhado = desenhar a cena inteira de novo (+340 chamadas e +760 mil triângulos olhando o lago). Só no Alto,
   // e um quadro sim, um não. No Médio e no Baixo a água reflete o céu do bioma (mapa de ambiente), com ondas animadas.
@@ -38,7 +47,7 @@ export function buildWater() {
     const draw = mirror.onBeforeRender; let skip = 0;
     mirror.onBeforeRender = function (...a) { if (skip++ % 2 === 0) draw.apply(this, a); };
   } else {
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(LAKE.r * 1.45, 72).rotateX(-Math.PI / 2), lakeMat);
+    const lake = new THREE.Mesh(lakeGrid(), lakeMat);
     lake.position.set(LAKE.x, WATER, LAKE.z); scene.add(lake);
   }
   buildFoam();
@@ -63,7 +72,7 @@ export function buildWater() {
 let mirror = null;
 export function updateWater(dt) {
   foamU.time.value += dt; lakeU.wt.value += dt;
-  foamU.sunCol.value.copy(sun.color);
+  foamU.sunCol.value.copy(sun.color).multiplyScalar(.12 + .88 * day.k);
   if (!mirror) return;
   mirror.material.uniforms.time.value += dt * .5;
   mirror.material.uniforms.sunDirection.value.copy(sunDir);
@@ -77,11 +86,15 @@ export function updateWater(dt) {
 // (nível da água − altura do terreno). O shader acende espuma onde é raso, em faixas que andam
 // devagar em direção à margem, quebradas por um ruído — parece a onda morrendo na areia.
 const foamU = { time: { value: 0 }, sunCol: { value: new THREE.Color('#fff1dc') } };
+let gridGeo = null;
+function lakeGrid() { // grade do lago com a profundidade em cada ponto: a mesma para a água e para a espuma
+  if (gridGeo) return gridGeo;
+  const R = LAKE.r * 1.5, N = 150, g = new THREE.PlaneGeometry(R * 2, R * 2, N, N).rotateX(-Math.PI / 2), p = g.attributes.position, depth = new Float32Array(p.count);
+  for (let k = 0; k < p.count; k++) depth[k] = Math.hypot(p.getX(k), p.getZ(k)) > LAKE.r * 1.45 ? -9 : WATER - heightAt(LAKE.x + p.getX(k), LAKE.z + p.getZ(k));
+  g.setAttribute('depth', new THREE.BufferAttribute(depth, 1)); return gridGeo = g;
+}
 function buildFoam() {
-  const R = LAKE.r * 1.5, N = 110, g = new THREE.PlaneGeometry(R * 2, R * 2, N, N).rotateX(-Math.PI / 2), p = g.attributes.position;
-  const depth = new Float32Array(p.count);
-  for (let k = 0; k < p.count; k++) depth[k] = WATER - heightAt(LAKE.x + p.getX(k), LAKE.z + p.getZ(k));
-  g.setAttribute('depth', new THREE.BufferAttribute(depth, 1));
+  const g = lakeGrid();
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: foamU, transparent: true, depthWrite: false,
     vertexShader: 'attribute float depth; varying float vD; varying vec2 vP; void main(){ vD = depth; vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -89,15 +102,15 @@ function buildFoam() {
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1,0)), f.x), mix(h(i + vec2(0,1)), h(i + vec2(1,1)), f.x), f.y); }
       void main(){
-        if (vD < 0.0 || vD > 3.2) discard;                        // fora d'água ou fundo demais
-        float shallow = 1.0 - smoothstep(0.0, 3.2, vD);           // faixa rasa turquesa (estilo Zelda)
-        float shore = 1.0 - smoothstep(0.0, 2.0, vD);             // faixa da espuma na areia
+        if (vD < 0.0 || vD > 2.4) discard;                        // fora d'água ou fundo demais
+        float shallow = 1.0 - smoothstep(0.0, 2.4, vD);           // faixa rasa
+        float shore = (1.0 - smoothstep(0.0, .85, vD)) * smoothstep(0.0, .08, vD); // só um fio de espuma na areia: a faixa larga e branca parecia neve
         float bands = .5 + .5 * sin(vD * 10.5 + time * 1.9);      // ondas chegando na margem
         float noise = n(vP * .35 + time * .16) * .6 + n(vP * 1.4 - time * .24) * .4;
         float foam = smoothstep(.42, .82, bands * noise + shore * .58) * shore;
         float sparkle = pow(max(0.0, n(vP * 2.4 + time * .75)), 5.0) * shallow * .6;
-        vec3 col = mix(vec3(.22, .78, .82), vec3(.95, .99, 1.0), foam) + sunCol * sparkle;
-        float a = max(foam * .82, shallow * .28 + sparkle * .45);
+        float day = clamp(dot(sunCol, vec3(.33)), .12, 1.0); vec3 col = mix(vec3(.20, .46, .46), vec3(.82, .88, .88), foam) * day + sunCol * sparkle; // à noite a espuma acendia sozinha
+        float a = max(foam * .6, sparkle * .45);
         gl_FragColor = vec4(col, a);
       }`
   }));

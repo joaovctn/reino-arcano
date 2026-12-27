@@ -27,7 +27,7 @@ export const grassWaveU = new THREE.Vector4(0, 0, 0, 0);
 export function grassWave(p, k = 1) { if (k < grassWaveU.w * .7) return; grassWaveU.set(p.x, p.z, 1, Math.min(1.2, k)); }
 export function updateGrassWave(dt) { if (grassWaveU.w <= 0) return; grassWaveU.z += 38 * dt; grassWaveU.w = Math.max(0, grassWaveU.w - dt * .9); }
 export const gpuGrass = { on: false, rings: [], hTex: null, fTex: null };
-const PROFILES = [null, [{ R: 17, S: .47, seg: 2, blades: 6 }, { R: 43, S: 1.08, seg: 1, blades: 6 }], [{ R: 24, S: .4, seg: 3, blades: 6 }, { R: 62, S: 1.0, seg: 1, blades: 5 }]];
+const PROFILES = [null, [{ R: 18, S: .42, seg: 2, blades: 6 }, { R: 46, S: 1.02, seg: 1, blades: 6 }], [{ R: 24, S: .4, seg: 3, blades: 6 }, { R: 62, S: 1.0, seg: 1, blades: 5 }]];
 
 // tufo: folhas finas e curvas, cada uma com "seg" segmentos (mais segmentos = curva mais suave)
 function clumpGeo(blades, seg) {
@@ -54,7 +54,7 @@ function clumpGeo(blades, seg) {
 
 const VERT = /* glsl */`
   uniform sampler2D hTex, fTex; uniform vec2 center; uniform float S, R, N, time, G, HALF, STEP, GN, GF, inner;
-  uniform vec3 me; uniform vec3 reg[3]; uniform vec2 fwd; uniform vec4 wave; // wave: centro xz, raio, força
+  uniform vec4 feet[FEET]; uniform vec3 reg[3]; uniform vec2 fwd; uniform vec4 wave; // wave: centro xz, raio, força
   varying float vT, vTint, vField, vLight, vBack; varying vec3 vRegion; uniform vec3 sunD;
   #include <common>
   #include <fog_pars_vertex>
@@ -73,13 +73,14 @@ const VERT = /* glsl */`
     float fl = floor(texture2D(fTex, (floor((w + HALF) / GF) + .5) / GN).r * 255.0 + 0.5);
     float blocked = mod(floor(fl / ${F_ROAD}.0), 2.0) + mod(floor(fl / ${F_WATER}.0), 2.0) + mod(floor(fl / ${F_BUILD}.0), 2.0) + mod(floor(fl / ${F_BURN}.0), 2.0);
     vField = mod(floor(fl / ${F_FIELD}.0), 2.0);
-    float fade = 1.0 - smoothstep(R * .72, R, d);
+    float fade = 1.0 - smoothstep(R * .8, R, d);
+    float thin = step(hsh(cell + 6.1), 1.0 - .75 * smoothstep(R * .45, R, d)); // some aos poucos: os tufos vão rareando com a distância, em vez de acabar numa linha
     // tufos bem atrás da câmera viram tamanho zero: a placa não gasta pintando o que você não vê
     // (com folga de 4 m e ângulo de 120°, para nada "nascer" na borda da tela ao girar)
     vec2 toW = w - cameraPosition.xz; float behind = (d > 4.0 && dot(toW, fwd) < -.5 * d) ? 1.0 : 0.0;
     // v27: no Deserto a grama vai rareando até sumir (sorteio por tufo contra a distância do centro)
     float desert = 1.0 - smoothstep(${Math.round(DESERT.r * .55)}.0, ${DESERT.r}.0, distance(w, vec2(${DESERT.x}.0, ${DESERT.z}.0)));
-    float scl = (blocked > .5 || vField > .5 || d < inner || d > R || behind > .5 || hsh(cell + 2.3) < desert) ? 0.0 : fade * (.75 + hsh(cell + 3.1) * .7);
+    float scl = (blocked > .5 || vField > .5 || d < inner || d > R || behind > .5 || hsh(cell + 2.3) < desert) ? 0.0 : thin * fade * (.75 + hsh(cell + 3.1) * .7);
     float rot = hsh(cell + 9.7) * 6.2832, cr = cos(rot), sr = sin(rot);
     vec3 p = position; p.xz = mat2(cr, -sr, sr, cr) * p.xz;
     float mead = .5 + .5 * sin(w.x * .11 + sin(w.y * .07) * 2.0) * sin(w.y * .093 + 1.7); // manchas de capim alto e de relva baixa
@@ -91,8 +92,8 @@ const VERT = /* glsl */`
     float sway = (gust * .9 + .25) * (sin(time * 2.3 + w.x * .9 + w.y * .6) * .25 + .75);
     vec2 bend = vec2(.85, .5) * sway * .55 * t * t * hgt;
     // o jogador empurra as folhas para longe
-    vec2 away = w - me.xz; float dm = length(away);
-    bend += (dm < 2.2 && dm > .01) ? normalize(away) * (1.0 - dm / 2.2) * .9 * t * hgt : vec2(0.0);
+    // e quem mais pisa nela: amigos, monstros e a trilha recente do herói, que vai se levantando devagar (feet: x, z, raio, força)
+    if (d < 40.0) for (int k = 0; k < FEET; k++) { vec4 q = feet[k]; if (q.w < .02) continue; vec2 away = w - q.xy; float dm = length(away); if (dm < q.z && dm > .01) { float pr = (1.0 - dm / q.z) * q.w; bend += normalize(away) * pr * .95 * t * hgt; p.y *= 1.0 - .55 * pr; } }
     // onda de impacto: um anel que se espalha a partir do golpe e deita a grama para fora
     if (wave.w > .01) { vec2 aw = w - wave.xy; float dw = length(aw), ringW = exp(-pow((dw - wave.z) / 2.5, 2.0)); if (dw > .01) bend += normalize(aw) * ringW * wave.w * 1.6 * t * hgt; }
     p.xz += bend; p.y -= dot(bend, bend) * .35; // folha dobrada fica mais baixa
@@ -144,15 +145,15 @@ export function initGrassGPU() {
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
         hTex: { value: gpuGrass.hTex }, fTex: { value: gpuGrass.fTex }, center: { value: new THREE.Vector2() }, S: { value: ring.S }, R: { value: ring.R }, N: { value: N },
         G: { value: G }, HALF: { value: HALF }, STEP: { value: STEP }, GN: { value: GN }, GF: { value: GF }, inner: { value: inner },
-        me: { value: new THREE.Vector3() }, wave: { value: grassWaveU }, fwd: { value: new THREE.Vector2(0, -1) }, reg: { value: reg }, sunCol: { value: new THREE.Color() }, skyCol: { value: new THREE.Color('#9fb7d8') }, sunK: { value: 1 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, time: windU
+        feet: { value: feet }, wave: { value: grassWaveU }, fwd: { value: new THREE.Vector2(0, -1) }, reg: { value: reg }, sunCol: { value: new THREE.Color() }, skyCol: { value: new THREE.Color('#9fb7d8') }, sunK: { value: 1 }, sunD: { value: new THREE.Vector3(0, 1, 0) }, time: windU
       }]),
-      vertexShader: VERT, fragmentShader: FRAG, fog: true, side: THREE.DoubleSide
+      defines: { FEET }, vertexShader: VERT, fragmentShader: FRAG, fog: true, side: THREE.DoubleSide
     });
     mat.uniforms.time = windU; // mesmo relógio de vento das árvores
     // UniformsUtils.merge CLONA texturas e vetores: sem isto o material guardava uma CÓPIA de hTex/fTex,
     // e o refreshGrassGPU() (que marca needsUpdate no original) nunca chegava à GPU — a grama ficava na
     // altura antiga em cima das crateras e não sumia no chão queimado. Mesma coisa com a onda (wave).
-    mat.uniforms.hTex.value = gpuGrass.hTex; mat.uniforms.fTex.value = gpuGrass.fTex; mat.uniforms.wave.value = grassWaveU;
+    mat.uniforms.hTex.value = gpuGrass.hTex; mat.uniforms.fTex.value = gpuGrass.fTex; mat.uniforms.wave.value = grassWaveU; mat.uniforms.feet.value = feet;
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -1;
     scene.add(mesh); gpuGrass.rings.push({ mesh, mat, ring, N, k: 1, want: 1 }); // k: quanto do raio está ligado (0 a 1)
     inner = ring.R * .62; // o anel de fora começa onde o de dentro já está sumindo
@@ -160,10 +161,21 @@ export function initGrassGPU() {
   gpuGrass.on = true;
   return true;
 }
+// quem está pisando na grama: 0 = o herói; 1 a 4 = a trilha dele; o resto = os corpos mais próximos (inimigos e outros heróis)
+const FEET = 10, feet = Array.from({ length: FEET }, () => new THREE.Vector4(0, 0, 1, 0)); let trailI = 0, trailX = 1e9, trailZ = 0, feetT = 0;
+export const grassWalkers = []; // funções que devolvem { x, z, r } (online/world.js acrescenta os outros heróis)
+function updateFeet(dt) {
+  feet[0].set(player.x, player.z, 2, (player.jump || 0) > .4 ? 0 : 1);
+  for (let i = 1; i < 5; i++) feet[i].w = Math.max(0, feet[i].w - dt * .28);
+  if (Math.hypot(player.x - trailX, player.z - trailZ) > 1.1) { trailX = player.x; trailZ = player.z; if (!((player.jump || 0) > .4)) feet[1 + trailI++ % 4].set(trailX, trailZ, 1.5, .85); }
+  if ((feetT -= dt) > 0) return; feetT = .1;
+  const near = []; for (const f of grassWalkers) for (const p of f()) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < 34) near.push([d, p]); } near.sort((a, b) => a[0] - b[0]);
+  for (let i = 5; i < FEET; i++) { const p = near[i - 5]?.[1]; if (p) feet[i].set(p.x, p.z, p.r, 1); else feet[i].w = 0; }
+}
 const fwd = new THREE.Vector3();
 export function updateGrassGPU(dt = .016) {
   if (!gpuGrass.on) return;
-  camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  updateFeet(dt); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
   const night = Math.min(1, sun.intensity / 3.2);
   for (const r of gpuGrass.rings) {
     const u = r.mat.uniforms;
@@ -172,7 +184,6 @@ export function updateGrassGPU(dt = .016) {
     // ligar/desligar suave: em vez de sumir de uma vez, o raio encolhe (ou cresce) em ~1,5 s
     r.k += Math.sign(r.want - r.k) * Math.min(Math.abs(r.want - r.k), dt * .7);
     r.mesh.visible = r.k > .02; u.R.value = r.ring.R * Math.max(.05, r.k);
-    u.me.value.set(player.x, 0, player.z);
     u.sunCol.value.copy(sun.color); u.sunD.value.copy(sunDir); u.sunK.value = .25 + night * .75;
     u.skyCol.value.setRGB(.35 + .3 * night, .42 + .3 * night, .55 + .25 * night);
   }

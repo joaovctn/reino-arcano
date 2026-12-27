@@ -1,0 +1,11 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { DRS_FLOOR, learnCeil, stepPerfAdapt } from '../src/core/enginecalc.js';
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const run = (fps, st, n, o) => { for (let i = 0; i < n; i++) { const r = stepPerfAdapt({ fps, ...o, ...st }); st = { ratio: r.ratio, tier: r.tier, bad: r.bad, good: r.good }; } return st; };
+const O = { maxRatio: 1.5, base: 1, mobile: true };
+test('celular pesado: os efeitos saem antes de a imagem ficar quadriculada', () => { const a = run(33, { ratio: 1, tier: 0, bad: 0, good: 0 }, 6, O); assert.equal(a.ratio, DRS_FLOOR[0]); assert.equal(a.tier, 1); assert.ok(DRS_FLOOR.every((v, i) => !i || v < DRS_FLOOR[i - 1])); });
+test('celular folgado: a resolução passa do padrão e chega ao teto', () => assert.equal(run(60, { ratio: 1, tier: 0, bad: 0, good: 0 }, 40, O).ratio, 1.5));
+test('acima do padrão, qualquer peso faz recuar, e o teto aprendido evita o sobe e desce', () => { const a = run(47, { ratio: 1.4, tier: 0, bad: 0, good: 0 }, 2, O); assert.ok(a.ratio < 1.4); assert.equal(learnCeil(Infinity, 1.4, a.ratio, 1), 1.3); assert.equal(learnCeil(1.3, 1, .88, 1), 1.3); });
+test('a tela fica do mesmo tamanho; só o desenho muda de resolução', () => { const e = read('src/core/engine.js'); assert.match(e, /if \(!outRatio\) renderer\.setPixelRatio\(r\)/); assert.match(e, /upscale = new ShaderPass\(UpscaleShader\)/); });
+test('árvore cortada mantém o shader da folha', () => assert.match(read('src/world/vegetation.js'), /lm\.onBeforeCompile = T\.leaf\.onBeforeCompile/));
+test('a raridade chega na peça que o herói veste', () => { assert.match(read('src/online/state.js'), /rar: it\.rar/); assert.match(read('src/core/assets3d.js'), /i\.tier, i\.rar/); });

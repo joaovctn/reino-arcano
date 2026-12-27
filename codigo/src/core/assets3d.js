@@ -1,7 +1,7 @@
 // Motor Universal de Assets 3D (.glb / .gltf) com Draco, Meshopt, SkeletonUtils, AnimationMixer,
 // @imports-begin
 import * as THREE from 'three';
-import { scene } from './engine.js';
+import { scene, sunDir } from './engine.js';
 import { ANISO } from './textures.js';
 import { applyBiomePbrMood, applyExternalBiomeTextures } from './pbr_biomes.js';
 import { S, player } from '../state.js';
@@ -18,6 +18,8 @@ import { feedTrail } from '../fx/classfx.js';
 import { classState } from '../magic/class_skills.js';
 import { online } from '../online/state.js';
 import { clipFor } from '../fx/gait_calc.js';
+import { windU } from './materials.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -365,7 +367,7 @@ export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
   if (!rig || rig.inst !== inst) { rig?.dispose(); rig = avatarGroup.__armRig = new ArmRig(avatarGroup, inst, style); }
   rig.style = style;
   // só remonta se algo visível mudou (a função é chamada a cada clique no inventário)
-  const sig = JSON.stringify([style, ...['staff', 'armor', 'gloves', 'cloak'].map(k => { const i = eq?.[k]; return i ? [i.tier, i.plus, i.color, i.plate, i.trim] : 0; })]);
+  const sig = JSON.stringify([style, ...['staff', 'armor', 'gloves', 'cloak'].map(k => { const i = eq?.[k]; return i ? [i.tier, i.rar, i.plus, i.color, i.plate, i.trim] : 0; })]);
   if (rig.sig === sig) return;
   rig.sig = sig;
   equip(rig, async id => (await loadGlbAsset(id))?.template.clone(true), eq, avatarGroup.__glbAssetId === 'royal_guard');
@@ -389,11 +391,55 @@ export function syncHeroClassAvatar(assetId, eq = {}) {
 
 // As cores das árvores vêm de desenho animado: tronco laranja, folha verde-limão, copa vermelho vivo. Aqui elas perdem saturação e ganham
 // o tom do reino: carvalho verde-oliva, pinho escuro e a retorcida em ferrugem de outono.
-const WOOD = { Leaves_NormalTree: [[.95, 1.02, .56], .72], Leaves_Pine: [[.70, .92, .66], .70], Leaves_TwistedTree: [[1.75, 1.16, .52], .90], Bark_NormalTree: [[.86, .74, .62], .72], Bark_TwistedTree: [[.80, .74, .68], .72], Rocks: [[.92, .90, .86], .5] };
+const WOOD = { Leaves_NormalTree: [[.95, 1.02, .56], .72], Leaves_Pine: [[.92, 1.16, .80], .66], Leaves_TwistedTree: [[1.75, 1.16, .52], .90], Bark_NormalTree: [[.86, .74, .62], .72], Bark_TwistedTree: [[.80, .74, .68], .72], Rocks: [[.92, .90, .86], .5] };
+// Copa de árvore: vento, miolo mais escuro que a borda, folha que acende contra o sol e recorte suave (o alphaTest seco virava bloquinhos).
+// A cor da borda e a do miolo vêm de aIn (0 = perto do tronco, 1 = ponta), calculado em crown().
+function leafShade(sh) {
+  sh.uniforms.time = windU; sh.uniforms.leafSun = { value: sunDir };
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float time; attribute float aIn; varying float vIn; varying vec3 vLeafW;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vIn = aIn;
+      #ifdef USE_INSTANCING
+        vec2 lw = instanceMatrix[3].xz;
+      #else
+        vec2 lw = modelMatrix[3].xz;
+      #endif
+      float lg = sin(time * 1.1 + lw.x * .07 + lw.y * .05) * .5 + .5;
+      transformed.xz += vec2(sin(time * 1.7 + lw.x + position.y * .6), cos(time * 1.4 + lw.y + position.y * .5)) * .07 * lg * aIn;
+      transformed.y += sin(time * 3.7 + position.x * 2.1 + position.z * 1.7) * .035 * aIn;`)
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      vLeafW = normalize(mvPosition.xyz);`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIn; varying vec3 vLeafW; uniform vec3 leafSun;')
+    .replace('#include <alphatest_fragment>', `{ float la = clamp((diffuseColor.a - .3) / max(fwidth(diffuseColor.a), .0001) + .5, 0.0, 1.0); if (la < .5) discard; diffuseColor.a = 1.0; }`)
+    .replace('#include <opaque_fragment>', `outgoingLight *= mix(.42, 1.12, smoothstep(.15, .95, vIn));
+      { float back = pow(max(dot(vLeafW, normalize((viewMatrix * vec4(leafSun, 0.0)).xyz)), 0.0), 3.0); outgoingLight += diffuseColor.rgb * vec3(1.25, 1.15, .45) * back * vIn * .9 * max(leafSun.y, 0.0); }
+      #include <opaque_fragment>`);
+}
+// Prepara a copa: normais apontando para fora do centro (a luz cai redonda, como numa árvore, e não placa por placa),
+// a medida miolo→ponta e uma segunda camada girada e menor, que fecha os buracos.
+const crownOne = (g, type) => crown(g, type, true);
+function crown(g, type, one = false) {
+  g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  g.computeBoundingBox(); const b = g.boundingBox, c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).multiplyScalar(.5), pine = type === 'pine';
+  const prep = q => { const p = q.attributes.position, n = q.attributes.normal, a = new Float32Array(p.count), v = new THREE.Vector3(), o = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const h = (v.y - b.min.y) / (s.y * 2); o.set(v.x - c.x, pine ? s.y * .35 : (v.y - c.y) * (s.x / s.y), v.z - c.z); const R = pine ? Math.hypot(v.x - c.x, v.z - c.z) / Math.max(.2, s.x * (1.08 - h)) : Math.hypot((v.x - c.x) / s.x, (v.y - c.y) / s.y, (v.z - c.z) / s.z); a[i] = Math.min(1, R * (.72 + .28 * h)); o.normalize(); n.setXYZ(i, o.x, o.y, o.z); } q.setAttribute('aIn', new THREE.BufferAttribute(a, 1)); return q; };
+  const a = prep(g.clone()); if (one) return a; const inner = g.clone().translate(-c.x, pine ? 0 : -c.y, -c.z).rotateY(pine ? .63 : 1.9).scale(.86, pine ? .965 : .88, .86).translate(c.x, pine ? .12 : c.y, c.z);
+  return mergeGeometries([a, prep(inner)]);
+}
+// Versão de longe: em vez da bolota lisa, uma parte das próprias folhas, aumentadas para cobrir a mesma área.
+function farLeaves(g, keep, grow) {
+  const p = g.attributes.position, n = p.count, id = new Int32Array(n).map((_, i) => i), at = new Map(), root = i => { while (id[i] !== i) i = id[i] = id[id[i]]; return i; };
+  for (let i = 0; i < n; i++) { const k = `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`; if (at.has(k)) id[root(i)] = root(at.get(k)); else at.set(k, i); if (i % 3) id[root(i)] = root(i - i % 3); }
+  const cards = new Map(); for (let i = 0; i < n; i++) { const r = root(i); if (!cards.has(r)) cards.set(r, []); cards.get(r).push(i); }
+  const list = [...cards.values()]; if (list.length < keep * 2) return g; /* poucas peças grandes (pinheiro): já é leve */ const step = Math.max(1, Math.round(list.length / keep)), idx = [], centre = []; for (let k = 0; k < list.length; k += step) { const c = new THREE.Vector3(); for (const i of list[k]) c.add(new THREE.Vector3().fromBufferAttribute(p, i)); c.multiplyScalar(1 / list[k].length); for (const i of list[k]) { idx.push(i); centre.push(c); } }
+  const o = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) { const z = a.itemSize, out = new Float32Array(idx.length * z); idx.forEach((i, j) => { for (let q = 0; q < z; q++) { let v = a.getComponent(i, q); if (k === 'position') { const c = centre[j].getComponent(q); v = c * (q === 1 ? 1 : .84) + (v - c) * grow; } out[j * z + q] = v; } }); o.setAttribute(k, new THREE.BufferAttribute(out, z)); }
+  return o;
+}
 function sober(m) {
   const w = WOOD[m?.name]; if (!w || m.userData.sober) return m; m.userData.sober = 1; const f = v => v.toFixed(3);
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{ float g = dot(diffuseColor.rgb, vec3(.30, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, g * vec3(${w[0].map(f).join()}), ${f(w[1])}); }`); };
-  m.customProgramCacheKey = () => 'sobrio_' + m.name; m.roughness = Math.max(m.roughness ?? 1, .85); m.needsUpdate = true; return m;
+  const leaf = /^Leaves/.test(m.name);
+  if (leaf) { const color = m.onBeforeCompile; m.side = THREE.DoubleSide; m.vertexColors = false; /* crown() não leva as cores por vértice */ m.onBeforeCompile = sh => { color(sh); leafShade(sh); }; }
+  m.customProgramCacheKey = () => 'sobrio2_' + m.name; m.roughness = Math.max(m.roughness ?? 1, .85); m.needsUpdate = true; return m;
 }
 // Leva a geometria para o tamanho final. Os .glb são compactados: a posição vem em inteiros que só vão de -1 a 1. Aplicar a matriz
 // direto neles cortava tudo em 1, e cada árvore de perto virava um cubo amassado. Por isso: primeiro número comum, depois a matriz.
@@ -419,11 +465,12 @@ async function applyManifestNatureSwaps() {
       return { geo: g, mat: sober(srcMesh.material) };
     };
     const bark = bakeMesh(meshes[0]);
-    const leaf = meshes[1] ? bakeMesh(meshes[1]) : null;
+    const leaf = meshes[1] ? bakeMesh(meshes[1]) : null; const single = leaf?.geo.index ? leaf.geo.toNonIndexed() : leaf?.geo; if (leaf) leaf.geo = crown(leaf.geo, type);
 
     if (tm.hiT) { tm.hiT.geometry = bark.geo; tm.hiT.material = bark.mat; }
     if (leaf) {
       if (tm.hiL) { tm.hiL.geometry = leaf.geo; tm.hiL.material = leaf.mat; }
+      if (tm.loL && level > 0) { tm.loL.geometry = farLeaves(crownOne(single, type), 34, 2.7); tm.loL.material = leaf.mat; tm.loT.material = bark.mat; }
     } else if (tm.hiL) {
       tm.hiL.visible = false;
     }

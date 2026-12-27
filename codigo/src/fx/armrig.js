@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { cutting, holdWeight, liftAt, sampleStrike, strikeOf, strikeWeight } from './strikes.js';
 import { STRIKE_N } from './strikes_data.js';
 import { POLE } from './polearms.js';
+import { bodyGear, clothGear, metalGear } from './gearmat.js';
 // @imports-end
 // POR QUE EXISTE: os personagens .glb só têm 5 animações (parado, andar, correr, soco e morte), e a arma era
 // presa ao osso da mão com ângulos fixos. Resultado: espada deitada na cintura, arco furando o ombro e o
@@ -225,10 +226,10 @@ export class ArmRig {
   }
   dress({ armor, gloves, cloak, heavy } = {}) { // peças vestidas por cima do modelo
     this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; }
-    const plate = it => std(it.plate || it.color || '#373e4c', Math.min(.95, .7 + (it.tier || 0) * .05), Math.max(.24, .46 - (it.tier || 0) * .05)), trim = it => std(it.trim || '#a8894f', .9, .32);
+    const rar = it => it.rar ?? Math.min(5, it.tier || 0), plate = it => metalGear(std(it.plate || it.color || '#373e4c', Math.min(.95, .7 + (it.tier || 0) * .05), Math.max(.24, .46 - (it.tier || 0) * .05)), rar(it), (it.tier || 0) * 13), trim = it => std(it.trim || '#a8894f', .9, .32); if (this.inst && !heavy) bodyGear(this.inst, armor);
     if (armor && ((armor.tier || 0) >= 1 && (!heavy || armor.tier >= 3))) { const p = plate(armor), t = trim(armor); for (const [S, s] of [['Left', 1], ['Right', -1]]) this.bindTo(S + 'Arm', buildPauldron(armor.tier, p, t, s), new V3(s * .03, heavy ? .035 : .012, 0)); }
     if (gloves && !heavy) { const p = plate(gloves), t = trim(gloves); for (const [S, s] of [['Left', 1], ['Right', -1]]) this.bindTo(S + 'ForeArm', buildBracer(gloves.tier || 0, p, t, s), new V3(s * .15, 0, 0)); }
-    if (cloak) { this.cape = buildCape(cloak.color || '#1b1f2e', cloak.tier || 0); this.group.add(this.cape); }
+    if (cloak) { this.cape = buildCape(cloak.color || '#1b1f2e', cloak.tier || 0); clothGear(this.cape.material, rar(cloak), cloak.trim); this.group.add(this.cape); }
     for (const o of this.extra) o.userData.__glbWeapon = true;
   }
   swingBone(bone, from, to) { // gira o osso (no mundo) para que "from" aponte para "to"
