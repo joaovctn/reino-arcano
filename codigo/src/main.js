@@ -224,6 +224,7 @@ import { heroShot } from './online/hero_shot.js';
 import { openRegions } from './online/regions.js';
 import { openChat } from './online/chat.js';
 import { drawMenuHero } from './ui/menu_hero.js';
+import { watchUpdates } from './ui/update.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -672,7 +673,7 @@ async function boot() {
     $('status').textContent = 'WebGL indisponível — feche outras abas do jogo e recarregue.';
     return;
   }
-  initI18n(); $('ver').textContent = VERSION;
+  initI18n(); $('ver').textContent = VERSION; watchUpdates();
   S.noCamera = true;
   duelHooks.quit = quit;
   initMenus({ start, quit, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), duel: () => openDuelPicker(id => withTutorial(() => { prepare('duel'); startDuel(id); })), dungeon: async () => { await start('mmorpg'); enterDungeon(); }, endless: async () => { await start('mmorpg'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {

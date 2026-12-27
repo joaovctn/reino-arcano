@@ -6,7 +6,7 @@ const minify = !process.argv.includes('--dev');
 const worker = await esbuild.build({ entryPoints: ['src/world/gen.worker.js'], bundle: true, format: 'iife', minify, write: false });
 const main = await esbuild.build({
   entryPoints: ['src/main.js'], bundle: true, format: 'esm', minify, write: false, target: 'es2022',
-  external: ['three', 'three/addons/*'], define: { __WORKER_SRC__: JSON.stringify(worker.outputFiles[0].text) }, legalComments: 'none'
+  external: ['three', 'three/addons/*'], define: { __WORKER_SRC__: JSON.stringify(worker.outputFiles[0].text), __MANIFEST__: JSON.stringify(JSON.parse(fs.readFileSync('public/assets/manifest.json', 'utf8'))) }, legalComments: 'none'
 });
 const js = main.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
 const css = fs.readFileSync('src/style.css', 'utf8');
@@ -19,4 +19,6 @@ console.log(`dist/index.html: ${(html.length / 1024).toFixed(0)} KB`);
 // arquivos do PWA vão do jeito que estão (o service worker precisa ser um arquivo próprio)
 // cpSync recursivo: a pasta public/ ganhou subpastas (mediapipe/ com o WASM e o modelo da mão)
 for (const f of fs.readdirSync('public')) fs.cpSync(`public/${f}`, `dist/${f}`, { recursive: true });
+// a página pergunta por este arquivo para saber se está numa cópia velha (src/ui/update.js)
+fs.writeFileSync('dist/version.json', JSON.stringify({ v: fs.readFileSync('src/config.js', 'utf8').match(/VERSION = '(v[\d.]+)'/)[1] }));
 console.log('public/ copiado:', fs.readdirSync('public').join(', '));

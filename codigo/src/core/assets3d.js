@@ -175,19 +175,15 @@ export function hasManifestAsset(assetId) {
   return !!(assetsState.manifest.models && assetsState.manifest.models[id]);
 }
 
+export const GLB_RETRY = [1500, 4000, 9000, 20000, 40000, 60000];
 function fetchRawGlb(path) {
   if (rawGlbCache.has(path)) return rawGlbCache.get(path);
+  // internet de celular falha e volta: tenta de novo com espera maior a cada vez, em vez de deixar o herói improvisado até reabrir o jogo
   const p = new Promise(resolve => {
-    getLoader().load(
-      './' + path,
-      gltf => resolve(gltf),
-      undefined,
-      err => {
-        console.warn('[assets3d]', path, err?.message || err);
-        rawGlbCache.delete(path);
-        resolve(null);
-      }
-    );
+    let n = 0; const go = () => getLoader().load('./' + path, resolve, undefined, err => {
+      const gone = /\b40[34]\b/.test(err?.message || ''), wait = GLB_RETRY[n++]; if (!gone && wait) { setTimeout(go, wait); return; }
+      console.warn('[assets3d]', path, err?.message || err); rawGlbCache.delete(path); resolve(null);
+    }); go();
   });
   rawGlbCache.set(path, p);
   return p;
@@ -506,13 +502,11 @@ async function applyManifestNatureSwaps() {
 export async function initAssets3D() {
   applyBiomePbrMood('valdoria');
   try {
-    const res = await fetch('./assets/manifest.json', { cache: 'no-cache' });
-    if (res.ok) {
-      const raw = await res.json();
-      assetsState.manifest = sanitizeManifest(raw);
-      applyExternalBiomeTextures(assetsState.manifest.textures);
-    }
-  } catch { /* sem manifest ainda: segue liso com PBR WoW/Diablo procedural */ }
+    // a lista de modelos vem dentro do próprio jogo (tools/build.mjs): antes era um download à parte e, se ele falhasse, sumiam TODOS os modelos
+    // eslint-disable-next-line no-undef
+    const raw = typeof __MANIFEST__ !== 'undefined' ? __MANIFEST__ : await (await fetch('./assets/manifest.json', { cache: 'no-cache' })).json();
+    assetsState.manifest = sanitizeManifest(raw); applyExternalBiomeTextures(assetsState.manifest.textures);
+  } catch { /* sem a lista: segue com os modelos improvisados */ }
   assetsState.ready = true;
   // Prioriza Herói, NPCs e Guardas Reais primeiro; depois construções e árvores!
   const queued = pendingAttachments.splice(0, pendingAttachments.length);

@@ -3,7 +3,7 @@
 // - Bibliotecas da CDN (three.js, MediaPipe): cache primeiro, porque a versão é fixa na URL e nunca muda.
 // Dois caches: o do JOGO muda a cada versão; o das BIBLIOTECAS (versão fixa na URL) fica para sempre.
 // Antes era um cache só, e cada versão nova apagava também as bibliotecas e o modelo da mão (~8 MB).
-const CACHE = 'reino-v160', LIBS = 'reino-libs-2';
+const CACHE = 'reino-v161', LIBS = 'reino-libs-2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 // pré-baixadas em segundo plano: assim o jogo abre e reconhece a mão mesmo offline,
 // mesmo que a pessoa nunca tenha aberto a câmera com internet
@@ -13,7 +13,9 @@ const WARM = [
   './libs/peerjs.min.js', './libs/signalr.min.js', './libs/rapier.es.js', './libs/rapier_wasm3d_bg.wasm',
   // MediaPipe agora é hospedado junto do jogo (public/mediapipe/): nada de CDN para o rastreador da mão
   './mediapipe/vision_bundle.mjs', './mediapipe/wasm/vision_wasm_internal.js', './mediapipe/wasm/vision_wasm_internal.wasm',
-  './mediapipe/hand_landmarker.task'
+  './mediapipe/hand_landmarker.task',
+  // heróis, moradores e armas: o jogo aberto da cópia guardada continua com o herói de verdade
+  './assets/characters/hero.glb', './assets/characters/npc_alchemist.glb', './assets/characters/npc_blacksmith.glb', './assets/characters/npc_gatekeeper.glb', './assets/characters/royal_guard.glb', './assets/weapons/grimoire.glb', './assets/weapons/orb.glb', './assets/weapons/shield.glb', './assets/weapons/staff.glb', './assets/weapons/sword.glb'
 ];
 
 self.addEventListener('install', e => {
@@ -29,6 +31,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.pathname.includes('/api/')) return; // placar online nunca vem do cache
+  if (url.pathname.endsWith('/version.json')) return; // "tem versão nova?" só vale perguntado ao site
   if (req.mode === 'navigate') {
     // navegação (a página): rede primeiro, e sem rede serve o index.html guardado.
     // Só aqui o fallback para index.html é permitido.

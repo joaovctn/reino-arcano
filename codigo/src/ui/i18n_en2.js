@@ -3931,4 +3931,7 @@ export const EN2 = {
   'O Ninho das Serpes': 'The Wyvern Nest',
   'A Ilha das Cinzas': 'The Ash Isle',
   'A Grande Ilha': 'The Great Isle',
+  // v108: atualização
+  'Atualizar o jogo': 'Update the game',
+  'Sem acesso ao site: esta é a cópia guardada. Toque para tentar de novo': 'Can\'t reach the site: this is the saved copy. Tap to try again',
 };
