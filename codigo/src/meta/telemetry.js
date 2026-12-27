@@ -13,7 +13,8 @@ export function track(type, label = null, value = 0) {
 export function flush() {
   if (!q.length || !API_URL) return;
   const body = JSON.stringify(q.splice(0, 50));
-  try { if (!navigator.sendBeacon?.(`${API_URL}/api/events`, new Blob([body], { type: 'application/json' }))) fetch(`${API_URL}/api/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }); } catch { /* ignora */ }
+  // fetch com keepalive também sobrevive ao fechar da aba. O sendBeacon manda credencial, a API não aceita credencial de outro site, e o navegador jogava tudo fora calado
+  fetch(`${API_URL}/api/events`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'omit', body, keepalive: true }).catch(() => { /* sem rede: perde só a métrica */ });
 }
 setInterval(flush, 30000);
 addEventListener('pagehide', flush);

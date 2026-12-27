@@ -5,7 +5,7 @@ import { online } from './state.js';
 import { groundY } from '../world/buildings.js';
 import { Kit, M } from '../core/materials.js';
 import { V, distXZ } from '../core/util.js';
-import { scene } from '../core/engine.js';
+import { ambient, scene, sun } from '../core/engine.js';
 import { player } from '../state.js';
 import { glow } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
@@ -18,7 +18,9 @@ import { buildHome, leaveHome, tickHomeRoom } from './home.js';
 // @imports-end
 // O servidor decide quem está na cripta (me.inst); aqui é só cenário e a parede que segura o herói.
 const HALF_W = 30, HALF_L = 62, RING = 21; let hall = null, gate = null, pulse = 0; const torches = [];
-const LOOK = { cripta: ['#0d0a14', .021, [3.4, 1.4, .35]], fornalha: ['#1c0904', .017, [4.2, 1.1, .15]], catedral: ['#04141a', .026, [.5, 2.4, 2.9]], raide: ['#2a0e10', .012, [3.6, .7, .3]], desafio: ['#1a1626', .017, [2.6, 1.6, 3.2]], vale: ['#5a4a4e', .0085, [2.6, 1.2, .5]], casa: ['#1a120c', .002, [3, 1.6, .6]], carcaca: ['#1f0c0b', .0125, [2.4, .5, .3]], raiz: ['#172a12', .021, [.9, 2.4, .5]], trono: ['#1c2033', .015, [1.5, 1.9, 3]], arena: ['#2a2230', .0075, [3.4, 1.6, .5]] };
+const LOOK = { abismo: ['#1a1230', .011, [1.8, 1, 3]], cripta: ['#1c1726', .0105, [3.4, 1.4, .35]], fornalha: ['#36140a', .009, [4.2, 1.1, .15]], catedral: ['#0b2b34', .0115, [.5, 2.4, 2.9]], raide: ['#3a1416', .008, [3.6, .7, .3]], desafio: ['#251e38', .0095, [2.6, 1.6, 3.2]], vale: ['#5a4a4e', .0085, [2.6, 1.2, .5]], casa: ['#1a120c', .002, [3, 1.6, .6]], carcaca: ['#1f0c0b', .0125, [2.4, .5, .3]], raiz: ['#24361a', .011, [.9, 2.4, .5]], trono: ['#262c44', .0085, [1.5, 1.9, 3]], arena: ['#2a2230', .0075, [3.4, 1.6, .5]] };
+// luz fixa de cada salão: [luz de cima, força, céu, chão, força, cor da parede]. Antes ela vinha da hora do mundo, e de noite não se via nada
+const LIGHT = { cripta: ['#ffc48a', 2.31, '#8d84b0', '#5a3a22', 2.38, '#8d8494'], fornalha: ['#ff9a5a', 3.15, '#c8704a', '#a83a10', 2.56, '#8a5a48'], catedral: ['#9fe8f0', 2.52, '#5fb0c0', '#123c44', 2.56, '#5f8288'], raide: ['#ff9a7a', 2.73, '#b06a6a', '#6a1a14', 2.47, '#8a5552'], desafio: ['#d0b0ff', 2.52, '#8f7ac0', '#3a2a5a', 2.47, '#7a7090'], raiz: ['#d8f0a0', 2.52, '#86a868', '#33481c', 2.47, '#6d7a58'], trono: ['#c8d4ff', 2.84, '#8492c8', '#3a3448', 2.47, '#7c84a4'], abismo: ['#b8a0ff', 2.21, '#7a6ab0', '#281a3a', 2.28, '#6a6284'], arena: ['#ffd0a0', 4.20, '#a89ab8', '#6a4a30', 2.28, '#888888'] };
 // arena: areia em roda, muro baixo, colunas com estandarte e arquibancada na sombra
 function buildRing() {
   const c = online.cat.crypt, cx = c[0] - 14, cz = c[1] + 50, g = new THREE.Group(), R = 34;
@@ -38,7 +40,12 @@ function buildHall(place) {
   const fg = new THREE.PlaneGeometry(HALF_W * 2, HALF_L * 2, 30, 62).rotateX(-Math.PI / 2), pos = fg.attributes.position, uv = fg.attributes.uv; // a laje acompanha o terreno: os pés não afundam
   for (let i = 0; i < pos.count; i++) { pos.setY(i, groundY(cx + pos.getX(i), cz + pos.getZ(i)) + .05); uv.setXY(i, pos.getX(i) / 5, pos.getZ(i) / 5); } fg.computeVertexNormals();
   const floor = new THREE.Mesh(fg, M.stone); floor.position.set(cx, 0, cz); floor.receiveShadow = true;
-  const shell = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 2, 24, HALF_L * 2 + 2), new THREE.MeshBasicMaterial({ color: hot ? '#160604' : maw ? '#1c080a' : bog ? '#101d0d' : king ? '#141726' : sea ? '#041218' : '#0b0a10', side: THREE.BackSide })); shell.position.set(cx, base + 6, cz);
+  // paredes de pedra de verdade (antes era uma caixa preta), arcos entre as colunas e abóbada no escuro
+  const shell = new THREE.Group(), wallM = M.stone.clone(); wallM.color.set((LIGHT[place] || LIGHT.cripta)[5]); wallM.vertexColors = true; for (const [w, x, z, ry] of [[HALF_W, 0, -HALF_L - 1, 0], [HALF_W, 0, HALF_L + 1, Math.PI], [HALF_L, -HALF_W - 1, 0, Math.PI / 2], [HALF_L, HALF_W + 1, 0, -Math.PI / 2]]) { const q = new THREE.PlaneGeometry(w * 2 + 2, 28, Math.ceil(w / 4), 7), u = q.attributes.uv, qp = q.attributes.position, tint = new Float32Array(qp.count * 3); for (let i = 0; i < u.count; i++) { u.setXY(i, u.getX(i) * w / 2.4, u.getY(i) * 5.8); const k = Math.max(.16, 1 - Math.max(0, qp.getY(i) + 6) / 15) * (.8 + .4 * fbm(qp.getX(i) * .13 + x + 60, qp.getY(i) * .2 + 30, 2)); tint.set([k, k, k], i * 3); } q.setAttribute('color', new THREE.BufferAttribute(tint, 3)); const o = new THREE.Mesh(q, wallM); o.position.set(cx + x, base + 7, cz + z); o.rotation.y = ry; o.receiveShadow = true; shell.add(o); }
+  { const top = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2 + 2, HALF_L * 2 + 2).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: hot ? '#160604' : maw ? '#1c080a' : bog ? '#0b140a' : king ? '#0e101c' : sea ? '#041218' : '#08070c' })); top.position.set(cx, base + 20.6, cz); shell.add(top); const ribs = new Kit(); for (let z = -HALF_L + 6; z <= HALF_L - 4; z += 14) { ribs.add(new THREE.TorusGeometry(17, .75, 6, 22, Math.PI).scale(1, .44, 1), M.stone, cx, base + 12.2, cz + z); for (const s of [-1, 1]) { ribs.add(new THREE.TorusGeometry(12.6, .6, 6, 10, Math.PI / 2).scale(1, .55, 1).rotateY(s > 0 ? Math.PI : 0), M.stone, cx + s * 29.6, base + 12.2, cz + z); if (z < HALF_L - 18) ribs.add(new THREE.TorusGeometry(7, .55, 6, 14, Math.PI).scale(1, .72, 1).rotateY(Math.PI / 2), M.stone, cx + s * 17, base + 12.2, cz + z + 7); } } shell.add(ribs.build()); }
+  if (sea || king) { // vitrais altos e a luz que desce deles
+    const pane = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Vector3(...(sea ? [.25, 1.5, 1.7] : [.8, 1, 1.9])) } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } void main(){ vec2 p = vec2(abs(u.x - .5) * 2., u.y); if (p.y > .72 + .28 * sqrt(max(0., 1. - p.x * p.x))) discard; vec2 g = vec2(u.x * 4., u.y * 11.); vec2 f = fract(g); float lead = step(.07, f.x) * step(.05, f.y) * step(.05, .97 - p.x); float k = h(floor(g)); vec3 col = c * (.35 + .9 * k); if (k > .8) col = vec3(1.2, .4, .2); gl_FragColor = vec4(col * lead * (.5 + u.y * .8), 1.); }' }), ray = new THREE.MeshBasicMaterial({ color: new THREE.Color(...(sea ? [.05, .22, .25] : [.11, .13, .25])), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    for (let z = -HALF_L + 13; z < HALF_L - 6; z += 14) for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 10), pane); o.position.set(cx + s * (HALF_W + .9), base + 9.4, cz + z); o.rotation.y = -s * Math.PI / 2; shell.add(o); const r = new THREE.PlaneGeometry(3, 1), rp = r.attributes.position; for (let i = 0; i < 4; i++) { const up = rp.getY(i) > 0, e = rp.getX(i); rp.setXYZ(i, cx + s * (up ? HALF_W : 13), up ? base + 14 : base + .5, cz + z + e * (up ? 1 : 1.9)); } const b = new THREE.Mesh(r, ray); b.frustumCulled = false; b.renderOrder = 3; shell.add(b); } }
   const cols = [], wall = []; for (let z = -HALF_L + 6; z <= HALF_L - 4; z += 14) for (const s of [-1, 1]) { cols.push([cx + s * 17, cz + z]); wall.push([cx + s * (HALF_W - .6), cz + z]); }
   const put = (geo, list, y) => { const im = new THREE.InstancedMesh(geo, M.stone, list.length), m = new THREE.Matrix4(); list.forEach(([x, z], i) => im.setMatrixAt(i, m.makeTranslation(x, groundY(x, z) + y, z))); im.frustumCulled = false; g.add(im); };
   put(new THREE.CylinderGeometry(1.05, 1.25, 13, 10), cols, 6); put(new THREE.BoxGeometry(3.4, 1, 3.4), cols, .4); put(new THREE.BoxGeometry(3, .9, 3), cols, 11.6); put(new THREE.BoxGeometry(2, 14, 5), wall, 6);
@@ -75,8 +82,9 @@ function buildHall(place) {
     const pit = new THREE.Mesh(new THREE.CircleGeometry(17.5, 40).scale(1, .5, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, .16, .06) })); pit.position.set(cx, base + 7.4, cz + 61.2); pit.rotation.y = Math.PI; g.add(pit); }
   g.add(floor, shell, lit); g.userData = { cx, cz, bell: g.userData0 }; scene.add(g); return g;
 }
+const shared = new Set(Object.values(M)); // materiais do jogo inteiro: descartar um deles fazia o mundo engasgar na saída da masmorra
 const homeLook = () => { const h = online.me?.house; return h ? `${h.tier}|${h.theme}|${h.trophies.join()}` : ''; }; // cresceu, mudou de cor ou ganhou troféu: monta de novo
-function dropHall() { if (!hall) return; if (hall.userData.place === 'carcaca') leaveCarcass(); else if (hall.userData.place === 'casa') leaveHome(); scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && o.material !== M.stone) o.material.dispose?.(); }); hall = gate = null; }
+function dropHall() { if (!hall) return; if (hall.userData.place === 'carcaca') leaveCarcass(); else if (hall.userData.place === 'casa') leaveHome(); scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && !shared.has(o.material)) o.material.dispose?.(); }); hall = gate = null; }
 // grade da Fornalha: a mesma linha que o servidor não deixa passar
 function showGate(z) {
   if (!z) { if (gate) { hall.remove(gate); gate.geometry.dispose(); gate.material.dispose(); gate = null; } return; }
@@ -94,6 +102,7 @@ function candles(r, dt) {
 export function tickCrypt(dt = 0) {
   const place = online.on && online.me?.inst ? online.me.place || 'cripta' : ''; if (hall && (hall.userData.place !== place || place === 'casa' && hall.userData.look !== homeLook())) dropHall(); if (!place) return;
   if (!hall) { hall = buildHall(place); hall.userData.place = place; } const { cx, cz } = hall.userData, [fog, dens, flame] = LOOK[place] || LOOK.cripta, r = online.run; scene.fog.color.set(fog); scene.fog.density = dens;
+  { const l = LIGHT[place]; if (l) { sun.color.set(l[0]); sun.intensity = l[1]; ambient.color.set(l[2]); ambient.groundColor.set(l[3]); ambient.intensity = l[4]; } }
   if (place === 'vale') tickValeScene(dt, cx, cz); else if (place === 'casa') tickHomeRoom(dt, cx, cz);
   else if (place === 'arena') { const q = Math.hypot(player.x - cx, player.z - cz); if (q > RING) { player.x = cx + (player.x - cx) / q * RING; player.z = cz + (player.z - cz) / q * RING; } if (online.arena?.s === 0) player.rooted = .15; }
   else {

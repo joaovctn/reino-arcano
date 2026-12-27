@@ -80,6 +80,7 @@ import { onReborn, tickReborn } from './reborn.js';
 import { onVale, tickValeHud } from './vale.js';
 import { onHome, tickHomeDoor } from './home.js';
 import { onBond, onBonds } from './bond.js';
+import { placeGoal } from './inside.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -143,7 +144,7 @@ function snapshot(d) {
   onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; online.run = d.run; online.vale = d.vale; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
   const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); if (st === 3 && e.rawSt !== 3 && !e.hop) { strikeCue(e); if (!d.ev.some(v => v[0] === 'tele' || v[0] === 'mech')) bossSwing(e); } e.rawSt = st; e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
-  for (const ev of d.ev) try { event(ev); } catch (e) { console.warn('[online]', ev[0], e); }
+  for (const ev of d.ev) try { if (online.me?.inst) { if (ev[0] === 'inv' || ev[0] === 'hunt' && ev[1] !== 'win') continue; S.hush = AFAR.has(ev[0]); } event(ev); } catch (e) { console.warn('[online]', ev[0], e); } finally { S.hush = false; }
   for (const [id, e] of mobs) if (!seen.has(id)) { mobs.delete(id); e.guardDome?.end(false); e.guardDome = null; if (e.alive) { e.alive = false; e.gone = true; scene.remove(e.g); } }
   const ps = new Set(); for (const [id, x, z, r, hp, st] of d.p) { const o = others.get(id); ps.add(id); if (o) { pushSample(o.buf, { t: now, x, z, r, st }); o.hp = hp; } }
   for (const [id, o] of others) if (!ps.has(id)) { dropOther(o); others.delete(id); }
@@ -163,6 +164,7 @@ function killMob(e) { e.guardDome?.end(false); e.guardDome = null; // a queda é
   mobs.delete(e.netId); e.alive = false; e.gone = true; if (e.contactShadow) e.contactShadow.visible = false; sound.mobDie(e, e.pos); e.g.__glbAnim?.play('die', .12, true); corpses.push({ g: e.g, t: 0, y: e.g.position.y }); dust(e.pos, 5, 1, 2);
 }
 const itemName = id => { const i = online.cat?.items[id]; return i ? `${i.icon} ${i.name}` : id; };
+const AFAR = new Set(['night', 'grudge', 'rift', 'titan', 'hunt']); // lá dentro, aviso do mundo aberto não cobre a luta
 function event(ev) {
   const [k, a, b, c, by] = ev, e = mobs.get(a);
   if (k === 'dmg' && e) {
@@ -321,7 +323,7 @@ export function updateOnline(dt) {
   tickFoeShots(dt); updateGhosts(dt); tickTrain(dt); tickRaid(dt, id => (id === online.pid ? player : others.get(id)?.g.position));
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
   if (!online.on) return;
-  if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) mission.marker = questSpot(); else { online.goal = online.run && !online.run.done && online.run.kind !== 'abismo' ? { text: 'Avance até o fim e derrote o chefe' } : null; mission.marker = null; } drawGoal(); } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha
+  if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) mission.marker = questSpot(); else { online.goal = { text: placeGoal() }; mission.marker = null; } drawGoal(); } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha
   if (online.dead) player.rooted = .2; if (online.me?.inst && online.me.place !== 'arena') { impact.darkT = Math.max(impact.darkT, .6); const r = online.run, al = online.altar, off = al && al.until > performance.now() ? [al.x, al.z] : r?.seals?.find(x => !x[2]); mission.marker = off ? { x: off[0], z: off[1] } : null; } for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);
   if ((sendT -= dt) <= 0 && !online.dead) { sendT = .1; const m = [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(2)]; if (!lastSent || m.some((v, i) => Math.abs(v - lastSent[i]) > .02)) { lastSent = m; call('Move', ...m); } }
   if (hitT > 0 && (hitT -= dt) <= 0 && hits.size) { call('Hit', [...hits].slice(0, 24)); hits.clear(); }

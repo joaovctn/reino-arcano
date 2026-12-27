@@ -35,3 +35,7 @@ export function touching(a, b, slack = 1) {
 export function clashes(list) { const bad = new Set(); list.forEach((a, i) => { for (let j = 0; j < i; j++) if (touching(a, list[j]) && !(a.fixed && list[j].fixed)) { bad.add(a.id); bad.add(list[j].id); } }); return bad; }
 // modelo canhoto: espelha o que fica na metade de baixo; o topo (mapa, poções, menu) não muda
 export const mirrored = (list, W, H) => Object.fromEntries(list.filter(b => !b.fixed && (b.y > H / 2 || HUD_PADS.includes(b.id) || ['jump', 'dash', 'mount', 'air', 'charge', 'swap'].includes(b.id))).map(b => [b.id, { x: 1 - b.x / W, y: b.y / H, s: b.s, o: b.o, w: b.bw, h: b.bh }]));
+
+// placas de nome: chefe primeiro, depois quem está mais perto. Uma placa só entra se não cobrir outra (e guarda o lugar dela)
+export const plateRank = (e, dist) => dist - (e.worldBoss || e.boss ? 1000 : e.elite || e.grudge || e.prey ? 200 : 0);
+export function freePlate(taken, x, y, w, h) { for (const t of taken) if (x < t[0] + t[2] && x + w > t[0] && y < t[1] + t[3] && y + h > t[1]) return false; taken.push([x, y, w, h]); return true; }

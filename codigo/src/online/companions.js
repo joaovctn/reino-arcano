@@ -62,7 +62,7 @@ function follow(f, w, dt, t) {
 export function tickCompanions(dt, others) {
   const me = online.me, t = performance.now() / 1000; drawButton(me); if (!online.on || !S.playing) { for (const id of [...live.keys()]) free(id); return; }
   const keep = (id, kind, w) => { let f = live.get(id); if (f && f.kind !== kind) { free(id); f = null; } if (!kind || !(kind === 'corvo' || BODY[kind])) return; if (!f) { f = make(kind); live.set(id, f); } f.seen = t; w.v = f.px === undefined ? 0 : Math.hypot(w.x - f.px, w.z - f.pz) / Math.max(.001, dt); f.v = (f.v || 0) + (w.v - (f.v || 0)) * .2; w.v = f.v; f.px = w.x; f.pz = w.z; f.g.visible = w.show; if (w.show) follow(f, w, dt, t); else f.on = false; };
-  if (me) keep('me', me.pet, { x: player.x, y: groundY(player.x, player.z) + (player.jump || 0), z: player.z, yaw: player.yaw, show: !online.dead && me.place !== 'arena' && !me.mount });
+  if (me) keep('me', me.pet, { x: player.x, y: groundY(player.x, player.z) + (player.jump || 0), z: player.z, yaw: player.yaw, show: !online.dead && !['arena', 'vale', 'casa'].includes(me.place) && !me.mount });
   for (const o of others.values()) keep(o.id, o.pet, { x: o.g.position.x, y: o.g.position.y, z: o.g.position.z, yaw: o.g.rotation.y + Math.PI, show: o.g.visible && !o.horse && distXZ(o.g.position, player) < 45 }); for (const [id, f] of live) if (f.seen !== t) free(id);
 }
 // ---------- botão: toque = ataque; segurar = trocar de companheiro ----------
@@ -71,7 +71,7 @@ export function petAttack() {
   const e = softTarget(D.range, .5); if (!e?.netId) { sound.nomana(); banner(`${D.icon} Mire num inimigo e aperte de novo`, 1.6); return; } online.act('Act', 'pet', ['go', String(e.netId)]);
 }
 function drawButton(me) {
-  const show = online.on && S.playing && me && me.lv >= (online.cat?.petLv || 10) && !online.dead && me.place !== 'arena'; if (!btn) {
+  const show = online.on && S.playing && me && me.lv >= (online.cat?.petLv || 10) && !online.dead && !['arena', 'vale', 'casa'].includes(me.place); if (!btn) {
     if (!show) return; btn = document.createElement('button'); btn.id = 'petbtn'; btn.title = 'Companheiro (tecla ,): toque para atacar, segure para trocar'; const ic = document.createElement('span'), cd = document.createElement('b'); btn.append(ic, cd); btn.ic = ic; btn.cd = cd; document.body.append(btn);
     btn.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); hold = setTimeout(() => { hold = 0; openPets(); }, 480); }; btn.onpointerup = e => { e.stopPropagation(); if (hold) { clearTimeout(hold); hold = 0; petAttack(); } }; btn.onpointercancel = btn.onpointerleave = () => { clearTimeout(hold); hold = 0; }; btn.oncontextmenu = e => e.preventDefault(); addEventListener('keydown', e => { if (e.code === 'Comma' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') && !btn.hidden) petAttack(); });
   }

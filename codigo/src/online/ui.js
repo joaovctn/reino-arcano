@@ -19,6 +19,7 @@ import { skyIcon } from './react.js';
 import { gemTag, openGems, openLooks } from './jewels.js';
 import { bogButton, fateOf } from './swamp.js';
 import { skyButton } from './sky_isles.js';
+import { placeName } from './inside.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -48,7 +49,8 @@ let goalSig = '';
 const goButton = go => { const [k, id] = go.split(':'); return k === 'run' ? mkBtn(id === 'heroica' ? '💀 Escolher a masmorra' : id === 'catedral' ? '🔔 Entrar na Catedral' : id === 'raiz' ? '🐍 Entrar na Raiz Afogada' : id === 'carcaca' ? '🫀 Entrar na Carcaça' : id === 'trono' ? '👑 Entrar na Sala do Trono' : id === 'fornalha' ? '🌋 Entrar na Fornalha' : '🕯️ Entrar na Cripta', () => { if (id === 'heroica') { openCrypt(); return; } online.act('Act', 'crypt', ['enter', id]); closePanel(); }, 'on-go') : k === 'frost' ? mkBtn('❄️ Ir aos Picos Gelados', () => { online.act('Act', 'travel', ['picos']); closePanel(); }, 'on-go') : k === 'sky' ? mkBtn('🌌 Subir às Ilhas do Céu', () => { online.act('Act', 'travel', ['ceu']); closePanel(); }, 'on-go') : k === 'bog' ? mkBtn('🐸 Ir ao Pântano Sombrio', () => { online.act('Act', 'travel', ['pantano']); closePanel(); }, 'on-go') : null; };
 export function drawGoal() { const g = online.goal, box = document.getElementById('ongoal'); if (!box) return; const s = g ? g.text + '|' + (g.go || '') : ''; if (s === goalSig && box.firstChild) return; goalSig = s; box.replaceChildren(); if (!g) return; box.append(mkEl('span', '', g.text)); const b = g.go && goButton(g.go); if (b) box.append(b); }
 export function renderOnlineUi() {
-  ensure(); root.hidden = false; const me = online.me, q = document.getElementById('onquest'); q.replaceChildren();
+  ensure(); root.hidden = false; const me = online.me, q = document.getElementById('onquest'); q.replaceChildren(); q.hidden = me.inst !== 0 && me.place === 'casa';
+  if (me.inst) { q.append(mkEl('b', '', placeName())); const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; q.append(goal); goalSig = ''; drawGoal(); qolRows(q); redrawPanel(); return; } // lá dentro interessa o lugar, não a missão de fora
   if (me.quest) { const d = online.cat.quests[me.quest.id]; q.append(mkEl('b', '', `📜 ${d.name}`), mkEl('span', '', me.quest.n >= 0 && me.quest.n < me.quest.count ? `${me.quest.n} / ${me.quest.count}` : '')); const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; q.append(goal); goalSig = ''; } else q.append(mkEl('b', '', '🏆 Todas as missões cumpridas'));
   if (me.bounty.mob) q.append(mkEl('span', '', `🎯 ${online.cat.mobs.find(m => m.id === me.bounty.mob)?.name}: ${me.bounty.n >= me.bounty.count ? '✅' : `${me.bounty.n} / ${me.bounty.count}`}`)); const fl = facLine(); drawGoal(); if (fl) q.append(mkEl('span', '', fl)); const tn = trialNow(); if (tn) q.append(mkEl('span', '', tn)); const tl = taleLine(); if (tl) q.append(mkEl('span', '', tl)); const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far); qolRows(q);
   redrawPanel();

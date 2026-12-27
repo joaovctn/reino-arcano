@@ -2,6 +2,7 @@
 // @imports-begin
 import { flagAt } from '../world/terrain.js';
 import { F_WATER } from '../world/mapdata.js';
+import { online } from '../online/state.js';
 // @imports-end
 // Névoa Baixa nos Vales, Vaga-lumes/Pólen/Cinzas) + 5 Melhorias Físicas (Incêndio em Cadeia pelo Vento,
 // Avalanche em Morros, Ondas Concêntricas na Água, Dano Progressivo em Construções, Bandeiras com Vento Real)
@@ -253,7 +254,7 @@ export function updateVisPhys38(dt) {
     const px = player.x + rv(22), pz = player.z + rv(22), py = heightAt(px, pz) + rand(0.8, 4.5);
     const clear = Math.hypot(px - camera.position.x, pz - camera.position.z) > 9; // colado na câmera, um grão de pólen virava uma bola do tamanho da lua
     const wx = (windField.x || 0) * 0.35, wz = (windField.z || 0) * 0.35;
-    if (!clear) { /* nada na frente da lente */ } else if (kind === 'firefly') {
+    if (!clear || online.me?.inst) { /* nada na frente da lente, nem pólen e vagalume dentro de masmorra */ } else if (kind === 'firefly') {
       glow.add(px, py, pz, wx + rv(0.5), rand(-0.2, 0.5), wz + rv(0.5), rand(0.07, 0.12), 1.4, 0.03, [1.6, 2.6, .7], [0.4, 1.0, 0.2], 0.8, 0, 0);
     } else if (kind === 'ash') {
       glow.add(px, py, pz, wx + rv(0.8), rand(0.8, 2.4), wz + rv(0.8), rand(0.12, 0.22), 1.2, 0.04, [4.5, 1.6, 0.4], [0.6, 0.2, 0.1], 0.8, 0, 0);

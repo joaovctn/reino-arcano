@@ -45,6 +45,7 @@ public partial class Zone
     private void Act(Player p, string what, string[] a)
     {
         string A(int i) => i < a.Length ? a[i] ?? "" : ""; int N(int i) => int.TryParse(A(i), out var n) ? n : 0; double D(int i) => double.TryParse(A(i), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
+        if (what is "friend" or "party" or "trade" or "arena" or "clan" && A(0) is "ask" or "invite" && Players.TryGetValue(N(1), out var hired) && hired.Brain is not null) { p.Say("msg", $"{hired.Name} é um mercenário: só luta, não conversa."); return; }
         switch (what)
         {
             case "dodge": if (!p.Dead && p.StunT <= 0 && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); if (Spec(p, "sombra")) p.Buffs["sombra"] = Now + 3; } break;

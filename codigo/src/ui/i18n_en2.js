@@ -3700,4 +3700,12 @@ export const EN2 = {
   '🟢 no reino': '🟢 in the realm',
   '⚪ fora do reino': '⚪ away',
   '✨ perto de você': '✨ near you',
+  // v97: lugares de dentro
+  '🕯️ Cripta de Valdória': '🕯️ Crypt of Valdória',
+  '🌋 Fornalha': '🌋 Furnace',
+  '🏠 Casa': '🏠 House',
+  'Fique dentro dos círculos para acender as chamas': 'Stand inside the circles to light the flames',
+  'Derrube o rival': 'Take down the rival',
+  'Desça o mais fundo que puder': 'Go as deep as you can',
+  'Vencido! A saída abre em instantes': 'Beaten! The exit opens in a moment',
 };

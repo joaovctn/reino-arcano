@@ -46,7 +46,7 @@ public partial class Zone
         if (kind == "fornalha") Furnace(run); else if (kind == "catedral") Cathedral(run); else if (kind == "raiz") Roots(run); else if (kind == "trono") Throne(run); else if (kind == "carcaca") Carcass(run); else if (kind == "raide") Raid(run, n); else if (kind == "desafio") Weekly(run); else if (kind == "abismo") run.Kind = "abismo"; else {
         Pack(cx - 6, cz + 26, "skeleton", "skeleton", "skeleton"); Pack(cx - 24, cz + 46, "spider", "spider", "skeleton", "skeleton:curandeiro"); Pack(cx - 8, cz + 72, "skeleton:atirador", "cursed_knight:escudeiro", "skeleton", "cursed_knight");
         Spawn("cursed_knight", cx - 14, cz + 98, lv + 1, run.Inst, hp("cursed_knight") * 20, dm("cursed_knight") * 1.4, 1.7, run.Boss, "guardiao"); run.Total++; }
-        foreach (var m in team) { CancelTrade(m); Mount(m, false); m.Inst = run.Inst; m.X = cx; m.Z = cz; m.Budget = MoveCap; m.InvulnT = 4; m.Hp = m.C.MaxHp; m.Say("fix", m.X, m.Z); m.Say("crypt", "in", run.Kind); m.Ver++; SendMe(m); }
+        foreach (var m in team) { CancelTrade(m); Mount(m, false); m.Inst = run.Inst; m.X = cx - 14; m.Z = cz; m.Budget = MoveCap; m.InvulnT = 4; m.Hp = m.C.MaxHp; m.Yaw = Math.PI; m.Say("fix", m.X, m.Z, Math.PI); m.Say("crypt", "in", run.Kind); m.Ver++; SendMe(m); }
         if (kind == "abismo") AbyssOpen(run, team);
     }
     // monstro fora do nível dele: a força acompanha o nível do grupo
@@ -66,7 +66,8 @@ public partial class Zone
             p.Say("crypt", "win", Math.Round(r.T)); SendMe(p); Checkpoint?.Invoke(p);
         }
     }
-    private void Home(Player p) { p.Inst = 0; p.Dead = false; p.Bless.Clear(); p.Offer = []; p.X = Data.SpawnX; p.Z = Data.SpawnZ; p.Budget = MoveCap; p.InvulnT = 3; p.Hp = p.C.MaxHp; p.Say("fix", p.X, p.Z); p.Say("crypt", "out"); p.Ver++; SendMe(p); }
+    private void Home(Player p) { if (p.HomeIn != 0) GoOut(p); p.Inst = 0; p.StunT = p.SlowT = 0; p.Buffs.Clear(); p.Windows.Clear(); p.Dead = false; p.Bless.Clear(); p.Offer = []; p.X = Data.SpawnX; p.Z = Data.SpawnZ; p.Budget = MoveCap; p.InvulnT = 3; p.Hp = p.C.MaxHp; p.Say("fix", p.X, p.Z); p.Say("crypt", "out"); p.Ver++; SendMe(p); }
+    public string PlaceForTest(Player p) => PlaceOf(p);
     private string PlaceOf(Player p) => p.Inst == 0 ? "" : p.HomeIn != 0 ? "casa" : MatchOf(p) is { Vale: true } ? "vale" : MatchOf(p) is not null ? "arena" : runs.TryGetValue(p.Inst, out var r) ? r.Kind : "";
     private object? RunRow(Player p) => p.Inst != 0 && runs.TryGetValue(p.Inst, out var r) ? new { kind = r.Kind, gate = r.GateZ < 1e8 ? r.GateZ : 0, shield = r.Shield, hero = r.Hero ? 1 : 0, affix = r.Hero ? HeroAffix : "", altar = r.TollT > 0 ? new[] { Altars[r.Altar].X, Altars[r.Altar].Z } : null, seals = r.Plates.Select(s => new object[] { s.X, s.Z, (r.Kind is "catedral" or "raiz" ? s.T >= CandleHold : s.T > 0) ? 1 : 0, r.Kind is "catedral" or "raiz" ? Math.Round(Math.Min(1, s.T / CandleHold), 2) : 0, r.Kind == "raiz" && s.Back < 1e8 ? Math.Ceiling(s.Back) : 0 }), open = Math.Ceiling(Math.Max(0, r.OpenT)), shell = r.Shell, shellMax = r.ShellMax, rules = r.Kind == "desafio" ? WeekRules : null, real = r.Real ? 1 : 0, n = r.Stage, total = r.Total, t = Math.Round(r.T), done = r.Done, floor = r.Floor, left = Math.Ceiling(r.Left) } : null;
 

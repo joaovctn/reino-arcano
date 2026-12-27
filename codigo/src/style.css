@@ -621,3 +621,8 @@ body.finishing>:not(#world):not(#fx){opacity:0!important}body.finishing::before,
 .on-ov .hm-th{display:flex;gap:10px;margin:4px 0 10px}.on-ov .hm-th button{width:46px;height:46px;min-width:0;padding:0;border-radius:12px;border:2px solid #ffffff22}.on-ov .hm-th .on{border-color:#ffd88a;box-shadow:0 0 0 2px #ffd88a55}
 .on-ov .bd-st{display:flex;gap:6px;flex-basis:100%}.on-ov .bd-st i{font-style:normal;font-size:11px;font-weight:700;padding:2px 9px;border-radius:9px;background:#ffffff12;opacity:.6}.on-ov .bd-st .on{background:#c79a4a;color:#1a1206;opacity:1}
 body.invale #banner{top:116px}@media (max-height:480px) and (orientation:landscape){body.invale #banner{top:100px}}@media (min-width:1px) and (max-width:640px) and (orientation:portrait){body.invale #banner{top:292px}}
+
+/* v97: caça aos defeitos de tela */
+#toast{top:auto!important;bottom:118px}#oncard{z-index:67}#onquest[hidden]{display:none!important}body.invale #valehud{top:50px}
+@media (orientation:landscape) and (max-height:500px) and (max-width:760px){body.csk4 #classskillbar{left:calc(50% - 92px)}body.csk4 #classskillbar button{width:36px;height:36px}}
+@media (min-width:1px) and (max-width:640px) and (orientation:portrait){body.invale #onquest{display:none}body.invale #valehud{top:226px}body.invale #banner{top:284px}#toast{bottom:150px}}

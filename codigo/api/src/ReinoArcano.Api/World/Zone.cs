@@ -115,7 +115,7 @@ public partial class Zone
             case ChatCmd c: Chat(p, c.Text); break;
             case ActCmd a: Act(p, a.What ?? "", a.Args ?? []); break;
             case RespawnCmd { Near: true }: ReviveNear(p); break;
-            case RespawnCmd: if (p.Dead && MatchOf(p) is null) { p.Dead = false; if (runs.TryGetValue(p.Inst, out var deep) && deep.Kind == "abismo" && !deep.Done) deep.Left -= AbyssFall; (p.X, p.Z) = Revive(p); p.Hp = p.C.MaxHp; p.Mp = 100; p.InvulnT = 3; p.Budget = MoveCap; p.Say("fix", p.X, p.Z); SendMe(p); } break;
+            case RespawnCmd: if (p.Dead && MatchOf(p) is null) { p.Dead = false; if (runs.TryGetValue(p.Inst, out var deep) && deep.Kind == "abismo" && !deep.Done) deep.Left -= AbyssFall; (p.X, p.Z) = Revive(p); p.Hp = p.C.MaxHp; p.Mp = 100; p.InvulnT = 3; p.Budget = MoveCap; if (p.Inst != 0) p.Say("fix", p.X, p.Z, Math.PI); else p.Say("fix", p.X, p.Z); SendMe(p); } break;
         }
     }
 

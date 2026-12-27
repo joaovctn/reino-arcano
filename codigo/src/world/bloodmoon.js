@@ -7,6 +7,7 @@ import { battle } from '../enemies/battle.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 import { meta, saveMeta } from '../meta/talents.js';
+import { online } from '../online/state.js';
 // @imports-end
 // aparecem mais, e cada cristal ganho vale o dobro. Sobreviver até o amanhecer desbloqueia a
 // cor de corte "Lua de sangue" (Visual do mago).
@@ -15,7 +16,8 @@ import { meta, saveMeta } from '../meta/talents.js';
 // Fica fora do desafio diário, do duelo e da história (lá a dificuldade é a da missão).
 
 export const blood = { on: false, armed: true, kills0: 0 };
-const allowed = () => S.playing && !S.daily && !S.duel && S.mode !== 'story' && !S.dungeon;
+const allowed = () => !online.on && S.playing && // no online ela prometia pontos em dobro que o servidor não dá
+  !S.daily && !S.duel && S.mode !== 'story' && !S.dungeon;
 export const bloodHp = () => blood.on ? 1.4 : 1;
 export const bloodDmg = () => blood.on ? 1.3 : 1;
 export function updateBloodMoon(dt) {

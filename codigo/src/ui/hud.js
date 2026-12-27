@@ -88,6 +88,8 @@ import { poiseOf } from '../online/poise.js';
 import { swampZone } from '../online/swamp.js';
 import { skyZone } from '../online/sky_isles.js';
 import { ISLES, SKY_BRIDGES, inSky } from '../world/sky_isles_calc.js';
+import { drawInside, placeName } from '../online/inside.js';
+import { freePlate, plateRank } from './hud_calc.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -115,6 +117,8 @@ const NAMES = { pinch: '🤏 Pinça', fist: '✊ Meteoro', open: '✋ Pronto (em
 let bannerT = 0;
 let breathBtn = null, plungeBtn = null; // botões de ação (sopro montado / ataque aéreo no ar)
 let jumpBtn = null; // botão de pulo (só no celular: segurar plana com o manto)
+// a bússola ocupa só o vão livre entre a placa do herói e os botões (ou o mapa); sem vão, some
+function fitCompass() { const el = $('compass'), box = id => { const r = $(id)?.getBoundingClientRect(); return r && r.width && r.top < 46 ? r : null; }, u = box('unitframe'); if (!u) { el.style.cssText = ''; return; } let l = u.right + 8, r = innerWidth - 8; for (const id of ['quickbar', 'map']) { const b = box(id); if (b && b.left > l - 8) r = Math.min(r, b.left - 8); } const w = Math.min(420, r - l); el.style.visibility = w < 96 ? 'hidden' : ''; el.style.width = w + 'px'; el.style.left = (l + r) / 2 + 'px'; }
 let compassT = 0; // bússola (item 20): ~4 atualizações por segundo, não a cada quadro
 const nums = []; // números de dano flutuando
 
@@ -394,7 +398,7 @@ export function togglePause() {
 let quitAction = null;
 export const onGameOver = fn => quitAction = fn;
 export function gameOver() { S.playing = false; quitAction?.(); }
-export function banner(text, t = 2.5) { $('banner').textContent = text; $('banner').style.opacity = 1; bannerT = t; }
+export function banner(text, t = 2.5) { if (S.hush) return; $('banner').textContent = text; $('banner').style.opacity = 1; bannerT = t; }
 export function popNumber(p, value, color) { if (nums.length < 40) nums.push({ p: p.clone(), value: typeof value === 'string' ? tr(value) : Math.round(value * 10) / 10, color, t: 1 }); } // desenhado no canvas: o tradutor da página não enxerga, então traduz aqui
 
 // ---------- cartas de melhoria ----------
@@ -462,6 +466,7 @@ function drawMap(dt) {
   if ((mapT -= dt) > 0 || !mapBase) return; mapT = .12;
   const cv = $('map'), g = cv.getContext('2d'), W = cv.width, view = 520, k = W / view, src = view / SIZE * 256;
   g.clearRect(0, 0, W, W); g.save(); g.beginPath(); g.arc(W / 2, W / 2, W / 2 - 2, 0, 7); g.clip();
+  const inside = drawInside(g, W); if (!inside) {
   g.drawImage(mapBase, (player.x + HALF) / SIZE * 256 - src / 2, (player.z + HALF) / SIZE * 256 - src / 2, src, src, 0, 0, W, W);
   if (inSky(player.x)) { // lá em cima o mapa é o das ilhas
     g.fillStyle = '#3a4058'; g.fillRect(0, 0, W, W); const at = ([x, z]) => [W / 2 + (x - player.x) * k, W / 2 + (z - player.z) * k]; g.strokeStyle = '#8f8a9c'; g.lineWidth = 5; for (const [a, b] of SKY_BRIDGES) { g.beginPath(); g.moveTo(...at(ISLES[a])); g.lineTo(...at(ISLES[b])); g.stroke(); } ISLES.forEach((i, n) => { g.fillStyle = n === 0 ? '#5f8a6a' : n === 6 ? '#3c2a5a' : '#77738a'; g.beginPath(); g.arc(...at(i), i[2] * k, 0, 7); g.fill(); });
@@ -493,6 +498,7 @@ function drawMap(dt) {
     let mx = (mission.marker.x - player.x) * k, mz = (mission.marker.z - player.z) * k; const l = Math.hypot(mx, mz), R = W / 2 - 10;
     if (l > R) { mx *= R / l; mz *= R / l; }
     g.fillStyle = '#22d3ee'; g.font = 'bold 20px system-ui'; g.textAlign = 'center'; g.fillText('★', W / 2 + mx, W / 2 + mz + 7);
+  }
   }
   g.translate(W / 2, W / 2); g.rotate(-player.yaw); g.fillStyle = '#facc15';
   g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.fill();
@@ -569,7 +575,7 @@ export function updateHud(dt, now) {
     }
     if ($('ufzone')) {
       const rlm = getActiveRealm();
-      const fz = frostZone() || swampZone() || skyZone(); $('ufzone').textContent = fz ? fz : S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
+      const fz = frostZone() || swampZone() || skyZone(); $('ufzone').textContent = placeName() ? placeName() : fz ? fz : S.dungeon ? '🗼 Torre Perdida (Masmorra)' : inSafeZone(player.x, player.z, S.dungeon) ? `🛡️ Zona Segura · ${rlm.name}` : `${rlm.icon} ${rlm.name}`;
     }
     if ($('ufgold')) $('ufgold').textContent = `🪙 ${om ? om.gold : meta.gold || 0}`;
     if ($('ufcrys')) $('ufcrys').textContent = `💎 ${meta.crystals || 0}`;
@@ -598,7 +604,7 @@ export function updateHud(dt, now) {
       if (online.on) for (const m of online.party || []) if (m[7]) targets.push({ x: m[5], z: m[6], icon: '💠', cls: 'pal' });
       if (online.on) for (const o of onlineOthers().values()) if (o.g.visible) targets.push({ x: o.g.position.x, z: o.g.position.z, icon: '👥', cls: 'pal' });
       for (const p of peers.values()) if (p.avatar) targets.push({ x: p.avatar.position.x, z: p.avatar.position.z, icon: '👥', cls: 'pal' });
-      renderCompass($('compass'), player.yaw, player.x, player.z, targets, lang.cur);
+      fitCompass(); renderCompass($('compass'), player.yaw, player.x, player.z, targets, lang.cur);
     } else $('compass').innerHTML = '';
   }
   { const el = $('style'), on = style.list.length >= 2; el.classList.toggle('on', on);
@@ -721,7 +727,7 @@ function drawOverlay(dt) {
   //   💧 molhado (raio dá choque em cadeia) · ❄️ congelado (fogo faz vapor) · 🔥 queimando · ⚡ eletrizado · 🥶 esfriando
   g2d.save(); g2d.font = '16px system-ui'; g2d.textAlign = 'center';
   const myLv = online.on ? online.me?.lv || 1 : meta.lvl?.level || 1;
-  for (const e of enemies) {
+  const plates = []; for (const e of [...enemies].sort((a, b) => plateRank(a, distXZ(a.pos, player)) - plateRank(b, distXZ(b.pos, player)))) {
     const distE = distXZ(e.pos, player);
     if (!e.alive || e.cloak || distE > (e.elite || e.worldBoss ? 90 : 48)) continue;
     let plate = null; // placa desenhada? então os ícones ficam logo acima dela, sem cobrir o nome
@@ -736,10 +742,11 @@ function drawOverlay(dt) {
         const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : e.grudge ? '😈 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : jobI.icon) + ' ' : ''}[Nv ${mLv}] ${label}`;
         g2d.font = (e.worldBoss || e.raidGroupBoss) ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
         const tw = Math.min(220, g2d.measureText(tag).width + 10);
+        const named = freePlate(plates, topS.x - tw / 2, topS.y - 20, tw, 15); // num bando, o nome de quem está mais perto ganha o lugar; os outros ficam com o ícone e a barra
         g2d.fillStyle = e.raidGroupBoss ? 'rgba(40,6,14,0.82)' : 'rgba(10,12,18,0.68)';
-        g2d.fillRect(topS.x - tw / 2, topS.y - 20, tw, 15);
+        if (named) g2d.fillRect(topS.x - tw / 2, topS.y - 20, tw, 15);
         g2d.fillStyle = e.raidGroupBoss ? '#f87171' : (e.raidGroupMob ? '#fb923c' : (e.worldBoss ? '#facc15' : (jobI ? jobI.color : e.passive && !e.aggroed ? '#e2e8f0' : diff.color)));
-        g2d.fillText(tag, topS.x, topS.y - 9);
+        if (named) g2d.fillText(tag, topS.x, topS.y - 9); else if (jobI && freePlate(plates, topS.x - 8, topS.y - 20, 16, 15)) g2d.fillText(jobI.icon, topS.x, topS.y - 9);
         plate = topS;
         // Barra de vida compacta
         const bw = e.raidGroupBoss ? 96 : (e.worldBoss ? 78 : (e.raidGroupMob ? 64 : 52)), bh = (e.worldBoss || e.raidGroupBoss) ? 6 : 4;

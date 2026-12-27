@@ -105,6 +105,8 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^(.+) é um mercenário: só luta, não conversa\.$/, '$1 is a mercenary: fights only, no talking.'],
+  [/^(.+) saiu\. (.+) entrou no lugar\.$/, '$1 left. $2 took the spot.'],
   [/^🎓 (.+) e você agora são mestre e aprendiz$/, '🎓 $1 and you are now master and apprentice'],
   [/^🎓 Seu aprendiz chegou ao nível (\d+)$/, '🎓 Your apprentice reached level $1'],
   [/^🎓 Nível (\d+): um marco do aprendizado\. Prêmio para os dois!$/, '🎓 Level $1: an apprenticeship milestone. A prize for both!'],
