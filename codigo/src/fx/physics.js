@@ -1,7 +1,7 @@
 // Física de verdade para os pedaços (Rapier, motor de física em WebAssembly, gratuito).
 // @imports-begin
 import * as THREE from 'three';
-import { flagAt, heightAt } from '../world/terrain.js';
+import { flagAt, heightAt, isWater } from '../world/terrain.js';
 import { near } from '../world/things.js';
 import { V, prune } from '../core/util.js';
 import { buoyancyForce, debrisHitDamage, splashPower, windVector } from './physicscalc.js';
@@ -161,7 +161,7 @@ export function updatePhysics(dt) {
     b.lastV = speed;
     // #5 e #8: flutuação na água (madeira boia) e respingo ao entrar na água
     const gy = heightAt(t.x, t.z), wy = waterLevelAt(t.x, t.z);
-    const overWater = gy < wy - .15 && t.y - b.halfH < wy;
+    const overWater = isWater(t.x, t.z) && gy < wy - .15 && t.y - b.halfH < wy;
     if (overWater) {
       if (!b.inWater && v.y < -3.5) waterSplash(t.x, t.z, b.mass, v.y);
       b.inWater = true;

@@ -100,6 +100,6 @@ test('slash: redondo grande ganha colunas laterais e margens limitadas; caixa n�
 test('rubble some mais rápido; topo do morro não fica 45 s no chão', () => {
   assert.ok(rubble.includes('life = rand(5, 8)'), 'o entulho devia durar 5-8 s, não 7-11 s');
   assert.ok(!rubble.includes('life = rand(7, 11)'), 'não pode restar a vida longa do entulho');
-  assert.ok(destruction.includes("kind === 'hill' ? 20 : 12"), 'o topo do morro devia durar 20 s, não 45 s');
+  assert.ok(destruction.includes("kind === 'hill' ? 20 : kind === 'tree' ? 8 : 12"), 'o topo do morro devia durar 20 s, não 45 s');
   assert.ok(!destruction.includes("kind === 'hill' ? 45 : 12"), 'não pode restar os 45 s do topo do morro');
 });

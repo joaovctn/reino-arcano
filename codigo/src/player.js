@@ -78,6 +78,7 @@ import { battle } from './enemies/battle.js';
 import { holdSky, inSky } from './world/sky_isles_calc.js';
 import { dropWing, leap, mayLeap, poseSoar, tickSoar } from './online/soar.js';
 import { roomReach } from './online/home.js';
+import { isWater } from './world/terrain.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -388,7 +389,7 @@ export function updatePlayer(dt) {
   speed *= (1 - weather.k.snow * .2) * (cookBuff.speed || 1) * (mods.moveSpeed || 1) * classTempSpeedMul(); // andar na neve cansa; sopa ágil, botas e Olho de Águia aceleram
   if (player.slowT > 0) { player.slowT -= dt; speed *= .6; } // golpe do elemental de gelo
   const { yaw } = player, ox = player.x, oz = player.z;
-  const gyNow = groundY(player.x, player.z), wyNow = waterLevelAt(player.x, player.z);
+  const gyNow = groundY(player.x, player.z), wyNow = isWater(player.x, player.z) ? waterLevelAt(player.x, player.z) : -Infinity; // vale seco não é água: antes o herói andava 35% mais devagar e escorregando
   const inDeepWater = !mount.on && !(player.fly > 1) && gyNow < wyNow - .45 && player.jump <= .1;
   const onIce = !mount.on && player.jump <= .1 && (weather.k.snow > .65 || gyNow < wyNow - .1 && weather.k.snow > .3);
   const traction = player.jump > .1 ? 4.5 : onIce ? 2.8 : inDeepWater ? 5.5 : 13;

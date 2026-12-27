@@ -96,6 +96,31 @@ function crumble(q, speed) {
   dust(p.clone(), 16, q.r + 3, 5); sound.collapse(p.clone(), Math.min(1.5, q.h / 9)); S.shake = Math.max(S.shake, .9);
   removeBody(q.b); q.b = null; q.life = Math.min(q.life, .01); // o pedaço inteiro some; ficam os blocos
 }
+// Tamanho de verdade do pedaço que sobrou de um lado do corte (o clippingPlane só esconde o outro lado, a malha continua inteira).
+// Olha os vértices do lado que fica e os pontos onde as arestas cruzam o plano. Malha pesada: amostra até 700 triângulos.
+const kA = V(), kB = V(), kC = V(), kX = V();
+export function keptBounds(root, plane, out = new THREE.Box3()) {
+  out.makeEmpty(); root.updateWorldMatrix(true, true);
+  root.traverse(o => {
+    const p = o.isMesh && o.geometry?.attributes.position; if (!p) return;
+    const ix = o.geometry.index, n = Math.floor((ix ? ix.count : p.count) / 3), step = Math.max(1, Math.ceil(n / 700)), at = (i, v) => v.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(o.matrixWorld);
+    for (let t = 0; t < n; t += step) {
+      const T = [at(t * 3, kA), at(t * 3 + 1, kB), at(t * 3 + 2, kC)], d = T.map(v => plane.distanceToPoint(v));
+      for (let i = 0; i < 3; i++) { const j = (i + 1) % 3; if (d[i] >= 0) out.expandByPoint(T[i]); if (d[i] * d[j] < 0) out.expandByPoint(kX.lerpVectors(T[i], T[j], d[i] / (d[i] - d[j]))); }
+    }
+  });
+  return out;
+}
+// caixa de colisão do pedaço, medida nele. Antes era um tamanho fixo perto do meio da coisa: cortada no alto,
+// a copa parava com a caixa invisível no chão e as folhas metros acima dela.
+function pieceBox(copy, cut, center, ground, kind) {
+  const b = keptBounds(copy, cut); if (b.isEmpty()) return null;
+  if (b.max.y < ground + .3) return null;
+  b.min.y = Math.max(b.min.y, ground + .05); // raiz e alicerce enterrados não contam (a física cuspiria o pedaço para cima)
+  const size = b.getSize(V()), mid = b.getCenter(V()), side = kind === 'tree' ? .36 : .42; // galho fino dos lados cede: a caixa é mais estreita que as folhas
+  const squash = kind === 'tree' ? size.y * .06 : 0; // e as folhas de baixo amassam um pouco no chão
+  return { half: V(Math.max(.2, size.x * side), Math.max(.12, size.y / 2 - squash), Math.max(.2, size.z * side)), offset: mid.sub(center), low: b.min.y - center.y };
+}
 export function cutGroup(g, center, floor, plane, r, h, kind = '') {
   g.__glbAnim?.dispose?.();
   bakeSkinned(g);
@@ -119,7 +144,8 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
     scene.add(pivot); pivot.updateMatrixWorld(true);
     // Árvores: só fixa o toco de baixo se o corte for quase horizontal (n.y < -0.65); corte diagonal ou alto faz cair tudo!
     const lower = kind === 'tree' ? cut.normal.y < -.65 : cut.normal.y < -.25;
-    const pieceFloor = (kind === 'tree' && !lower) ? floor - h * .34 : floor;
+    const ground = center.y - h / 2, box = lower || kind === 'hill' ? null : pieceBox(copy, cut, center, ground, kind);
+    const pieceFloor = box ? ground - box.low : (kind === 'tree' && !lower) ? floor - h * .34 : floor;
     pieces.push({ pivot, origPos: center.clone(), own, cap, cut, live, fixed: lower, glowT: 1, cool: CAP_COOL[kind] || capCool,
       v: cut.normal.clone().multiplyScalar(lower ? 0 : (kind === 'tree' ? 2.4 : 5)).add(V(0, lower ? 0 : (kind === 'tree' ? .4 : 2), 0)),
       spin: lower ? V() : V(cut.normal.z, 0, -cut.normal.x).multiplyScalar(kind === 'tree' ? 1.15 : (cut.normal.y > .25 ? .7 : 1.2)),
@@ -127,10 +153,10 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
     const q = pieces[pieces.length - 1];
     if (!lower) { // a metade que se solta ganha um corpo físico (caixa compacta para a copa cair e deitar no chão sem flutuar)
       const n = cut.normal, k = Math.min(r, h) * (kind === 'tree' ? .22 : .35);
-      const half = kind === 'tree' ? V(Math.max(.55, r * .85), Math.max(.65, h * .16), Math.max(.55, r * .85)) : V(r * .6, Math.max(.3, h * .3), r * .6);
+      const half = box ? box.half : kind === 'tree' ? V(Math.max(.55, r * .85), Math.max(.65, h * .16), Math.max(.55, r * .85)) : V(r * .6, Math.max(.3, h * .3), r * .6);
       const vel = kind === 'tree' ? away(center).multiplyScalar(2.4).addScaledVector(n, 1.1).add(V(0, -1.2, 0)) : away(center).multiplyScalar(2.5).addScaledVector(n, 1.2);
       const spin = q.spin.clone().multiplyScalar(kind === 'tree' ? .85 : .35);
-      q.b = addBox(pivot, { half, offset: V(n.x * k, kind === 'tree' ? h * .12 : n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel, spin, mass: kind === 'tree' ? 1.6 : 1.5, buoyant: kind === 'tree',
+      q.b = addBox(pivot, { half, offset: box ? box.offset : V(n.x * k, kind === 'tree' ? h * .12 : n.y * k + (n.y > .25 ? h * .1 : 0), n.z * k), vel, spin, mass: kind === 'tree' ? 1.6 : 1.5, buoyant: kind === 'tree',
         // ao bater no chão: sempre levanta poeira; árvores soltam folhas em vez de virar cubos de pedra
         onLand: (b, sp) => {
           if (h > 5 && kind !== 'hill' && kind !== 'tree' && sp > 9) { crumble(q, sp); return; }
@@ -143,7 +169,7 @@ export function cutGroup(g, center, floor, plane, r, h, kind = '') {
           }
           if (big > .4) S.shake = Math.max(S.shake, .25 + .35 * big);
         } });
-      if (q.b) q.life = kind === 'hill' ? 20 : 12; // o topo do morro fica no chão um bom tempo (antes 45 s lotando o campo)
+      if (q.b) q.life = kind === 'hill' ? 20 : kind === 'tree' ? 8 : 12; // o topo do morro fica no chão um bom tempo (antes 45 s lotando o campo)
     }
   }
   scene.remove(g);

@@ -81,6 +81,7 @@ import { lensGuard, mobLunge } from '../fx/gait_calc.js';
 import { DEEP_TYPES, coat } from './deep_models.js';
 import { PIERCERS } from './tactics_calc.js';
 import { keepIn } from '../ui/hud_calc.js';
+import { isWater } from '../world/terrain.js';
 // @imports-end
 //
 // Como a IA pensa:
@@ -934,7 +935,7 @@ export function updateEnemies(dt, now) {
     c.v.y -= 24 * dt; e.pos.addScaledVector(c.v, dt);
     g.rotation.x += c.spin.x * dt; g.rotation.z += c.spin.z * dt;
     // #8 e #10: queda física realista com quique, rolamento, poeira e respingo na água
-    if (!c.splashed && gy < wy - .15 && e.pos.y < wy) { c.splashed = true; waterSplash(e.pos.x, e.pos.z, 1.1, c.v.y); c.v.multiplyScalar(.45); }
+    if (!c.splashed && isWater(e.pos.x, e.pos.z) && gy < wy - .15 && e.pos.y < wy) { c.splashed = true; waterSplash(e.pos.x, e.pos.z, 1.1, c.v.y); c.v.multiplyScalar(.45); }
     if (!c.noGround && e.pos.y < gy) {
       e.pos.y = gy;
       if (c.v.y < -6 && !c.bounced) { c.bounced = true; c.v.y = -c.v.y * .32; c.v.x *= .55; c.v.z *= .55; c.spin.multiplyScalar(.6); dust(e.pos, 4, 1.2, 1.8); }

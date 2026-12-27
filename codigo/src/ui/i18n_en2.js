@@ -3708,4 +3708,6 @@ export const EN2 = {
   'Derrube o rival': 'Take down the rival',
   'Desça o mais fundo que puder': 'Go as deep as you can',
   'Vencido! A saída abre em instantes': 'Beaten! The exit opens in a moment',
+  // v98
+  'Limite de gemas atingido.': 'Gem limit reached.',
 };

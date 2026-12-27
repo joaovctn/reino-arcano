@@ -6,6 +6,7 @@ import { snowU } from '../core/weather.js';
 import { CLOUD_GLSL, cloudTime } from './cloudshadow.js';
 import { online } from '../online/state.js';
 import { inSky, skyY } from './sky_isles_calc.js';
+import { F_WATER } from './mapdata.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
@@ -94,6 +95,8 @@ export function normalAt(i, j, out) {
 // ---------- grade do chão ----------
 export const fidx = (x, z) => clamp(Math.floor((z + HALF) / GF), 0, GN - 1) * GN + clamp(Math.floor((x + HALF) / GF), 0, GN - 1);
 export const flagAt = (x, z) => { const d = dungeonFlag(x, z); return d >= 0 ? d : flags[fidx(x, z)]; }; // dentro da masmorra, as paredes contam como construção
+// tem água de verdade aqui? Comparar só a altura do chão com waterLevelAt não basta: longe do rio ele devolve o nível do lago, e todo vale seco mais baixo que o lago virava "debaixo d'água"
+export const isWater = (x, z) => !!(flagAt(x, z) & F_WATER);
 export function markArea(x, z, r, flag, box) {
   const reach = box ? Math.hypot(box.hw, box.hd) : r, step = GF * .5;
   for (let gz = z - reach; gz <= z + reach; gz += step) for (let gx = x - reach; gx <= x + reach; gx += step) {
