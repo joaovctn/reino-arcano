@@ -25,6 +25,7 @@ import { elixirRow, signed } from './trade.js';
 import { openOnlineShop } from './bag.js';
 import { toggleMeter } from './fight_hud.js';
 import { bountyLine, openTracker, shownRow, starOn } from './tracker.js';
+import { openChat, sayTo } from './chat.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
@@ -32,11 +33,12 @@ let root = null, panel = null, statusEl = null, logT = 0, chatOpen = false;
 export const mkEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 export const mkBtn = (txt, fn, cls = '') => { const b = mkEl('button', cls, txt); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
 
+const chatBtn = () => { const b = mkBtn('💬', () => openChat(), 'on-chatbtn'); b.id = 'onchatbtn'; b.setAttribute('aria-label', 'Conversa'); return b; };
 function ensure() {
   if (root) return root; root = mkEl('div'); root.id = 'onlineui';
   const q = mkEl('div', 'on-quest'); q.id = 'onquest'; const log = mkEl('div', 'on-log'); log.id = 'onlog';
-  const row = mkEl('div', 'on-row'); const count = mkEl('span', 'on-count'); count.id = 'oncount'; row.append(count, mkBtn('💬', () => openOnlineChat(), 'on-chatbtn'), mkBtn('⚜️', () => openRealmMenu(), 'on-chatbtn'), mkBtn('📊', toggleMeter, 'on-chatbtn on-mt')); row.lastChild.id = 'onmtbtn'; row.lastChild.hidden = true; row.lastChild.setAttribute('aria-label', 'Dano do grupo');
-  const f = mkEl('form', 'on-chat'); f.id = 'onchat'; f.hidden = true; const inp = mkEl('input'); inp.maxLength = 120; inp.placeholder = 'Fale com o reino…'; inp.enterKeyHint = 'send'; inp.setAttribute('aria-label', 'Mensagem'); f.append(inp); f.onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); if (t) online.act('Chat', t); inp.value = ''; closeChat(); }; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); }; inp.onblur = () => setTimeout(closeChat, 150);
+  const row = mkEl('div', 'on-row'); const count = mkEl('span', 'on-count'); count.id = 'oncount'; row.append(count, chatBtn(), mkBtn('⚜️', () => openRealmMenu(), 'on-chatbtn'), mkBtn('📊', toggleMeter, 'on-chatbtn on-mt')); row.lastChild.id = 'onmtbtn'; row.lastChild.hidden = true; row.lastChild.setAttribute('aria-label', 'Dano do grupo');
+  const f = mkEl('form', 'on-chat'); f.id = 'onchat'; f.hidden = true; const inp = mkEl('input'); inp.maxLength = 120; inp.placeholder = 'Fale com o reino…'; inp.enterKeyHint = 'send'; inp.setAttribute('aria-label', 'Mensagem'); f.append(inp); f.onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); if (t) sayTo(t); inp.value = ''; closeChat(); }; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); }; inp.onblur = () => setTimeout(closeChat, 150);
   const pt = mkEl('div', 'on-party'); pt.id = 'onparty'; const evb = mkEl('div', 'on-event'); evb.id = 'onevent'; root.append(row, evb, q, pt, log, f); document.body.append(root);
   addEventListener('keydown', e => { if (!online.on || chatOpen || e.target?.tagName === 'INPUT') return; if (e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); openOnlineChat(); } if (e.code === 'Escape' && panel) { e.stopImmediatePropagation(); closePanel(); } }, true);
   return root;

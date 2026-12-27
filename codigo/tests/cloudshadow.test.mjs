@@ -51,7 +51,7 @@ test('fiação: o shader do chão aplica a sombra e o tempo avança por quadro',
   const terrain = readFileSync(new URL('../src/world/terrain.js', import.meta.url), 'utf8');
   assert.ok(terrain.includes("import { CLOUD_GLSL, cloudTime } from './cloudshadow.js'"), 'terrain sem importar a sombra');
   assert.ok(terrain.includes('sh.uniforms.uCloudT = cloudTime'), 'uniform do tempo sem ligar');
-  assert.ok(terrain.includes("varying vec3 vWP;' + CLOUD_GLSL)"), 'função GLSL fora do shader');
+  assert.ok(terrain.includes("varying vec3 vWP;' + CLOUD_GLSL +"), 'função GLSL fora do shader');
   assert.ok(terrain.includes('diffuseColor.rgb *= 1.0 - cloudShadow(vWP.xz, uCloudT);'), 'shader não escurece com a sombra');
   assert.ok(terrain.includes('export function updateTerrain(now)'), 'updateTerrain sem receber o tempo');
   assert.ok(terrain.includes('cloudTime.value = (now / 1000) % 628.32'), 'tempo da sombra sem avançar (e sem enrolar no período)');

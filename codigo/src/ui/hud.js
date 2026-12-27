@@ -93,6 +93,7 @@ import { freePlate, plateRank } from './hud_calc.js';
 import { cued, drawDanger } from './danger.js';
 import { tickCalmHud } from './calm_hud.js';
 import { cartSpot } from '../online/field.js';
+import { drawMenuHero } from './menu_hero.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -384,7 +385,7 @@ export function showEnd({ fight = null, title, text, score, wave, mode, duration
 }
 export function showMenu(title, result) {
   $('title').textContent = title; $('result').textContent = result || '';
-  $('menu').hidden = false; $('hudwrap').classList.add('hide'); hideQuickbar(); $('banner').style.opacity = 0; // HUD de partida não vaza para o menu (a quickbar vive no body, fora do #hudwrap)
+  $('menu').hidden = false; drawMenuHero(); $('hudwrap').classList.add('hide'); hideQuickbar(); $('banner').style.opacity = 0; // HUD de partida não vaza para o menu (a quickbar vive no body, fora do #hudwrap)
 }
 export function hideMenu(mode) {
   $('menu').hidden = true; $('hudwrap').classList.remove('hide');

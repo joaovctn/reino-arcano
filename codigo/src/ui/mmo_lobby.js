@@ -194,6 +194,12 @@ export function closeMmoLobby() {
   stopStage3D();
 }
 
+/** Atalho da tela inicial: entra no mundo online com o herói daquela classe, sem passar pelo salão. */
+export function continueHero(cls) {
+  const list = loadAccountRoster(), sel = list.find(c => c.id === meta.activeCharId && c.heroClass === cls) || list.find(c => c.heroClass === cls); if (!sel || !account.token) { openMmoLobby(account.token ? 'roster' : 'login'); return; }
+  meta.activeCharId = sel.id; meta.heroName = sel.name; meta.activeTitle = sel.title || ''; selectHeroClass(cls, () => { gearLook?.(meta.eq || {}, meta.look || {}); refreshLiveStats?.(); }); saveMeta();
+  Promise.resolve(enterWorldCb?.(sel)).then(() => startOnline(cls)).then(ok => { if (!ok) openMmoLobby('roster'); }).finally(() => refreshClassSkillBar());
+}
 export function openMmoLobby(startStep = 'login') {
   if (!lobbyEl) {
     lobbyEl = document.createElement('div');

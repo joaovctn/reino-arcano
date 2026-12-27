@@ -28,6 +28,7 @@ const SN = [300, 700, 1200][Q.cells > 60 ? 2 : Q.cells > 40 ? 1 : 0];
 const snowGeo = new THREE.BufferGeometry(); { const a = new Float32Array(SN * 3); for (let i = 0; i < SN; i++) a.set([rand(-R, R), rand(0, H), rand(-R, R)], i * 3); snowGeo.setAttribute('position', new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage)); }
 const snowMat = new THREE.PointsMaterial({ color: '#ffffff', size: .16, transparent: true, opacity: 0, depthWrite: false, fog: false });
 const snow = new THREE.Points(snowGeo, snowMat); snow.frustumCulled = false; snow.visible = false; scene.add(snow);
+export const wetU = { value: 0 }, rainU = { value: 0 }; // chão molhado (0 a 1) e chuva caindo agora: lidos pelo terreno e pelas pedras
 export const snowU = { value: 0 }; // quanto de neve cobre o chão (lido pelo shader do terreno)
 
 export function updateWeather(dt) {

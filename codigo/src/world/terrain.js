@@ -2,7 +2,7 @@
 // @imports-begin
 import { dungeonFlag } from './dungeon.js';
 import { S } from '../state.js';
-import { snowU } from '../core/weather.js';
+import { rainU, snowU, wetU } from '../core/weather.js';
 import { CLOUD_GLSL, cloudTime } from './cloudshadow.js';
 import { online } from '../online/state.js';
 import { inSky, skyY } from './sky_isles_calc.js';
@@ -111,10 +111,14 @@ export function markArea(x, z, r, flag, box) {
 // ---------- material: mistura textura de rocha nas encostas ----------
 export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.ground, roughness: .96, side: THREE.DoubleSide });
 terrainMat.onBeforeCompile = sh => {
-  sh.uniforms.rockMap = { value: TEX.rock }; sh.uniforms.snowK = snowU; sh.uniforms.uCloudT = cloudTime; // sombras das nuvens (item 24): o tempo avança em updateTerrain; neve caindo cobre o chão aos poucos
+  sh.uniforms.rockMap = { value: TEX.rock }; sh.uniforms.snowK = snowU; sh.uniforms.uCloudT = cloudTime; sh.uniforms.uWet = wetU; sh.uniforms.uRain = rainU; // sombras das nuvens (item 24): o tempo avança em updateTerrain; neve caindo cobre o chão aos poucos
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock; varying float vRock; varying vec3 vWP;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock; vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap; uniform float snowK; uniform float uCloudT; varying float vRock; varying vec3 vWP;' + CLOUD_GLSL)
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap; uniform float snowK; uniform float uCloudT; uniform float uWet, uRain; varying float vRock; varying vec3 vWP;' + CLOUD_GLSL + `
+      float wh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+      float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }
+      // um pingo por quadradinho: o anel cresce e some; devolve para onde a superfície inclina
+      vec2 drip(vec2 p, float t){ vec2 c = floor(p), f = fract(p) - .5; float r = wh(c + 7.0), k = fract(t * .9 + r * 9.0); vec2 o = f - (vec2(wh(c + 1.0), wh(c + 3.0)) - .5) * .5; float d = length(o); return o / max(d, .001) * sin((d - k * .5) * 60.0) * (1.0 - smoothstep(.0, .09, abs(d - k * .5))) * (1.0 - k); }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
       vec3 rk = texture2D(rockMap, vec2(vWP.x + vWP.y, vWP.z - vWP.y) * 0.09).rgb;
       diffuseColor.rgb = mix(diffuseColor.rgb, rk * 0.92, vRock * 0.85);
@@ -139,7 +143,19 @@ terrainMat.onBeforeCompile = sh => {
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.6, .78, .55), kForest * .7);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.32, .3, .36) + vec3(.05, .02, .01), kVolc * .85);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .62, .4) * (.8 + .4 * diffuseColor.g), kDesert * .9); // areia avermelhada (mantém um pouco do relevo)
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), snowCover);`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), snowCover);
+      // chuva: a terra escurece e a água junta no que é plano
+      float wetG = uWet * (1.0 - snowCover), pud = 0.0;
+      if (wetG > .01) {
+        vec3 gn = normalize(cross(dFdx(vWP), dFdy(vWP))); float flatG = smoothstep(.955, .992, abs(gn.y)) * flatK; float low = wn(vWP.xz * .31) * .62 + wn(vWP.xz * .83 + 9.0) * .28 + wn(vWP.xz * 2.6) * .1;
+        pud = smoothstep(.80 - wetG * .14, .84 - wetG * .14, low) * flatG * (1.0 - kDesert) * (1.0 - smoothstep(45.0, 75.0, distance(vWP, cameraPosition))); diffuseColor.rgb *= mix(1.0, .62, wetG * flatK); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .32 + vec3(.012, .016, .022), pud);
+      }`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      roughnessFactor = mix(mix(roughnessFactor, .62, wetG * flatK), .08, pud);`)
+    .replace('#include <opaque_fragment>', /* céu de chuva é cinza: a poça não vira piscina */ `if (pud > .01) { float gr = dot(outgoingLight, vec3(.3, .55, .15)); outgoingLight = mix(outgoingLight, gr * vec3(.95, .99, 1.04), pud * .72); }
+      #include <opaque_fragment>`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (pud > .01) { vec2 dr = uRain > .1 ? (drip(vWP.xz * 1.7, uCloudT) + drip(vWP.xz * 2.9 + 4.0, uCloudT * 1.2)) * uRain * .16 : vec2(0.0); normal = normalize(mix(normal, normalize((viewMatrix * vec4(dr.x, 1.0, dr.y, 0.0)).xyz), pud)); }`);
 };
 
 // ---------- blocos de 200 m: perto = detalhado, longe = simples ----------

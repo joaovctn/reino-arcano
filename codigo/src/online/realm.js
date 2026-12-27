@@ -31,6 +31,8 @@ import { cartLine, cartSpot } from './field.js';
 import { hallSection, openMarket, openWorkshop } from './trade.js';
 import { openOnlineBag } from './bag.js';
 import { askReady, readyMark, toggleMeter } from './fight_hud.js';
+import { openRegions } from './regions.js';
+import { onLetter } from './chat.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -41,7 +43,7 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function openRealmMenu() {
   if (!online.me) return; openPanel('⚜️ Reino', b => {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
-    add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add(`🌟 Talentos${talentsLeft(me) ? ` (${talentsLeft(me)})` : ''}`, openTalents); add(`✦ Renascer${me.reborn ? ` (${me.reborn})` : ''}`, openReborn); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('📖 Bestiário', openBeasts); add('💎 Gemas', openGems); add('👗 Aparência', openLooks); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('👹 Raide', openRaid); add('⏱️ Desafio da Semana', openWeek); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
+    add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add(`🌟 Talentos${talentsLeft(me) ? ` (${talentsLeft(me)})` : ''}`, openTalents); add(`✦ Renascer${me.reborn ? ` (${me.reborn})` : ''}`, openReborn); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('📖 Bestiário', openBeasts); if (me.reg) add('🧭 Regiões', () => openRegions()); add('💎 Gemas', openGems); add('👗 Aparência', openLooks); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('👹 Raide', openRaid); add('⏱️ Desafio da Semana', openWeek); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
     add('🏠 Minha casa', openHome); add('🎓 Mestre e aprendiz', openBond); add('🔥 Vale das Três Chamas', openVale); add(me.place === 'arena' || me.place === 'vale' ? '🏳️ Desistir da luta' : me.place === 'casa' ? '🚪 Sair de casa' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act({ arena: 'arena', vale: 'vale', casa: 'home' }[me.place] || 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
   });
 }
@@ -151,7 +153,7 @@ export function tickRealm(dt) {
 // ---------- amigos ----------
 const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena', vale: 'no Vale', casa: 'em casa', abismo: 'no Abismo', catedral: 'na Catedral', raiz: 'na Raiz Afogada', trono: 'na Sala do Trono', carcaca: 'na Carcaça', raide: 'na raide', desafio: 'no Desafio' };
 export function onFriends(rows) { pals = rows || []; redrawPanel(); }
-export function onTell(acc, name, text, mine) { feed(text, mine ? `💌 para ${name}` : `💌 ${name}`); if (!mine) { toast(`💌 ${name}`, text.slice(0, 90)); sound.banner(); } }
+export function onTell(acc, name, text, mine) { onLetter(name, text, mine); feed(text, mine ? `💌 para ${name}` : `💌 ${name}`); if (!mine) { toast(`💌 ${name}`, text.slice(0, 90)); sound.banner(); } }
 export function openFriends() {
   if (!online.me) return; act('friend', 'list'); openPanel('💌 Amigos', b => {
     if (!pals.length) b.append(mkEl('p', 'on-empty', 'Sua lista está vazia. No painel do Grupo, toque em 💌 ao lado de quem está no reino.'));

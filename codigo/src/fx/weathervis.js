@@ -1,7 +1,7 @@
 // Clima que se vê no mundo (v25): poças e respingos na chuva, neve nos telhados, folhas no vento.
 // @imports-begin
 import * as THREE from 'three';
-import { snowU, weather } from '../core/weather.js';
+import { rainU, snowU, weather, wetU } from '../core/weather.js';
 import { M } from '../core/materials.js';
 import { V, distXZ } from '../core/util.js';
 import { rand, rv } from '../core/math.js';
@@ -69,8 +69,8 @@ export function updateWeatherVis(dt, now) {
   const outside = !S.dungeon && !S.ar;
   const k = weather.k;
   // molhado: sobe com a chuva em ~20 s e seca em ~60 s
-  wet = Math.max(0, Math.min(1, wet + (k.rain > .25 ? dt / 20 : -dt / 60)));
-  const pOn = outside && wet > .02;
+  wet = Math.max(0, Math.min(1, wet + (k.rain > .25 ? dt / 20 : -dt / 60))); wetU.value = outside ? wet : 0; rainU.value = outside ? k.rain : 0;
+  const pOn = false; // as poças agora nascem no próprio chão (world/terrain.js): seguem o relevo e refletem o céu
   puddles.visible = pOn; puddles.count = pOn ? PN : 0;
   if (pOn) {
     puddles.material.opacity = .7 * wet;
@@ -89,9 +89,7 @@ export function updateWeatherVis(dt, now) {
     for (let i = 0; i < RN; i++) {
       const r = rp[i]; r.t += dt * 1.6;
       if (r.t >= 1) { // renasce: metade dentro das poças, metade em qualquer lugar perto
-        r.t = 0; const q = pd[(Math.random() * PN) | 0];
-        if (Math.random() < .6 && q.ok) r.p.set(q.p.x + rv(q.r * .8), q.p.y + .02, q.p.z + rv(q.r * .8));
-        else { const a = Math.random() * 7, d = rand(2, 18); r.p.set(player.x + Math.cos(a) * d, 0, player.z + Math.sin(a) * d); r.p.y = heightAt(r.p.x, r.p.z) + .06; }
+        r.t = 0; { const a = Math.random() * 7, d = rand(2, 18); r.p.set(player.x + Math.cos(a) * d, 0, player.z + Math.sin(a) * d); r.p.y = heightAt(r.p.x, r.p.z) + .06; }
         r.r = rand(.15, .35);
       }
       _o.position.copy(r.p); _o.rotation.set(0, 0, 0); _o.scale.setScalar(r.r * (.2 + r.t * 1.4) * (r.t < .9 ? 1 : (1 - r.t) * 10)); _o.updateMatrix(); ripples.setMatrixAt(i, _o.matrix);
