@@ -13,12 +13,12 @@ import { sound } from '../core/audio.js';
 import { guideOpen } from '../online/guide.js';
 // @imports-end
 // Só guarda a ORDEM (meta.hotbar): nenhuma magia aberta some, a que saiu do espaço vai para o lugar da que entrou.
-export const MAGE_TREE = ['storm', 'wave', 'shield', 'heal', 'ice', 'slash', 'roots', 'blink', 'tornado', 'pillar', 'quake', 'spikes', 'meteor', 'rockfall', 'horizon', 'cataclysm'];
+export const MAGE_TREE = ['storm', 'wave', 'shield', 'heal', 'ice', 'slash', 'roots', 'blink', 'tornado', 'pillar', 'quake', 'spikes', 'meteor', 'rockfall', 'horizon', 'cataclysm', 'singularity'];
 export const MAGE_TEXT = {
   storm: 'Raios onde você mira. É o seu ataque comum: segure para continuar.', wave: 'Empurra e fere todos em volta de você.', shield: 'Corta o dano por alguns segundos.', heal: 'Cura você e o grupo por perto.',
   ice: 'Segure: um sopro que deixa lento e congela quem está à frente.', slash: 'Uma lâmina rápida no inimigo mais perto da mira.', roots: 'Prende quem está no círculo.', blink: 'Salta para onde você olha.',
   tornado: 'Anda para a frente e fere sem parar quem ele pega.', pillar: 'Uma coluna de pedra sobe embaixo do alvo e atordoa.', quake: 'Racha o chão em linha e atordoa.', spikes: 'Uma fileira de espinhos à sua frente.',
-  meteor: 'Demora a cair, mas é o maior golpe em área.', rockfall: 'Várias pedras caem no lugar mirado.', horizon: 'Segure até brilhar e solte: corta tudo à frente.', cataclysm: 'Suprema. O céu rasga e cinco rochas em brasa caem onde você mira.'
+  meteor: 'Demora a cair, mas é o maior golpe em área.', rockfall: 'Várias pedras caem no lugar mirado.', horizon: 'Segure até brilhar e solte: corta tudo à frente.', cataclysm: 'Suprema. O céu rasga e cinco rochas em brasa caem onde você mira.', singularity: 'Segunda suprema. Uma estrela negra puxa tudo para o centro e explode.'
 };
 let ov = null, slot = -1, spell = null, tab = 0, paused = false;
 const order = () => mageOrder(meta.hotbar, id => !isLocked(id), online.on, online.on ? [] : getExtraHotbarIds());

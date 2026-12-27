@@ -41,6 +41,7 @@ export const EVOLUTIONS = {
   horizon: [up('horizon1', 'Linha do Fim', 'sdmg', 'horizon', 1.3), up('horizon2', 'Sem Amanhã', 'scd', 'horizon', .7)],
   blink: [up('blink1', 'Passo Leve', 'scost', 'blink', .4), up('blink2', 'Dobra Rápida', 'scd', 'blink', .65)],
   cataclysm: [up('cataclysm1', 'Fim de Era', 'sdmg', 'cataclysm', 1.35), up('cataclysm2', 'Nada Sobra', 'scd', 'cataclysm', .75)],
+  singularity: [up('singularity1', 'Estrela Morta', 'sdmg', 'singularity', 1.35), up('singularity2', 'Horizonte Final', 'scd', 'singularity', .75)],
   heal: [up('heal1', 'Fonte Profunda', 'sdmg', 'heal', 1.35), up('heal2', 'Reza Curta', 'scd', 'heal', .65)]
 };
 export const XP = { kill: e => Math.round(e.points * .5 + 2) };

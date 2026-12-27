@@ -78,6 +78,7 @@ import { formFx, formOf, tornadoForm } from './mage_forms.js';
 import { supremeFx } from './supreme.js';
 import { keepIn } from '../ui/hud_calc.js';
 import { inSky } from '../world/sky_isles_calc.js';
+import { SKY_LEGENDS, legendShow } from './legend_show.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -107,7 +108,7 @@ export function launchMeteor(target) {
 // marca o elemento da magia enquanto ela causa dano (elementais leem isso) e sempre desmarca
 // Força de cada magia do mago (× mods.dmg × nível). Ficam juntas para dar para comparar: antes, da metade do jogo em
 // diante, só a Tempestade valia a pena — parar para lançar qualquer outra fazia o mago causar MENOS dano.
-export const SPELL_DMG = { storm: 6, slash: 22, meteor: 26, wave: 9, quake: 17, pillar: 24, rockfall: 10, spikes: 18, roots: 8, tornado: 3.2, horizon: 45, cataclysm: 30 };
+export const SPELL_DMG = { storm: 6, slash: 22, meteor: 26, wave: 9, quake: 17, pillar: 24, rockfall: 10, spikes: 18, roots: 8, tornado: 3.2, horizon: 45, cataclysm: 30, singularity: 38 };
 export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { return fn(); } finally { hitKind.k = prev; } }
 // lendário do mago: marca quem está na área e devolve quanto o dano cresce
 function mageLegend(id, p, r) { const l = !online.on && wornLegend(meta.eq, 'mage', id); if (!l || meta.heroClass && meta.heroClass !== 'mage') return 1; for (const e of enemies) if (e.alive && distXZ(e.pos, p) < r + (e.radius || 1)) legendFx(e, l.fx, id); if (l.fx === 'chill') { shockRing(p.clone(), [2, 4, 6], 1.2, r, .7, .4); decal('ice', p, r * .8, 3, '#9be7ff'); } return l.dmgMul || 1; }
@@ -354,7 +355,8 @@ export const SPELLS = [
   { id: 'roots', icon: '🌿', name: 'Raízes', how: 'Hang loose (🤙, polegar e mindinho). Raízes brotam onde você mira e prendem os inimigos.', cost: 25, cd: 4000, key: '9' },
   { id: 'horizon', icon: '🌅', name: 'Corte do Horizonte', how: 'As DUAS mãos em pinça ao mesmo tempo: segure até brilhar e solte. Corta tudo na altura dos olhos até 170 m; chefões levam dano extra.', cost: 60, cd: 15000, key: 'R (segure e solte)' },
   { id: 'heal', icon: '💚', name: 'Cura em área', how: 'Tecla O (ou ícone na barra): cura você e os parceiros próximos.', cost: 30, cd: 20000, key: 'O' },
-  { id: 'cataclysm', icon: '🌠', name: 'Cataclismo', how: 'Suprema do Mago, no nível 20. O céu rasga e rochas em brasa caem onde você mira.', cost: 50, cd: 32000, key: '✏️ Escolher magias' }
+  { id: 'cataclysm', icon: '🌠', name: 'Cataclismo', how: 'Suprema do Mago, no nível 20. O céu rasga e rochas em brasa caem onde você mira.', cost: 50, cd: 32000, key: '✏️ Escolher magias' },
+  { id: 'singularity', icon: '🕳️', name: 'Singularidade', how: 'Segunda suprema do Mago, no nível 60. Uma estrela negra engole a área e explode.', cost: 60, cd: 48000, key: '✏️ Escolher magias' }
 ];
 export const SPELL = Object.fromEntries(SPELLS.map(s => [s.id, s]));
 // combos: duas magias em sequência rápida viram uma terceira, mais forte
@@ -467,6 +469,7 @@ export function pressSpell(id, pt) {
   else if (id === 'roots') castRoots(assist(aimPoint(c)));
   else if (id === 'heal') castHeal();
   else if (id === 'cataclysm') castCataclysm(assist(aimPoint(c)));
+  else if (id === 'singularity') castCataclysm(assist(aimPoint(c)), 'singularity');
   else return false; // corte e telecinese são de traço (botão esquerdo arrastando)
   return true;
 }
@@ -599,10 +602,10 @@ export function castRockfall(target) {
   cd.rockfall = now0() + castCd('rockfall'); notifyCast('rockfall');
   const p = target || assist(aimPoint(center())); rockfallAt(p); formFx('rockfall', p); shareCast('rockfall', p); applyCharge(p, 9, 6, 'earth');
 }
-export function castCataclysm(target) {
-  if (!ready('cataclysm') || !spend('cataclysm')) return; cd.cataclysm = now0() + castCd('cataclysm'); notifyCast('cataclysm');
-  const p = target || V(player.x, 0, player.z).addScaledVector(flatForward(), 14), f = flatForward(), form = formOf('cataclysm'); p.y = groundY(p.x, p.z); const foes = () => enemies.filter(e => e.alive && distXZ(e.pos, p) < 14);
-  supremeFx('cataclysm', p, f, form, { p: V(player.x, groundY(player.x, player.z), player.z), mine: true, foes, hit: () => withKind('fire', () => { for (const e of foes()) damageEnemy(e, spellDmg('cataclysm') * mods.dmg, p, 6, true); }) }); formFx('cataclysm', p, f); shareCast('cataclysm', p);
+export function castCataclysm(target, id = 'cataclysm') { // as duas supremas do Mago
+  if (!ready(id) || !spend(id)) return; cd[id] = now0() + castCd(id); notifyCast(id);
+  const p = target || V(player.x, 0, player.z).addScaledVector(flatForward(), 14), f = flatForward(), form = formOf(id); p.y = groundY(p.x, p.z); const foes = () => enemies.filter(e => e.alive && distXZ(e.pos, p) < 14);
+  supremeFx(id, p, f, form, { p: V(player.x, groundY(player.x, player.z), player.z), mine: true, foes, hit: () => withKind(id === 'cataclysm' ? 'fire' : 'arcane', () => { for (const e of foes()) damageEnemy(e, spellDmg(id) * mods.dmg, p, 6, true); }) }); formFx(id, p, f); shareCast(id, p);
 }
 export function castSpikes() {
   if (!ready('spikes') || !spend('spikes')) return;
@@ -639,7 +642,7 @@ export function castTornado(sign) {
   const f = flatForward(), r = camRight(), aim = assist(aimPoint(center())), near = aim && distXZ(aim, player) < 34 ? Math.max(4, distXZ(aim, player)) : 16;
   const pos = near === 16 ? V(player.x, 0, player.z).addScaledVector(f, 16) : V(aim.x, 0, aim.z); if (distXZ(pos, player) < 4) pos.set(player.x + f.x * 4, 0, player.z + f.z * 4); // nasce em cima do alvo. Antes era sempre 16 m à frente: passava por trás de quem estava perto
   const mesh = new THREE.Mesh(tornadoGeo, tornadoMat.clone()); scene.add(mesh);
-  tornados.push({ pos, vel: r.multiplyScalar(sign * 7).addScaledVector(f, 4), life: mods.tornado, max: mods.tornado, mesh, orbit: [], dmgT: 0 }); applyCharge(V(pos.x, groundY(pos.x, pos.z), pos.z), 12, 8, 'wind');
+  tornados.push({ pos, vel: r.multiplyScalar(sign * 7).addScaledVector(f, 4), life: mods.tornado, max: mods.tornado, mesh, orbit: [], dmgT: 0 }); if (online.on && SKY_LEGENDS.has(online.legend?.('tornado')?.perk)) legendShow('tornado', V(pos.x, groundY(pos.x, pos.z), pos.z), f, true); applyCharge(V(pos.x, groundY(pos.x, pos.z), pos.z), 12, 8, 'wind');
   decal('vortex', V(pos.x, 0, pos.z), 9, Math.min(5, mods.tornado), '#7fb8a8'); for (let i = 0; i < 6; i++) later(i * .22, () => crescent(V(pos.x, groundY(pos.x, pos.z), pos.z), i * 1.9, { r: 3 + i * .6, color: '#cfe8dd', tilt: rv(.4), life: .5, y: 1 + i * 1.3, grow: .5 }));
   { const F = formOf('tornado'); if (F.path === 'a') mesh.scale.set(1.35, 1.12, 1.35); if (F.path === 'b') mesh.material.uniforms.tint.value.setRGB(1.7, .62, .16); tornados.at(-1).form = F; }
   sound.tornado(); runeBurst(V(pos.x, groundY(pos.x, pos.z) + .2, pos.z), { ground: true, size: 18, color: [1, 1.3, 1.1] });

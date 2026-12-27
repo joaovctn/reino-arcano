@@ -55,7 +55,7 @@ export const PACK_JOBS = {
   orc: ['escudeiro', 'curandeiro'], cursed_knight: ['escudeiro', 'atirador', 'curandeiro'], abyss_demon: ['escudeiro', 'atirador', 'curandeiro']
 };
 export const HEAL = { cd: 5, cast: 1.4, range: 18, pct: .12 };          // interrompível: atordoe ou empurre durante o canto
-export const PIERCERS = new Set(['piercing_arrow', 'shadow_lance', 'arc_hunt', 'dk_reaper']); // ponta de flecha e lança passam pelo escudo e ainda o racham
+export const PIERCERS = new Set(['piercing_arrow', 'shadow_lance', 'arc_hunt', 'dk_reaper', 'arc_dragon', 'dk_gate']); // ponta de flecha e lança passam pelo escudo e ainda o racham
 export const GUARD = { front: 1.05, block: .3, area: .7, back: 1.25, breakPct: .4, stun: 2.4 }; // some depois de aparar 40% da vida dele
 export const SHOT = { cd: 2.6, wind: .7, speed: 24, near: 11, far: 24, r: 1.3 };
 // Qual função falta no bando? (as já vivas não se repetem)

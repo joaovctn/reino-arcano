@@ -19,17 +19,17 @@ const actors = []; export const addActor = (o, d, f, end) => { scene.add(o); act
 export function updateSupreme(dt) { for (let i = actors.length - 1; i >= 0; i--) { const a = actors[i]; a.t += dt; const u = Math.min(1, a.t / a.d); a.f(u, a.t); if (u < 1) continue; actors.splice(i, 1); scene.remove(a.o); a.o.traverse(m => { m.material?.dispose?.(); if (!m.userData.keep) m.geometry?.dispose?.(); }); a.end?.(); } }
 export function clearSupreme() { for (const a of actors) a.t = a.d; updateSupreme(0); }
 const ease = u => u * u * (3 - 2 * u), near = p => distXZ(p, player) < 55, shake = (p, k) => { if (near(p)) S.shake = Math.max(S.shake, k); };
-const lit = (color, emissive, k, o = {}) => new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: k, metalness: .85, roughness: .32, transparent: true, ...o });
-const glowM = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+export const litM = (color, emissive, k, o = {}) => new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: k, metalness: .85, roughness: .32, transparent: true, ...o });
+export const glowM = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
 // fantasma: escuro por dentro, claro na borda. Serve ao ceifador
-const ghost = c => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(...c) }, k: { value: 0 }, t: { value: 0 } }, transparent: true, side: THREE.DoubleSide,
+export const ghost = c => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(...c) }, k: { value: 0 }, t: { value: 0 } }, transparent: true, side: THREE.DoubleSide,
   vertexShader: 'varying vec3 n, v; varying vec3 q; void main(){ q = position; vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
   fragmentShader: 'uniform vec3 c; uniform float k, t; varying vec3 n, v; varying vec3 q; void main(){ float r = pow(1. - abs(dot(normalize(n), normalize(v))), 2.4); float w = .75 + .25 * sin(q.y * 5. - t * 5. + q.x * 3.); float low = smoothstep(-.1, 2.2, q.y); gl_FragColor = vec4(vec3(.012, .006, .022) + c * r * w * 1.5, k * mix(.12, .94, low)); }' });
 
 // ---------- Guerreiro · Juízo de Ferro ----------
 function sword(col) {
   const g = new THREE.Group(), s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(1.05, 1.9); s.lineTo(.92, 10); s.lineTo(-.92, 10); s.lineTo(-1.05, 1.9); s.closePath();
-  const steel = lit('#4a4f5c', col, .16), dark = lit('#1c1a1e', col, .05), gold = lit('#8a6a34', col, .2), part = (geo, m, x, y, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); g.add(q); return q; };
+  const steel = litM('#4a4f5c', col, .16), dark = litM('#1c1a1e', col, .05), gold = litM('#8a6a34', col, .2), part = (geo, m, x, y, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); g.add(q); return q; };
   part(new THREE.ExtrudeGeometry(s, { depth: .26, bevelEnabled: true, bevelThickness: .16, bevelSize: .16, bevelSegments: 1 }), steel, 0, 0, -.13); part(new THREE.BoxGeometry(.34, 7.4, .62), dark, 0, 5.4);
   part(new THREE.BoxGeometry(5.2, .7, .9), gold, 0, 10.3); for (const k of [-1, 1]) part(new THREE.OctahedronGeometry(.62), gold, k * 2.7, 10.3); part(new THREE.CylinderGeometry(.34, .4, 3.1, 8), dark, 0, 12.1); part(new THREE.OctahedronGeometry(.72), gold, 0, 13.9);
   const c = new THREE.Color(col); for (let i = 0; i < 5; i++) { const r = part(new THREE.BoxGeometry(.5 - i % 2 * .18, .12, .7), glowM([1 + c.r * 3, .4 + c.g * 3, .2 + c.b * 3]), 0, 2.8 + i * 1.35); r.rotation.z = i % 2 ? .6 : -.5; } // runas na canaleta
@@ -74,8 +74,8 @@ function reaper(col) {
   const hood = new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 12, 0, 6.283, 0, 2.1).scale(.92, 1.2, 1.1), body); hood.position.set(0, 7.3, .1); hood.rotation.x = .3; g.add(hood);
   const face = new THREE.Mesh(new THREE.SphereGeometry(.8, 12, 9), new THREE.MeshBasicMaterial({ color: '#030206', transparent: true })); face.position.set(0, 7.2, .42); g.add(face); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.12, 8, 6), glowM(col.map(v => v * 2.4))); e.position.set(s * .3, 7.3, 1.18); g.add(e); }
   const pv = new THREE.Group(); pv.position.set(0, 5.4, .5); g.add(pv); for (const s of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(.62, .3, 3, 9, 1, true).translate(0, -1.4, 0), arm); a.position.set(s * 1.1, .4, 0); a.rotation.set(-1.25, 0, s * .22); pv.add(a); }
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.11, .14, 9.6, 7), lit('#2a2430', '#5a2a9a', .15)); pole.position.set(.4, -.3, 2.7); pole.rotation.z = 1.2; pv.add(pole);
-  const bl = new THREE.Shape(); bl.moveTo(0, 0); bl.quadraticCurveTo(3.4, .9, 5.4, -2.6); bl.quadraticCurveTo(3, -.5, .1, -1.05); bl.closePath(); const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(bl, { depth: .1, bevelEnabled: true, bevelSize: .07, bevelThickness: .05, bevelSegments: 1 }), lit('#c8c4d8', '#8a4fff', .5)); blade.position.set(-4, 1.5, 2.65); blade.rotation.z = -.35; blade.scale.x = -1; pv.add(blade); g.userData = { pv, body, arm }; return g;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.11, .14, 9.6, 7), litM('#2a2430', '#5a2a9a', .15)); pole.position.set(.4, -.3, 2.7); pole.rotation.z = 1.2; pv.add(pole);
+  const bl = new THREE.Shape(); bl.moveTo(0, 0); bl.quadraticCurveTo(3.4, .9, 5.4, -2.6); bl.quadraticCurveTo(3, -.5, .1, -1.05); bl.closePath(); const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(bl, { depth: .1, bevelEnabled: true, bevelSize: .07, bevelThickness: .05, bevelSegments: 1 }), litM('#c8c4d8', '#8a4fff', .5)); blade.position.set(-4, 1.5, 2.65); blade.rotation.z = -.35; blade.scale.x = -1; pv.add(blade); g.userData = { pv, body, arm }; return g;
 }
 function reap(q, d, f, o) {
   const col = f.path === 'b' ? [2.4, .3, .5] : [1.3, .45, 2.5], hex = f.path === 'b' ? '#c0203a' : '#8a35e0', n = 2 + (o.echo ? 1 : 0), life = 1 + n * .8, g = reaper(col), mid = o.p.clone().addScaledVector(d, 6.5); mid.y = o.p.y; // nasce ATRÁS dos inimigos, de frente para você: nunca tapa a câmera
@@ -90,8 +90,8 @@ function reap(q, d, f, o) {
   });
 }
 // ---------- Mago Arcano · Cataclismo ----------
-const rockGeo = (() => { let g = null; return () => { if (g) return g; g = new THREE.IcosahedronGeometry(1, 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .22 * Math.sin(x * 5 + y * 3) * Math.cos(z * 4 - y * 2) + .08 * Math.sin(x * 13 + z * 11); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; }; })();
-const lavaM = ice => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, a: { value: new THREE.Color(...(ice ? [.05, .09, .14] : [.05, .03, .025])) }, b: { value: new THREE.Color(...(ice ? [.9, 2.4, 3.8] : [4.2, 1.25, .2])) } }, vertexShader: 'varying vec3 q, n; void main(){ q = position; n = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+export const rockGeo = (() => { let g = null; return () => { if (g) return g; g = new THREE.IcosahedronGeometry(1, 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + .22 * Math.sin(x * 5 + y * 3) * Math.cos(z * 4 - y * 2) + .08 * Math.sin(x * 13 + z * 11); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; }; })();
+export const lavaM = ice => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, a: { value: new THREE.Color(...(ice ? [.05, .09, .14] : [.05, .03, .025])) }, b: { value: new THREE.Color(...(ice ? [.9, 2.4, 3.8] : [4.2, 1.25, .2])) } }, vertexShader: 'varying vec3 q, n; void main(){ q = position; n = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: 'uniform vec3 a, b; uniform float t; varying vec3 q, n; float h(vec3 p){ return fract(sin(dot(p, vec3(12.9, 78.2, 37.7))) * 43758.5); } float v(vec3 p){ vec3 i = floor(p), f = fract(p); float d = 1., e = 1.; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 g = vec3(x, y, z), o = vec3(h(i + g), h(i + g + 7.1), h(i + g + 3.7)); float r = length(g + o - f); if (r < d) { e = d; d = r; } else e = min(e, r); } return e - d; } void main(){ float c = 1. - smoothstep(.02, .22, v(q * 2.3)); float l = .45 + .55 * max(0., n.y); gl_FragColor = vec4(a * l * 3. + b * c * (.8 + .2 * sin(t * 8.)), 1.); }' });
 function cataclysm(q, d, f, o) {
   const ice = f.path === 'b', col = ice ? '#7fd0ff' : '#ff6a1a', hot = ice ? [1, 2.4, 4] : [4, 1.4, .3], n = 5 + (f.master ? 2 : 0), life = 1.2 + n * .6, sky = q.clone().addScaledVector(d, 16).setY(q.y + 25); if (o.mine) impact.darkT = Math.max(impact.darkT, life);
@@ -105,7 +105,7 @@ function cataclysm(q, d, f, o) {
         if (last) { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; spike(s.x + Math.cos(a) * 6, s.z + Math.sin(a) * 6, rand(.8, 1.3), .6, 2.2); } if (o.mine) { S.hitStop = Math.max(S.hitStop || 0, .12); triggerFovPunch?.(6); } } o.hit?.(w, s); });
   });
 }
-const KIND = { war_judgment: judgment, arc_hunt: hunt, dk_reaper: reap, cataclysm };
+export const KIND = { war_judgment: judgment, arc_hunt: hunt, dk_reaper: reap, cataclysm };
 export const isSupreme = id => id in KIND;
 // q: onde cai · d: frente · f: { path, master } · o: { p: quem lançou, mine, hit, foes, echo, fx }
 export function supremeFx(id, q, d, f, o) { KIND[id]?.(q.clone(), d.clone(), f || {}, o); }

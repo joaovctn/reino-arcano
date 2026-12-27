@@ -33,6 +33,7 @@ export const CLASS_TREE = {
       seismic_slam: { lv: 9, tag: 'área grande', a: P('Falha Geológica', '+40% de dano', { dmgMul: 1.4 }), b: P('Tremor', 'Atordoa por 1,8 s', { dmgMul: .95, stun: 1.8 }), m: P('Réplicas', 'O chão treme de novo e causa mais 60% do dano') },
       war_flame_blade: { lv: 1, shop: true, tag: 'área · fogo', a: P('Aço em Brasa', '+40% de dano', { dmgMul: 1.4 }), b: P('Línguas de Fogo', 'Área 35% maior', { radiusMul: 1.35 }), m: P('Trilha Ardente', 'O chão continua queimando por 4 s') },
       war_war_cry: { lv: 1, shop: true, tag: 'reforço · atordoa', a: P('Fúria Contagiante', 'O reforço de ataque dura mais 4 s', { dur: 4 }), b: P('Grito de Terror', 'Quem ouve fica fraco: causa 30% menos dano por 6 s', { fx: 'weak' }), m: P('Chamado às Armas', 'Adianta em 3 s a recarga das outras técnicas') },
+      war_titan: { lv: 60, tag: 'suprema · três golpes', a: P('Braço do Mundo', '+40% de dano', { dmgMul: 1.4 }), b: P('Terra Aberta', 'Atordoa por mais 1,2 s', { stun: 1.2 }), m: P('Quarto Golpe', 'Mais uma martelada') },
       war_judgment: { lv: 20, tag: 'suprema · área · atordoa', a: P('Pena de Morte', '+40% de dano', { dmgMul: 1.4 }), b: P('Peso da Lei', 'Atordoa por mais 1,5 s', { stun: 1.5 }), m: P('Sem Recurso', 'Dano dobrado em quem está com menos de 35% da vida') }
     },
     passives: [
@@ -51,6 +52,7 @@ export const CLASS_TREE = {
       arrow_rain: { lv: 9, tag: 'área grande', a: P('Dilúvio', '+20% de dano e área maior', { dmgMul: 1.2, radiusMul: 1.2 }), b: P('Chuva Tóxica', 'Envenena a área', { fx: 'poison', dotMul: .5 }), m: P('Tempestade Longa', 'A chuva cai pelo dobro do tempo') },
       arc_poison_arrow: { lv: 1, shop: true, tag: 'um alvo · veneno', a: P('Peçonha Forte', 'O veneno causa 60% mais dano', { dotMul: 1.6 }), b: P('Contágio', 'O veneno passa para quem estiver a 6 m', { spread: 6 }), m: P('Sangue Podre', 'O envenenado leva +20% de dano por 5 s') },
       arc_wind_step: { lv: 1, shop: true, tag: 'avanço · leque', a: P('Vendaval', '+40% de dano', { dmgMul: 1.4 }), b: P('Brisa', 'Recarrega 35% mais rápido', { cdMul: .65 }), m: P('Vento a Favor', 'Depois do avanço, atira 30% mais rápido por 6 s') },
+      arc_dragon: { lv: 60, tag: 'suprema · área', a: P('Chama Antiga', '+35% de dano', { dmgMul: 1.35 }), b: P('Vento Eterno', 'Recarrega 30% mais rápido', { cdMul: .7 }), m: P('Duas Voltas', 'O dragão dá mais uma volta: mais dois acertos') },
       arc_hunt: { lv: 20, tag: 'suprema · área grande', a: P('Céu Partido', '+35% de dano', { dmgMul: 1.35 }), b: P('Matilha de Luz', 'Recarrega 30% mais rápido', { cdMul: .7 }), m: P('Noite Longa', 'Mais três levas de flechas') }
     },
     passives: [
@@ -69,6 +71,7 @@ export const CLASS_TREE = {
       shadow_nova: { lv: 9, tag: 'área em volta', a: P('Eclipse', '+40% de dano, recarga 10% maior', { dmgMul: 1.4, cdMul: 1.1 }), b: P('Terror', 'Atordoa por 1,6 s', { stun: 1.6 }), m: P('Noite Eterna', 'Amaldiçoa todos os atingidos') },
       dk_abyss_chains: { lv: 1, shop: true, tag: 'área · prende', a: P('Farpas', 'As correntes fazem sangrar', { fx: 'bleed' }), b: P('Grilhões', 'Prende por mais 1 s', { stun: 1 }), m: P('Arrastar', 'As correntes puxam todos até você') },
       dk_necro_pact: { lv: 1, shop: true, tag: 'cura · invocação', a: P('Pacto de Sangue', 'Cura mais 20% da vida', { heal: .20 }), b: P('Legião', 'Ergue dois esqueletos'), m: P('Juramento', '+25% de dano por 8 s') },
+      dk_gate: { lv: 60, tag: 'suprema · área · prende', a: P('Porta de Sangue', 'Cura 20% do dano', { leech: .2 }), b: P('Porta Larga', '+40% de dano', { dmgMul: 1.4 }), m: P('Sem Trinco', 'O portão fica aberto por mais tempo: mais dois pulsos') },
       dk_reaper: { lv: 20, tag: 'suprema · área · cura', a: P('Foice Cheia', '+40% de dano', { dmgMul: 1.4 }), b: P('Colher Vidas', 'Cura mais 20% do dano', { leech: .2 }), m: P('Todos Vêm', 'Quem é atingido leva +20% de dano por 5 s') }
     },
     passives: [

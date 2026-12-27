@@ -157,7 +157,7 @@ public partial class Zone
         if (s.Heal > 0) Heal(p, p.C.MaxHp * s.Heal);
         if (s.Id == "heal") foreach (var o in Mates(p)) { Heal(o, o.C.MaxHp * s.Heal * .7); o.Say("healed", p.Name); } // cura em área: o grupo perto recebe 70%
         if (s.Mult > 0) { var left = s.Ticks >= 20 ? s.Ticks * (ms is not null && s.Id == "raise_dead" ? 3 : 2) : Math.Max(s.Targets, 1) * s.Ticks; p.Windows.Add(new Window { S = s, Fx = Leaves(p, s, path), Until = Now + s.Window, Left = left }); if (p.Windows.Count > 24) p.Windows.RemoveAt(0); }
-        Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("cast", p.Id, s.Id, Math.Round(p.Yaw, 2), (path?.Key ?? "") + (ms is not null ? "m" : "")); }); // "am" = caminho a com a forma mestre: os outros veem o mesmo desenho
+        Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("cast", p.Id, s.Id, Math.Round(p.Yaw, 2), (path?.Key ?? "") + (ms is not null ? "m" : "") + (LegendFor(p, s.Id) is { } sl && Data.LegendOfSky.ContainsValue(sl.Perk) ? "l" : "")); }); // "am" = caminho a com a forma mestre: os outros veem o mesmo desenho
     }
 
     private IEnumerable<Player> Mates(Player p) => (MatchOf(p) is { } m ? m.Teams.First(t => t.Contains(p)) : p.Party?.Members ?? []).Where(o => o != p && !o.Dead && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < HealR);
@@ -260,6 +260,7 @@ public partial class Zone
     {
         Trial(p, m.Boss ? "boss:" + m.Camp.Id : m.S.Id); if (m.Job is not null) Trial(p, "job:" + m.Job); if (m.Boss) Deed(p, m.Camp.Id);
         if (m.Camp.Id == "glacius" && rng.NextDouble() < .30) GiveItem(p, Data.LegendOfBoss[p.C.Cls]);
+        if (m.Camp.Id == "azhurel" && rng.NextDouble() < .35 || m.S.Lv > 100 && !m.Boss && m.Inst == 0 && rng.NextDouble() < .002) GiveItem(p, Data.LegendOfSky[p.C.Cls]);
         if (p.C.BountyMob == m.S.Id && !m.Boss && p.C.BountyN < p.C.BountyCount && ++p.C.BountyN == p.C.BountyCount) p.Say("msg", "Contrato cumprido! Volte ao Capitão Varek.");
         if (p.C.QuestN < 0 || p.C.Quest >= Data.Quests.Length) return;
         var q = Data.Quests[p.C.Quest]; if (q.Mob == "boss:mundial") return; var ok = q.Mob.StartsWith("boss:") ? m.Boss && m.Camp.Id == q.Mob[5..] : !m.Boss && m.S.Id == q.Mob;

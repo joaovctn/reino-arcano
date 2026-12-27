@@ -101,6 +101,11 @@ const DRAW = {
     b: p => { shockRing(p, [2.6, .8, 4], 4, .5, .28, .5); implode(p.clone().setY(p.y + 1), [2.2, .7, 4], 14, 2.4, .22, .16); },
     m: (p, d, mine) => dome(p, 1.9, .8, '#c9a0ff', mine ? { follow: true } : {})
   },
+  singularity: {
+    a: p => { later(.6, () => around(p, 8, 12, q => beam(q, [4, 1.6, .4], 9, .5, .7))); },
+    b: p => { decal('ice', p, 14, 4.5, '#2a5a8a'); later(1.2, () => around(p, 10, 9, q => spike(q.x, q.z, .6, .5, 2.4))); },
+    m: p => decal('rune', p, 16, 4, '#ffd0a0')
+  },
   cataclysm: {
     a: p => { later(.4, () => around(p, 8, 11, q => beam(q, [4, 1.2, .2], 9, .6, .7))); },
     b: p => { decal('ice', p, 13, 4.5, '#2a5a8a'); later(1, () => around(p, 10, 8, q => spike(q.x, q.z, .6, .5, 2.4))); },
@@ -124,7 +129,7 @@ export function aimedSpot(p, f, foes, far = 40) {
   let best = null, sc = .8; for (const e of foes) { if (!e.alive) continue; const dx = e.pos.x - p.x, dz = e.pos.z - p.z, d = Math.hypot(dx, dz) || 1; if (d > far) continue; const c = (dx * f.x + dz * f.z) / d - d * .002; if (c > sc) { sc = c; best = e; } }
   return best ? V(best.pos.x, groundY(best.pos.x, best.pos.z), best.pos.z) : ahead(p, f, 14);
 }
-export const AIMED = new Set(['storm', 'meteor', 'pillar', 'rockfall', 'roots', 'tornado', 'slash', 'arrow_rain', 'abyss_pit', 'war_judgment', 'arc_hunt', 'cataclysm']);
+export const AIMED = new Set(['storm', 'meteor', 'pillar', 'rockfall', 'roots', 'tornado', 'slash', 'arrow_rain', 'abyss_pit', 'war_judgment', 'arc_hunt', 'cataclysm', 'war_titan', 'arc_dragon', 'dk_gate', 'singularity']);
 const ghosts = [];
 // a magia em si, mais leve que a de quem lança: aqui ela informa, não enche a tela
 const BASE = {

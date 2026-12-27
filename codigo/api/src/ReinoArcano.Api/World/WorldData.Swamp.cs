@@ -5,7 +5,7 @@ public static partial class Data
 {
     // ---------- técnicas supremas: abrem no nível 20 e não valem na arena ----------
     public const int SupremeLv = 20;
-    public static readonly HashSet<string> Supreme = ["war_judgment", "arc_hunt", "dk_reaper", "cataclysm"];
+    public static readonly HashSet<string> Supreme = ["war_judgment", "arc_hunt", "dk_reaper", "cataclysm", "war_titan", "arc_dragon", "dk_gate", "singularity"];
 
     // ---------- Pântano Sombrio: a capital que afundou ----------
     public const double BogX = 522, BogZ = 652, BogR = 16; public const int SwampLv = 20, RootLv = 23, ThroneLv = 26;

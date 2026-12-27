@@ -55,6 +55,20 @@ public static partial class Data
     private static (string, string, double)[] SkyDrops => [.. Drop("storm_wolf", "tempestade", .02), .. Drop("sky_golem", "ceu_partido", .02), .. Drop("high_wyvern", "alturas", .02), .. Drop("ash_lord", "cinzas", .02), .. Drop("broken_seraph", "ultimo_ceu", .012), .. Drop("star_eater", "ultimo_ceu", .014), .. Drop("hollow_giant", "ultimo_ceu", .018)];
     private static (string, string, double)[] Drop(string mob, string set, double k) => [(mob, "luvas_" + set, k), (mob, "manto_" + set, k), (mob, "couraca_" + set, k * .8), (mob, "arma_" + set, k * .7)];
     public static string[] SkyLoot(int lv) { var s = lv >= 98 ? "ultimo_ceu" : lv >= 82 ? "cinzas" : lv >= 66 ? "alturas" : lv >= 50 ? "ceu_partido" : "tempestade"; return ["arma_" + s, "couraca_" + s, "luvas_" + s, "manto_" + s]; }
+    // lendários do céu: só Azhurel e os monstros da ilha grande deixam cair. Cada um muda uma técnica
+    private static Item[] SkyLegendItems =>
+    [
+        new("leg_trovao", "O Último Trovão", "⚡", Slot.Weapon, 4, 5, 100, 288, 0, 420, 60000, "#cfe6ff", "#1c2a44", "#8fd0ff", "leg_trovao", "Terremoto da Espada chama raios: golpeia de novo com 70% da força e expõe"),
+        new("leg_poente", "Poente", "🌇", Slot.Weapon, 4, 5, 100, 288, 0, 360, 60000, "#ffb45a", "#3a1a14", "#ff6a2a", "leg_poente", "Chuva de Flechas cai em brasa: 35% mais dano e incendeia"),
+        new("leg_olho", "O Olho do Furacão", "🌪️", Slot.Weapon, 4, 5, 100, 288, 0, 360, 60000, "#c9a0ff", "#241a44", "#8fd0ff", "leg_olho", "Tornado carrega raios: 40% mais dano e recarrega 25% mais rápido"),
+        new("leg_boca", "A Boca de Azhurel", "👁️", Slot.Weapon, 4, 5, 100, 288, 0, 380, 60000, "#b48aff", "#120c1c", "#ff5ad0", "leg_boca", "Do Fosso Abissal sobe a cabeça de Azhurel: recarrega 35% mais rápido e enfraquece"),
+    ];
+    private static LegendDef[] SkyLegends =>
+    [
+        new("leg_trovao", "warrior", "seismic_slam", "O Último Trovão", "Terremoto da Espada golpeia de novo e expõe", Echo: .7, Fx: "expose"), new("leg_poente", "archer", "arrow_rain", "Poente", "Chuva de Flechas incendeia", Mult: 1.35, Fx: "burn"),
+        new("leg_olho", "mage", "tornado", "O Olho do Furacão", "Tornado mais forte e mais frequente", Mult: 1.4, Cd: .75), new("leg_boca", "dark_mage", "abyss_pit", "A Boca de Azhurel", "Fosso mais frequente, e enfraquece", Cd: .65, Fx: "weak"),
+    ];
+    public static readonly Dictionary<string, string> LegendOfSky = new() { ["warrior"] = "leg_trovao", ["archer"] = "leg_poente", ["mage"] = "leg_olho", ["dark_mage"] = "leg_boca" };
     private static SetDef[] SkySets => [new("ultimo_ceu", "🌑", "O Último Céu", ["arma_ultimo_ceu", "couraca_ultimo_ceu", "luvas_ultimo_ceu", "manto_ultimo_ceu"], [new(2, "hp", .12, "+12% de vida"), new(3, "atk", .10, "+10% de ataque"), new(4, "cd", .10, "Técnicas recarregam 10% mais rápido")])];
 
     // ---------- capítulo 7: no fim da lista, porque o progresso salvo é a posição ----------

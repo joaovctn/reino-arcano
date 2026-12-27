@@ -28,8 +28,8 @@ const buyer = (cls, t, lv) => (op, nth) => { const [k, id, key] = op.split(':'),
   if (k === 'p') { if (t.path[id]) return 'skip'; if (canPath(cls, id, key, lv, t)) { t.path[id] = key; return 'ok'; } return lv >= Math.max(3, s.lv) && !pts ? 'wait' : 'skip'; }
   if (k === 'm') { if (t.master.includes(id)) return 'skip'; if (canMaster(cls, id, lv, t)) { t.master.push(id); return 'ok'; } return t.path[id] && lv >= masterLv(s.lv) && pts < 2 ? 'wait' : 'skip'; }
   if ((t.pas[id] || 0) >= nth) return 'skip'; if (canPassive(cls, id, lv, t)) { t.pas[id] = (t.pas[id] || 0) + 1; return 'ok'; } return lv >= passiveLv(nth) && !pts ? 'wait' : 'skip'; };
-test('modelos: subindo nível a nível nunca sobra ponto com algo aberto, e no 40 a árvore fecha', () => {
-  for (const cls of Object.keys(CLASS_TREE)) for (const m of TEMPLATES[cls]) { const t = cleanTree(cls, null); for (let lv = 1; lv <= 40; lv++) { runTemplate(m, buyer(cls, t, lv)); if (lv >= 3 && lv <= 20) assert.ok(freePoints(t, lv) <= 4, `${m.id} nv${lv} sobra ${freePoints(t, lv)}`); }
+test('modelos: subindo nível a nível nunca sobra ponto com algo aberto, e no fim a árvore fecha', () => {
+  for (const cls of Object.keys(CLASS_TREE)) for (const m of TEMPLATES[cls]) { const t = cleanTree(cls, null); for (let lv = 1; lv <= 100; lv++) { runTemplate(m, buyer(cls, t, lv)); if (lv >= 3 && lv <= 20) assert.ok(freePoints(t, lv) <= 4, `${m.id} nv${lv} sobra ${freePoints(t, lv)}`); }
     const base = Object.entries(CLASS_TREE[cls].skills).filter(([, s]) => !s.shop).map(([k]) => k); for (const k of base) { assert.ok(t.path[k], m.id + k); assert.ok(t.master.includes(k), m.id + k); } for (const p of CLASS_TREE[cls].passives) assert.equal(t.pas[p.id], 3, `${m.id} ${p.id}`); }
 });
 test('modelos: tudo que eles compram existe, no solo e no servidor', () => {

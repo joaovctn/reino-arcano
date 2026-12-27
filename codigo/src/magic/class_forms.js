@@ -50,6 +50,11 @@ Object.assign(FORMS, {
     b: p => { for (const t of [0, .15, .3]) later(t, () => shockRing(p, VIOLET, 11, 2, .5, .8)); decal('vortex', p, 3.4, 1.2, '#5a3a7a'); },
     m: p => around(p, 6, 3, q => beam(q, GOLD, 6, .3, .6))
   },
+  war_titan: {
+    a: p => later(1, () => around(p, 8, 9, q => beam(q, FIRE, 9, .5, .6))),
+    b: p => later(1, () => { decal('rune', p, 11, 3, '#ffd27a'); around(p, 8, 7, q => decal('vortex', q, 1.8, 2.4, '#c9a14a')); }),
+    m: p => decal('mark', p, 13, 4, '#ffd27a')
+  },
   war_judgment: {
     a: p => later(.6, () => around(p, 8, 8, q => beam(q, FIRE, 8, .5, .6))),
     b: p => later(.6, () => { decal('rune', p, 9, 2.6, '#ffd27a'); around(p, 6, 6, q => decal('vortex', q, 1.6, 2, '#c9a14a')); }),
@@ -91,6 +96,11 @@ Object.assign(FORMS, {
     b: (p, d) => { motes(p, 24, 1.8, WIND, 3); shockRing(p, WIND, .5, 5, .45, .3); },
     m: (p, d, mine) => { decal('rune', p, 2.4, mine ? 6 : 1.6, '#bfe8d0', mine); }
   },
+  arc_dragon: {
+    a: p => later(.8, () => around(p, 8, 8, q => { decal('crack', q, 1.8, 2.4, '#ffb84a'); motes(q, 8, .8, GOLD, 4); })),
+    b: p => { for (const t of [.6, 1, 1.4]) later(t, () => shockRing(p, WIND, 2, 13, .5, .4)); },
+    m: p => decal('rune', p, 13, 3.6, '#bfe8ff')
+  },
   arc_hunt: {
     a: p => { decal('rune', p, 13, 3.6, '#ffd27a'); later(.7, () => around(p, 6, 9, q => beam(q, GOLD, 16, .25, .5))); },
     b: p => { for (const t of [.6, 1.4, 2.2]) later(t, () => shockRing(p, GREEN, 13, 2, .6, .4)); motes(p, 20, 9, GREEN, 5); },
@@ -131,6 +141,11 @@ Object.assign(FORMS, {
     a: p => { beam(p, RED, 9, .8, .8); motes(p, 26, 2, RED, 6); },
     b: (p, d) => { for (const s of [-1.5, 1.5]) decal('rune', ahead(p, d, 3, s), 2.4, 2, '#b45cff'); shockRing(p, VIOLET, 1, 6, .6, .3); },
     m: (p, d, mine) => decal('rune', p, 2.6, mine ? 8 : 2, '#ff4a7a', mine)
+  },
+  dk_gate: {
+    a: p => later(.9, () => { decal('vortex', p, 11, 3, '#b0182c'); motes(p, 34, 9, RED, 3); }),
+    b: p => later(.9, () => around(p, 8, 10, q => beam(q, VIOLET, 9, .5, .8))),
+    m: p => decal('mark', p, 14, 4, '#7a2fd0')
   },
   dk_reaper: {
     a: p => { decal('crack', p, 12, 3.4, '#b45cff'); later(.86, () => shockRing(p, VIOLET, 3, 16, .5, .6)); },

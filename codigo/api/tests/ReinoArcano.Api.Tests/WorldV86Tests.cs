@@ -14,7 +14,7 @@ public class WorldV86Tests
 
     [Fact] public void SupremaAbreNoVinteENaoValeNaArena()
     {
-        foreach (var id in Data.Supreme) { Assert.Equal(20, Data.OpenLv[id]); Assert.Equal(2, Data.Paths[id].Length); Assert.True(Data.Masters.ContainsKey(id)); }
+        foreach (var id in Data.Supreme) { Assert.True(Data.OpenLv[id] is 20 or 60); Assert.Equal(2, Data.Paths[id].Length); Assert.True(Data.Masters.ContainsKey(id)); }
         var (z, p) = Hero(19); z.Handle(p, new CastCmd("war_judgment", 0)); Assert.Equal("lv", (string)Ev(p, "no")[0][2]);
         var (y, q) = Hero(20); y.Handle(q, new CastCmd("war_judgment", 0)); Assert.True(q.Windows.Count == 1); y.Handle(q, new CastCmd("war_judgment", 0)); Assert.Equal("cd", (string)Ev(q, "no")[0][2]);
     }

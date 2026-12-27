@@ -9,7 +9,7 @@ const T = () => cleanTree('warrior', {});
 
 test('toda técnica das três classes está na árvore, com dois caminhos e forma mestre', () => {
   for (const c of HERO_CLASSES.filter(c => c.id !== 'mage')) {
-    const ids = [...c.skills, ...c.buyableSkills, c.supreme].map(s => s.id); assert.deepEqual(Object.keys(CLASS_TREE[c.id].skills).sort(), [...ids].sort());
+    const ids = [...c.skills, ...c.buyableSkills, c.supreme, c.supreme2].map(s => s.id); assert.deepEqual(Object.keys(CLASS_TREE[c.id].skills).sort(), [...ids].sort());
     for (const s of Object.values(CLASS_TREE[c.id].skills)) for (const k of ['a', 'b', 'm']) assert.ok(s[k].name && s[k].text);
     assert.equal(CLASS_TREE[c.id].passives.length, 4);
     assert.ok(c.skills.some(s => CLASS_TREE[c.id].skills[s.id].lv === 1), 'começa com uma técnica'); assert.ok(c.skills.every(s => CLASS_TREE[c.id].skills[s.id].lv <= 9));

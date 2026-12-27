@@ -56,7 +56,7 @@ import { castGesture, strikeTime } from '../fx/strikes.js';
 import { execution, poiseBreak, poiseTick } from './poise.js';
 import { levelCard, qolEvent, qolStart } from './qol.js';
 import { triggerFovPunch } from '../fx/cinema34.js';
-import { aimedSpot, remoteForm, updateGhosts } from '../magic/mage_forms.js';
+import { AIMED, aimedSpot, remoteForm, updateGhosts } from '../magic/mage_forms.js';
 import { onReact, onSky, onTrain, tickTrain } from './react.js';
 import { onBeast } from './bestiary.js';
 import { lookOf, onGem } from './jewels.js';
@@ -67,6 +67,7 @@ import { classShow, isShown } from '../magic/class_show.js';
 import { onGulp } from './sky_isles.js';
 import { SKY_GATE, inSky } from '../world/sky_isles_calc.js';
 import { onPyre, onSpec, onStubborn, tickSpecs } from './spec_fx.js';
+import { legendShow } from '../magic/legend_show.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -255,12 +256,12 @@ function addOther([id, name, cls, lv, stance, eq, tag, mounted, title, spec]) {
   if (o.asset !== asset) { o.asset = asset; o.g.__glbAssetId = asset; attachGlbToGroup(o.g, asset, { targetHeight: 1.98, onReady: () => syncHeroGlbWeapons(o.g, o.eq) }); } else syncHeroGlbWeapons(o.g, o.eq);
 }
 function dropOther(o) { o.horse?.__glbAnim?.dispose?.(); o.g.__armRig?.dispose(); o.g.__glbAnim?.dispose?.(); scene.remove(o.g); o.tag.remove(); }
-const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroic_charge: ['charge', .62], whirlwind: ['spin', .78], shield_wall: ['guard', .8], seismic_slam: ['slam', .72], war_flame_blade: ['swing2', .56], war_war_cry: ['shout', 1], arrow_rain: ['rain', .8], soul_drain: ['channel', .95], raise_dead: ['raise', 1.1], abyss_pit: ['raise', .9], shadow_nova: ['raise', .95], dk_abyss_chains: ['raise', .9], dk_necro_pact: ['channel', 1], war_judgment: ['slam', .72], arc_hunt: ['rain', .8], dk_reaper: ['raise', 1.1] };
+const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroic_charge: ['charge', .62], whirlwind: ['spin', .78], shield_wall: ['guard', .8], seismic_slam: ['slam', .72], war_flame_blade: ['swing2', .56], war_war_cry: ['shout', 1], arrow_rain: ['rain', .8], soul_drain: ['channel', .95], raise_dead: ['raise', 1.1], abyss_pit: ['raise', .9], shadow_nova: ['raise', .95], dk_abyss_chains: ['raise', .9], dk_necro_pact: ['channel', 1], war_judgment: ['slam', .72], arc_hunt: ['rain', .8], dk_reaper: ['raise', 1.1], war_titan: ['slam', .72], arc_dragon: ['rain', .8], dk_gate: ['raise', 1.1] };
 function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento + efeito principal + som
   if (!o) return; const step = o.step = ((o.step ?? -1) + 1) % 3, dual = o.eq.staff.weaponStyle === 'dual_sword', p = o.g.position.clone(), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V(0, 1.5, 0);
   if (o.cls === 'warrior' && !MOVE[id] && step === 0) o.run = (o.run || 0) + 1; const alt = !dual && step < 2 && o.run % 2 === 0;
   const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [castGesture(id, step), .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : 0 }; o.face = yaw;
-  if (distXZ(p, player) > 60) return; const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values()); if (isSupreme(id)) return;
+  if (distXZ(p, player) > 60) return; if (path?.includes('l')) legendShow(id, AIMED.has(id) ? aimedSpot(p, f, mobs.values()) : p, f); const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values()); if (isSupreme(id)) return;
   if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }
   else if (o.cls === 'archer' || o.cls === 'dark_mage') {
     if (isShown(id) && near) { const c = id === 'arrow_rain' || id === 'abyss_pit' ? aimedSpot(p, f, mobs.values()) : p.clone(); c.y = groundY(c.x, c.z); classShow(id, c, f, { path: path?.[0] === 'm' ? null : path?.[0], master: !!path?.includes('m'), foes: () => [...mobs.values()].filter(e => e.alive !== false && distXZ(e.pos, p) < 18 && (e.pos.x - p.x) * f.x + (e.pos.z - p.z) * f.z > 0) }); } // a mesma técnica que ele vê na tela dele

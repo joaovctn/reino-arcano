@@ -42,26 +42,26 @@ public static partial class Data
         new("heroic_charge", "warrior", 1.85, 4.5, 15, 0, 17, 8, Stun: 1.4), new("whirlwind", "warrior", 1.15, 5.5, 25, 0, 11, 12, 2, 1.4),
         new("shield_wall", "warrior", 0, 9, 20, 0, 0, 0, Buff: "wall", BuffT: 5), new("seismic_slam", "warrior", 3.1, 8, 35, 0, 18, 12),
         new("war_flame_blade", "warrior", 2.45, 5, 20, 0, 15, 8), new("war_war_cry", "warrior", .9, 9.5, 0, 35, 12, 12, Stun: 1.6, Heal: .2, Buff: "rage", BuffT: 8),
-        new("war_judgment", "warrior", 6.4, 32, 45, 0, 26, 14, 1, 1.8, Stun: 1.6),
+        new("war_judgment", "warrior", 6.4, 32, 45, 0, 26, 14, 1, 1.8, Stun: 1.6), new("war_titan", "warrior", 3.6, 48, 55, 0, 32, 16, 3, 4.2, Stun: .8),
         // arqueiro
         new("basic_arrow", "archer", .95, .55, 0, 6, 44, 1, 1, 2), new("rapid_shot", "archer", .80, .9, 6, 0, 44, 3, 3, 2),
         new("piercing_arrow", "archer", 2.25, 3.8, 18, 0, 60, 12, 1, 2), new("arrow_rain", "archer", .87, 6.5, 28, 0, 50, 12, 3, 2),
         new("evasive_leap", "archer", 1.35, 5.5, 16, 0, 30, 10, Slow: 3), new("eagle_eye", "archer", 0, 12, 22, 0, 0, 0, Buff: "eagle", BuffT: 7),
         new("arc_poison_arrow", "archer", 2.1, 4.2, 14, 0, 44, 1, 1, 2, Slow: 3), new("arc_wind_step", "archer", .87, 7, 0, 2, 44, 5, 2, 2),
-        new("arc_hunt", "archer", 1.15, 32, 40, 0, 52, 12, 6, 4.5),
+        new("arc_hunt", "archer", 1.15, 32, 40, 0, 52, 12, 6, 4.5), new("arc_dragon", "archer", 2.5, 48, 55, 0, 56, 14, 4, 4.6),
         // mago das trevas
         new("basic_shadow", "dark_mage", 1.0, .60, 0, 5, 42, 1, 1, 2), new("shadow_lance", "dark_mage", 1.6, 1.2, 10, 0, 46, 1, 1, 2, Slow: 3),
         new("soul_drain", "dark_mage", 1.9, 3.8, 18, 0, 20, 8, Leech: .35), new("raise_dead", "dark_mage", .35, 10, 30, 0, 60, 60, 60, 34),
         new("abyss_pit", "dark_mage", .60, 7.5, 26, 0, 50, 10, 9, 7), new("shadow_nova", "dark_mage", 3.0, 8.5, 34, 0, 19, 14, Slow: 3.5),
         new("dk_abyss_chains", "dark_mage", 1.95, 6.5, 22, 0, 15, 12, Stun: 2.2), new("dk_necro_pact", "dark_mage", .35, 11, 15, 0, 60, 30, 30, 34, Heal: .4), // o esqueleto do pacto batia sem causar dano nenhum
-        new("dk_reaper", "dark_mage", 3.2, 32, 45, 0, 24, 14, 2, 2.4, Leech: .15),
+        new("dk_reaper", "dark_mage", 3.2, 32, 45, 0, 24, 14, 2, 2.4, Leech: .15), new("dk_gate", "dark_mage", 2.0, 48, 55, 0, 38, 16, 5, 4.8, Slow: 3),
         // mago arcano: os mesmos feitiços do jogo, com o dano decidido aqui
         new("slash", "mage", 1.7, .6, 6, 0, 60, 6), new("meteor", "mage", 2.8, 2.6, 26, 0, 90, 12, 1, 4), new("wave", "mage", 1.6, 1.8, 16, 0, 32, 14, 1, 2),
         new("storm", "mage", .55, .30, 3, 0, 90, 4, 1, 1), new("quake", "mage", 2.0, 5, 24, 0, 45, 14, 2, 4, Stun: 1), new("tornado", "mage", .45, 6, 24, 0, 70, 10, 6, 7),
         new("ice", "mage", .35, .30, 2, 0, 40, 8, 2, 1.2, Slow: 2), new("roots", "mage", .8, 6, 18, 0, 60, 10, 2, 5, Stun: 2.5), new("arcane", "mage", 1.0, .9, 8, 0, 70, 10, 3, 5),
         // a escola de Terra, o Horizonte e o Teleporte contavam todos como "arcane": agora cada um tem dano, recarga e evolução próprios
         new("pillar", "mage", 2.3, 4, 22, 0, 60, 8, 1, 2, Stun: .8), new("spikes", "mage", 1.9, 3.5, 18, 0, 26, 10, 1, 2, Slow: 2), new("rockfall", "mage", .75, 6, 28, 0, 70, 8, 5, 4),
-        new("horizon", "mage", 4.4, 15, 45, 0, 90, 12, 1, 2), new("blink", "mage", 0, 3, 14, 0, 0, 0), new("cataclysm", "mage", 1.3, 32, 50, 0, 80, 14, 5, 5),
+        new("horizon", "mage", 4.4, 15, 45, 0, 90, 12, 1, 2), new("blink", "mage", 0, 3, 14, 0, 0, 0), new("cataclysm", "mage", 1.3, 32, 50, 0, 80, 14, 5, 5), new("singularity", "mage", 1.65, 48, 60, 0, 80, 16, 6, 5.2),
         new("heal", "mage", 0, 14, 30, 0, 0, 0, Heal: .28), new("shield", "mage", 0, 11, 20, 0, 0, 0, Buff: "ward", BuffT: 3.5), // cura alcança o grupo; escudo corta o dano à metade
     }.ToDictionary(s => s.Id);
 
@@ -137,7 +137,7 @@ public static partial class Data
         new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
         new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
         new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
-    }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
+    }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(SkyLegendItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
     public static readonly (string Mob, string Item, double P)[] Drops =
@@ -231,6 +231,8 @@ public static partial class Data
         new("spikes", "a", "Presas de Granito", "+40% de dano", 1.4), new("spikes", "b", "Estrepes", "Deixa sangrando", Fx: "bleed"),
         new("rockfall", "a", "Rocha Bruta", "+35% de dano", 1.35), new("rockfall", "b", "Pedra em Brasa", "Incendeia quem for atingido", Fx: "burn"),
         new("horizon", "a", "Linha do Fim", "+30% de dano", 1.3), new("horizon", "b", "Crepúsculo", "Recarrega 30% mais rápido", Cd: .7),
+        new("war_titan", "a", "Braço do Mundo", "+40% de dano", 1.4), new("war_titan", "b", "Terra Aberta", "Atordoa por mais 1,2 s", Stun: 1.2), new("arc_dragon", "a", "Chama Antiga", "+35% de dano", 1.35), new("arc_dragon", "b", "Vento Eterno", "Recarrega 30% mais rápido", Cd: .7),
+        new("dk_gate", "a", "Porta de Sangue", "Cura 20% do dano", Leech: .2), new("dk_gate", "b", "Porta Larga", "+40% de dano", 1.4), new("singularity", "a", "Estrela Morta", "+35% de dano", 1.35), new("singularity", "b", "Zero Absoluto", "Congela quem for atingido", Fx: "chill"),
         new("war_judgment", "a", "Pena de Morte", "+40% de dano", 1.4), new("war_judgment", "b", "Peso da Lei", "Atordoa por mais 1,5 s", Stun: 1.5),
         new("arc_hunt", "a", "Céu Partido", "+35% de dano", 1.35), new("arc_hunt", "b", "Matilha de Luz", "Recarrega 30% mais rápido", Cd: .7),
         new("dk_reaper", "a", "Foice Cheia", "+40% de dano", 1.4), new("dk_reaper", "b", "Colher Vidas", "Cura mais 20% do dano", Leech: .2),
@@ -258,6 +260,7 @@ public static partial class Data
         new("heal", "Purificar", "Tira a lentidão e protege por 2 s"), new("shield", "Rebote", "Cada golpe no escudo volta como contra-ataque"),
         new("pillar", "Colosso", "+25% de dano", 1.25), new("spikes", "Empalar", "Dano dobrado em quem está com menos de 35% da vida", Exec: true),
         new("rockfall", "Soterrar", "Quem é atingido causa 30% menos dano por 6 s", Fx: "weak"), new("horizon", "Sem Amanhã", "Dano dobrado em quem está com menos de 35% da vida", Exec: true),
+        new("war_titan", "Quarto Golpe", "Mais uma martelada", Ticks: 1, Window: .9), new("arc_dragon", "Duas Voltas", "O dragão dá mais uma volta: mais dois acertos", Ticks: 2, Window: 1.1), new("dk_gate", "Sem Trinco", "O portão fica aberto por mais tempo: mais dois pulsos", Ticks: 2, Window: 1.2), new("singularity", "Horizonte Final", "Mais dois pulsos antes de explodir", Ticks: 2, Window: 1),
         new("war_judgment", "Sem Recurso", "Dano dobrado em quem está com menos de 35% da vida", Exec: true), new("arc_hunt", "Noite Longa", "Mais três levas de flechas", Ticks: 3, Window: 1.5),
         new("dk_reaper", "Todos Vêm", "Quem é atingido leva +20% de dano por 5 s", Fx: "expose"), new("cataclysm", "Nada Sobra", "Mais duas quedas", Ticks: 2, Window: 1),
         new("blink", "Intocável", "Fica 0,8 s sem tomar dano depois do salto"),
@@ -266,12 +269,12 @@ public static partial class Data
     public static readonly Dictionary<string, int> OpenLv = new()
     {
         ["heroic_charge"] = 2, ["shield_wall"] = 4, ["whirlwind"] = 6, ["seismic_slam"] = 9, ["evasive_leap"] = 2, ["piercing_arrow"] = 4, ["eagle_eye"] = 6, ["arrow_rain"] = 9,
-        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["shield"] = 2, ["heal"] = 3, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9, ["blink"] = 4, ["pillar"] = 6, ["spikes"] = 8, ["rockfall"] = 10, ["horizon"] = 12, ["war_judgment"] = 20, ["arc_hunt"] = 20, ["dk_reaper"] = 20, ["cataclysm"] = 20,
+        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["shield"] = 2, ["heal"] = 3, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9, ["blink"] = 4, ["pillar"] = 6, ["spikes"] = 8, ["rockfall"] = 10, ["horizon"] = 12, ["war_judgment"] = 20, ["arc_hunt"] = 20, ["dk_reaper"] = 20, ["cataclysm"] = 20, ["war_titan"] = 60, ["arc_dragon"] = 60, ["dk_gate"] = 60, ["singularity"] = 60,
     };
     // quem já usava a técnica antes desta regra continua com ela
     public static bool Open(Character c, string id) => c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id);
     // caem de cima ou nascem do chão: parede não protege
-    public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "pillar", "rockfall", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam", "war_judgment", "arc_hunt", "cataclysm"];
+    public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "pillar", "rockfall", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam", "war_judgment", "arc_hunt", "cataclysm", "war_titan", "arc_dragon", "dk_gate", "singularity"];
     public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 8, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;
     public const double CryptX = -486, CryptZ = 210, GateX = 0, GateZ = -74;
     public const int HpPotionPrice = 18, MpPotionPrice = 14;

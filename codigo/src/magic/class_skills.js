@@ -40,6 +40,8 @@ import { classForm } from './class_forms.js';
 import { clearSupreme, isSupreme, supremeFx, updateSupreme } from './supreme.js';
 import { lvl } from '../meta/progress.js';
 import { basicHit, classShow, isShown } from './class_show.js';
+import { SKY_LEGENDS, hasLegendShow, legendShow } from './legend_show.js';
+import { SUP2 } from './supreme2.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -270,7 +272,7 @@ function legendEcho(e, skillId, k, kind, color, frac) {
 }
 const stunFor = (e, t) => { if (t > 0 && !e.online) e.stun = Math.max(e.stun || 0, t); };
 
-const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_pit', 'shadow_nova', 'dk_abyss_chains', 'war_war_cry', 'raise_dead', 'dk_necro_pact', 'war_judgment', 'arc_hunt', 'dk_reaper']);
+const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_pit', 'shadow_nova', 'dk_abyss_chains', 'war_war_cry', 'raise_dead', 'dk_necro_pact', 'war_judgment', 'arc_hunt', 'dk_reaper', 'war_titan', 'arc_dragon', 'dk_gate']);
 // baseDmg: força do golpe em relação a 1 (as frações vêm de cada técnica: 3 flechas de 0,55, 2 giros de 0,5…)
 function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false, echoed = false) {
   if (!e || !e.alive) return 0;
@@ -517,7 +519,11 @@ export function castClassSkill(skillIdOrIndex) {
   const inFront = (reach, cone) => enemies.filter(e => { if (!e.alive || distXZ(e.pos, player) > reach + (e.radius || .9)) return false; const d = V(e.pos.x - player.x, 0, e.pos.z - player.z); return d.lengthSq() < .01 || d.normalize().dot(f) >= cone; });
   const around = (c, r) => enemies.filter(e => e.alive && distXZ(e.pos, c) <= r);
   if (isShown(skill.id)) { const foe = skill.id === 'arc_poison_arrow' ? softTarget(38) : null, at1 = skill.id === 'arrow_rain' || skill.id === 'abyss_pit' ? groundAim(skill.id === 'abyss_pit' ? 24 : 26) : pos; classShow(skill.id, at1, f, { path: v.path, master: v.master, mine: true, spot: foe ? V(foe.pos.x, groundY(foe.pos.x, foe.pos.z), foe.pos.z) : null, foes: () => inFront(18, .2) }); } // o corpo da técnica (class_show.js)
-  if (isSupreme(skill.id)) { // suprema: o desenho é de supreme.js; o dano sai na hora em que cada golpe toca o chão
+  if (hasLegendShow(skill.id) && online.on && SKY_LEGENDS.has(online.legend?.(skill.id)?.perk)) legendShow(skill.id, AIMED.has(skill.id) ? groundAim(skill.id === 'abyss_pit' ? 24 : 26) : pos, f, true); // lendário do céu
+  if (SUP2[skill.id]) { // segunda suprema (supreme2.js)
+    const D = SUP2[skill.id], spot = groundAim(D.aim), foes = () => around(spot, D.r + 1); if (D.move === 'slam') playStrike('slam'); else playMove(D.move, 1);
+    supremeFx(skill.id, spot, f, v, { p: pos, mine: true, foes, hit: () => { for (const e of foes()) { dealClassDmg(e, skill.id, 1, 8, D.kind, D.col, true, true); if (skill.id === 'war_titan') stunFor(e, .8 + v.stun); } } });
+  } else if (isSupreme(skill.id)) { // suprema: o desenho é de supreme.js; o dano sai na hora em que cada golpe toca o chão
     const R = { war_judgment: 9, arc_hunt: 13, dk_reaper: 14 }[skill.id], spot = skill.id === 'dk_reaper' ? pos.clone().addScaledVector(f, 7).setY(gy) : groundAim(skill.id === 'war_judgment' ? 18 : 26);
     if (skill.id === 'war_judgment') playStrike('slam'); else playMove(skill.id === 'arc_hunt' ? 'rain' : 'raise', 1); if (skill.id === 'arc_hunt') sound.bowRelease?.(true);
     const foes = () => around(spot, R), kind = { war_judgment: 'blade', arc_hunt: 'blade', dk_reaper: 'shadow' }[skill.id], col = { war_judgment: '#ff8a3a', arc_hunt: '#9bd0ff', dk_reaper: '#c084fc' }[skill.id];
@@ -788,6 +794,8 @@ export function refreshClassSkillBar() {
 
   const sup = cls.supreme && (online.on ? online.me?.lv || 1 : lvl.level || 1) >= 15 ? cls.supreme : null, sst = sup && skillState(cls, sup, now); // aparece no nível 15, trancada, para você ver o que vem
   const supBtn = sup ? `<button data-csk-id="${sup.id}" class="sup ${sst.cls}" title="${sup.name}: ${sup.desc}"><span>${sup.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPREMA</span>${sst.over}</button>` : '';
+  const sp2 = cls.supreme2 && (online.on ? online.me?.lv || 1 : lvl.level || 1) >= 50 ? cls.supreme2 : null, st2 = sp2 && skillState(cls, sp2, now);
+  const sup2Btn = sp2 ? `<button data-csk-id="${sp2.id}" class="sup two ${st2.cls}" title="${sp2.name}: ${sp2.desc}"><span>${sp2.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPR. 2</span>${st2.over}</button>` : '';
   const dodgeBtn = `<button data-cdodge="1" title="Rolamento tático com invulnerabilidade (Shift)" style="border:1.5px solid #38bdf8aa;background:linear-gradient(160deg,#0f2536,#0a101d)">
     <span>💨</span>
     <span style="font-size:8px;color:#7dd3fc;margin-top:-2px">ROLAR</span>
@@ -798,7 +806,7 @@ export function refreshClassSkillBar() {
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">APARAR</span>
   </button>`;
 
-  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots + supBtn;
+  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots + supBtn + sup2Btn;
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
   const autoCls = `l2-atk${pressed('atk') ? ' press' : ''}`;

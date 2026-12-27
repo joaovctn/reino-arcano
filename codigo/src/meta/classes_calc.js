@@ -58,7 +58,8 @@ export const HERO_CLASSES = [
       { id: 'war_flame_blade', name: 'Lâmina Flamejante', icon: '🔥', price: 180, cd: 5000, cost: 20, desc: 'Explode à frente e deixa os inimigos em chamas.' },
       { id: 'war_war_cry', name: 'Grito de Guerra', icon: '📣', price: 260, cd: 9500, cost: 0, gain: 35, desc: '+20% de dano por 8 s, +35 de Fúria, cura 20% da vida e atordoa quem está perto.' }
     ],
-    supreme: { id: 'war_judgment', name: 'Juízo de Ferro', icon: '⚖️', cd: 32000, cost: 45, desc: 'Uma espada do tamanho de uma torre cai do céu: esmaga e atordoa todos na área.' }
+    supreme: { id: 'war_judgment', name: 'Juízo de Ferro', icon: '⚖️', cd: 32000, cost: 45, desc: 'Uma espada do tamanho de uma torre cai do céu: esmaga e atordoa todos na área.' },
+    supreme2: { id: 'war_titan', name: 'Titã de Ferro', icon: '🔨', cd: 48000, cost: 55, desc: 'Um titã se ergue do chão atrás dos inimigos e desce o martelo três vezes.' }
   },
   {
     id: 'archer',
@@ -85,7 +86,8 @@ export const HERO_CLASSES = [
       { id: 'arc_poison_arrow', name: 'Flecha Envenenada', icon: '🧪', price: 180, cd: 4200, cost: 14, desc: 'Envenena: tira vida por 5 s e deixa o alvo lento.' },
       { id: 'arc_wind_step', name: 'Passo do Vento', icon: '💨', price: 260, cd: 7000, cost: 18, desc: 'Avanço ágil que restaura Foco e dispara 5 flechas em leque.' }
     ],
-    supreme: { id: 'arc_hunt', name: 'Caçada Celeste', icon: '🌌', cd: 32000, cost: 40, desc: 'Uma flecha acende uma constelação, e as estrelas caem em levas sobre quem estiver embaixo.' }
+    supreme: { id: 'arc_hunt', name: 'Caçada Celeste', icon: '🌌', cd: 32000, cost: 40, desc: 'Uma flecha acende uma constelação, e as estrelas caem em levas sobre quem estiver embaixo.' },
+    supreme2: { id: 'arc_dragon', name: 'Dragão de Luz', icon: '🐉', cd: 48000, cost: 55, desc: 'A flecha vira um dragão: ele se enrola nos inimigos, sobe e mergulha.' }
   },
   {
     id: 'dark_mage',
@@ -112,7 +114,8 @@ export const HERO_CLASSES = [
       { id: 'dk_abyss_chains', name: 'Correntes do Abismo', icon: '⛓️', price: 200, cd: 6500, cost: 22, desc: 'Prende e atordoa inimigos em área com correntes sombrias.' },
       { id: 'dk_necro_pact', name: 'Pacto Necrótico', icon: '🪦', price: 300, cd: 11000, cost: 15, desc: 'Restaura 40% da Vida e ergue um Esqueleto Aliado imediatamente.' }
     ],
-    supreme: { id: 'dk_reaper', name: 'Ceifa Eterna', icon: '🌘', cd: 32000, cost: 45, desc: 'O Ceifador se levanta atrás dos inimigos, passa a foice duas vezes e traz as almas para você.' }
+    supreme: { id: 'dk_reaper', name: 'Ceifa Eterna', icon: '🌘', cd: 32000, cost: 45, desc: 'O Ceifador se levanta atrás dos inimigos, passa a foice duas vezes e traz as almas para você.' },
+    supreme2: { id: 'dk_gate', name: 'Portão dos Ossos', icon: '🚪', cd: 48000, cost: 55, desc: 'Um portão de crânios se abre e as mãos do outro lado puxam quem estiver perto.' }
   }
 ];
 
@@ -123,7 +126,7 @@ export function heroClassById(id) {
 }
 
 // tudo o que a classe sabe fazer, sem o golpe básico
-export const allSkills = c => [...c.skills, ...(c.buyableSkills || []), ...(c.supreme ? [c.supreme] : [])];
+export const allSkills = c => [...c.skills, ...(c.buyableSkills || []), ...(c.supreme ? [c.supreme] : []), ...(c.supreme2 ? [c.supreme2] : [])];
 
 export function heroAvatarAssetForClass(classId = 'mage') {
   const map = {
@@ -165,7 +168,7 @@ export function classSkillById(classId, skillId) {
   const cls = heroClassById(classId);
   return cls.skills.find(s => s.id === skillId)
     || (cls.buyableSkills || []).find(s => s.id === skillId)
-    || (cls.supreme?.id === skillId ? cls.supreme : null)
+    || (cls.supreme?.id === skillId ? cls.supreme : cls.supreme2?.id === skillId ? cls.supreme2 : null)
     || (cls.basicAttack?.id === skillId ? cls.basicAttack : null)
     || cls.skills[0];
 }
@@ -178,13 +181,13 @@ const MULTS = {
     meteor: 2.8, wave: 1.6, storm: .55, ice: .35, slash: 1.7,
     // Guerreiro
     heavy_cleave: 1.65, heroic_charge: 1.85, whirlwind: 2.3, shield_wall: 0, seismic_slam: 3.1,
-    war_flame_blade: 2.45, war_war_cry: 0.9, war_judgment: 6.4,
+    war_flame_blade: 2.45, war_war_cry: 0.9, war_judgment: 6.4, war_titan: 3.6,
     // Arqueiro
     rapid_shot: 1.45, piercing_arrow: 2.25, arrow_rain: 2.6, evasive_leap: 1.35, eagle_eye: 0,
-    arc_poison_arrow: 2.1, arc_wind_step: 1.75, arc_hunt: 1.15,
+    arc_poison_arrow: 2.1, arc_wind_step: 1.75, arc_hunt: 1.15, arc_dragon: 2.5,
     // Mago das Trevas
     shadow_lance: 1.6, soul_drain: 1.9, raise_dead: 0.9, abyss_pit: 2.4, shadow_nova: 3.0,
-    dk_abyss_chains: 1.95, dk_necro_pact: 0, dk_reaper: 3.2
+    dk_abyss_chains: 1.95, dk_necro_pact: 0, dk_reaper: 3.2, dk_gate: 2
 };
 export const VS_MONSTER = { archer: 1.45, dark_mage: 1.28 }; // contra monstro (servidor: Data.Hunt)
 export const classSkillMul = id => MULTS[id] ?? 1.5;
