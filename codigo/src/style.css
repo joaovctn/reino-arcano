@@ -645,7 +645,7 @@ body.in-fight :is(#onquest,#compass,#oncount,#onlog,.on-chatbtn,#quickbar,#photo
 /* v104: mochila em grade, peças desenhadas, avisos no lugar certo */
 .on-note{padding:7px 14px;background:#3a2a0c;border-bottom:1px solid #e5b94c88;color:#ffe3a3;font:600 13px system-ui;line-height:1.3}
 body.bannering #bookcard{opacity:0!important;transition:opacity .2s}
-.on-box.on-bagbox{width:min(820px,97vw);max-height:min(94dvh,680px)}
+.on-box.on-bagbox{width:min(820px,100%);box-sizing:border-box;max-height:min(94dvh,680px)}
 .it-wrap{display:grid;grid-template-columns:minmax(230px,.8fr) 1.2fr;gap:14px;align-items:start}.it-left,.it-right{min-width:0}
 .it-doll{position:relative;display:grid;grid-template-columns:62px 1fr 62px;grid-template-rows:62px 62px;gap:8px;justify-content:center;align-content:space-around;min-height:216px;border-radius:12px;background:radial-gradient(80% 75% at 50% 45%,#2b2633,#090a12);border:1px solid #c89b3c44;overflow:hidden;padding:8px;box-sizing:border-box}
 .it-hero{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-mask-image:radial-gradient(70% 62% at 50% 50%,#000 62%,#0000);mask-image:radial-gradient(70% 62% at 50% 50%,#000 62%,#0000)}.it-doll .s-Weapon{grid-area:1/1}.it-doll .s-Armor{grid-area:1/3}.it-doll .s-Gloves{grid-area:2/1}.it-doll .s-Cloak{grid-area:2/3}
