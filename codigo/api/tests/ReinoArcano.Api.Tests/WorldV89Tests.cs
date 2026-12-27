@@ -17,9 +17,9 @@ public class WorldV89Tests
     [Fact] public void DaParaAndarDoCaisAteAzhurelSemPisarNoVazio()
     {
         var (z, p) = Hero(100); Up(z, p); foreach (var m in z.Mobs) { m.Hp = 0; m.RespawnT = 1e9; }
-        foreach (var (x, zz, _, _) in Data.Isles) for (int i = 0; i < 900 && Zone.Dist(p.X, p.Z, x, zz) > 2; i++) { var d = Zone.Dist(p.X, p.Z, x, zz); var s = Math.Min(.8, d); z.Handle(p, new MoveCmd(p.X + (x - p.X) / d * s, p.Z + (zz - p.Z) / d * s, 0)); z.Tick(.1); }
-        var last = Data.Isles[^1]; Assert.True(Zone.Dist(p.X, p.Z, last.X, last.Z) < 3, $"parou em {p.X:F0},{p.Z:F0}");
-        double ox = p.X, oz = p.Z; p.X = last.X + last.R - .2; p.Z = last.Z; z.Tick(.5); z.Handle(p, new MoveCmd(last.X + last.R + 3, last.Z, 0)); Assert.True(p.X < last.X + last.R + .1); // a borda segura
+        foreach (var (x, zz, _, _) in Data.Isles.Take(7)) for (int i = 0; i < 900 && Zone.Dist(p.X, p.Z, x, zz) > 2; i++) { var d = Zone.Dist(p.X, p.Z, x, zz); var s = Math.Min(.8, d); z.Handle(p, new MoveCmd(p.X + (x - p.X) / d * s, p.Z + (zz - p.Z) / d * s, 0)); z.Tick(.1); }
+        var last = Data.Isles[6]; Assert.True(Zone.Dist(p.X, p.Z, last.X, last.Z) < 3, $"parou em {p.X:F0},{p.Z:F0}");
+        p.X = last.X; p.Z = last.Z - last.R + .5; z.Tick(.5); z.Handle(p, new MoveCmd(last.X, last.Z - last.R - 3, 0)); for (int i = 0; i < 200; i++) z.Tick(.1); Assert.True(Data.OnSky(p.X, p.Z)); // fora da borda só planando (v94), e por poucos segundos
     }
     [Fact] public void MonstrosDoCeuNascemNoChaoENenhumPassaDoNivelDaIlha()
     {

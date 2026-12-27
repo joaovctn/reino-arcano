@@ -76,6 +76,7 @@ import { landDip, rollAngle, stepGait, tuck, wrap } from './fx/gait_calc.js';
 import { castGesture } from './fx/strikes.js';
 import { battle } from './enemies/battle.js';
 import { holdSky, inSky } from './world/sky_isles_calc.js';
+import { dropWing, leap, mayLeap, poseSoar, tickSoar } from './online/soar.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -102,6 +103,7 @@ export const keys = {};
 export const cursorPos = { x: innerWidth / 2, y: innerHeight / 2 };
 // toque no botão de pulo (celular): segurar plana com o manto, como o Espaço
 export const jumpTouch = { held: false };
+const mounted0 = () => mount.on || wolf.on || mmoMount.on;
 export function doJump() {
   if (!S.playing || S.paused) return false;
   const r = jumpPress({ jumps: player.jumps || 0, jump: player.jump });
@@ -340,12 +342,14 @@ function updateAvatar(dt) {
     else if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); st.uRaw = atkU; }
     else if (rolling) { st.move = 'roll'; st.u = st.uRaw = ru; }
     else if (player.castT > 0 && getActiveHeroClass().id === 'mage') { st.move = st.castMove || 'staffcast'; st.u = st.uRaw = 1 - player.castT / (st.castMax || .42); }
+    else if (player.soar || air && player.vy === GLIDE_FALL && player.jump > 1.4) { st.move = 'soar'; st.u = st.uRaw = .5; st.air = true; st.speed = 0; }
     else if (air) { st.move = 'jump'; st.u = st.uRaw = player.airT / 1.2 % 1; }
     else if (st.hurtAt && !st.draw && !mounted) { const D = st.hurtBig ? .62 : .42, hu = (now - st.hurtAt) / 1000 / D; if (hu < 1) { st.move = st.hurtBig ? 'hurt2' : 'hurt'; st.u = st.uRaw = hu; st.soft = true; } else st.hurtAt = 0; }
   }
   else myAvatar.rotation.y = player.yaw + Math.PI + spin;
   animateWizard(myAvatar, { speed: sp, dt, mounted, air: player.jump > .2, gliding: player.jump > 0 && player.vy === GLIDE_FALL, castT: Math.max(player.castT || 0, player.attackAnimT || 0) });
   if (u?.staff) u.staff.rotation.x = player.attackAnimT > 0 ? -1.45 * Math.sin(atkU * Math.PI) : 0;
+  if (player.soar) poseSoar(myAvatar, player.soar.open, player.soar.bank || 0, performance.now() / 1000); else if (player.jump > 1.4 && player.vy === GLIDE_FALL && !mounted) { poseSoar(myAvatar, .8, 0, performance.now() / 1000); myAvatar.rotation.x = .45; } else dropWing(myAvatar);
   if (mounted) applySeatedPose(u.rig);
   // luz quente de lanterna do herói: ilumina o chão e os monstros ao redor à noite!
   if (!u.orbLight) { u.orbLight = heroLight; heroLight.position.set(.8, 2.1, -1.4); // atrás do ombro, do lado da câmera: o herói não vira silhueta preta contra o sol
@@ -401,10 +405,10 @@ export function updatePlayer(dt) {
     if (sl.sliding) { player.mx += sl.x * dt * 3; player.mz += sl.z * dt * 3; }
   }
   // empurrões (pancada do golem, chefão) decaem com o tempo
-  player.x += (player.mx + (player.pushX || 0)) * dt;
-  player.z += (player.mz + (player.pushZ || 0)) * dt;
+  const held = keys.Space || jumpTouch.held, flying = tickSoar(dt, held, s, f); // no céu, da beirada de uma ilha (online/soar.js)
+  if (!flying) { player.x += (player.mx + (player.pushX || 0)) * dt; player.z += (player.mz + (player.pushZ || 0)) * dt; }
   const decay = Math.pow(.02, dt); player.pushX = (player.pushX || 0) * decay; player.pushZ = (player.pushZ || 0) * decay;
-  if (inSky(ox)) [player.x, player.z] = holdSky(player.x, player.z, ox, oz); else { player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE); }
+  if (flying) { /* o voo cuida de onde ele está */ } else if (inSky(ox)) { if (!mounted0() && mayLeap(held, player.x, player.z)) { leap(ox, oz); player.x = ox; player.z = oz; } else [player.x, player.z] = holdSky(player.x, player.z, ox, oz); } else { player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE); }
   if (dungeon.on) clampInsideDungeon(player, .5); // Parte B, item 2 (M29): rede de segurança — dentro da masmorra, o jogador nunca sai do retângulo, nem voando
   if (!bloodCastle.on) { if (!(player.fly > 4)) pushOut(player, .5); } // voando ou na ponte do Castelo de Sangue, ignora casas lá embaixo
   // velocidade real (os arqueiros usam para mirar na frente de quem corre)
@@ -412,9 +416,9 @@ export function updatePlayer(dt) {
   player.vx += ((player.x - ox) / Math.max(dt, .001) - player.vx) * k;
   player.vz += ((player.z - oz) / Math.max(dt, .001) - player.vz) * k;
   const wasAir = player.jump > 0, prevVy = player.vy || 0; // item 23: pouso detectado aqui embaixo
-  player.jump = Math.max(0, player.jump + player.vy * dt); player.vy = player.jump > 0 ? player.vy - 22 * dt : 0;
-  const gliding = player.jump > 0 && (keys.Space || jumpTouch.held) && player.vy < 0 && !combat29.plunging;
-  player.vy = combat29.plunging ? player.vy : glideVy(player.vy, keys.Space || jumpTouch.held, player.jumps || 0); // planar com o manto: segurar o pulo caindo desce devagar
+  if (!player.soar) { player.jump = Math.max(0, player.jump + player.vy * dt); player.vy = player.jump > 0 ? player.vy - 22 * dt : 0; }
+  const gliding = !player.soar && player.jump > 0 && (keys.Space || jumpTouch.held) && player.vy < 0 && !combat29.plunging;
+  player.vy = combat29.plunging || player.soar ? player.vy : glideVy(player.vy, keys.Space || jumpTouch.held, player.jumps || 0); // planar com o manto: segurar o pulo caindo desce devagar
   // #4: corrente térmica estilo BotW — planar sobre fogo ou cratera levanta o mago para o alto!
   if (gliding && emitters.length) {
     const lift = thermalLift(player.x, player.z, gyNow + player.jump, emitters.map(e => ({ x: e.p.x, y: e.p.y, z: e.p.z, r: 9 + (e.spread || 2), strength: 13 })));
@@ -424,7 +428,7 @@ export function updatePlayer(dt) {
     }
   }
   // #3, #4 (ataque aéreo) e #8 (respingo na água) ao pousar
-  if (wasAir && player.jump <= 0) {
+  if (wasAir && player.jump <= 0 && !player.soar) {
     if (combat29.plunging) landPlunge();
     player.landT = 0; player.landK = Math.min(1, .35 + Math.max(0, -prevVy - 5) * .07); const imp = fallImpact(prevVy);
     if (imp > 0) { dust(V(player.x, gyNow, player.z), Math.round(4 + imp * 12), 1.5 + imp * 2.5, 2 + imp * 3); S.shake = Math.max(S.shake, imp * .22); }
@@ -459,14 +463,14 @@ export function updatePlayer(dt) {
   } else if (tp) {
     updateAvatar(dt);
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
-    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), big = battle.boss?.alive && Math.hypot(battle.boss.pos.x - player.x, battle.boss.pos.z - player.z) < 26 ? 1.9 : 0, full = (innerWidth < innerHeight ? 8.5 : 6) + (player.camBig = (player.camBig || 0) + (big - (player.camBig || 0)) * (1 - Math.exp(-dt * 2))); // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
+    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), big = battle.boss?.alive && Math.hypot(battle.boss.pos.x - player.x, battle.boss.pos.z - player.z) < 26 ? 1.9 : 0, full = (innerWidth < innerHeight ? 8.5 : 6) + (player.camBig = (player.camBig || 0) + ((player.soar ? 3.2 : big) - (player.camBig || 0)) * (1 - Math.exp(-dt * 2))); // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
     // parede atrás do herói: a câmera chega mais perto na hora e volta devagar, em vez de entrar na casa
-    const reach = cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, (player.camD ?? full) + dt * 7);
+    const reach = player.soar ? full : cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, (player.camD ?? full) + dt * 7);
     const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 2.1;
     // espremida contra a parede, a câmera passa por cima do ombro em vez de ficar com as costas do herói tapando a tela
     const tight = Math.max(0, Math.min(1, (4.2 - dist) / 2.4)), side = .62 * tight * tight * (3 - 2 * tight);
     const cx = player.x - fx * dist + Math.cos(yaw) * side, cz = player.z - fz * dist - Math.sin(yaw) * side;
-    const minCamY = Math.max(groundY(cx, cz) + 1.4, groundY((player.x + cx) * .5, (player.z + cz) * .5) + 1.1);
+    const minCamY = player.soar ? -1e9 : Math.max(groundY(cx, cz) + 1.4, groundY((player.x + cx) * .5, (player.z + cz) * .5) + 1.1);
     const cy = Math.max(groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob - fy * dist, minCamY);
     // a câmera tem massa: fica um passo para trás na arrancada e filtra os solavancos do chão. Teleporte passa direto
     const lag = player.lag ||= { x: player.x, y: cy, z: player.z }, off = Math.hypot(player.x - lag.x, player.z - lag.z); if (off > 7 || settings.calm) { lag.x = player.x; lag.z = player.z; lag.y = cy; }

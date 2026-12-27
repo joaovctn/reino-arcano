@@ -48,7 +48,7 @@ public partial class Zone
         switch (what)
         {
             case "dodge": if (!p.Dead && p.StunT <= 0 && p.Stam >= 30) { p.Stam -= 30; p.InvulnT = Math.Max(p.InvulnT, .45); if (Spec(p, "sombra")) p.Buffs["sombra"] = Now + 3; } break;
-            case "talent": TalentAct(p, A(0), A(1)); break; case "pet": PetAct(p, A(0), A(1)); break;
+            case "talent": TalentAct(p, A(0), A(1)); break; case "pet": PetAct(p, A(0), A(1)); break; case "puzzle": PuzzleAct(p, A(0), A(1), A(2)); break; case "soar": SoarAct(p, A(0)); break;
             case "mount": Mount(p, A(0) == "1"); break;
             case "path": Choose(p, A(0), A(1)); break;
             case "forge": Forge(p, A(0), A(1) == "1"); break;

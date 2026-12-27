@@ -20,17 +20,18 @@ import { decal } from '../fx/classfx.js';
 import { TIDE_STONE } from '../world/grand35calc.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Q } from '../config.js';
+import { tickDrafts } from './soar.js';
 // @imports-end
 const act = (what, ...a) => online.act('Act', what, a.map(String)); let world = null, sea = null, hole = null; const embersAt = [], rods = [];
 const hash = i => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5; return v - Math.floor(v); };
-export const NAMES = ['🛡️ Cais do Vento', '🌩️ Degrau da Tempestade', '🗿 Degrau da Muralha', '🐲 Degrau das Serpes', '🔥 Degrau das Cinzas', '🌑 Ilha do Coro Mudo', '🌌 O Trono de Azhurel'];
+export const NAMES = ['🛡️ Cais do Vento', '🌩️ Degrau da Tempestade', '🗿 Degrau da Muralha', '🐲 Degrau das Serpes', '🔥 Degrau das Cinzas', '🌑 Ilha do Coro Mudo', '🌌 O Trono de Azhurel', '🪶 Ninho Abandonado', '🔭 Observatório Partido'];
 export const skyZone = () => { if (!inSky(player.x) || online.me?.inst) return ''; const i = isleAt(player.x, player.z); return i < 0 ? '🌬️ Ponte do Céu Partido' : NAMES[i]; };
 export function skyButton() { // no livro de missões: da praça sobe, do cais desce
   const me = online.me, cat = online.cat; if (!me || !cat?.dock) return null; const up = inSky(player.x), low = me.lv < cat.skyLv, town = !me.inst && Math.hypot(player.x, player.z) < 78, dock = up && isleAt(player.x, player.z) === 0;
   const b = mkBtn(up ? '🏰 Descer para Valdória' : low ? `🌌 Ilhas do Céu (Nv ${cat.skyLv})` : '🌌 Subir às Ilhas do Céu', () => { act('travel', up ? 'cidade' : 'ceu'); closePanel(); }); b.disabled = up ? !dock : low || !town; return b;
 }
 // ---------- rocha ----------
-const TOP = [['#a9b2ba', '#d3dbe2'], ['#8f9db0', '#c3d0de'], ['#b0a894', '#dcd2b8'], ['#ae9280', '#dcbda6'], ['#7c6e6c', '#b89a90'], ['#8d86a4', '#c0b8d6'], ['#5a4f74', '#8a7cab']];
+const TOP = [['#a9b2ba', '#d3dbe2'], ['#8f9db0', '#c3d0de'], ['#b0a894', '#dcd2b8'], ['#ae9280', '#dcbda6'], ['#7c6e6c', '#b89a90'], ['#8d86a4', '#c0b8d6'], ['#5a4f74', '#8a7cab'], ['#9a9484', '#d4ccb4'], ['#7f8c96', '#c2ccd2']];
 let rockMat = null;
 function isleMesh(i) {
   const [cx, cz, r, y0] = ISLES[i], S = r > 60 ? 120 : 72, inner = r > 60 ? 22 : 12, pos = [], uv = [], col = [], idx = [], A = new THREE.Color(TOP[i][0]), B = new THREE.Color(TOP[i][1]), D = new THREE.Color('#5a5764'), E = new THREE.Color('#a8a2b0'), c = new THREE.Color();
@@ -67,6 +68,7 @@ function build() {
   world.add(k.build()); const ring = new THREE.Mesh(new THREE.TorusGeometry(2.6, .2, 9, 36), new THREE.MeshStandardMaterial({ color: '#c89b3c', metalness: .9, roughness: .3, emissive: '#3ab4d8', emissiveIntensity: .5 })); ring.position.set(RETURN_GATE.x, skyY(RETURN_GATE.x, RETURN_GATE.z) + 2.6, RETURN_GATE.z); ring.rotation.y = Math.PI / 2; world.add(ring); world.userData.ring = ring;
   for (let i = 0; i < 26; i++) { const [cx, cz, r, y] = ISLES[i % 7], a = hash(i + 200) * 6.283, d = r + 14 + hash(i + 220) * 34, s = 1.5 + hash(i + 240) * 5, m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 1).scale(1, .8 + hash(i) * .8, 1), rockMat2()); m.position.set(cx + Math.cos(a) * d, y - 12 + hash(i + 260) * 26, cz + Math.sin(a) * d); m.userData.y = m.position.y; m.userData.i = i; world.add(m); (world.userData.bits ||= []).push(m); } // cacos boiando em volta
   { const three = [[], [], []]; world.userData.bits.forEach((m, i) => { m.updateMatrix(); three[i % 3].push(m.geometry.applyMatrix4(m.matrix)); world.remove(m); }); world.userData.bits = three.map((l, i) => { const m = new THREE.Mesh(mergeGeometries(l), rockMat2()); m.userData.y = 0; m.userData.i = i * 2; world.add(m); return m; }); } // três desenhos em vez de vinte e seis
+  { const [x, z] = ISLES[7]; const nk = new Kit(); for (let i = 0; i < 34; i++) { const a = i * 2.4, r = 3.2 + hash(i) * 1.6; nk.add(new THREE.CylinderGeometry(.09, .2, 3.4 + hash(i + 3) * 2, 5), M.bark, x + Math.cos(a) * r, skyY(x, z) + .35 + hash(i + 5) * .8, z + Math.sin(a) * r, Math.PI / 2 + (hash(i + 7) - .5) * .5, a + 1.5, 0); } for (const [a, b] of [[-.8, .5], [.9, -.2], [.1, 1.1]]) nk.add(new THREE.SphereGeometry(.75, 14, 11).scale(1, 1.35, 1), bone, x + a, skyY(x, z) + .8, z + b, .2, 0, a * .3); world.add(nk.build()); } // o ninho, com ovos que ninguém choca
   scene.add(world);
   sea = new THREE.Mesh(new THREE.CircleGeometry(2600, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: { t: { value: 0 }, c: { value: new THREE.Color() }, d: { value: new THREE.Color() }, me: { value: new THREE.Vector3() } }, transparent: true, depthWrite: true, side: THREE.DoubleSide, vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: (Q.shadow ? '' : '#define LEVE\n') + 'uniform float t; uniform vec3 c, d, me; varying vec3 w; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); } float F(vec2 p){\n#ifdef LEVE\n return n(p) * .65 + n(p * 2.1 + 3.) * .35;\n#else\n return n(p) * .5 + n(p * 2.1 + 3.) * .27 + n(p * 4.3 + 9.) * .15 + n(p * 9.) * .08;\n#endif\n } void main(){ vec2 p = w.xz * .0085 + vec2(t * .006, t * .003); float g = F(p * .7) * .9, a = F(p + g), b = F(p + vec2(.16, .1) + g), lit = clamp(.55 + (a - b) * 3.2, 0., 1.); float far = clamp(length(w.xz - me.xz) / 1500., 0., 1.); vec3 k = mix(d, c, lit * (.45 + a * .75)); gl_FragColor = vec4(mix(k, c * .92, far * far), 1.); }' })); sea.position.y = 238; sea.frustumCulled = false; scene.add(sea);
@@ -78,15 +80,15 @@ function wipe() { for (const g of [world, sea, hole]) { scene.remove(g); g.trave
 const dark = new THREE.Color('#2a2140'); let gateT = 0, boltT = 3;
 export function tickSky(dt) {
   if (!S.playing) return; const up = inSky(player.x) && !online.me?.inst; gateT -= dt;
-  if (!up) { if (world) wipe(); if (!S.paused && !S.dungeon && gateT <= 0 && !online.me?.inst && Math.hypot(player.x - SKY_GATE.x, player.z - SKY_GATE.z) < 3.4 && player.jump < 3) { gateT = 3; ascend(); } return; }
-  if (!world) build(); const t = performance.now() / 1000, i = isleAt(player.x, player.z), near = i >= 5 ? 1 : i === 4 ? .5 : .15;
+  if (!up) { tickDrafts(); if (world) wipe(); if (!S.paused && !S.dungeon && gateT <= 0 && !online.me?.inst && Math.hypot(player.x - SKY_GATE.x, player.z - SKY_GATE.z) < 3.4 && player.jump < 3) { gateT = 3; ascend(); } return; }
+  tickDrafts(); if (!world) build(); const t = performance.now() / 1000, i = isleAt(player.x, player.z), near = i === 5 || i === 6 ? 1 : i === 4 ? .5 : .15;
   scene.fog.color.lerp(dark, near * .75); scene.fog.density = Math.min(scene.fog.density, .0011) * (1 + near * .9); sea.position.x = player.x; sea.position.z = player.z; sea.material.uniforms.t.value = t; sea.material.uniforms.me.value.set(player.x, 0, player.z); sea.material.uniforms.c.value.copy(scene.fog.color).multiplyScalar(1.05); sea.material.uniforms.d.value.copy(scene.fog.color).multiplyScalar(.42);
   hole.material.uniforms.t.value = t; hole.lookAt(camera.position); world.userData.ring.rotation.z = t * .6; world.userData.tide.rotation.y = t * .5; for (const m of world.userData.bits) { m.position.y = m.userData.y + Math.sin(t * .4 + m.userData.i) * 1.6; }
   if (i === 1 && (boltT -= dt) <= 0) { boltT = rand(2.5, 7); const [x, z] = rods[Math.floor(Math.random() * rods.length)], p = V(x, skyY(x, z), z); beam(p, [1.6, 2.6, 4.2], 46, .5, .25); flashLight(p.clone().setY(p.y + 6), '#9fd0ff', 260, .25); sparks(p.setY(p.y + 3), 14, [1.6, 2.6, 4], 8, .5); if (Math.hypot(x - player.x, z - player.z) < 40) sound.thunder?.(); }
   if (i === 4) for (const [x, z] of embersAt) if (Math.random() < .16) { if (Math.random() < .6) glow.add(x + rv(3), skyY(x, z) + .3, z + rv(3), rv(.6), rand(1.5, 4), rv(.6), rand(1, 2.2), .14, .02, [3.4, 1.1, .2], [.6, .1, 0], 1, .4, -1); else smk.add(x, skyY(x, z) + .6, z, rv(.6), 1.2, rv(.6), 4, 1.4, 4.8, [.1, .09, .1], [.05, .045, .05], .3, 0, 0); }
-  if (i >= 5 && Math.random() < .6) { const a = rand(0, 6.283), q = rand(5, 30), x = player.x + Math.cos(a) * q, z = player.z + Math.sin(a) * q; glow.add(x, skyY(x, z) + rand(0, 2), z, (1545 - x) * .02, rand(2, 6), (-1900 - z) * .012, rand(2, 3.4), .1, .02, [1.8, 1.3, 2.8], [.3, .15, .6], .9, 0, -1.5); } // o pó sobe na direção do buraco
+  if ((i === 5 || i === 6) && Math.random() < .6) { const a = rand(0, 6.283), q = rand(5, 30), x = player.x + Math.cos(a) * q, z = player.z + Math.sin(a) * q; glow.add(x, skyY(x, z) + rand(0, 2), z, (1545 - x) * .02, rand(2, 6), (-1900 - z) * .012, rand(2, 3.4), .1, .02, [1.8, 1.3, 2.8], [.3, .15, .6], .9, 0, -1.5); } // o pó sobe na direção do buraco
   if (gateT <= 0 && !S.paused && Math.hypot(player.x - RETURN_GATE.x, player.z - RETURN_GATE.z) < 1.9) { gateT = 3; if (online.on) act('travel', 'cidade'); else soloGo(0, 14, '🏰 Valdória'); }
-  if (!online.on) soloGuards(dt, i);
+  if (!online.on && i < 7) soloGuards(dt, i);
 }
 function ascend() { if (online.on) { if ((online.me?.lv || 1) < SKY_LV) { banner(`🌬️ O vento só carrega quem tem nível ${SKY_LV}`, 3); sound.gust?.(); return; } act('travel', 'ceu'); } else { soloGo(ISLES[0][0], ISLES[0][1], '🌌 Ilhas do Céu Partido'); } }
 function soloGo(x, z, name) { player.x = x; player.z = z; player.jump = 0; player.vy = 0; player.mx = player.mz = 0; S.screenFlash = .6; sound.gust?.(); banner(name, 3.5); }

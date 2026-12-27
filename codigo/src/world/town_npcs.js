@@ -15,6 +15,8 @@ import { createContactShadow } from './contact_shadows.js';
 import { onlineNpc } from '../online/ui.js';
 import { nearResident, talking } from './residents.js';
 import { gatePrompt } from '../online/gates.js';
+import { ruinPrompt } from '../online/ruins.js';
+import { alleyPrompt } from '../online/alley.js';
 // @imports-end
 // 1. 📚 Mestre Arcano Eldrin (-10, 6)  — Livros de Magia & Evolução de Classe
 // 2. ⚒️ Ferreiro Borin (5, 8)          — Equipamento 3D, Ferreiro +1..+15 & Loja de Ouro
@@ -214,7 +216,8 @@ export function updateTownNpcs(dt, now) {
   }
 
   const res = nearResident(); if (res && res.d < bestD) best = res.npc; // um morador mais perto ganha a vez
-  const gate = gatePrompt(); if (gate && (!best || gate.d < bestD)) best = gate.npc; // portal das masmorras
+  const gate = gatePrompt(); if (gate && (!best || gate.d < bestD)) { best = gate.npc; bestD = gate.d; } // portal das masmorras
+  for (const q of [ruinPrompt(), alleyPrompt()]) if (q && (!best || q.d < bestD)) { best = q.npc; bestD = q.d; }
   activeNpc = best;
   if (best && !talking()) { // conversando, o convite some: a fala ocupa o lugar dele
     const qTag = best.id === 'quest_captain' ? (qReady ? ' ❓' : qAvail ? ' ❗' : '') : '';

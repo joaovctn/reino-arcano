@@ -8,7 +8,7 @@ public static partial class Data
     // (x, z, raio, altura). O jogo desenha as mesmas ilhas: src/world/sky_isles_calc.js (um teste compara os números)
     public static readonly (double X, double Z, double R, double Y)[] Isles =
     [
-        (1290, -1290, 22, 300), (1356, -1322, 38, 304), (1446, -1290, 40, 309), (1540, -1318, 42, 315), (1624, -1378, 44, 322), (1545, -1512, 94, 330), (1545, -1654, 34, 338),
+        (1290, -1290, 22, 300), (1356, -1322, 38, 304), (1446, -1290, 40, 309), (1540, -1318, 42, 315), (1624, -1378, 44, 322), (1545, -1512, 94, 330), (1545, -1654, 34, 338), (1425, -1420, 16, 322), (1660, -1560, 15, 327), // as duas últimas não têm ponte: só voando
     ];
     public static readonly (int A, int B)[] SkyBridges = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6)];
     public const double BridgeW = 3.6;

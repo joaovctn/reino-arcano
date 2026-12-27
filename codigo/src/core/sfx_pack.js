@@ -107,6 +107,11 @@ registerSounds({
     else if (w === 'sword_shield' && heavy) { modal('plate', 360, .5, .15, { rev: .4 }); sound.swordHit(true); }
     else sound.swordHit(heavy);
   },
+  // ruínas, voo e festa
+  stoneSong: (f, p, ok = true) => { const v = p ? vol(p) : .8; if (!ok) { [f, f * 1.06, f * .94].forEach(q => tn(.8, { type: 'triangle', f0: q, f1: q * .8, gain: .1 * v, attack: .02, rev: .8 })); modal('stone', 180, .2, .4 * v); return; } voice({ f0: f * .5, f1: f * .5, f2: f * .5, dur: .75, form: [420, 900, 2300], gain: .16 * v, breath: .3, attack: .06, rev: 1.3, type: 'triangle', vib: 5 }); [1, 2, 3].forEach((k, i) => tn(1.3 - i * .25, { type: 'triangle', f0: f * k, gain: .1 * v / (1 + i * 1.6), attack: .03, rev: 1.1 })); },
+  stoneTurn: p => { const v = vol(p); nz(.9, { f0: 420, f1: 170, gain: .55 * v, attack: .1, rev: .4 }); grains(16, .8, { f: 480, q: 2, gain: .3 * v, len: .08, type: 'lowpass' }); tn(.9, { f0: 52, f1: 40, gain: .4 * v, attack: .1 }); thud(70, .25, .6 * v, .85); },
+  cloak: () => { nz(.22, { f0: 1600, f1: 300, gain: .55, attack: .01 }); nz(.5, { type: 'bandpass', f0: 500, f1: 1500, q: 1.2, gain: .3, attack: .1, delay: .05, rev: .3 }); thud(110, .14, .4); },
+  firework: p => { const v = Math.max(.3, vol(p)); tn(.16, { f0: 90, f1: 34, gain: .7 * v }); nz(.9, { f0: 2200, f1: 120, gain: .4 * v, rev: .8 }); crackles(16, .9, { f: 4200, gain: .1 * v, delay: .15 }); },
   // madrugada, rancor e companheiros
   nightfall: () => { voice({ f0: 66, f1: 52, f2: 38, dur: 3, form: [200, 620, 1500], gain: .3, breath: 1.3, attack: .9, rev: 1.6, type: 'triangle' }); [110, 116.5, 164.8].forEach((f, i) => tn(4, { type: 'triangle', f0: f, f1: f * .94, gain: .05, attack: 1.2 + i * .3, rev: 1.3 })); nz(3.6, { type: 'bandpass', f0: 240, f1: 900, q: 2, gain: .2, attack: 1.6, rev: .8 }); },
   dawn: () => { [262, 330, 392, 523].forEach((f, i) => tn(2, { type: 'triangle', f0: f, gain: .05, attack: .5, delay: i * .22, rev: 1.2 })); crackles(14, 1.6, { f: 3000, gain: .1 }); },

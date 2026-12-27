@@ -87,7 +87,7 @@ public static partial class Data
         new("fundo", "Quem Voltou do Fundo", "Chegue ao andar 15 do Abismo", c => c.Abyss >= 15), new("rei_abismo", "Rei do Abismo", "Termine uma semana em 1º no Abismo", c => c.Deeds.GetValueOrDefault("rei_abismo") >= 1), new("prestativo", "Mão Amiga", "Ajude em 10 eventos do mapa", c => c.Deeds.GetValueOrDefault("evento") >= 10),
         new("campeao", "Campeão da Arena", "Termine uma temporada da arena em 1º", c => c.Deeds.GetValueOrDefault("campeao") >= 1), new("podio", "Sangue no Pódio", "Termine uma temporada da arena em 2º ou 3º", c => c.Deeds.GetValueOrDefault("podio") >= 1),
         new("heroico", "o Heroico", "Vença 10 masmorras heroicas", c => c.Deeds.GetValueOrDefault("heroi") >= 10), new("sineiro", "Quem Calou o Sino", "Vença a Catedral no modo heroico", c => c.Deeds.GetValueOrDefault("hero_catedral") >= 1),
-        .. TaleTitles, .. SwampTitles, .. SkyTitles, .. WildTitles, .. RaidTitles,
+        .. TaleTitles, .. SwampTitles, .. SkyTitles, .. WildTitles, .. RuinTitles, .. RaidTitles,
     ];
     public const int Gestures = 8;
 }

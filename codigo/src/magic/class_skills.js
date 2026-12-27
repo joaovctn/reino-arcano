@@ -456,7 +456,7 @@ function finishL2BasicCast(c) {
 // Um aperto, um ataque; segurar repete, soltar para (ui/combat_pad.js). Ninguém escolhe alvo, anda nem gira a câmera pelo jogador:
 // o golpe sai para onde ele mira. O alvo do 🎯 só vale quando o próprio jogador travou.
 export function castBasicClassAttack() {
-  if (!S.playing || S.paused || online.dead) return false;
+  if (!S.playing || S.paused || online.dead || player.soar) return false;
   const cls = getActiveHeroClass();
   if (cls.id === 'mage') return false;
   const now = performance.now(), left = (classState.cooldowns[cls.basicAttack.id] || 0) - now, lock = classUsesTargetLock(cls.id);
@@ -486,7 +486,7 @@ function updateGroundWork(dt) {
 }
 
 export function castClassSkill(skillIdOrIndex) {
-  if (!S.playing || S.paused || online.dead) return false;
+  if (!S.playing || S.paused || online.dead || player.soar) return false;
   const cls = getActiveHeroClass();
   const skill = typeof skillIdOrIndex === 'number'
     ? cls.skills[skillIdOrIndex]

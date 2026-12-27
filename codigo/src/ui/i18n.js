@@ -105,6 +105,12 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^As letras só fazem sentido a partir do nível (\d+)\.$/, 'The letters only make sense from level $1.'],
+  [/^A pedra não responde\. Volte no nível (\d+)\.$/, 'The stone does not answer. Come back at level $1.'],
+  [/^🏛️ Valdória cresceu: (.+)$/, '🏛️ Valdoria has grown: $1'],
+  [/^Um pedestal novo na Alameda dos Caídos: (.+)\.$/, 'A new pedestal on the Avenue of the Fallen: $1.'],
+  [/^(\d+) chefes · loja e forja (\d+)% mais baratas$/, '$1 bosses · shop and forge $2% cheaper'],
+  [/^(\d+) chefes$/, '$1 bosses'],
   [/^Abre no nível (\d+)\.$/, 'Opens at level $1.'],
   [/^😈 (.+) está por perto$/, '😈 $1 is nearby'],
   [/^😈 (.+) lembrou de você$/, '😈 $1 remembers you'],

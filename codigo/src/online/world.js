@@ -72,6 +72,9 @@ import { strikeShow } from '../magic/weapon_show.js';
 import { finisher } from './finisher.js';
 import { onPet, tickCompanions } from './companions.js';
 import { onDawn, onGrudge, onNight, tickWild } from './wild.js';
+import { onSoar, soarFell, tickOtherSoar } from './soar.js';
+import { onPuzzle, tickRuins } from './ruins.js';
+import { onGrown, onRealm, tickAlley } from './alley.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -189,6 +192,8 @@ function event(ev) {
   else if (k === 'parry') { const foe = mobs.get(b), at = a === online.pid ? player : others.get(a)?.g.position; if (at && foe) { parryFx(at, foe.pos); if (a === online.pid) parryWon(); } }
   else if (k === 'poise' && e) e.poise = b;
   else if (k === 'pbreak' && e) poiseBreak(e, b);
+  else if (k === 'soar') onSoar(others.get(a), b); else if (k === 'fell') { soarFell(); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), `-${a}`, '#f87171'); }
+  else if (k === 'puz') onPuzzle(a, b, c, by, ev[5]); else if (k === 'realm') onRealm(a, b, c); else if (k === 'grown') onGrown(a);
   else if (k === 'pet') onPet(a, b, c, by); else if (k === 'night') onNight(a); else if (k === 'dawn' && e) onDawn(e); else if (k === 'grudge') onGrudge(a, b, c, by, ev[5], ev[6], ev[7]);
   else if (k === 'knows' && e) popNumber(e.pos.clone().add(V(0, e.height + .9, 0)), 'ele conhece esse golpe', '#c4b5d8');
   else if (k === 'exec' && e) { const o = others.get(b), mine = b === online.pid; if (mine || o && distXZ(o.g.position, player) < 60) finisher(e, mine, mine ? online.me?.cls : o.cls, mine ? null : o.g.position.clone()); }
@@ -321,12 +326,12 @@ export function updateOnline(dt) {
     const v = Math.hypot(s.x - g.position.x, s.z - g.position.z) / Math.max(dt, .001); g.position.set(s.x, groundY(s.x, s.z), s.z); if (o.horse) { o.horse.visible = true; /* trocar a roupa do herói esconde o que já estava no grupo */ const h = g.__glbInstance; if (h) h.position.y = 1.0; o.horse.__glbAnim?.play(o.st.speed > 9 ? 'run' : o.st.speed > .8 ? 'walk' : 'idle'); } else if (g.__glbInstance?.position.y) g.__glbInstance.position.y = 0; o.st.speed += (Math.min(v, 30) - o.st.speed) * Math.min(1, dt * 9);
     let spin = 0; if (o.move) { o.move.t += dt; const u = o.move.t / o.move.d; if (u >= 1) o.move = null; else { o.st.move = o.move.name; o.st.u = o.st.uRaw = u; spin = o.move.spin * 6.283 * u; } } if (!o.move) o.st.move = null;
     const near0 = distXZ(s, player) < 40, down = s.st === 2; if (o.move) o.fightT = 1.4; else o.fightT = Math.max(0, (o.fightT || 0) - dt); const vk = Math.min(1, dt * 9), px = o.px ?? s.x, pz = o.pz ?? s.z; o.vx = (o.vx || 0) + ((s.x - px) / Math.max(dt, .001) - (o.vx || 0)) * vk; o.vz = (o.vz || 0) + ((s.z - pz) / Math.max(dt, .001) - (o.vz || 0)) * vk; o.px = s.x; o.pz = s.z;
-    const G = stepGait(o.gait ||= {}, { vx: o.horse || down ? 0 : o.vx, vz: o.horse || down ? 0 : o.vz, aim: s.r + Math.PI, fight: o.fightT > 0 || !!o.horse, dt }); g.rotation.y = G.face + spin; o.downT = down ? (o.downT || 0) + dt : 0; if (down) { o.st.move = 'die'; o.st.u = o.st.uRaw = Math.min(1, o.downT / .95); } g.rotation.x = 0; g.__glbAnim?.play(o.horse || down ? 'idle' : G.clip); if (!o.horse && !down) g.__glbAnim?.rate(G.rate); o.st.legs = G.legs; o.st.lean = o.horse || down ? 0 : G.lean; o.st.roll = o.horse || down ? 0 : G.roll; o.st.foot = near0 && !o.horse ? groundY : null; g.__armRig?.update(dt, o.st);
+    const G = stepGait(o.gait ||= {}, { vx: o.horse || down ? 0 : o.vx, vz: o.horse || down ? 0 : o.vz, aim: s.r + Math.PI, fight: o.fightT > 0 || !!o.horse, dt }); g.rotation.y = G.face + spin; o.downT = down ? (o.downT || 0) + dt : 0; if (down) { o.st.move = 'die'; o.st.u = o.st.uRaw = Math.min(1, o.downT / .95); } g.rotation.x = 0; g.__glbAnim?.play(o.horse || down ? 'idle' : G.clip); if (!o.horse && !down) g.__glbAnim?.rate(G.rate); o.st.legs = G.legs; o.st.lean = o.horse || down ? 0 : G.lean; o.st.roll = o.horse || down ? 0 : G.roll; o.st.foot = near0 && !o.horse ? groundY : null; if (o.soar) { o.st.move = 'soar'; o.st.u = o.st.uRaw = .5; o.st.foot = null; o.st.legs = 0; tickOtherSoar(o, dt); } g.__armRig?.update(dt, o.st);
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !(online.arena && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
-  tickSpecs(dt, others); tickCompanions(dt, others); tickWild(dt); tickOnlineUi(dt); tickDeeds(dt); tickGuide(dt);
+  tickSpecs(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickDeeds(dt); tickGuide(dt);
 }
 export const onlineOthers = () => others;
 export const onlineMobs = () => mobs;
