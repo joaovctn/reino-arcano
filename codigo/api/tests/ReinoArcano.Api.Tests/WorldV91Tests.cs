@@ -3,6 +3,7 @@ using Xunit;
 
 namespace ReinoArcano.Api.Tests;
 
+// segunda suprema (nível 60) e lendários do céu
 public class WorldV91Tests
 {
     static (Zone, Player) Hero(int lv, string cls = "warrior", int seed = 5) { var z = new Zone(seed); var p = new Player(1, 1, "H", new Character { Cls = cls, Level = lv, Gold = 100000 }); z.Join(p); return (z, p); }
