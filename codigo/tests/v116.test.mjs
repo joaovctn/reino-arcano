@@ -30,3 +30,9 @@ test('aviso só quando o navegador está sem placa de vídeo', () => {
   assert.ok(softGpu('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)')); assert.ok(softGpu('ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11)'));
   for (const g of ['ANGLE (Intel, Intel(R) UHD Graphics Direct3D11)', 'ANGLE (NVIDIA, NVIDIA GeForce GTX 1650)', 'ANGLE (AMD, AMD Radeon(TM) Graphics)', '']) assert.ok(!softGpu(g), g);
 });
+
+test('v117: a trava de classe fica na origem e cobre as magias de segurar', () => {
+  const s = src('magic/spells.js'), at = f => s.slice(s.indexOf(f), s.indexOf(f) + 160);
+  for (const f of ['export function spend(', 'export function tryCast(', 'export function pressSpell(', 'export function beginCharge(', 'export function castStorm(']) assert.ok(at(f).includes('mageHands()'), f);
+  assert.ok(s.includes('if (!mine) iceOn = shieldOn = false')); assert.ok(!/if \(keys\[spellKey\(/.test(s), 'tecla de segurar lida sem olhar a classe');
+});

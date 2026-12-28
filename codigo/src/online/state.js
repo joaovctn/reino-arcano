@@ -4,7 +4,7 @@ import { armById } from '../meta/arms_calc.js';
 // @imports-end
 export const online = { on: false, spawning: false, dead: false, me: null, cat: null, count: 0, pid: 0, eq3d: null, hit: null, cast: null, act: null, say: null };
 // pontes usadas pelo combate: fora do mundo online não fazem nada
-export function onlineCast(id) { if (online.on) online.cast?.(id); }
+export function onlineCast(id) { globalThis.__casts?.push(arguments[0]); /* robô de testes */ if (online.on) online.cast?.(id); }
 export function onlineHit(e, kind) { online.hit?.(e, kind); }
 // coisas que só existem no jogo solo (montaria, masmorra, viagem…): o servidor não as conhece e desfaria o movimento
 export function onlineBlocks(what) { if (!online.on) return false; online.say?.(`${what} ainda não existe no mundo online`); return true; }

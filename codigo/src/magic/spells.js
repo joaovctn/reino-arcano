@@ -71,7 +71,7 @@ import { crescent, decal, dome, later } from '../fx/classfx.js';
 import { applyFx } from '../enemies/status_calc.js';
 import { wornLegend } from '../meta/legends_calc.js';
 import { meta } from '../meta/talents.js';
-import { legendFx } from './class_skills.js';
+import { getActiveHeroClass, legendFx } from './class_skills.js';
 import { guideDodge } from '../online/guide.js';
 import { castGesture, strikeTime } from '../fx/strikes.js';
 import { formFx, formOf, tornadoForm } from './mage_forms.js';
@@ -423,6 +423,7 @@ export const ready = id => onlineCd(id) ? now0() >= (cd[id] || 0) : now0() >= (c
 // é o que faz o controle parecer que "entende" você, em vez de engolir comandos.
 export const queued = { id: null, fn: null, until: 0 };
 export function tryCast(id, fn) {
+  if (!mageHands()) return;
   if (ready(id)) { fn(); return; }
   const left = (cd[id] || 0) - now0();
   if (left < 700) { queued.id = id; queued.fn = fn; queued.until = (cd[id] || 0) + 900; }
@@ -455,6 +456,7 @@ export const slashArmed = () => selected.id === 'slash' || !!S.landmarker;
 // jogador não sabia por quê — a dica explica, sem encher a tela.
 function strokeHint(msg) { if (now0() > (cd.slashHint || 0)) { cd.slashHint = now0() + 4000; banner(msg, 2); } }
 export function pressSpell(id, pt) {
+  if (!mageHands()) return false;
   const s = SPELL[id]; if (!s) return false;
   selected.id = id;
   if (s.hold || id === 'storm' || id === 'horizon') { forced[id] = true; return true; } // solta no releaseSpell
@@ -495,6 +497,7 @@ export const chargeCtx = { k: 1 };
 export const spellCharge = createCharge();
 let chargeMaxTold = false;
 export function beginCharge(id) {
+  if (!mageHands()) return false;
   const s = SPELL[id];
   if (!s || s.hold || id === 'storm' || id === 'horizon' || id === 'slash' || id === 'grab') return false;
   selected.id = id;
@@ -523,7 +526,11 @@ export function applyCharge(center, baseR, baseDmg, kind) {
 }
 export function cdFrac(id, now) { const c = onlineCd(id) || SPELL[id].cd; return c ? clamp(((cd[id] || 0) - now) / c, 0, 1) : 0; }
 export const costOf = (id, amount) => amount === undefined && srv(id) ? srv(id).cost * (online.tech?.(id)?.cost || 1) : (amount ?? SPELL[id].cost) * mods.cost * masteryCost(id) * classCost(id) * (mods.scost?.[id] || 1); // maestria e Despertar (magic/power.js)
+// Trava única: magia de mago só sai da mão do mago. Teclado, controle, toque, voz e fila passam todos por aqui.
+// (a exceção é o modo antigo com a câmera ligada, em que a mão do jogador é que lança)
+export const mageHands = () => getActiveHeroClass().id === 'mage' || !online.on && !!S.landmarker;
 export function spend(id, amount) {
+  if (id !== 'build' && !mageHands()) return false;
   if (isLocked(id)) { // magia ainda não conquistada no grimório
     if (now0() > (cd.lockMsg || 0)) { cd.lockMsg = now0() + 2500; const u = UNLOCKS[id]; banner(`🔒 ${SPELL[id].name}: libera no nível ${u.level} (Grimório no menu)`, 2.2); sound.nomana(); }
     return false;
@@ -650,7 +657,7 @@ export function castTornado(sign) {
   { const F = formOf('tornado'); if (F.path === 'a') mesh.scale.set(1.35, 1.12, 1.35); if (F.path === 'b') mesh.material.uniforms.tint.value.setRGB(1.7, .62, .16); tornados.at(-1).form = F; }
   sound.tornado(); runeBurst(V(pos.x, groundY(pos.x, pos.z) + .2, pos.z), { ground: true, size: 18, color: [1, 1.3, 1.1] });
 }
-export function castStorm(target, dur = .3) { if (altOf('storm') === 'totem') return castTotem(target); if (storm.on <= 0) notifyCast('storm'); storm.on = Math.max(storm.on, dur); storm.center.lerp(target, storm.on > dur ? .15 : 1); }
+export function castStorm(target, dur = .3) { if (!mageHands()) return; if (altOf('storm') === 'totem') return castTotem(target); if (storm.on <= 0) notifyCast('storm'); storm.on = Math.max(storm.on, dur); storm.center.lerp(target, storm.on > dur ? .15 : 1); }
 export function castBlink(pt) {
   if (altOf('blink') === 'phoenix') return castPhoenix();
   if (!ready('blink') || !spend('blink')) return;
@@ -798,10 +805,11 @@ export function updateSpells(dt, now) {
   if (g === 'shaka' && S.lastGesture !== 'shaka') { const p = assist(aimPoint(handAim(hand.pts[9]))); tryCast('roots', () => castRoots(p)); }
   updateRuneStroke(g, hand, now);
   updateTwoHands(now);
-  updateHorizon(dt, bothPinch || !!keys.KeyR || !!forced.horizon);
+  const mine = mageHands(); updateHorizon(dt, mine && (bothPinch || !!keys[spellKey('horizon')] || !!forced.horizon));
   S.lastGesture = g;
   const aimPt = hand && (g === 'horns') ? handAim(hand.pts[8]) : center();
   let iceOn = g === 'horns' || keys[spellKey('ice')] || forced.ice, shieldOn = g === 'thumb' || keys[spellKey('shield')] || forced.shield;
+  if (!mine) iceOn = shieldOn = false; // teclas 6 e 7 são os espaços das outras classes
   // variantes de magias "de segurar": disparam uma vez quando o gesto começa
   if (altOf('ice') === 'icewall') { if (iceOn && !holding.icewall) castIceWall(); holding.icewall = iceOn; iceOn = false; }
   if (altOf('shield') === 'clone') { if (shieldOn && !holding.clone) castClone(); holding.clone = shieldOn; shieldOn = false; }
@@ -866,7 +874,7 @@ export function updateSpells(dt, now) {
   prune(waves, w => w.r < w.max);
 
   // ---- tempestade ----
-  if (keys[spellKey('storm')]) castStorm(assist(aimPoint(center())), .3);
+  if (mine && keys[spellKey('storm')]) castStorm(assist(aimPoint(center())), .3);
   if (forced.storm) castStorm(assist(aimPoint(center())), .3);
   if (storm.on > 0) {
     storm.on -= dt;
