@@ -58,10 +58,11 @@ public partial class Zone
     // ---------- aparência ----------
     private static void Remember(Character c) { foreach (var b in c.Bag.Concat(c.Eq.Values)) if (!c.Ward.Contains(b.Id)) c.Ward.Add(b.Id); }
     /// <summary>O que os outros veem: o visual escolhido no lugar da peça vestida. Sem peça no lugar, não há o que disfarçar.</summary>
-    public static IEnumerable<object[]> Looks(Character c) => c.Eq.Select(e => new object[] { c.Look.TryGetValue(e.Key, out var l) ? l : e.Value.Id, e.Value.Plus });
+    public static IEnumerable<object[]> Looks(Character c) => c.Eq.Select(e => new object[] { c.Look.TryGetValue(e.Key, out var l) ? l : e.Value.Id, e.Value.Plus }).Concat(c.Look.ContainsKey("Helm") ? new[] { new object[] { "-elmo", 0 } } : Array.Empty<object[]>());
     private void LookAct(Player p, string slot, string id)
     {
-        var c = p.C; if (!Enum.TryParse<Slot>(slot, out var s) || !Enum.IsDefined(s)) return;
+        var c = p.C; if (slot == "Helm") { if (id == "off" ? !c.Look.TryAdd("Helm", "off") : !c.Look.Remove("Helm")) return; p.Ver++; p.Dirty = true; SendMe(p); return; } // mostrar o rosto: só muda o que se vê
+        if (!Enum.TryParse<Slot>(slot, out var s) || !Enum.IsDefined(s)) return;
         if (id == "") { if (!c.Look.Remove(slot)) return; } else { if (!c.Ward.Contains(id) || !Data.Items.TryGetValue(id, out var it) || it.Slot != s) return; c.Look[slot] = id; }
         p.Ver++; p.Dirty = true; SendMe(p);
     }

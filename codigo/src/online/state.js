@@ -20,7 +20,7 @@ export function sample(buf, t) {
 // o equipamento do servidor no formato que o modelo 3D entende
 export function eqFor3d(cls, stance, ids, items) {
   const style = armById(cls, stance).id, out = { staff: { tier: 0, plus: 0, weaponStyle: style } };
-  for (const e of ids || []) { const [id, plus = 0] = Array.isArray(e) ? e : [e], it = items?.[id]; if (!it) continue; const g = { tier: it.tier, rar: it.rar, plus, color: it.color, plate: it.plate, trim: it.trim }; if (it.slot === 'Weapon') Object.assign(out.staff, g); else out[it.slot.toLowerCase()] = g; }
+  for (const e of ids || []) { const [id, plus = 0] = Array.isArray(e) ? e : [e]; if (id === '-elmo') { out.noHelm = true; continue; } const it = items?.[id]; if (!it) continue; const g = { id, tier: it.tier, rar: it.rar, plus, color: it.color, plate: it.plate, trim: it.trim }; if (it.slot === 'Weapon') Object.assign(out.staff, g); else out[it.slot.toLowerCase()] = g; }
   return out;
 }
 // qual magia do servidor corresponde ao que o Mago Arcano acabou de fazer

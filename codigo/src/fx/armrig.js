@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { cutting, holdWeight, liftAt, sampleStrike, strikeOf, strikeWeight } from './strikes.js';
 import { STRIKE_N } from './strikes_data.js';
 import { GRIP2, POLE } from './polearms.js';
-import { bodyGear, clothGear, metalGear } from './gearmat.js';
+import { metalGear } from './gearmat.js';
+import { armorId, capeMat, cloakId, gloveId, paintBody } from './outfit_mats.js';
+import { ARMOR_ART, COLLAR_ART, GEAR_TINT, GLOVE_ART, Kit3, matsFor } from './ornaments.js';
+import { skinKit } from './weapon_skins.js';
 // @imports-end
 // POR QUE EXISTE: os personagens .glb só têm 5 animações (parado, andar, correr, soco e morte), e a arma era
 // presa ao osso da mão com ângulos fixos. Resultado: espada deitada na cintura, arco furando o ombro e o
@@ -171,7 +174,7 @@ export function limbGeo(pts, w0, w1, t0, t1) {
 }
 export const TIP = { y: .74, z: -.13 };
 export function buildBow(tier = 0) {
-  const g = new THREE.Group(), wood = std(['#4a2f1a', '#3b2a22', '#2c2430', '#20242e', '#16171f'][Math.min(4, tier)], .08 + tier * .1, .55), metal = std('#a8895a', .85, .34), wrap = std('#1b1310', 0, .9);
+  const g = new THREE.Group(), K = skinKit({}), wood = K.steel || std(['#4a2f1a', '#3b2a22', '#2c2430', '#20242e', '#16171f'][Math.min(4, tier)], .08 + tier * .1, .55), metal = K.gold || std('#a8895a', .85, .34), wrap = std('#1b1310', 0, .9);
   for (const s of [1, -1]) {
     const m = new THREE.Mesh(limbGeo([new V3(0, s * .07, 0), new V3(0, s * .24, .045), new V3(0, s * .48, .0), new V3(0, s * .66, -.12), new V3(0, s * .75, -.115), new V3(0, s * .80, -.06)], .021, .010, .013, .006), wood); m.castShadow = true; g.add(m);
     const nock = new THREE.Mesh(new THREE.ConeGeometry(.013, .05, 6), metal); nock.position.set(0, s * .81, -.045); nock.rotation.x = s > 0 ? .7 : Math.PI - .7; g.add(nock);
@@ -193,26 +196,10 @@ export function buildArrow() {
   for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(AP.fl, AP.m.fl); f.rotation.z = i * 2.094 + .52; g.add(f); }
   g.traverse(o => { if (o.isMesh) o.userData.__glbShared = true; }); return g;
 }
-// lâminas de metal sobrepostas (casca de esfera achatada) com friso
-function buildPauldron(tier, plate, trim, side) {
-  const g = new THREE.Group(), n = 2 + (tier >= 3 ? 1 : 0), R = .092 + Math.min(4, tier) * .004;
-  for (let i = 0; i < n; i++) { // cada lâmina sai de baixo da anterior e desce pelo braço
-    const T = Math.PI * (.46 - i * .02), r = R - i * .007, sh = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 9, 0, Math.PI * 2, 0, T), plate); sh.scale.set(1.12, .9, 1.16); sh.position.set(side * i * .046, -i * .006, 0); sh.rotation.z = -side * i * .16; sh.castShadow = true; g.add(sh);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(r * Math.sin(T), .0048, 6, 28).rotateX(Math.PI / 2), trim); rim.position.y = r * Math.cos(T); sh.add(rim);
-  }
-  if (tier >= 4) { const s = new THREE.Mesh(new THREE.ConeGeometry(.016, .075, 5), trim); s.position.set(side * .01, R * .9 + .025, 0); s.rotation.z = -side * .15; g.add(s); }
-  return g;
-}
-function buildBracer(tier, plate, trim, side) { // ao longo do antebraço (eixo x na pose T)
-  const g = new THREE.Group(), c = new THREE.Mesh(new THREE.CylinderGeometry(.050, .060, .17, 14, 1, true, 0, Math.PI * 2), plate); c.rotation.z = side * -Math.PI / 2; c.material.side = THREE.DoubleSide; c.castShadow = true; g.add(c);
-  for (const [x, r] of [[-.083, .061], [.083, .051]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r, .006, 6, 20).rotateY(Math.PI / 2), trim); t.position.x = side * x; g.add(t); }
-  if (tier >= 2) { const f = new THREE.Mesh(new THREE.ConeGeometry(.022, .15, 4), trim); f.scale.z = .5; f.rotation.z = side * Math.PI / 2; f.position.set(0, .058, 0); g.add(f); }
-  return g;
-}
 const CW = 7, CH = 9;
-function buildCape(color, tier) {
+function buildCape(cloak) {
   const geo = new THREE.PlaneGeometry(1, 1, CW - 1, CH - 1); geo.attributes.position.setUsage(THREE.DynamicDrawUsage);
-  const m = new THREE.Mesh(geo, std(color, .04, Math.max(.5, .86 - tier * .06), { side: THREE.DoubleSide })); m.castShadow = true; m.frustumCulled = false; return m;
+  const m = new THREE.Mesh(geo, capeMat(cloak)); m.castShadow = true; m.frustumCulled = false; return m;
 }
 
 // ---------- o esqueleto ----------
@@ -229,7 +216,7 @@ export class ArmRig {
     let skinned = null; inst.traverse(o => { if (o.isSkinnedMesh) skinned ||= o; });
     if (!skinned) return;
     const bones = skinned.skeleton.bones, find = n => bones.find(b => b.name.replace(/^mixamorig:?/, '') === n), bind = {};
-    for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Head', 'headfront', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle4', 'RightArm', 'RightForeArm', 'RightHand', 'RightHandMiddle4']) {
+    for (const n of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Head', 'headfront', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle4', 'RightArm', 'RightForeArm', 'RightHand', 'RightHandMiddle4', 'LeftLeg', 'RightLeg']) {
       const b = find(n); if (!b) return; this.b[n] = b; bind[n] = skinned.skeleton.boneInverses[bones.indexOf(b)].clone().invert();
     }
     const at = n => new V3().setFromMatrixPosition(bind[n]);
@@ -238,7 +225,7 @@ export class ArmRig {
     for (const n in bind) { bind[n].decompose(v[0], _q, _s); this.bindQ[n] = _q.clone().invert().multiply(axes); } // leva um vetor "do personagem" para dentro do osso
     this.hand = {};
     for (const S of ['Left', 'Right']) { const f = this.b[S + 'HandMiddle4'].position.clone().normalize(), t = FRONT.clone().applyQuaternion(this.bindQ[S + 'Hand']); t.addScaledVector(f, -t.dot(f)).normalize(); this.hand[S] = new Q4().copy(frameQuat(t, f, _q2)).invert(); }
-    this.cur = samplePose(style); this.ok = true;
+    this.marks = this.measure(skinned); this.chest = at('Spine2').applyMatrix4(this.marks.M); this.cur = samplePose(style); this.ok = true;
     this.legs = ['Left', 'Right'].map(S => ({ a: find(S + 'UpLeg'), b: find(S + 'Leg'), c: find(S + 'Foot'), p: new V3(), q: new Q4(), dy: 0 })); if (this.legs.some(l => !l.a || !l.b || !l.c)) this.legs = null;
   }
   // prende um objeto num osso, descrito nos eixos do personagem (metros)
@@ -256,14 +243,30 @@ export class ArmRig {
     obj.userData.__glbWeapon = true; obj.scale.setScalar(opt.scale || 1); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.group.add(obj);
     this.items.push({ kind, hand, obj, len: opt.len || 0, base: opt.base || .16, out: opt.out || 0 }); return obj;
   }
-  dress({ armor, gloves, cloak, heavy } = {}) { // peças vestidas por cima do modelo
-    if (this.dead) return; this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; }
-    const rar = it => it.rar ?? Math.min(5, it.tier || 0), plate = it => metalGear(std(it.plate || it.color || '#373e4c', Math.min(.95, .7 + (it.tier || 0) * .05), Math.max(.24, .46 - (it.tier || 0) * .05)), rar(it), (it.tier || 0) * 13), trim = it => std(it.trim || '#a8894f', .9, .32); if (this.inst && !heavy) bodyGear(this.inst, armor);
-    if (armor && ((armor.tier || 0) >= 1 && (!heavy || armor.tier >= 3))) { const p = plate(armor), t = trim(armor); for (const [S, s] of [['Left', 1], ['Right', -1]]) this.bindTo(S + 'Arm', buildPauldron(armor.tier, p, t, s), new V3(s * .03, heavy ? .035 : .012, 0)); }
-    if (gloves && !heavy) { const p = plate(gloves), t = trim(gloves); for (const [S, s] of [['Left', 1], ['Right', -1]]) this.bindTo(S + 'ForeArm', buildBracer(gloves.tier || 0, p, t, s), new V3(s * .15, 0, 0)); }
-    if (cloak) { this.cape = buildCape(cloak.color || '#1b1f2e', cloak.tier || 0); clothGear(this.cape.material, rar(cloak), cloak.trim); this.cape.visible = false; this.cape.userData.__glbWeapon = true; this.group.add(this.cape); } // só aparece depois do primeiro passo do pano
+  // medidas do manequim (fx/outfit_mats.js): leva a malha, na pose de fábrica, para um espaço igual nas quatro classes
+  measure(skinned) {
+    const S = skinned.skeleton, at = n => { const i = S.bones.findIndex(b => b.name.replace(/^mixamorig:?/, '') === n); return i < 0 ? null : new V3().setFromMatrixPosition(S.boneInverses[i].clone().invert()); }, H = at('Hips'), D = at('Head'), F = at('headfront'), up = D.clone().sub(H), inv = up.length() / .62; up.normalize(); const fr = F.sub(D); fr.addScaledVector(up, -fr.dot(up)).normalize(); const lf = new V3().crossVectors(up, fr), k = 1 / inv;
+    const M = new M4().set(lf.x * k, lf.y * k, lf.z * k, -lf.dot(H) * k, up.x * k, up.y * k, up.z * k, -up.dot(H) * k, fr.x * k, fr.y * k, fr.z * k, -fr.dot(H) * k, 0, 0, 0, 1), q = n => at(n).applyMatrix4(M), head = S.bones.findIndex(b => b.name.replace(/^mixamorig:?/, '') === 'Head'), P = skinned.geometry.attributes.position, J = skinned.geometry.attributes.skinIndex, W = skinned.geometry.attributes.skinWeight, l = [[], [], []], t = new V3();
+    for (let i = 0; i < P.count; i++) { let w = 0; for (let c = 0; c < 4; c++) if (J.getComponent(i, c) === head) w += W.getComponent(i, c); if (w < .6) continue; t.fromBufferAttribute(P, i).applyMatrix4(M); if (t.y < .72) continue; l[0].push(Math.abs(t.x)); l[1].push(t.y - .62); l[2].push(t.z); } for (const a of l) a.sort((x, y) => x - y); const c = (a, u) => a[Math.min(a.length - 1, a.length * u | 0)] || 0;
+    // cintura e peito de verdade: o mago é largo de túnica, o arqueiro é fino. Cinto e emblema se ajustam a isso
+    const Arm = ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'Head'].map(n => S.bones.findIndex(b => b.name.replace(/^mixamorig:?/, '') === n)), box = (y0, y1, xm) => { const xs = [], zs = []; for (let i = 0; i < P.count; i++) { let bad = 0; for (let c = 0; c < 4; c++) if (Arm.includes(J.getComponent(i, c))) bad += W.getComponent(i, c); if (bad > .3) continue; t.fromBufferAttribute(P, i).applyMatrix4(M); if (t.y < y0 || t.y > y1 || Math.abs(t.x) > .3 || t.z < -.24) continue; xs.push(Math.abs(t.x)); if (Math.abs(t.x) < xm) zs.push(t.z); } xs.sort((a, b) => a - b); zs.sort((a, b) => a - b); return { w: c(xs, .93) || .185, f: c(zs, .95) || .155, b: c(zs, .06) || -.14 }; }, mid = n => q('Left' + n).add(q('Right' + n).multiply(new V3(-1, 1, 1))).multiplyScalar(.5), kn = mid('Leg'), an = mid('Foot');
+    let sk = 0; for (let i = 0; i < P.count; i++) { t.fromBufferAttribute(P, i).applyMatrix4(M); if (t.y < -.62 && t.y > -.88 && Math.abs(t.x) < .06) sk++; }
+    return { M, inv, head, skirt: sk > 14 ? 1 : 0, fore: ['Left', 'Right'].map(s => q(s + 'Hand').sub(q(s + 'ForeArm'))), waist: box(-.05, .09, .10), bust: box(.33, .47, .09), K: new THREE.Vector4(kn.x, kn.z, an.x, an.z), H: { w: Math.max(.10, c(l[0], .985)), top: Math.max(.24, c(l[1], .97)), f: Math.max(.12, c(l[2], .98)), b: Math.min(-.08, c(l[2], .02)) }, X: new THREE.Vector4((q('LeftArm').x - q('RightArm').x) / 2 * .98, (q('LeftForeArm').x - q('RightForeArm').x) / 2, (q('LeftHand').x - q('RightHand').x) / 2, (q('LeftHandMiddle4').x - q('RightHandMiddle4').x) / 2), Y: new THREE.Vector4((q('LeftLeg').y + q('RightLeg').y) / 2, (q('LeftFoot').y + q('RightFoot').y) / 2, .62, .62 + Math.max(.24, c(l[1], .97))) };
+  }
+  // peça de volume no osso, medida no manequim
+  hang(bone, kit) { if (!Object.keys(kit.g).length) return; const g = kit.done(), k = this.unit ||= v[0].setFromMatrixPosition(this.b.Head.matrixWorld).distanceTo(v[1].setFromMatrixPosition(this.b.Hips.matrixWorld)) / .62; const B = bone === 'Hips' ? [this.marks.waist, .185, .155, .155] : bone === 'Spine2' ? [this.marks.bust, 0, .163, .130] : null; if (B) { const w = B[0], sz = (w.f - w.b + .02) / (B[2] + B[3]); for (const c of g.children) { c.scale.set(B[1] ? (w.w + .012) / B[1] : 1, 1, sz); c.position.z = w.f + .010 - B[2] * sz; } } g.scale.setScalar(k); this.bindTo(bone, g, new V3()); return g; }
+  dress({ armor, gloves, cloak, noHelm } = {}) { this.isFar = false; // peças vestidas por cima do modelo: pintura do corpo + volumes + capa, cada item com a sua
+    if (this.dead) return; this.clear(this.extra); this.helm = null; if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape.material.dispose(); this.cape = null; }
+    if (this.marks) paintBody(this, this.inst, armor, gloves, !noHelm); this.inst.updateMatrixWorld(true);
+    const A = ARMOR_ART[armorId(armor)], G = GLOVE_ART[gloveId(gloves)], kit = m => new Kit3(m), H = this.marks?.H;
+    if (A && H) { const m = matsFor(armor, 'a', GEAR_TINT[armorId(armor)]), one = (b, f, ...a) => { if (!f) return; const k = kit(m); f(k, ...a); return this.hang(b, k); }; one('Spine2', A.chest); one('Hips', A.hip); if (!noHelm) this.helm = one('Head', A.helm, H); for (const [S, s] of [['Left', 1], ['Right', -1]]) { one(S + 'Arm', A.arm, s); if (!this.marks.skirt) one(S + 'Leg', A.knee, s); } }
+    if (G) { const m = matsFor(gloves, 'g', GEAR_TINT[gloveId(gloves)]); for (const [S, s] of [['Left', 1], ['Right', -1]]) { // o que passa do pulso para trás é do antebraço: dobra com ele
+      const k = kit(m), f = kit(m), d = this.marks.fore[s > 0 ? 0 : 1]; G(k, s); for (const [n, l] of Object.entries(k.g)) { const keep = []; for (const g of l) { g.computeBoundingBox(); if ((g.boundingBox.min.x + g.boundingBox.max.x) * .5 * s < -.07) (f.g[n] ||= []).push(g.translate(d.x, d.y, d.z)); else keep.push(g); } if (keep.length) k.g[n] = keep; else delete k.g[n]; } this.hang(S + 'Hand', k); this.hang(S + 'ForeArm', f); } }
+    if (cloak) { const id = cloakId(cloak); this.cape = buildCape(cloak); this.cape.visible = false; this.cape.userData.__glbWeapon = true; this.group.add(this.cape); const f = COLLAR_ART[id]; if (f) { const k = kit(matsFor(cloak, 'c', GEAR_TINT[id])); f(k); this.hang('Spine2', k); } } // a capa só aparece depois do primeiro passo do pano
     for (const o of this.extra) o.userData.__glbWeapon = true;
   }
+  // longe da câmera ninguém vê fivela: some com os volumes e fica a pintura
+  far(on) { if (this.isFar === on) return; this.isFar = on; for (const o of this.extra) o.visible = !on || o === this.helm; }
   swingBone(bone, from, to) { // gira o osso (no mundo) para que "from" aponte para "to"
     _q.setFromUnitVectors(from, to); bone.getWorldQuaternion(_q2); _q.multiply(_q2); bone.parent.getWorldQuaternion(_q2).invert(); bone.quaternion.copy(_q2.multiply(_q)); bone.updateMatrixWorld(true);
   }
@@ -412,11 +415,12 @@ export class ArmRig {
     if (!this.nocked) { this.nocked = buildArrow(); bow.add(this.nocked); } this.nocked.visible = !!d; if (d) { this.nocked.position.copy(n); this.nocked.quaternion.setFromUnitVectors(FRONT, v[2].set(.03, .02, .06).sub(n).normalize()); }
   }
   flow(dt, st) { // capa: presa nos ombros, cai com peso e abre conforme a velocidade
-    const p = this.cape.geometry.attributes.position, L = this.group.worldToLocal(v[0].setFromMatrixPosition(this.b.LeftArm.matrixWorld)), R = this.group.worldToLocal(v[1].setFromMatrixPosition(this.b.RightArm.matrixWorld)), sp = Math.min(1, (st.speed || 0) / 14); this.wind = lerp(this.wind || 0, sp, 1 - Math.exp(-dt * 5)); const t = performance.now() / 1000;
+    const D = this.cape.material.userData.cape || {}, cw = D.wide || 1, ride = st.seat ? 1 : 0, cl = (D.len || 1) * (1 - ride * .22), k = this.unit ||= v[0].setFromMatrixPosition(this.b.Head.matrixWorld).distanceTo(v[1].setFromMatrixPosition(this.b.Hips.matrixWorld)) / .62, back = (this.chest.z - Math.min(-.13, Math.max(-.21, this.marks.bust.b))) * k;
+    const p = this.cape.geometry.attributes.position, L = this.group.worldToLocal(v[0].setFromMatrixPosition(this.b.LeftArm.matrixWorld)), R = this.group.worldToLocal(v[1].setFromMatrixPosition(this.b.RightArm.matrixWorld)), sp = Math.min(1, (st.speed || 0) / 11), C = this.group.worldToLocal(v[2].setFromMatrixPosition(this.b.Spine2.matrixWorld)), F = v[3].copy(FRONT).applyQuaternion(_q.copy(this.b.Spine2.getWorldQuaternion(_q2)).multiply(this.bindQ.Spine2)).applyQuaternion(this.group.getWorldQuaternion(_gq).invert()), nl = Math.hypot(F.x, F.z) || 1, nx = F.x / nl, nz = F.z / nl, W = Math.min(.62, Math.hypot(L.x - R.x, L.z - R.z, L.y - R.y)), hy = Math.max(.05, Math.min(.22, (L.y + R.y) / 2 - C.y)) + C.y; /* o peito manda na capa: braço armado puxa o ombro e levava a capa junto */ this.wind = lerp(this.wind || 0, sp, 1 - Math.exp(-dt * 5)); const t = performance.now() / 1000;
     for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
-      const u = x / (CW - 1), w = y / (CH - 1), wide = (u - .5) * (1.02 + w * .85), out = .10 + .055 * Math.cos((u - .5) * 3) + w * (.20 + this.wind * .85) + Math.sin(t * (2.2 + this.wind * 5) - w * 3.4 + u * 2.6) * .045 * w * (1 + this.wind * 1.6) + Math.sin(u * 20) * .03 * (.25 + w);
-      const sx = lerp(R.x, L.x, .5 + wide), sz = lerp(R.z, L.z, .5 + wide), top = lerp(R.y, L.y, u) + .055;
-      p.setXYZ(y * CW + x, sx, top - w * (1.16 - this.wind * .34), sz - out); }
+      const u = x / (CW - 1), w = y / (CH - 1), e2 = (u - .5) * (u - .5) * 4, wide = (u - .5) * (1.20 + w * .72) * cw, out = back * (1.02 + .10 * Math.min(1, w * 5)) - e2 * .045 * Math.max(0, 1 - w * 1.4) + w * (.30 + ride * .38 + this.wind * .85) + Math.sin(t * (2.2 + this.wind * 5) - w * 3.4 + u * 2.6) * .045 * w * (1 + this.wind * 1.6) + Math.sin(u * 20) * .03 * (.1 + w);
+      const top = hy + .055;
+      p.setXYZ(y * CW + x, C.x + nz * wide * W - nx * out, top - w * (1.16 - this.wind * .34) * cl, C.z - nx * wide * W - nz * out); }
     p.needsUpdate = true; this.cape.geometry.computeVertexNormals(); this.cape.visible = true;
   }
   dispose() { this.token = null; this.dead = true; this.clear(this.items); // token nulo: uma montagem que ainda espera a arma carregar não pode vestir um corpo que já saiu

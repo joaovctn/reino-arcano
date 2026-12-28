@@ -1,8 +1,11 @@
 // Machado de duas mãos e lança: modelos feitos à mão, com o cabo na origem e a ponta em +Y (o punho do fx/armrig.js segura no zero).
+// @imports-begin
 import * as THREE from 'three';
+import { skinKit } from './weapon_skins.js';
+// @imports-end
 const std = (color, metalness, roughness, o = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...o });
 const RUNE = ['', '', '#7ec8ff', '#ff7a3a', '#c084fc', '#ffd36b'], HAFT = ['#5a4028', '#4a3222', '#33241c', '#241c22', '#1b171d'];
-export const armKit = (tier, tint) => { const t = Math.min(4, tier); return { t, wood: std(HAFT[t], .05, .72), dark: std('#2a2c33', .85, .42), steel: std(tint || ['#8b8d92', '#a3a9b3', '#aeb6c4', '#8f93a4', '#a8a2b8'][t], .92, .3), edge: std('#c4cbd6', .85, .36), gold: std(['#6d5a3a', '#8c7a4f', '#b08d49', '#c9a052', '#dcb765'][t], .9, .34), wrap: std('#1f1512', 0, .95), rune: RUNE[t] ? new THREE.MeshBasicMaterial({ color: new THREE.Color(RUNE[t]).multiplyScalar(1.7) }) : null }; };
+export const armKit = (tier, tint) => { const t = Math.min(4, tier); return skinKit({ t, wood: std(HAFT[t], .05, .72), dark: std('#2a2c33', .85, .42), steel: std(tint || ['#8b8d92', '#a3a9b3', '#aeb6c4', '#8f93a4', '#a8a2b8'][t], .92, .3), edge: std('#c4cbd6', .85, .36), gold: std(['#6d5a3a', '#8c7a4f', '#b08d49', '#c9a052', '#dcb765'][t], .9, .34), wrap: std('#1f1512', 0, .95), rune: RUNE[t] ? new THREE.MeshBasicMaterial({ color: new THREE.Color(RUNE[t]).multiplyScalar(1.7) }) : null }); };
 export const armAdder = g => (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); g.add(q); return q; };
 export const armPlate = (pts, depth, bevel, curves) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); for (const p of pts.slice(1)) p.length === 4 ? s.quadraticCurveTo(...p) : s.lineTo(...p); s.closePath(); void curves; return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel * .8, bevelSegments: 2, curveSegments: 14 }).translate(0, 0, -depth / 2); };
 export function buildAxe(tier = 0, tint) {

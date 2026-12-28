@@ -54,7 +54,7 @@ public class Character
         c.Eq = (c.Eq ?? []).Where(e => e.Value is not null && Data.Items.TryGetValue(e.Value.Id ?? "", out var it) && it.Slot.ToString() == e.Key).ToDictionary(e => e.Key, e => e.Value);
         foreach (var b in c.Bag.Concat(c.Eq.Values)) { b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length); b.Enc = Enchants.Clean(Data.Items[b.Id], b.Enc); if (b.Gem is not null && (World.Gems.Parse(b.Gem) is null || !World.Gems.Fits(Data.Items[b.Id]))) b.Gem = null; }
         c.Gems = (c.Gems ?? []).Where(u => World.Gems.Parse(u.Key) is not null && u.Value > 0).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 999)); c.Ward = (c.Ward ?? []).Where(i => Data.Items.ContainsKey(i ?? "")).Distinct().ToList();
-        c.Look = (c.Look ?? []).Where(u => c.Ward.Contains(u.Value) && Data.Items[u.Value].Slot.ToString() == u.Key).ToDictionary(u => u.Key, u => u.Value);
+        c.Look = (c.Look ?? []).Where(u => u.Key == "Helm" && u.Value == "off" || c.Ward.Contains(u.Value) && Data.Items[u.Value].Slot.ToString() == u.Key).ToDictionary(u => u.Key, u => u.Value);
         c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         c.Path = (c.Path ?? []).Where(u => Data.Paths.ContainsKey(u.Key) && u.Value is "a" or "b").ToDictionary(u => u.Key, u => u.Value);
         c.Reacts = (c.Reacts ?? []).Where(u => Data.Reacts.Any(x => x.Id == u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 100_000)); c.Beast = (c.Beast ?? []).Where(u => Data.MobById.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 1_000_000));

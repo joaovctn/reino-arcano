@@ -1,4 +1,8 @@
 // Desenho de cada peça: a forma vem do lugar do corpo (e da classe, na arma) e as cores, da própria peça.
+// @imports-begin
+import { armById } from '../meta/arms_calc.js';
+import { ARM_CELLS, GEAR_CELLS, SHEET_AT, SHEET_COLS } from './item_sheet.js';
+// @imports-end
 export const SLOT_NAME = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' }, RARITY_NAME = ['Comum', 'Comum', 'Incomum', 'Raro', 'Épico', 'Lendário'];
 const HEX = /^#[0-9a-f]{3,8}$/i, hex = (c, d) => HEX.test(c || '') ? c : d;
 const SHAPE = {
@@ -15,4 +19,15 @@ let seq = 0;
 export function itemSvg(i, cls = 'warrior') {
   const n = ++seq, art = i.slot === 'Weapon' ? SHAPE[cls] || SHAPE.warrior : SHAPE[i.slot] || SHAPE.Armor, g = (id, c) => `<linearGradient id="${id}${n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="color-mix(in srgb,${c} 62%,#fff)"/><stop offset=".45" stop-color="${c}"/><stop offset="1" stop-color="color-mix(in srgb,${c} 52%,#000)"/></linearGradient>`;
   return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs>${g('C', hex(i.color, '#6b7280'))}${g('P', hex(i.plate, '#9ca3af'))}${g('T', hex(i.trim, '#c89b3c'))}</defs>${art.replace(/url\(#([CPT])\)/g, `url(#$1${n})`)}</svg>`;
+}
+
+// ---------- foto 3D ----------
+// A foto é do próprio modelo que o herói veste (tools/itemphotos.mjs). Uma folha por tipo de arma: a mochila só baixa a do tipo em uso.
+const sheets = new Map();
+export const cellOf = (i, arm) => { const list = i.slot === 'Weapon' ? ARM_CELLS : GEAR_CELLS, n = list.indexOf(i.id); return n < 0 ? null : { sheet: i.slot === 'Weapon' ? arm : 'gear', x: n % SHEET_COLS, y: Math.floor(n / SHEET_COLS), rows: Math.ceil(list.length / SHEET_COLS) }; };
+/** Retrato da peça: mostra o desenho até a foto chegar, e fica com ele se a foto não vier. */
+export function itemPic(i, me, cls = 'it-pic') {
+  const p = document.createElement('span'), c = cellOf(i, armById(me.cls, me.stance).id); p.className = cls; const put = () => { p.innerHTML = ''; p.classList.add('ph'); p.style.backgroundImage = `url(assets/items/${c.sheet}.webp?${SHEET_AT})`; p.style.backgroundSize = `${SHEET_COLS * 100}% ${c.rows * 100}%`; p.style.backgroundPosition = `${c.x / (SHEET_COLS - 1) * 100}% ${c.rows > 1 ? c.y / (c.rows - 1) * 100 : 0}%`; };
+  let s = c && sheets.get(c.sheet); if (s?.ok) { put(); return p; } p.innerHTML = itemSvg(i, me.cls); if (!c || typeof Image === 'undefined') return p;
+  if (!s) { const img = new Image(); s = { ok: false, wait: [], img }; sheets.set(c.sheet, s); img.onload = () => { s.ok = true; for (const f of s.wait) f(); s.wait = []; }; img.onerror = () => sheets.delete(c.sheet); img.src = `assets/items/${c.sheet}.webp?${SHEET_AT}`; } s.wait.push(put); return p;
 }

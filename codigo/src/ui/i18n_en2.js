@@ -4051,4 +4051,7 @@ export const EN2 = {
   'Fenrir, o Filho do Frio': 'Fenrir, Son of the Cold',
   'Vharok, o Sem Cavaleiro': 'Vharok, the Riderless',
   'Você ainda não tem montaria. Compre a primeira no estábulo da praça.': 'You do not have a mount yet. Buy your first at the stable in the square.',
+  // v113
+  '🪖 Mostrar elmo': '🪖 Show helm',
+  '🪖 Esconder elmo': '🪖 Hide helm',
 };

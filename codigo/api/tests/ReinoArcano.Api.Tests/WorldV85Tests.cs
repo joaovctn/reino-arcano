@@ -25,6 +25,13 @@ public class WorldV85Tests
         p.C.Gold = 10; Do(z, p, "gem", "buy", "", "rubi:1"); Assert.False(p.C.Gems.ContainsKey("rubi:1")); p.C.Gold = 5000; Do(z, p, "gem", "buy", "", "rubi:3"); Assert.False(p.C.Gems.ContainsKey("rubi:3")); // só vende grau 1
     }
     [Fact]
+    public void Esconder_o_elmo_vale_para_todos_e_nao_muda_a_defesa()
+    {
+        var (z, p) = Hero(); var def = p.C.Armor; var ver = p.Ver; Do(z, p, "look", "Helm", "off"); Assert.True(Zone.Looks(p.C).Any(x => (string)x[0] == "-elmo")); Assert.Equal(def, p.C.Armor); Assert.True(p.Ver > ver);
+        Assert.True(Zone.Looks(Character.FromJson(p.C.ToJson(), "warrior")).Any(x => (string)x[0] == "-elmo")); // continua assim depois de sair e voltar
+        Do(z, p, "look", "Helm", "qualquer"); Assert.False(Zone.Looks(p.C).Any(x => (string)x[0] == "-elmo")); Assert.False(p.C.Look.ContainsKey("Helm"));
+    }
+    [Fact]
     public void Aparencia_troca_o_que_se_ve_e_nao_o_que_vale()
     {
         var (z, p) = Hero(); var atk = p.C.Atk; Do(z, p, "look", "Weapon", "arma_ferro"); Assert.Equal("arma_ferro", (string)Zone.Looks(p.C).Single()[0]); Assert.Equal(atk, p.C.Atk);

@@ -37,38 +37,3 @@ export function metalGear(m, rar = 0, seed = 0) {
   };
   m.customProgramCacheKey = () => 'gearmetal1'; return m;
 }
-// capa: trama do tecido, brilho de veludo na borda do olhar e a barra bordada com a cor do acabamento
-export function clothGear(m, rar = 0, trim = '#a8894f') {
-  const L = rarLook(rar), u = { gGlow: { value: new THREE.Vector3(...L.glow) }, gEng: { value: L.engrave }, gTrim: { value: new THREE.Color(trim).lerp(new THREE.Color('#8a6b34'), .35) } }; // fio um pouco envelhecido: o dourado puro estourava em branco
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCape;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCape = uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCape; uniform vec3 gGlow, gTrim; uniform float gEng;
-      float capeHem(vec2 u){ float e = min(min(u.x, 1.0 - u.x) * .75, min(u.y, 1.0 - u.y)); return 1.0 - smoothstep(.045, .055, e); }
-      float capeEmb(vec2 u){ float e = min(min(u.x, 1.0 - u.x) * .75, min(u.y, 1.0 - u.y)), l = 1.0 - smoothstep(.0035, .0075, abs(e - .044)), z = 1.0 - smoothstep(.003, .007, abs(e - .024 - abs(fract((u.x * .75 + u.y) * 22.0) - .5) * .022)); return max(l, z * .7); }`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        { float hem = capeHem(vCape) * step(.01, gEng), emb = capeEmb(vCape) * gEng * clamp(1.6 - fwidth(vCape.y) * 70.0, .25, 1.0); vec2 th = vCape * vec2(260.0, 380.0); float weave = .5 + .25 * (sin(th.x * 3.14159) * sin(th.y * 3.14159)) ; float far = clamp(1.4 - fwidth(th.x) * 1.3, 0.0, 1.0);
-          diffuseColor.rgb *= mix(1.0, .72 + .56 * weave, far); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .45, hem); diffuseColor.rgb = mix(diffuseColor.rgb, gTrim, emb * .9); }`)
-      .replace('#include <opaque_fragment>', `{ float rimv = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); outgoingLight += diffuseColor.rgb * rimv * .55; outgoingLight += gGlow * .5 * capeEmb(vCape); }
-      #include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => 'gearcloth1'; return m;
-}
-// corpo do herói: a armadura equipada tinge as partes de metal do próprio modelo; couro e pano ficam foscos. Assim a peça aparece no corpo inteiro
-export function bodyGear(inst, armor) {
-  inst.traverse(o => {
-    if (!o.isSkinnedMesh || !o.material?.isMeshStandardMaterial) return; const m = o.material;
-    if (!m.userData.gear) {
-      if (m.userData.shared !== false) { o.material = m.clone(); o.material.onBeforeCompile = m.onBeforeCompile; } const q = o.material, before = q.onBeforeCompile, key = m.customProgramCacheKey?.() || '';
-      const u = { gPlate: { value: new THREE.Color('#888888') }, gK: { value: 0 }, gGlow: { value: new THREE.Vector3() } }; q.userData = { ...q.userData, gear: 1 }; o.__gearU = u;
-      q.onBeforeCompile = (sh, r) => { before?.call(q, sh, r); Object.assign(sh.uniforms, u);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 gPlate, gGlow; uniform float gK;')
-          .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-            { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, .02), lum = dot(c, vec3(.3, .59, .11));
-              float isM = smoothstep(.35, .7, metalnessFactor) * (1.0 - smoothstep(.35, .6, sat)); roughnessFactor = mix(max(roughnessFactor, .74), roughnessFactor * mix(1.0, .72, gK), isM);
-              diffuseColor.rgb = mix(c, gPlate * (lum * 2.2 + .06), isM * gK * .75); }`); };
-      q.customProgramCacheKey = () => key + 'corpo1'; q.needsUpdate = true;
-    }
-    const u = o.__gearU; if (!u) return; u.gPlate.value.set(armor?.plate || armor?.color || '#888888'); u.gK.value = armor ? Math.min(1, .35 + (armor.rar || 0) * .13) : 0;
-  });
-}

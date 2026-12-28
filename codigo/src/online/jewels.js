@@ -5,6 +5,7 @@ import { tr } from '../ui/i18n.js';
 import { itemRow, mkBtn, mkEl, openPanel, redrawPanel } from './ui.js';
 import { toast } from '../meta/achievements.js';
 import { sound } from '../core/audio.js';
+import { itemPic } from './item_art.js';
 // @imports-end
 const GRADE = ['', 'I', 'II', 'III'], SLOTS = { Weapon: '⚔️ Arma', Armor: '🛡️ Armadura', Gloves: '🧤 Luvas', Cloak: '🧥 Manto' };
 const act = (what, ...a) => online.act('Act', what, a), def = g => online.cat.gems?.find(x => x.id === String(g).split(':')[0]), grade = g => +String(g).split(':')[1] || 1;
@@ -34,11 +35,11 @@ export function openLooks() {
     const me = online.me, ward = me.ward || []; b.append(mkEl('p', 'on-sum', 'Vista a peça mais forte com o visual da mais bonita. Toda peça que você já teve fica no guarda-roupa, mesmo vendida.'));
     for (const [slot, label] of Object.entries(SLOTS)) {
       const worn = me.eq[slot], now = me.look?.[slot] || '', list = ward.map(id => online.cat.items[id]).filter(i => i && String(i.slot) === String(slotKey(slot))); b.append(mkEl('h4', '', label)); if (!worn) { b.append(mkEl('p', 'on-empty', 'Vista alguma peça aqui para mudar o visual.')); continue; }
-      const g = mkEl('div', 'on-gems'), none = mkBtn('', () => act('look', slot, ''), `on-gembtn${now ? '' : ' on'}`); none.append(mkEl('b', '', 'Visual da própria peça'), mkEl('small', '', online.cat.items[worn[1]].name)); g.append(none);
-      for (const i of list) { if (i.id === worn[1]) continue; const x = mkBtn('', () => act('look', slot, i.id), `on-gembtn${now === i.id ? ' on' : ''}`), sw = mkEl('span', 'on-sw'); for (const c of [i.color, i.plate, i.trim]) { const k = mkEl('i'); k.style.background = c; sw.append(k); } x.append(mkEl('b', '', `${i.icon} ${i.name}`), sw); g.append(x); } b.append(g);
+      const g = mkEl('div', 'on-gems'), none = mkBtn('', () => act('look', slot, ''), `on-gembtn${now ? '' : ' on'}`); none.append(itemPic(online.cat.items[worn[1]], me), mkEl('b', '', 'Visual da própria peça'), mkEl('small', '', online.cat.items[worn[1]].name)); g.append(none);
+      for (const i of list) { if (i.id === worn[1]) continue; const x = mkBtn('', () => act('look', slot, i.id), `on-gembtn${now === i.id ? ' on' : ''}`), sw = mkEl('span', 'on-sw'); for (const c of [i.color, i.plate, i.trim]) { const k = mkEl('i'); k.style.background = c; sw.append(k); } x.append(itemPic(i, me), mkEl('b', '', i.name), sw); g.append(x); } b.append(g);
     }
   });
 }
 const slotKey = s => { const i = Object.values(online.cat.items).find(x => x.slot === s); return i ? s : ['Weapon', 'Armor', 'Gloves', 'Cloak'].indexOf(s); };
 // lista de [id, reforço] que o corpo mostra
-export const lookOf = me => Object.entries(me.eq).map(([slot, e]) => [me.look?.[slot] || e[1], e[2]]);
+export const lookOf = me => Object.entries(me.eq).map(([slot, e]) => [me.look?.[slot] || e[1], e[2]]).concat(me.look?.Helm ? [['-elmo', 0]] : []);
