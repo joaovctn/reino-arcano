@@ -35,3 +35,12 @@ e quais runas falham mais. Use isso para decidir o que melhorar no jogo.
   As tabelas `Rejected` e `Bans` aparecem num banco novo (no plano grátis do Render o disco é zerado a cada deploy).
   Localmente, apague `scores.db` uma vez. Num projeto maior, o certo é usar **migrations** do EF Core.
 - **Placar ao vivo:** nada para configurar — o hub fica em `/hubs/scores` e o jogo conecta sozinho quando `API_URL` está preenchido.
+
+## Cópia de segurança do progresso
+Todo dia o servidor guarda uma foto da tabela `Characters` em `Backups` (7 dias). Para devolver UM herói como estava, com a pessoa **fora do jogo**, rode no painel do Neon:
+```sql
+SELECT "Day", "Level", "Gold" FROM "Backups" WHERE "AccountId" = 123 AND "Cls" = 'warrior' ORDER BY "Day" DESC;
+UPDATE "Characters" c SET "Json" = b."Json", "Level" = b."Level", "Gold" = b."Gold", "UpdatedAt" = now()
+FROM "Backups" b WHERE b."Day" = '2026-12-28' AND b."AccountId" = 123 AND b."Cls" = 'warrior' AND c."AccountId" = b."AccountId" AND c."Cls" = b."Cls";
+```
+Isso cobre erro do jogo. Perda do banco inteiro depende da cópia do Neon: confira no painel dele por quantos dias dá para voltar.

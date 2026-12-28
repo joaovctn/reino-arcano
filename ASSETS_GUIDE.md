@@ -1,4 +1,4 @@
-# 📦 Guia de Assets 3D — Reino Arcano (`v52.0` · Estilo Semi-Realista WoW / Diablo)
+# 📦 Guia de Assets 3D — Reino Arcano (`v52.0`)
 
 O motor de assets 3D ([`assets3d.js`](codigo/src/core/assets3d.js)) já roda com **52 modelos `.glb` semi-realistas + 5 sets PBR Poly Haven** instalados em `codigo/public/assets/` (veja atribuições em [`CREDITS.md`](CREDITS.md)) e suporta troca automática de 100% do jogo (herói, armas + grimório, NPCs, guardas, montarias, 20+ monstros, chefes, castelo real, casas, torres, fonte, árvores, arbustos, rochas e texturas PBR dos 4 biomas) com:
 - **GLTFLoader + Compressão Draco** (arquivos leves para celular)
@@ -18,7 +18,7 @@ O motor de assets 3D ([`assets3d.js`](codigo/src/core/assets3d.js)) já roda com
 
 ---
 
-## 🆓 Fontes 100% Gratuitas Recomendadas (Estilo Semi-Realista WoW / Diablo)
+## 🆓 Fontes 100% Gratuitas Recomendadas
 
 ### 1. Construções, Castelo, Casas & Natureza (CC0 — sem login!)
 - **Quaternius — Medieval Village MegaKit (300+ peças, `.glTF`/`.glb`, CC0):** `https://quaternius.com/packs/medievalvillagemegakit.html`
@@ -36,10 +36,10 @@ O motor de assets 3D ([`assets3d.js`](codigo/src/core/assets3d.js)) já roda com
 - **Quaternius — Ultimate Monsters (50 monstros animados, CC0):** `https://quaternius.com/packs/ultimatemonsters.html`
 - **Geradores 3D IA (Meshy / Tripo3D — créditos grátis mensais):** ótimos para criar peças-estrela únicas (**Herói**, **Fenrir de Obsidiana**, **Dragão**, **Chefes de Mundo**) e depois riggar grátis no Mixamo!
 
-#### Prompts Prontos (Meshy / Tripo3D — Estilo Semi-Realista WoW + Diablo)
-- **Herói (`hero.glb`):** `Dark high-fantasy battle mage hero in ornate dark steel and crimson-gold layered trench coat armor, glowing arcane runes, heroic adult proportions, T-pose, semi-realistic World of Warcraft and Diablo IV hand-painted PBR texture style, no wings, game-ready low-mid poly`
-- **Fenrir de Obsidiana (`fenrir.glb`):** `Armored giant obsidian dire wolf war mount, forged black steel barding plates with molten gold runes, heroic semi-realistic World of Warcraft and Diablo IV PBR style, game-ready`
-- **Castelo Central (`keep.glb`):** `Gothic medieval dark-fantasy stone castle keep with slate spires, iron portcullis, warm torch sconces, semi-realistic World of Warcraft Stormwind and Diablo architectural PBR style, game-ready`
+#### Prompts Prontos (Meshy / Tripo3D — fantasia sombria)
+- **Herói (`hero.glb`):** `Dark high-fantasy battle mage hero in ornate dark steel and crimson-gold layered trench coat armor, glowing arcane runes, heroic adult proportions, T-pose, semi-realistic dark fantasy PBR texture style, no wings, game-ready low-mid poly`
+- **Fenrir de Obsidiana (`fenrir.glb`):** `Armored giant obsidian dire wolf war mount, forged black steel barding plates with molten gold runes, heroic semi-realistic dark fantasy, game-ready`
+- **Castelo Central (`keep.glb`):** `Gothic medieval dark-fantasy stone castle keep with slate spires, iron portcullis, warm torch sconces, semi-realistic dark fantasy, game-ready`
 
 ---
 

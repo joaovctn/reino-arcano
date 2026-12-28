@@ -64,7 +64,7 @@ export function towerBonuses(curLv = 0) {
 // ---------- #5 Modo Foto Cinematográfico ----------
 export const PHOTO_FILTERS = [
   { id: 'normal', name: 'Natural', contrast: 1.12, sat: 1.18, tint: [1.02, 1.0, 0.97] },
-  { id: 'vivid', name: 'Zelda Vivo', contrast: 1.18, sat: 1.38, tint: [1.04, 1.02, 0.95] },
+  { id: 'vivid', name: 'Cores Vivas', contrast: 1.18, sat: 1.38, tint: [1.04, 1.02, 0.95] },
   { id: 'sunset', name: 'Pôr do Sol', contrast: 1.15, sat: 1.25, tint: [1.14, 0.96, 0.84] },
   { id: 'noir', name: 'Arcano Noir', contrast: 1.28, sat: 0.22, tint: [0.92, 0.96, 1.10] }
 ];

@@ -1,9 +1,9 @@
-// Portal de Entrada (Login & Senha) + Salão dos Heróis 3D (Lineage II × MU Online, v54.0).
+// Portal de Entrada (Login & Senha) + Salão dos Heróis 3D .
 // @imports-begin
 import * as THREE from 'three';
 import { buildWizard } from '../net/coop.js';
 import { applyPaperdoll3D } from '../world/paperdoll3d.js';
-import { account, heroesApi, isAdmin, login, logout, playAsGuest, reopen, rosterApi, syncAccountBadge } from '../meta/account.js';
+import { account, hasCode, heroesApi, isAdmin, login, logout, playAsGuest, reopen, rosterApi, syncAccountBadge } from '../meta/account.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
@@ -15,6 +15,7 @@ import { toast } from '../meta/achievements.js';
 import { startOnline } from '../online/world.js';
 import { tr } from './i18n.js';
 import { armById } from '../meta/arms_calc.js';
+import { firstCode, legalLinks, openForgot, openMyAccount } from './account_panel.js';
 // @imports-end
 // Fluxo: 1) Login & Senha da Conta -> 2) Salão dos Heróis 3D (até 4 slots) -> 3) Forja de Herói (Criar + Classe).
 
@@ -244,7 +245,7 @@ export function openMmoLobby(startStep = 'login') {
     stopStage3D();
     ensureSelected();
 
-    // ---------- PASSO 1: PORTAL DE LOGIN & SENHA (Lineage II × MU Online) ----------
+    // ---------- PASSO 1: PORTAL DE LOGIN & SENHA  ----------
     if (step === 'login') {
       const savedUser = '';
       const savedList = readSavedUsers();
@@ -274,10 +275,14 @@ export function openMmoLobby(startStep = 'login') {
             <button type="submit" id="lblogin" ${loginBusy ? 'disabled' : ''} style="padding:11px;font-weight:700;background:linear-gradient(135deg,#b45309,#7c2d12);border:1.5px solid #f59e0b;border-radius:10px;color:#fff;cursor:pointer">🔑 Entrar</button>
             <button type="button" id="lbreg" ${loginBusy ? 'disabled' : ''} style="padding:11px;font-weight:700;background:linear-gradient(135deg,#312e81,#1e1b4b);border:1.5px solid #818cf8;border-radius:10px;color:#fff;cursor:pointer">✨ Criar Conta</button>
           </div>
+          <button type="button" id="lbforgot" class="alt" style="padding:7px;font-size:12px;background:none;border:0;text-decoration:underline">${tr('Esqueci a senha')}</button>
           <button type="button" id="lboffline" ${loginBusy ? 'disabled' : ''} class="alt" style="padding:8px;font-size:12px;margin-top:2px;opacity:.85">🎮 Jogar Offline (sem conta online)</button>
         </form>
         ${savedChips}
+        <p class="small" style="margin:12px 0 0;opacity:.8">${tr('Ao criar a conta você aceita os termos e a privacidade.')}</p><div id="lblegal"></div>
       </div>`;
+      lobbyEl.querySelector('#lblegal').append(legalLinks());
+      lobbyEl.querySelector('#lbforgot').onclick = () => openForgot(lobbyEl.querySelector('#lbuser').value.trim(), r => { rememberUsername(r.username); if (r.swapped) { reopen('roster'); return; } step = 'roster'; heroes = null; render(); syncAccountBadge(); });
 
       const doAuth = async isRegister => {
         const u = sanitizeHeroName(lobbyEl.querySelector('#lbuser')?.value || '').trim();
@@ -290,7 +295,7 @@ export function openMmoLobby(startStep = 'login') {
             login(u, p, isRegister),
             new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 45000))
           ]);
-          rememberUsername(u); if (r.swapped) { reopen('roster'); return; }
+          rememberUsername(u); loginBusy = false; await firstCode(r, p); if (r.swapped) { reopen('roster'); return; }
           loginBusy = false; step = 'roster'; render(); return;
         } catch (err) {
           // v59.7 segurança: NUNCA faz fallback silencioso criando conta local em erro 401/409/400!
@@ -331,11 +336,12 @@ export function openMmoLobby(startStep = 'login') {
       lobbyEl.innerHTML = `<div style="width:min(900px,96vw);margin:auto;background:linear-gradient(170deg,#121426f5,#080a14fa);border:2px solid #c89b3caa;border-radius:16px;padding:16px;box-shadow:0 0 48px #000d;color:#f3e8d2">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #c89b3c44;padding-bottom:10px;margin-bottom:12px">
           <div>
-            <div style="font-size:10px;letter-spacing:2.5px;color:#c89b3c;text-transform:uppercase">Salão dos Heróis · Lineage × MU</div>
+            <div style="font-size:10px;letter-spacing:2.5px;color:#c89b3c;text-transform:uppercase">Salão dos Heróis</div>
             <h2 style="margin:0;font-size:21px;color:#fef3c7">🏰 Escolha seu Personagem</h2>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#1e293b;border:1px solid #c89b3c66">${escHtml(accLabel)}</span>
+            ${account.token ? `<button id="lbmine" class="alt" style="font-size:12px;padding:5px 10px${hasCode() ? '' : ';border-color:#facc15;color:#fde68a'}">${hasCode() ? '👤' : '🔑'} ${tr('Minha conta')}</button>` : ''}
             <button id="lbchgacc" class="alt" style="font-size:12px;padding:5px 10px">🚪 Trocar de conta</button>
             <button id="lbopenmenu" class="alt" style="font-size:12px;padding:5px 10px">☰ Menu</button>
           </div>
@@ -388,8 +394,9 @@ export function openMmoLobby(startStep = 'login') {
       </div>`;
 
       lobbyEl.querySelector('#lbchgacc').onclick = () => { step = 'login'; loginErr = ''; render(); };
-      if (account.token && !heroes && !heroesBusy && !heroesErr) { heroesBusy = true; syncRoster().then(r => { if (!r) return; heroes = r; }).catch(() => { heroesErr = true; }).finally(() => { heroesBusy = false; if (step === 'roster' && !lobbyEl.hidden) render(); }); } // quem manda na lista é o servidor
+      if (account.token && !heroes && !heroesBusy && !heroesErr) { heroesBusy = true; syncRoster().then(r => { if (!r) return; heroes = r; }).catch(() => { if (!account.token) { step = 'login'; loginErr = tr('Seu login não vale mais. Entre de novo.'); syncAccountBadge(); } else heroesErr = true; }).finally(() => { heroesBusy = false; if (!lobbyEl.hidden && step !== 'create') render(); }); } // quem manda na lista é o servidor
       const again = lobbyEl.querySelector('#lbagain'); if (again) again.onclick = () => { heroesErr = false; render(); };
+      const mine = lobbyEl.querySelector('#lbmine'); if (mine) mine.onclick = () => openMyAccount(() => reopen('login'));
       lobbyEl.querySelector('#lbopenmenu').onclick = () => closeMmoLobby();
       lobbyEl.querySelectorAll('[data-pick]').forEach(el => {
         el.onclick = () => { selectedId = el.dataset.pick; render(); };

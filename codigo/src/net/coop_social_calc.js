@@ -11,7 +11,7 @@ export const QUICK_CHAT_MSGS = [
   '✨ Drop Lendário!',
   '❤️ Preciso de Cura!',
   '🌋 Vamos ao Abismo!',
-  '🩸 Vamos ao Castelo de Sangue!',
+  '🩸 Vamos ao Castelo Rubro!',
   '🤝 Bom jogo!'
 ];
 

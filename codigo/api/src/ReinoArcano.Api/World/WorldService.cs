@@ -27,8 +27,12 @@ public class CharacterSaver(ICharacterStore store, ILogger<CharacterSaver> log, 
     {
         var rows = new List<SaveRow>(); foreach (var p in ps) { if (p.Brain is not null) continue; Zone.StorePos(p); p.Dirty = false; rows.Add(new SaveRow(p.Account, p.C.Cls, p.C.ToJson(), p.C.Level, p.C.Gold)); if (p.Vault.Used) rows.Add(new SaveRow(p.Account, VaultKey, p.Vault.ToJson(), 0, p.Vault.Gold)); }
         if (docs is not null) rows.Add(new SaveRow(0, DocKey, docs.ToJson(), 0, 0));
-        lock (gate) foreach (var r in rows) pending[(r.Account, r.Cls)] = r;
+        lock (gate) foreach (var r in rows) if (!erased.Contains(r.Account)) pending[(r.Account, r.Cls)] = r;
     }
+    // conta sendo apagada: joga fora o que estava na fila e não aceita mais nada dela. Espera a gravação em andamento terminar, senão ela recriaria o herói
+    private readonly HashSet<int> erased = [];
+    public async Task EraseAsync(int account) { lock (gate) { erased.Add(account); foreach (var k in pending.Keys.Where(k => k.Item1 == account).ToArray()) pending.Remove(k); } await writing.WaitAsync(); writing.Release(); }
+    public void Unerase(int account) { lock (gate) erased.Remove(account); }
     // saiu e voltou antes de gravar? A foto na memória é mais nova que o banco.
     public async Task<string?> LoadAsync(int account, string cls) { lock (gate) if (pending.TryGetValue((account, cls), out var r)) return r.Json; return await store.LoadAsync(account, cls); }
 
@@ -84,9 +88,11 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     {
         if (!ready) return new { error = "O reino está acordando. Tente de novo em alguns segundos." };
         if (!Data.Classes.ContainsKey(cls) || byConn.ContainsKey(ctx.ConnectionId)) return null;
+        if (zone.BanOf(account) is not null) return new { error = "Esta conta está suspensa pela administração." };
         var gate = gates.GetOrAdd(account, _ => new SemaphoreSlim(1, 1)); await gate.WaitAsync();
         try
         {
+            if (forgotten.ContainsKey(account)) return new { error = "Esta conta foi apagada." };
             // uma sessão por conta: a nova expulsa a antiga. Só carrego o personagem depois que a antiga saiu e foi
             // guardada — é isto que impede duplicar item abrindo o jogo em duas abas.
             // Mesma conta e mesma classe: a conexão nova assume o MESMO herói que já está no mundo, no mesmo lugar. Como não há segunda cópia, não há o que duplicar.
@@ -113,6 +119,30 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
             return new { id = p.Id, x = p.X, z = p.Z, cat = Zone.Catalog() };
         }
         finally { gate.Release(); }
+    }
+    private readonly ConcurrentDictionary<int, byte> forgotten = new();
+    // apagar a conta: tira do mundo sem gravar, apaga do banco e só então limpa os documentos do reino. Se o banco falhar, a conta continua como estava
+    public async Task<bool> ForgetAsync(int account, Func<Task> eraseDb)
+    {
+        if (!ready) return false; var gate = gates.GetOrAdd(account, _ => new SemaphoreSlim(1, 1)); await gate.WaitAsync();
+        try
+        {
+            if (byAccount.TryGetValue(account, out var conn) && byConn.TryGetValue(conn, out var s)) { await hub.Clients.Client(conn).SendAsync("kicked"); await LeaveCoreAsync(conn); s.Ctx.Abort(); }
+            if (away.TryRemove(account, out var gone)) await RunAsync(() => { zone.Leave(gone.Id); saver.Queue([gone], zone.Docs); });
+            await saver.FlushAsync(); await saver.EraseAsync(account);
+            try { await eraseDb(); } catch (Exception e) { log.LogError(e, "Não apagou a conta"); health.Error("apagar conta", e); saver.Unerase(account); return false; }
+            forgotten[account] = 1; await RunAsync(() => { zone.Forget(account); saver.Queue([], zone.Docs); }); return true;
+        }
+        finally { gate.Release(); }
+    }
+    // senha trocada: quem estiver dentro com o login antigo sai (o progresso é guardado, como em qualquer saída)
+    public async Task KickAsync(int account) { if (byAccount.TryGetValue(account, out var conn) && byConn.TryGetValue(conn, out var s)) { await hub.Clients.Client(conn).SendAsync("kicked"); await LeaveAsync(conn); s.Ctx.Abort(); } }
+    public async Task<object> ReportsAsync() { object r = new { }; await RunAsync(() => r = zone.Reports()); return r; }
+    public async Task<bool> ModerateAsync(ModInput i)
+    {
+        var ok = false; await RunAsync(() => { ok = zone.Moderate(i); if (ok) saver.Queue([], zone.Docs); });
+        if (ok && i.What == "ban") await KickAsync(i.Account);
+        return ok;
     }
     public async Task LeaveAsync(string conn)
     {
@@ -153,6 +183,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
         while (!stop.IsCancellationRequested)
             try { var j = await saver.LoadAsync(0, CharacterSaver.DocKey); if (j is not null) zone.Docs = System.Text.Json.JsonSerializer.Deserialize<WorldDocs>(j) ?? new(); break; }
             catch (Exception e) { log.LogError(e, "Não leu o estado do reino; tenta de novo"); try { await Task.Delay(3000, stop); } catch (OperationCanceledException) { return; } }
+        zone.Docs.Muted ??= []; zone.Docs.Reports ??= []; zone.Docs.Silenced ??= []; zone.Docs.Banned ??= [];
         zone.Checkpoint += p => saver.Queue([p], zone.Docs); zone.Deal += ps => saver.Queue(ps, zone.Docs); ready = true;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100)); var clock = Stopwatch.StartNew(); double last = 0, saveT = 0; var n = 0; int lastInv = -1, lastTitan = -1, lastCart = -1;
         try

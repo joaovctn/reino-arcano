@@ -20,7 +20,7 @@ import { openSkills } from './skill_board.js';
 import { openBeasts } from './bestiary.js';
 import { ELEM } from './react.js';
 import { openGems, openLooks } from './jewels.js';
-import { fateOf } from './swamp.js';
+import { bogButton, fateOf } from './swamp.js';
 import { openRaid, openWeek, raidLine } from './raid.js';
 import { openTalents, talentsLeft } from './talents.js';
 import { openReborn } from './reborn.js';
@@ -32,7 +32,9 @@ import { hallSection, openMarket, openWorkshop } from './trade.js';
 import { openOnlineBag } from './bag.js';
 import { askReady, readyMark, toggleMeter } from './fight_hud.js';
 import { openRegions } from './regions.js';
-import { onLetter } from './chat.js';
+import { onLetter, personRow } from './chat.js';
+import { skyButton } from './sky_isles.js';
+import { toggleBigMap } from '../ui/bigmap.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -45,6 +47,13 @@ export function openRealmMenu() {
     const g = mkEl('div', 'on-grid'), me = online.me; const add = (t, f) => g.append(mkBtn(t, f));
     add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add(`🌟 Talentos${talentsLeft(me) ? ` (${talentsLeft(me)})` : ''}`, openTalents); add(`✦ Renascer${me.reborn ? ` (${me.reborn})` : ''}`, openReborn); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('📖 Bestiário', openBeasts); if (me.reg) add('🧭 Regiões', () => openRegions()); add('💎 Gemas', openGems); add('👗 Aparência', openLooks); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('👹 Raide', openRaid); add('⏱️ Desafio da Semana', openWeek); add('🧭 Guia', () => { startGuide(); closePanel(); }); const tv = travelButton(); if (tv) g.append(tv);
     add('🏠 Minha casa', openHome); add('🎓 Mestre e aprendiz', openBond); add('🔥 Vale das Três Chamas', openVale); add(me.place === 'arena' || me.place === 'vale' ? '🏳️ Desistir da luta' : me.place === 'casa' ? '🚪 Sair de casa' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act({ arena: 'arena', vale: 'vale', casa: 'home' }[me.place] || 'crypt', 'leave'); closePanel(); } else openCrypt(); }); b.append(g);
+  });
+}
+
+// ---------- viajar: tudo que sai da praça num lugar só ----------
+export function openOnlineTravel() {
+  if (!online.me) return; openPanel('🌀 Viajar', b => {
+    const g = mkEl('div', 'on-grid'); for (const x of [travelButton(), bogButton(), skyButton()]) if (x) g.append(x); b.append(el0('Saia e volte pela praça de Valdória. O resto do reino se alcança a pé ou montado.'), g, mkBtn('🕯️ Masmorras', () => openCrypt()), mkBtn('🗺️ Mapa grande', () => { closePanel(); toggleBigMap(); }));
   });
 }
 
@@ -78,7 +87,7 @@ export function openParty() {
   if (!online.me) return; act('who'); openPanel('👥 Grupo', b => {
     const pt = online.party || []; b.append(el0('Até 8 heróis: masmorra leva 4 e a raide leva todos. Perto uns dos outros, todos ganham a recompensa inteira, com 10% a mais por amigo.')); if (pt.length) { b.append(mkEl('h4', '', 'Seu grupo')); for (const m of pt) b.append(line(`${m[8] ? '👑 ' : ''}${clsIcon(m[2])} ${m[1]}`, `Nível ${m[3]}`, ...(pt.some(x => x[8]) ? [] : [mkBtn('Remover', () => act('party', 'kick', m[0]))]))); const pr = mkEl('div', 'on-pots'); if (!pt.some(x => x[8])) pr.append(mkBtn('✋ Todos prontos?', askReady, 'on-main')); pr.append(mkBtn('📊 Dano do grupo', toggleMeter), mkBtn('Sair do grupo', () => act('party', 'leave'))); b.append(pr); }
     b.append(mkBtn('🔎 Procurar grupo', openFinder, 'on-main')); b.append(mkEl('h4', '', 'No reino agora')); const rest = whoRows.filter(w => !pt.some(m => m[0] === w[0])); if (!rest.length) b.append(mkEl('p', 'on-empty', 'Ninguém mais por aqui. Chame um amigo!'));
-    for (const w of rest) { const bs = mkEl('div', 'on-two'); bs.append(mkBtn('👁️', () => act('inspect', w[0]))); const i = mkBtn(w[4] ? 'Em grupo' : 'Convidar', () => act('party', 'invite', w[0])); i.disabled = !!w[4]; if (!pals.some(f => f[2] === w[0])) bs.append(mkBtn('💌', () => act('friend', 'ask', w[0]))); bs.append(i, mkBtn('⚔️ Duelo', () => { act('arena', 'ask', w[0]); closePanel(); }), mkBtn('Trocar', () => { act('trade', 'ask', w[0]); closePanel(); })); if (clan?.owner && !w[5]) bs.append(mkBtn('Clã', () => act('clan', 'invite', w[0]))); b.append(line(`${w[5] ? `[${w[5]}] ` : ''}${clsIcon(w[2])} ${w[1]}`, `Nível ${w[3]}`, bs)); }
+    for (const w of rest) { const bs = mkEl('div', 'on-two'); bs.append(mkBtn('👁️', () => act('inspect', w[0]))); const flag = mkBtn('🚩', () => { const o = flag.closest('.on-item'), q = o.nextElementSibling; if (q?.classList.contains('ch-who')) q.remove(); else o.after(personRow(w[0], w[1])); }); flag.title = 'Silenciar ou denunciar'; flag.setAttribute('aria-label', flag.title); bs.append(flag); const i = mkBtn(w[4] ? 'Em grupo' : 'Convidar', () => act('party', 'invite', w[0])); i.disabled = !!w[4]; if (!pals.some(f => f[2] === w[0])) bs.append(mkBtn('💌', () => act('friend', 'ask', w[0]))); bs.append(i, mkBtn('⚔️ Duelo', () => { act('arena', 'ask', w[0]); closePanel(); }), mkBtn('Trocar', () => { act('trade', 'ask', w[0]); closePanel(); })); if (clan?.owner && !w[5]) bs.append(mkBtn('Clã', () => act('clan', 'invite', w[0]))); b.append(line(`${w[5] ? `[${w[5]}] ` : ''}${clsIcon(w[2])} ${w[1]}`, `Nível ${w[3]}`, bs)); }
   });
 }
 export function onWho(rows) { whoRows = rows || []; redrawPanel(); }

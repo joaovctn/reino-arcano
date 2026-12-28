@@ -1,4 +1,4 @@
-// Lógica pura da Instância Castelo de Sangue (v48.0 — Onda B #4):
+// Lógica pura da Instância Castelo Rubro (v48.0 — Onda B #4):
 // Ponte suspensa com cronômetro de 3 min, ondas densas, Portão de Obsidiana e Estátua de Cristal.
 // Sem Three.js / DOM — 100% testável no Node.
 import { levelPower } from '../meta/skill_tree.js';

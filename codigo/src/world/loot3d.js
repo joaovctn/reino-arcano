@@ -126,7 +126,7 @@ export function spawnGemDrop(x, z, gemId) {
   });
 }
 
-// Fonte de Loot 3D (usada pelo Goblin do Tesouro Dourado e Castelo de Sangue!)
+// Fonte de Loot 3D (usada pelo Goblin do Tesouro Dourado e Castelo Rubro!)
 export function spawnLootFountain(x, z, mobLv = 10, gearCount = 3) {
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.random() * 0.4, r = 1.6 + Math.random() * 2.5;

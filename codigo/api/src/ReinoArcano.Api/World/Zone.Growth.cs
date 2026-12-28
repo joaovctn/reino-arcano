@@ -61,6 +61,7 @@ public partial class Zone
             case "travel": Travel(p, A(0)); break;
             case "trial": TrialAct(p); break; case "tale": TaleAct(p, A(0)); break;
             case "title": Title(p, A(0)); break;
+            case "mod": ModerateAct(p, A(0), N(1), A(2)); break;
             case "gest": Gesture(p, N(0)); break;
             case "find": FindAct(p, A(0), A(1)); break;
             case "week": WeekAct(p); break;

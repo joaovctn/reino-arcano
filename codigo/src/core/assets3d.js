@@ -595,7 +595,7 @@ export function openAssetStudioModal() {
 
   studioEl.innerHTML = `<div class="mmo-card" style="width:min(760px,95vw);max-height:88vh;overflow:auto;text-align:left">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <h2 style="margin:0">📦 Estúdio de Assets 3D · Estilo WoW / Diablo</h2>
+      <h2 style="margin:0">📦 Estúdio de modelos 3D</h2>
       <span class="gold">${activeCount} / ${totalCount} modelos .glb ativos</span>
     </div>
     <p class="small" style="margin:6px 0">Iluminação <b>IBL/PMREM Semi-Realista</b> ativa nos 4 biomas! Qualquer arquivo <code>.glb</code> colocado em <code>codigo/public/assets/</code> substitui o modelo procedural automaticamente.</p>

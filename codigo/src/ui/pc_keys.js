@@ -6,7 +6,7 @@ import { S } from '../state.js';
 import { closeDialog, dialogOpen } from '../world/npc.js';
 import { closePanel, mkEl, openPanel, panelOpen } from '../online/ui.js';
 import { photoMode } from './photo.js';
-import { drawerOpen, openBag, openQuests, openTreeWin, toggleDrawer } from './quickbar.js';
+import { drawerOpen, openBag, openQuests, openTravel, openTreeWin, toggleDrawer } from './quickbar.js';
 import { toggleBigMap } from './bigmap.js';
 import { openWorldMapModal } from '../world/realms_mmo.js';
 import { openRealmMenu } from '../online/realm.js';
@@ -50,7 +50,7 @@ export function closeWindow() {
   const x = [...w.querySelectorAll('button')].find(b => /^(✕|✖|×|fechar|voltar|close|back)/i.test(b.textContent.trim())); if (x) x.click(); else w.hidden = true; return true;
 }
 const DO = {
-  bag: () => openBag(), skills: () => openTreeWin(), quests: () => openQuests(), map: () => toggleBigMap(), worlds: () => openWorldMapModal(), realm: () => online.on ? openRealmMenu() : openQuests(), arsenal: () => openArsenal(), slots: () => openHotbarEditor(), more: () => toggleDrawer(true), help: () => openKeys(),
+  bag: () => openBag(), skills: () => openTreeWin(), quests: () => openQuests(), map: () => toggleBigMap(), worlds: () => openTravel(), realm: () => online.on ? openRealmMenu() : openQuests(), arsenal: () => openArsenal(), slots: () => openHotbarEditor(), more: () => toggleDrawer(true), help: () => openKeys(),
   use: () => { if (!interactNearestTownNpc() && !gatherNearest()) banner('Chegue perto de alguém ou de algo para coletar', 1.6); },
   mount: () => { if (online.on) toggleMmoMount(); else toggleMount(); },
   pet: () => { if (online.on) petAttack(); else togglePet(); },

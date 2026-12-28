@@ -428,7 +428,7 @@ export function updatePlayer(dt) {
   const decay = Math.pow(.02, dt); player.pushX = (player.pushX || 0) * decay; player.pushZ = (player.pushZ || 0) * decay;
   if (flying) { /* o voo cuida de onde ele está */ } else if (inSky(ox)) { if (!mounted0() && mayLeap(held, player.x, player.z)) { leap(ox, oz); player.x = ox; player.z = oz; } else [player.x, player.z] = holdSky(player.x, player.z, ox, oz); } else { player.x = clamp(player.x, -EDGE, EDGE); player.z = clamp(player.z, -EDGE, EDGE); }
   if (dungeon.on) clampInsideDungeon(player, .5); // Parte B, item 2 (M29): rede de segurança — dentro da masmorra, o jogador nunca sai do retângulo, nem voando
-  if (!bloodCastle.on) { if (!(player.fly > 4)) pushOut(player, .5); } // voando ou na ponte do Castelo de Sangue, ignora casas lá embaixo
+  if (!bloodCastle.on) { if (!(player.fly > 4)) pushOut(player, .5); } // voando ou na ponte do Castelo Rubro, ignora casas lá embaixo
   // velocidade real (os arqueiros usam para mirar na frente de quem corre)
   const k = 1 - Math.pow(.01, dt);
   player.vx += ((player.x - ox) / Math.max(dt, .001) - player.vx) * k;

@@ -24,7 +24,7 @@ import {
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('v48 Onda B (#4): Castelo de Sangue (ponte 3 min, ondas -> Portao -> Estatua -> vitoria/derrota)', () => {
+test('v48 Onda B (#4): Castelo Rubro (ponte 3 min, ondas -> Portao -> Estatua -> vitoria/derrota)', () => {
   const st = createBloodCastleState(15);
   assert.equal(st.stage, 'bridge');
   assert.equal(st.timeLeft, BLOOD_CASTLE.duration);

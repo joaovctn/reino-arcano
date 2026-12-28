@@ -43,6 +43,7 @@ builder.Services.AddSingleton<CharacterSaver>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<CharacterSaver>());
 builder.Services.AddSingleton<WorldService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<WorldService>());
+builder.Services.AddHostedService<Backups>();
 builder.Services.AddSingleton<CoopRooms>(); // salas do cooperativo ficam na memória (somem se o servidor reiniciar)
 
 // Rate limit: cada IP pode enviar 5 placares por minuto. Evita spam no ranking.
@@ -90,7 +91,14 @@ builder.Services.AddSingleton(authService);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o => { o.MapInboundClaims = false; o.TokenValidationParameters = authService.ValidationParameters;
         // o navegador não deixa pôr cabeçalho em WebSocket: o cliente do SignalR manda o token na URL, e só o hub do mundo o aceita assim
-        o.Events = new JwtBearerEvents { OnMessageReceived = c => { if (c.HttpContext.Request.Path.StartsWithSegments("/hubs/world") && c.Request.Query["access_token"].ToString() is { Length: > 0 } t) c.Token = t; return Task.CompletedTask; } };
+        o.Events = new JwtBearerEvents { OnMessageReceived = c => { if (c.HttpContext.Request.Path.StartsWithSegments("/hubs/world") && c.Request.Query["access_token"].ToString() is { Length: > 0 } t) c.Token = t; return Task.CompletedTask; },
+            // a assinatura diz que o login é nosso; isto aqui diz que ele AINDA vale: conta apagada ou senha trocada derruba os logins antigos
+            OnTokenValidated = async c =>
+            {
+                if (!int.TryParse(c.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var id)) { c.Fail("sem conta"); return; }
+                try { var stamp = await c.HttpContext.RequestServices.GetRequiredService<ScoresDb>().Accounts.Where(a => a.Id == id).Select(a => (int?)a.Stamp).FirstOrDefaultAsync(c.HttpContext.RequestAborted); if (stamp != AuthService.StampOf(c.Principal!)) c.Fail("login vencido"); }
+                catch (Exception e) when (e is not OperationCanceledException) { c.HttpContext.RequestServices.GetRequiredService<ILogger<AuthService>>().LogWarning(e, "Banco fora do ar: não deu para conferir se o login ainda vale"); } // soluço do banco não pode deslogar todo mundo; sem banco, nada abaixo grava mesmo
+            } };
     });
 builder.Services.AddAuthorization(o => o.AddPolicy("admin", p => p.RequireClaim("role", AdminRules.Role)));
 var admins = builder.Configuration.GetSection("Admins").Get<string[]>() ?? [];
@@ -107,7 +115,11 @@ using (var scope = app.Services.CreateScope())
     // tabela do mundo online: o banco de produção já existia, então EnsureCreated não a cria sozinho
     db.Database.ExecuteSqlRaw($"CREATE TABLE IF NOT EXISTS \"Characters\" (\"AccountId\" integer NOT NULL, \"Cls\" varchar(16) NOT NULL, \"Level\" integer NOT NULL, \"Gold\" bigint NOT NULL, \"Json\" text NOT NULL, \"UpdatedAt\" {(pg ? "timestamptz" : "TEXT")} NOT NULL, PRIMARY KEY (\"AccountId\", \"Cls\"))");
     if (pg)
+    {
         db.Database.ExecuteSqlRaw("ALTER TABLE \"Scores\" ADD COLUMN IF NOT EXISTS \"Class\" text NULL");
+        db.Database.ExecuteSqlRaw("ALTER TABLE \"Accounts\" ADD COLUMN IF NOT EXISTS \"RecoveryHash\" text NULL, ADD COLUMN IF NOT EXISTS \"Stamp\" integer NOT NULL DEFAULT 0");
+        db.Database.ExecuteSqlRaw(Backups.Create);
+    }
 }
 
 app.UseForwardedHeaders();
@@ -125,6 +137,7 @@ app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseDeflateSockets("/hubs/world");
 
 app.MapGet("/health", () => Results.Ok(new { ok = true }));
 
@@ -194,12 +207,12 @@ app.MapPost("/api/auth/register", async (AuthInput input, ScoresDb db, AuthServi
     // poderia registrar "JOAO" e virar admin se "joao" estiver em Admins
     var lower = input.Username!.ToLowerInvariant();
     if (await db.Accounts.AnyAsync(a => a.Username.ToLower() == lower)) return Results.Conflict(new { error = "Esse nome já está em uso." });
-    var a = new Account { Username = input.Username!, PasswordHash = auth.Hash(input.Password!), CreatedAt = DateTime.UtcNow };
+    var a = new Account { Username = input.Username!, PasswordHash = auth.Hash(input.Password!), CreatedAt = DateTime.UtcNow }; var code = auth.Renew(a);
     db.Accounts.Add(a);
     try { await db.SaveChangesAsync(); }
     catch (DbUpdateException) { return Results.Conflict(new { error = "Esse nome já está em uso." }); }
     var isAdm = AdminRules.IsAdmin(admins, a.Username);
-    return Results.Ok(new { token = auth.CreateToken(a, isAdmin: isAdm), username = a.Username, admin = isAdm });
+    return Results.Ok(new { token = auth.CreateToken(a, isAdmin: isAdm), username = a.Username, admin = isAdm, recovery = code });
 }).RequireRateLimiting("auth");
 
 app.MapPost("/api/auth/login", async (AuthInput input, ScoresDb db, AuthService auth) =>
@@ -208,8 +221,41 @@ app.MapPost("/api/auth/login", async (AuthInput input, ScoresDb db, AuthService 
     var a = await db.Accounts.FirstOrDefaultAsync(x => x.Username.ToLower() == lower);
     // mesma mensagem para "não existe" e "senha errada": não entrega quais nomes existem
     if (!auth.Verify(a, input.Password ?? "")) return Results.Json(new { error = "Usuário ou senha inválidos." }, statusCode: 401);
-    return Results.Ok(new { token = auth.CreateToken(a!, isAdmin: AdminRules.IsAdmin(admins, a!.Username)), username = a!.Username, admin = AdminRules.IsAdmin(admins, a!.Username) });
+    return Results.Ok(new { token = auth.CreateToken(a!, isAdmin: AdminRules.IsAdmin(admins, a!.Username)), username = a!.Username, admin = AdminRules.IsAdmin(admins, a!.Username), noRecovery = a!.RecoveryHash is null });
 }).RequireRateLimiting("auth");
+
+// esqueceu a senha: nome + código de resgate. O código usado morre e sai um novo
+app.MapPost("/api/auth/recover", async (RecoverInput input, ScoresDb db, AuthService auth, WorldService world) =>
+{
+    if (AuthService.ValidatePassword(input.NewPassword) is { } err) return Results.BadRequest(new { error = err });
+    var lower = (input.Username ?? "").Trim().ToLowerInvariant(); var a = await db.Accounts.FirstOrDefaultAsync(x => x.Username.ToLower() == lower);
+    if (!auth.VerifyRecovery(a, input.Code)) return Results.BadRequest(new { error = "Nome ou código de resgate não confere." });
+    a!.PasswordHash = auth.Hash(input.NewPassword!); a.Stamp++; var code = auth.Renew(a); await db.SaveChangesAsync(); await world.KickAsync(a.Id);
+    var adm = AdminRules.IsAdmin(admins, a.Username); return Results.Ok(new { token = auth.CreateToken(a, isAdmin: adm), username = a.Username, admin = adm, recovery = code });
+}).RequireRateLimiting("auth");
+// as três ações abaixo pedem a senha de novo: um aparelho esquecido aberto não basta. Senha errada responde 400, e não 401, para o jogo não achar que o login venceu
+app.MapPost("/api/auth/recovery-code", async (PasswordInput input, ClaimsPrincipal user, ScoresDb db, AuthService auth) =>
+{
+    var a = await db.Accounts.FindAsync(UserId(user)); if (!auth.Verify(a, input.Password ?? "")) return Results.BadRequest(new { error = "Senha incorreta." });
+    var code = auth.Renew(a!); await db.SaveChangesAsync(); return Results.Ok(new { recovery = code });
+}).RequireAuthorization().RequireRateLimiting("auth");
+app.MapPost("/api/auth/password", async (PasswordInput input, ClaimsPrincipal user, ScoresDb db, AuthService auth, WorldService world) =>
+{
+    if (AuthService.ValidatePassword(input.NewPassword) is { } err) return Results.BadRequest(new { error = err });
+    var a = await db.Accounts.FindAsync(UserId(user)); if (!auth.Verify(a, input.Password ?? "")) return Results.BadRequest(new { error = "Senha incorreta." });
+    a!.PasswordHash = auth.Hash(input.NewPassword!); a.Stamp++; await db.SaveChangesAsync(); await world.KickAsync(a.Id); return Results.Ok(new { token = auth.CreateToken(a, isAdmin: AdminRules.IsAdmin(admins, a.Username)) });
+}).RequireAuthorization().RequireRateLimiting("auth");
+// apagar de verdade: conta, progresso, heróis, baú e o que ela deixou no reino (anúncios, recados, clã, ranking, denúncias que fez)
+app.MapPost("/api/auth/delete", async (PasswordInput input, ClaimsPrincipal user, ScoresDb db, AuthService auth, WorldService world) =>
+{
+    var id = UserId(user); var a = await db.Accounts.FindAsync(id); if (!auth.Verify(a, input.Password ?? "")) return Results.BadRequest(new { error = "Senha incorreta." });
+    var ok = await world.ForgetAsync(id, async () =>
+    {
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Characters.Where(c => c.AccountId == id).ExecuteDeleteAsync(); await db.Saves.Where(s => s.AccountId == id).ExecuteDeleteAsync(); await db.Accounts.Where(x => x.Id == id).ExecuteDeleteAsync(); if (db.Database.ProviderName?.Contains("Npgsql") == true) await db.Database.ExecuteSqlRawAsync(Backups.Erase, id); await tx.CommitAsync();
+    });
+    return ok ? Results.Ok(new { deleted = true }) : Results.Json(new { error = "Não consegui apagar agora. Tente de novo em alguns minutos." }, statusCode: 503);
+}).RequireAuthorization().RequireRateLimiting("auth");
 
 static int UserId(ClaimsPrincipal u) => int.Parse(u.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
 
@@ -293,6 +339,10 @@ adm.MapPost("/bans", async (BanInput input, ScoresDb db) =>
     var old = await db.Scores.Where(s => s.Name.ToLower() == name).ToListAsync(); db.Scores.RemoveRange(old);
     await db.SaveChangesAsync(); return Results.Ok(new { removed = old.Count });
 });
+
+// denúncias de conversa e o que o administrador faz com elas
+adm.MapGet("/reports", async (WorldService world) => Results.Ok(await world.ReportsAsync()));
+adm.MapPost("/moderate", async (ModInput input, WorldService world) => await world.ModerateAsync(input) ? Results.Ok(new { ok = true }) : Results.BadRequest(new { error = "Pedido inválido." }));
 
 // saúde do servidor: só números, sem nome nem endereço de ninguém
 adm.MapGet("/health", async (Health health, WorldService world, ScoresDb db) =>

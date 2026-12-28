@@ -14,7 +14,7 @@ import {
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-test('v50 Fase A1: Catalogo Completo de Assets 3D (Semi-Realista WoW/Diablo) cobre todas as categorias', () => {
+test('v50 Fase A1: Catalogo Completo de Assets 3D cobre todas as categorias', () => {
   assert.equal(ASSET_STYLE, 'semi-realistic-wow-diablo');
   assert.ok(ASSET_CATALOG.length >= 45, 'deve mapear heroi, armas, montarias, monstros, construcoes e natureza');
   const cats = new Set(ASSET_CATALOG.map(a => a.cat));
@@ -81,5 +81,5 @@ test('v50 Fase A1: Motor GLB/Draco, IBL/PMREM por Bioma, Estudio ao Vivo, Guia e
   const sw = read('../public/sw.js');
   assert.match(sw, /CACHE = 'reino-v\d+'/);
   const guide = read('../../ASSETS_GUIDE.md');
-  assert.match(guide, /Semi-Realista WoW \/ Diablo/);
+  assert.match(guide, /Guia de Assets 3D/);
 });

@@ -34,7 +34,7 @@ import { getBossRespawnMap } from '../world/mobs_mmo.js';
 import { openAccountVaultModal, openBestiaryMasteryModal, openGemsModal, openRelicMarketModal, openSubclassModal } from '../world/endgame_systems.js';
 import { online, techRank } from '../online/state.js';
 import { openOnlineChat, openOnlineQuest } from '../online/ui.js';
-import { openClan, openOnlineForge, openParty } from '../online/realm.js';
+import { openClan, openOnlineForge, openOnlineTravel, openParty } from '../online/realm.js';
 import { curClass, treePoints } from '../meta/tree_state.js';
 import { parryPress } from '../magic/parry.js';
 import { toggleMarkMenu } from './marks.js';
@@ -45,6 +45,10 @@ import { openMarket } from '../online/trade.js';
 import { openOnlineBag } from '../online/bag.js';
 import { openArsenal } from './arsenal.js';
 import { leaveTo } from './mmo_lobby.js';
+import { openTalents } from '../online/talents.js';
+import { openBank, openFactions } from '../online/social2.js';
+import { openBeasts } from '../online/bestiary.js';
+import { openRaid } from '../online/raid.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -59,6 +63,7 @@ function pending() {
 export function openBag() { if (online.on) { openOnlineBag(); return; } renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; }
 export const openTreeWin = () => online.on ? openSkills() : curClass() ? openTree() : openMageMasterModal();
 export const openQuests = () => online.on ? openOnlineQuest() : S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog();
+export const openTravel = () => online.on ? openOnlineTravel() : openWorldMapModal();
 export const drawerOpen = () => moreOpen;
 export function toggleDrawer(on) { moreOpen = on; if (moreEl) moreEl.hidden = !on; el?.querySelector('[data-q="more"]')?.classList.toggle('open', on); }
 const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
@@ -67,7 +72,7 @@ const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
 const CORE_BTNS = [
   { id: 'gear', icon: '🎒', name: 'Mochila', show: () => true, go: () => openBag() },
   { id: 'books', icon: '📚', name: 'Habilidades', show: () => true, go: () => openTreeWin() }, // técnicas: árvore da classe, livraria do mago ou painel online
-  { id: 'realms', icon: '🌀', name: 'Reinos', show: () => true, go: () => openWorldMapModal() },
+  { id: 'realms', icon: '🌀', name: 'Reinos', show: () => true, go: () => openTravel() },
   { id: 'quests', icon: '📜', name: 'Missões', show: () => true, go: () => openQuests() },
   { id: 'more', icon: '✨', name: 'Mais opções', show: () => true, go: () => toggleDrawer(!moreOpen) }
 ];
@@ -76,43 +81,43 @@ const CORE_BTNS = [
 const EXTRA_BTNS = [
   { id: 'arsenal', icon: '⚔️', name: 'Tipo de arma', show: () => true, go: () => openArsenal() },
   { id: 'swapchar', icon: '👥', name: 'Trocar de personagem', show: () => true, go: () => leaveTo('roster') },
-  { id: 'classselect', icon: '🎭', name: 'Classe', show: () => true, go: () => openClassSelectModal() },
-  { id: 'subclass', icon: '⚡', name: 'Especialização', show: () => true, go: () => openSubclassModal() },
+  { id: 'classselect', icon: '🎭', name: 'Classe', show: () => !online.on, go: () => openClassSelectModal() },
+  { id: 'subclass', icon: '⚡', name: 'Especialização', show: () => true, go: () => online.on ? openTalents() : openSubclassModal() },
   { id: 'gems', icon: '💎', name: 'Gemas e forja', show: () => true, go: () => online.on ? openOnlineForge() : openGemsModal() },
-  { id: 'vault', icon: '📦', name: 'Baú', show: () => true, go: () => online.on ? openOnlineBag() : openAccountVaultModal() },
-  { id: 'bestiary', icon: '📖', name: 'Bestiário', show: () => true, go: () => openBestiaryMasteryModal() },
+  { id: 'vault', icon: '📦', name: 'Baú', show: () => true, go: () => online.on ? openBank() : openAccountVaultModal() },
+  { id: 'bestiary', icon: '📖', name: 'Bestiário', show: () => true, go: () => online.on ? openBeasts() : openBestiaryMasteryModal() },
   { id: 'market', icon: '🛒', name: 'Mercado', show: () => true, go: () => online.on ? openMarket() : openRelicMarketModal() },
-  { id: 'raidboard', icon: '☠️', name: 'Chefes do mundo', show: () => true, go: () => openRaidBoardModal(getBossRespawnMap()) },
-  { id: 'totem', icon: '🌿', name: 'Totem de cura', show: () => true, go: () => castHealingTotem() },
+  { id: 'raidboard', icon: '☠️', name: 'Chefes do mundo', show: () => true, go: () => online.on ? openRaid() : openRaidBoardModal(getBossRespawnMap()) },
+  { id: 'totem', icon: '🌿', name: 'Totem de cura', show: () => !online.on, go: () => castHealingTotem() },
   { id: 'parry', icon: '🤺', name: 'Aparar', show: () => S.mode === 'mmorpg', go: () => parryPress() },
   { id: 'mark', icon: '📍', name: 'Marcar', show: () => true, go: () => toggleMarkMenu() },
   { id: 'gest', icon: '🙌', name: 'Gestos', show: () => true, go: () => toggleGestureMenu() },
   { id: 'secrets', icon: '🗝️', name: 'Segredos', show: () => S.mode === 'mmorpg' || online.on, go: () => openSecrets() },
   { id: 'dodge', icon: '💨', name: 'Rolar', show: () => true, go: () => triggerDodgeRoll() },
   { id: 'stables', icon: '🐎', name: 'Montaria', show: () => true, go: () => online.on ? toggleMmoMount() : openStablesModal() },
-  { id: 'bloodcastle', icon: '🩸', name: 'Castelo de Sangue', show: () => true, go: () => enterBloodCastle() },
+  { id: 'bloodcastle', icon: '🩸', name: 'Castelo Rubro', show: () => !online.on, go: () => enterBloodCastle() },
   { id: 'guild', icon: '🏰', name: 'Clã', show: () => true, go: () => online.on ? openClan() : openGuildModal() },
-  { id: 'karma', icon: '⚖️', name: 'Reputação', show: () => true, go: () => openKarmaModal() },
+  { id: 'karma', icon: '⚖️', name: 'Reputação', show: () => true, go: () => online.on ? openFactions() : openKarmaModal() },
   { id: 'chat', icon: '💬', name: 'Conversa', show: () => true, go: () => online.on ? openOnlineChat() : openPartyChatModal() },
   { id: 'trade', icon: '🤝', name: 'Grupo', show: () => true, go: () => online.on ? openParty() : openTradeModal() },
-  { id: 'assets3d', icon: '📦', name: 'Modelos 3D', show: () => true, go: () => openAssetStudioModal() },
+  { id: 'assets3d', icon: '📦', name: 'Modelos 3D', show: () => isAdmin(), go: () => openAssetStudioModal() },
   { id: 'grim', icon: '📖', name: 'Grimório', show: () => true, go: () => online.on ? openSkills() : openTree() },
   { id: 'map', icon: '🗺️', name: 'Mapa grande', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', name: 'Alvo', show: () => (meta.heroClass || 'mage') === 'archer', go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
-  { id: 'awaken', icon: '🌟', name: 'Despertar', show: () => highOrAdm() || awaken.meter >= 100, go: () => tryAwaken() },
-  { id: 'singularity', icon: '🕳️', name: 'Singularidade', show: () => highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
-  { id: 'rewind', icon: '⏳', name: 'Voltar no tempo', show: () => highOrAdm(), go: () => triggerRewind() },
-  { id: 'supremes', icon: '⚡', name: 'Supremos', show: () => highOrAdm(), go: () => openSupremesModal() },
-  { id: 'epic36', icon: '🌀', name: 'Poderes épicos', show: () => highOrAdm(), go: () => openEpic36Modal() },
+  { id: 'awaken', icon: '🌟', name: 'Despertar', show: () => !online.on && (highOrAdm() || awaken.meter >= 100), go: () => tryAwaken() },
+  { id: 'singularity', icon: '🕳️', name: 'Singularidade', show: () => !online.on && highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
+  { id: 'rewind', icon: '⏳', name: 'Voltar no tempo', show: () => !online.on && highOrAdm(), go: () => triggerRewind() },
+  { id: 'supremes', icon: '⚡', name: 'Supremos', show: () => !online.on && highOrAdm(), go: () => openSupremesModal() },
+  { id: 'epic36', icon: '🌀', name: 'Poderes épicos', show: () => !online.on && highOrAdm(), go: () => openEpic36Modal() },
   { id: 'photo35', icon: '📸', name: 'Câmera de cinema', show: () => true, go: () => togglePhotoMode35() },
-  { id: 'hourglass', icon: '⌛', name: 'Ampulheta', show: () => learned('hourglass'), go: () => castRune('hourglass') },
-  { id: 'golem', icon: '🗿', name: 'Golem', show: () => learned('golem'), go: () => castRune('golem') },
-  { id: 'wolf', icon: '🐺', name: 'Lobo espectral', show: () => highOrAdm(), go: () => toggleWolf() },
-  { id: 'pet', icon: '🐺', name: 'Faísca', show: () => highOrAdm(), go: () => togglePet() },
-  { id: 'potion', icon: '🧪', name: 'Poções', show: () => Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n), go: () => openPotions() },
-  { id: 'f0', icon: '⚗️', name: 'Magia forjada 1', show: () => !!meta.forged?.[0], go: () => castForged(0) },
-  { id: 'f1', icon: '⚗️', name: 'Magia forjada 2', show: () => !!meta.forged?.[1], go: () => castForged(1) },
-  { id: 'f2', icon: '⚗️', name: 'Magia forjada 3', show: () => !!meta.forged?.[2], go: () => castForged(2) }
+  { id: 'hourglass', icon: '⌛', name: 'Ampulheta', show: () => !online.on && learned('hourglass'), go: () => castRune('hourglass') },
+  { id: 'golem', icon: '🗿', name: 'Golem', show: () => !online.on && learned('golem'), go: () => castRune('golem') },
+  { id: 'wolf', icon: '🐺', name: 'Lobo espectral', show: () => !online.on && highOrAdm(), go: () => toggleWolf() },
+  { id: 'pet', icon: '🐺', name: 'Faísca', show: () => !online.on && highOrAdm(), go: () => togglePet() },
+  { id: 'potion', icon: '🧪', name: 'Poções', show: () => !online.on && (Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n)), go: () => openPotions() },
+  { id: 'f0', icon: '⚗️', name: 'Magia forjada 1', show: () => !online.on && !!meta.forged?.[0], go: () => castForged(0) },
+  { id: 'f1', icon: '⚗️', name: 'Magia forjada 2', show: () => !online.on && !!meta.forged?.[1], go: () => castForged(1) },
+  { id: 'f2', icon: '⚗️', name: 'Magia forjada 3', show: () => !online.on && !!meta.forged?.[2], go: () => castForged(2) }
 ];
 
 function build() {

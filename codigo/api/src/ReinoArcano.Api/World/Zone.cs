@@ -24,7 +24,7 @@ public class Window { public required Skill S; public string? Fx; public bool Co
 public class Player(int id, int account, string name, Character c)
 {
     public readonly int Id = id, Account = account; public readonly string Name = name; public readonly Character C = c;
-    public double X = c.X, Z = c.Z, Yaw, Hp = c.Hp <= 0 ? c.MaxHp : Math.Min(c.Hp, c.MaxHp), Mp = 100, Budget = Zone.MoveCap, InvulnT = 3, HurtT = 99, PotT, ChatT;
+    public double X = c.X, Z = c.Z, Yaw, Hp = c.Hp <= 0 ? c.MaxHp : Math.Min(c.Hp, c.MaxHp), Mp = 100, Budget = Zone.MoveCap, InvulnT = 3, HurtT = 99, PotT, ChatT, ReportT;
     public Brain? Brain; public int HomeIn, BondFrom; public bool Dead, Dirty, Mounted; public int Ver = 1, Moving, Inst, Strike; public double Stam = 100;
     public Vault Vault = new(); public double CalledAt = -99; public Party? Party; public Trade? Trade; public int ArenaFrom, FriendFrom; public double AwayAt = -1, HoldAt, LookAt; public string HoldSk = ""; public double SwingAt, LanceUntil = -1, RideHurt, RideHitT, SmashAt; public readonly HashSet<int> Speared = []; public double StunT, StunImm, SlowT, SlowImm; public double FoughtT = -99, SoulsT; public int Souls; public double GatherT; public int GatherN, InvitedBy, ClanInvite, TradeFrom;
     public readonly Dictionary<string, double> Ready = [], Buffs = [];
@@ -355,9 +355,10 @@ public partial class Zone
     {
         if (Now < p.ChatT) return; text = Clean(text); if (text.Length == 0) return; p.ChatT = Now + .8;
         if (text.StartsWith("/t ")) { Tell(p, text[3..]); return; }
-        var ch = text.StartsWith("/g ") ? "g" : text.StartsWith("/c ") ? "c" : ""; if (ch != "") text = text[3..].Trim(); if (text.Length == 0) return; var clan = ch == "c" ? ClanOf(p.Account) : null;
+        var ch = text.StartsWith("/g ") ? "g" : text.StartsWith("/c ") ? "c" : ""; if (ch != "") text = text[3..].Trim(); if (text.Length == 0 || Silenced(p)) return; text = Words.Mask(text); var clan = ch == "c" ? ClanOf(p.Account) : null;
         if (ch == "g" && p.Party is null) { p.Say("msg", "Você não está em um grupo."); return; } if (ch == "c" && clan is null) { p.Say("msg", "Você não está em um clã."); return; }
-        foreach (var o in Players.Values) if (ch == "" || ch == "g" && o.Party == p.Party || clan is not null && clan.Members.ContainsKey(o.Account)) o.Say("chat", p.Id, p.Name, text, ch);
+        if (!Spoke(p, text)) return;
+        foreach (var o in Players.Values) if (!Muted(o.Account, p.Account)) if (ch == "" || ch == "g" && o.Party == p.Party || clan is not null && clan.Members.ContainsKey(o.Account)) o.Say("chat", p.Id, p.Name, text, ch);
     }
     public static string Clean(string? t) { var s = new string((t ?? "").Where(ch => !char.IsControl(ch) && ch is not ('<' or '>')).ToArray()).Trim(); return s.Length > 120 ? s[..120] : s; }
 

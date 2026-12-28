@@ -2,7 +2,7 @@
 // @imports-begin
 import { online } from './state.js';
 import { banner } from '../ui/hud.js';
-import { drawBounty, openCrypt, openOnlineForge, openRealmMenu, tickRealm } from './realm.js';
+import { drawBounty, openCrypt, openOnlineForge, openOnlineTravel, openRealmMenu, tickRealm } from './realm.js';
 import { closeFightCard, fightCard } from '../ui/fight_card.js';
 import { enchantText } from '../meta/enchant_calc.js';
 import { drawTrial, travelButton, trialNow } from './frost.js';
@@ -21,7 +21,7 @@ import { bogButton, fateOf } from './swamp.js';
 import { skyButton } from './sky_isles.js';
 import { placeName } from './inside.js';
 import { openKits } from './kits.js';
-import { elixirRow, signed } from './trade.js';
+import { elixirRow, openMarket, signed } from './trade.js';
 import { openOnlineShop } from './bag.js';
 import { toggleMeter } from './fight_hud.js';
 import { bountyLine, openTracker, shownRow, starOn } from './tracker.js';
@@ -98,7 +98,7 @@ export function openOnlineQuest() {
   });
 }
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa
-export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else if (id === 'account_vault') openBank(); else if (id === 'raid_board') openFinder(); else banner('🌐 Este personagem ainda não atende no mundo online', 2.4); return true; }
+export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else if (id === 'account_vault') openBank(); else if (id === 'raid_board') openFinder(); else if (id === 'gatekeeper') openOnlineTravel(); else if (id === 'relic_merchant') openMarket(); else banner('Ele não tem nada para você agora', 2); return true; }
 const deathBar = (...bs) => { const r = mkEl('div', 'on-deadbar'); r.append(...bs); return r; };
 const nearButton = () => { const c = 10 + online.me.lv * 6, x = mkBtn(`Renascer perto daqui · ${c} 🪙`, () => online.act('RespawnNear')); x.disabled = online.me.gold < c; return x; };
 export function showOnlineDeath(by) {

@@ -168,12 +168,12 @@ export function openWorldMapModal() {
     }).join('')}
       <div class="mmo-card" style="padding:12px;border-color:#ef4444aa;background:linear-gradient(180deg,#2a0b12ee,#12070cf2)">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-          <b>🩸 Castelo de Sangue</b>
+          <b>🩸 Castelo Rubro</b>
           <span style="color:#f87171;font-size:11px;font-weight:700">Instância · 3 min</span>
         </div>
         <p class="small" style="margin:4px 0 6px">Atravesse a ponte sobre o abismo, quebre o Portão de Obsidiana e a Estátua de Cristal antes do tempo acabar!</p>
         <p class="small" style="color:#facc15;margin-bottom:8px">🏆 Prêmio: Fonte de Loot 3D + Jóias + Gemas</p>
-        <button id="realmbc" style="width:100%">🩸 Entrar no Castelo de Sangue</button>
+        <button id="realmbc" style="width:100%">🩸 Entrar no Castelo Rubro</button>
       </div>
     </div>
     <div class="row"><button id="realmclose" class="alt">Fechar</button></div>

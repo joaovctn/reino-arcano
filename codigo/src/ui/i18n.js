@@ -105,6 +105,7 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^(.+) foi silenciado\. Você não vê mais o que essa pessoa escreve nem recebe convite dela\.$/, '$1 was muted. You no longer see what they write or get invites from them.'],
   [/^(.+) domou uma montaria lendária: (.+)!$/, '$1 tamed a legendary mount: $2!'],
   [/^✅ Todos prontos! Falta chegar na praça: (.+)$/, '✅ Everyone is ready! Not at the square yet: $1'],
   [/^✋ Ainda não: (.+)$/, '✋ Not yet: $1'],

@@ -47,7 +47,7 @@ public partial class Zone
     {
         switch (what)
         {
-            case "ask": if (!Players.TryGetValue(id, out var o) || o == p || o.Brain is not null) return; if (BondNo(p, o, Docs) is { } no) { p.Say("msg", no); return; } o.BondFrom = p.Id; o.Say("invite", "mestre", p.Id, p.Name); p.Say("msg", $"Convite enviado para {o.Name}."); return;
+            case "ask": if (!Players.TryGetValue(id, out var o) || o == p || o.Brain is not null || Muted(o.Account, p.Account)) return; if (BondNo(p, o, Docs) is { } no) { p.Say("msg", no); return; } o.BondFrom = p.Id; o.Say("invite", "mestre", p.Id, p.Name); p.Say("msg", $"Convite enviado para {o.Name}."); return;
             case "accept":
                 if (p.BondFrom != id || !Players.TryGetValue(id, out var m)) return; p.BondFrom = 0; if (BondNo(m, p, Docs) is { } bad) { p.Say("msg", bad); return; }
                 Docs.Bonds[p.Account] = new Bond { Master = m.Account, MasterName = m.Name, Name = p.Name, Paid = Data.BondSteps.LastOrDefault(s => p.C.Level >= s) }; Settle(p, m); p.Say("bond", "made", m.Id, m.Name); m.Say("bond", "made", p.Id, p.Name); foreach (var q in Players.Values) q.Say("sys", $"{p.Name} agora é aprendiz de {m.Name}."); break;

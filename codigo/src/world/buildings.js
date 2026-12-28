@@ -216,7 +216,7 @@ export const walkSurfaces = [];
 export const deepWater = (x, z) => nearLake(x, z) > .92 && groundY(x, z) < WATER - .5;
 export function groundY(x, z) {
   if (inSky(x)) return skyY(x, z); // Ilhas do Céu Partido: o chão é o delas
-  const bc = bloodCastleGround(x, z); if (bc !== null) return bc; // ponte do Castelo de Sangue
+  const bc = bloodCastleGround(x, z); if (bc !== null) return bc; // ponte do Castelo Rubro
   const dg = dungeonGround(x, z); if (dg !== null) return dg; // chão da masmorra
   let h = heightAt(x, z);
   if (nearLake(x, z) > .9) h = Math.max(h, WATER - 1.2);

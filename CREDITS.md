@@ -1,6 +1,6 @@
 # Reino Arcano — Créditos & Licenças de Assets 3D e Texturas PBR
 
-Todos os modelos 3D (`.glb`) e texturas PBR (`.jpg`) incluídos em `assets/` são provenientes de bibliotecas abertas sob licenças **CC0 1.0 (Domínio Público)**, **MIT** ou **CC-BY 3.0 / 4.0**.
+As seções 1, 2 e 4 estão conferidas. A seção 3 ainda depende de confirmação.
 
 ## 1. Arquitetura Medieval & Natureza (CC0 1.0 & MIT)
 - **Quaternius — Stylized Nature MegaKit & Fantasy Props MegaKit** (`CC0 1.0 Public Domain`, https://quaternius.com):
@@ -18,17 +18,48 @@ Todos os modelos 3D (`.glb`) e texturas PBR (`.jpg`) incluídos em `assets/` sã
   - `bark_willow_02` (`bark_{diff,nor,arm}.jpg`) — Casca de árvore.
   - `aerial_grass_rock` (`ground_{nor,arm}.jpg`) — Micro-relevo normal/roughness do terreno.
 
-## 3. Personagens, Armas, Montarias & Bestiário Dark-Fantasy (CC0 1.0 / MIT / CC-BY 3.0 & 4.0)
-Modelos otimizados via pipeline glTF 2.0 / Meshopt a partir de fontes abertas catalogadas em `ThunderbearStudios/angband3d`:
-- **OpenMMO 2K PBR Asset Collection** (`MIT`): `necromancer.glb` (*GhostArmature*), `shaman.glb` (*GodAnubis_Art*).
-- **Quaternius & Creative Commons Community Bestiary / Weapons** (`CC0 1.0` & `CC-BY 3.0 / 4.0`):
-  - **Fubbi**: *Hell Wolf* (`wolf.glb`, `fenrir.glb`) — `CC-BY 4.0`.
-  - **NORBERTO-3D**: *Dragon Flying* (`dragon.glb`) — `CC-BY 4.0`.
-  - **Spinnee**: *AWIL Werewolf* (`werewolf.glb`) — `CC-BY 4.0`.
-  - **Nyilonelycompany**: *Bear* (`boar.glb` / Armored Bear) — `CC-BY 4.0`.
-  - **pxltiger**: *Zombie* (`zombie.glb`) — `CC-BY 4.0`.
-  - **Quaternius**: `spider.glb` (*Giant Spider*), `staff.glb` — `CC0 1.0`.
-  - **Poly by Google & Community Rigged Dark-Fantasy Cast** (`CC0 1.0` / `CC-BY 3.0 & 4.0` / `MIT`): `hero.glb`, `npc_blacksmith.glb`, `npc_alchemist.glb`, `npc_gatekeeper.glb`, `royal_guard.glb`, `warhorse.glb`, `goblin.glb`, `orc.glb`, `skeleton.glb`, `bandit.glb`, `archer.glb`, `cursed_knight.glb`, `troll.glb`, `frost_troll.glb`, `gargoyle.glb`, `minotaur.glb`, `magma_elem.glb`, `golem.glb`, `abyss_demon.glb`, `world_boss.glb`, `sword.glb`, `shield.glb`, `orb.glb`.
+## 3. Personagens, monstros, montarias e armas — ⚠️ licença a confirmar
+
+Conferido em 28/12/2026 comparando a textura de cada arquivo com a origem (idêntica). Todos vieram do repositório público
+[`ThunderbearStudios/angband3d`](https://github.com/ThunderbearStudios/angband3d) e foram comprimidos e, em alguns casos, animados para este jogo.
+O `CREDITS.md` de lá dá, para o mesmo modelo, mais de uma origem ou licença, e o repositório é `GPL-2.0`.
+**Antes de abrir o jogo ao público é preciso ter a confirmação por escrito do estúdio ou trocar o modelo.**
+
+| No jogo | Arquivo de origem | O que a origem declara |
+|---|---|---|
+| `hero.glb` | `priest.glb` | Modelo próprio do estúdio (Town Heroes) |
+| `npc_alchemist.glb` | `npc_woman.glb` | Modelo próprio do estúdio (Visual Makeover, gerado no Meshy) |
+| `npc_blacksmith.glb` | `steward.glb` | Modelo próprio do estúdio (Visual Makeover, gerado no Meshy) |
+| `npc_gatekeeper.glb` | `female_rogue.glb` | Modelo próprio do estúdio (Visual Makeover, gerado no Meshy) |
+| `royal_guard.glb` | `guard.glb` | Modelo próprio do estúdio (Town Heroes) |
+| `abyss_demon.glb` | `Imp.glb` | Modelo próprio do estúdio (Pillar B) |
+| `archer.glb` | `ranger.glb` | Modelo próprio do estúdio (Town Heroes) |
+| `bandit.glb` | `rogue.glb` | Modelo próprio do estúdio (Town Heroes) |
+| `boar.glb` | `bear_armored.glb` | Nyilonelycompany, *Bear*, `CC-BY 4.0`, e também modelo próprio do estúdio (Pillar B) |
+| `cursed_knight.glb` | `skeleton_knight.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `frost_troll.glb` | `YetiSmall.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `gargoyle.glb` | `bat.glb` | Modelo próprio do estúdio (Pillar B) |
+| `goblin.glb` | `goblin.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `golem.glb` | `stone_golem.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `magma_elem.glb` | `frost_construct.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `minotaur.glb` | `minotaur_lord.glb` | Modelo próprio do estúdio (Pillar B) |
+| `necromancer.glb` | `GhostArmature.glb` | OpenMMO, `MIT`, e também modelo próprio do estúdio (Pillar B) |
+| `shaman.glb` | `GodAnubis_Art.glb` | OpenMMO, `MIT`, e também modelo próprio do estúdio (Pillar B) |
+| `orc.glb` | `orc.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `skeleton.glb` | `skeleton_warrior.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `spider.glb` | `giant_spider.glb` | Quaternius, `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `troll.glb` | `troll.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `werewolf.glb` | `werewolf.glb` | Spinnee, *AWIL Werewolf*, `CC-BY 4.0`, e também modelo próprio do estúdio (Pillar B) |
+| `wolf.glb` | `wolf.glb` | Fubbi, *Hell Wolf*, `CC-BY 4.0`, e também modelo próprio do estúdio (Pillar B) |
+| `world_boss.glb` | `ogre.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `zombie.glb` | `zombie_model.glb` | pxltiger, *Zombie*, `CC-BY 4.0`, e também modelo próprio do estúdio (Pillar B) |
+| `dragon.glb` | `Dragon.glb` | NORBERTO-3D, *Dragon Flying*, `CC-BY 4.0`, e também modelo próprio do estúdio (Pillar B) |
+| `fenrir.glb` | `hellhound.glb` | Fubbi, *Hell Wolf*, `CC-BY 4.0`, e também modelo próprio do estúdio (Pillar B) |
+| `warhorse.glb` | `horse_mount.glb` | Community / Poly by Google, `CC-BY 3.0/4.0` ou `CC0`, e também modelo próprio do estúdio (Pillar B) |
+| `orb.glb` | `crystal_cluster_pbr.glb` | Não declarado (material gerado no Tripo) |
+| `shield.glb` | `shield_raven.glb` | Não declarado |
+| `staff.glb` | `staff.glb` | Quaternius, `CC0`, e também Meshy do estúdio |
+| `sword.glb` | `rune_blade.glb` | Não declarado |
 
 ### Animações de combate
 - **KayKit : Adventurers Character Pack 1.0**, de **Kay Lousberg** (www.kaylousberg.com) — `CC0 1.0`. Só os movimentos de golpe, bloqueio e magia, convertidos por `codigo/tools/bakestrikes.py` para `codigo/src/fx/strikes_data.js`.
@@ -38,3 +69,8 @@ Modelos otimizados via pipeline glTF 2.0 / Meshopt a partir de fontes abertas ca
 
 ## 4. Bibliotecas de Runtime
 - **Three.js** (`MIT License`), **MeshoptDecoder** (`MIT License`), **Draco** (`Apache-2.0`).
+
+## 5. Aviso da licença MIT (Avelune e Three.js)
+Copyright (c) 2026 Benjamin Canac (Avelune) · Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

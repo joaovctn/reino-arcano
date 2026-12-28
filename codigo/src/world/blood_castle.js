@@ -1,4 +1,4 @@
-// Instância Castelo de Sangue (v48.0 — Onda B #4):
+// Instância Castelo Rubro (v48.0 — Onda B #4):
 // @imports-begin
 import * as THREE from 'three';
 import { scene } from '../core/engine.js';
@@ -260,7 +260,7 @@ function renderHud() {
           ? '🏆 VITÓRIA! Pegue o tesouro na fonte!'
           : '💀 Tempo esgotado!';
   h.hidden = false;
-  h.innerHTML = `<span style="color:#f87171;font-weight:800">🩸 Castelo de Sangue · ${mm}:${ss}</span><span>${obj}</span><button id="bcexit" class="alt" style="padding:3px 8px;font-size:11px;min-height:24px">🚪 Sair</button>`;
+  h.innerHTML = `<span style="color:#f87171;font-weight:800">🩸 Castelo Rubro · ${mm}:${ss}</span><span>${obj}</span><button id="bcexit" class="alt" style="padding:3px 8px;font-size:11px;min-height:24px">🚪 Sair</button>`;
   h.querySelector('#bcexit').onclick = () => leaveBloodCastle(false);
 }
 
@@ -282,9 +282,9 @@ function spawnBridgeMob(z) {
 }
 
 export function enterBloodCastle() {
-  if (onlineBlocks('Castelo de Sangue')) return false;
+  if (onlineBlocks('Castelo Rubro')) return false;
   if (!S.playing) {
-    toast('🩸 Castelo de Sangue', 'Entre no mundo primeiro para desafiar a ponte!');
+    toast('🩸 Castelo Rubro', 'Entre no mundo primeiro para desafiar a ponte!');
     return false;
   }
   if (bloodCastle.on) return true;
@@ -314,7 +314,7 @@ export function enterBloodCastle() {
   for (let i = 0; i < 6; i++) spawnBridgeMob(28 + i * 9);
 
   sound.roar?.(V(0, BLOOD_CASTLE.y, 40));
-  banner('🩸 CASTELO DE SANGUE (3 min) · Atravesse a ponte, derrube o Portão e quebre o Cristal!', 4.2);
+  banner('🩸 CASTELO RUBRO (3 min) · Atravesse a ponte, derrube o Portão e quebre o Cristal!', 4.2);
   renderHud();
   return true;
 }
@@ -402,11 +402,11 @@ export function updateBloodCastle(dt, now) {
     }
     fire(V(0, BLOOD_CASTLE.y + 1, BLOOD_CASTLE.statueZ), 14, 3, 4, 4, 1);
     sound.levelUp?.();
-    banner(`🏆 CASTELO DE SANGUE CONCLUÍDO! +${rw.gold} 🪙 · +${rw.xp} XP · +${rw.bless} 🔷 · +${rw.soul} 🟣!`, 5.5);
+    banner(`🏆 CASTELO RUBRO CONCLUÍDO! +${rw.gold} 🪙 · +${rw.xp} XP · +${rw.bless} 🔷 · +${rw.soul} 🟣!`, 5.5);
   }
 
   if (prevStage !== 'lost' && st.stage === 'lost') {
-    banner('💀 O tempo do Castelo de Sangue acabou! Voltando a Valdória...', 3.5);
+    banner('💀 O tempo do Castelo Rubro acabou! Voltando a Valdória...', 3.5);
   }
 
   renderHud();

@@ -2,7 +2,7 @@
 // @imports-begin
 import { tr } from '../ui/i18n.js';
 import { healthLine, healthSeries, healthState, niceTop } from '../online/factions_calc.js';
-import { healthApi } from './account.js';
+import { healthApi, moderateApi, reportsApi } from './account.js';
 // @imports-end
 let el = null, timer = 0; const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, ns = t => document.createElementNS('http://www.w3.org/2000/svg', t);
 const MARK = { ok: ['✔', 'Bom'], warn: ['▲', 'Atenção'], bad: ['✖', 'Ruim'] }, clockOf = iso => iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—', last = (a, k) => a.length ? a[a.length - 1][k] : 0;
@@ -21,8 +21,16 @@ export function renderHealth(b, d) {
   const det = mk('details'), tb = mk('table', 'hp-table'), tr1 = (cells, tag) => { const r = mk('tr'); for (const c of cells) r.append(mk(tag, '', String(c))); tb.append(r); }; det.append(mk('summary', '', 'Ver em tabela')); tr1([tr('Hora'), tr('Jogadores'), 'ms', tr('Pior'), tr('Gravação'), tr('Erros')], 'th'); for (const q of [...hour].reverse().slice(0, 30)) tr1([clockOf(q.at), q.players, q.tick, q.tickMax, q.saveMax, q.errors], 'td'); det.append(tb); b.append(det);
   if (d.pulse.errors.length) { b.append(mk('h3', '', 'Últimos erros')); for (const e of d.pulse.errors.slice(0, 8)) b.append(mk('p', 'small', `${clockOf(e.at)} · ${e.where} · ${e.kind}`)); }
 }
-async function load(b) { try { renderHealth(b, await healthApi()); } catch (e) { b.replaceChildren(mk('p', '', `${tr('Não consegui ler o servidor')}: ${e.message}`)); } }
+// denúncias: o que a pessoa disse e o que fazer. Três decisões, todas com volta (menos descartar)
+const WHYS = { ofensa: 'Ofensa', assedio: 'Assédio', golpe: 'Golpe', spam: 'Propaganda', outro: 'Outro' };
+export function renderReports(b, d, again) {
+  b.append(mk('h3', '', `🚩 ${tr('Denúncias')} (${d.reports.length})`)); if (!d.reports.length) b.append(mk('p', 'small', 'Nenhuma denúncia.'));
+  const btn = (t, body, sure) => { const x = mk('button', 'alt', t); x.onclick = async () => { if (sure && !x.dataset.sure) { x.dataset.sure = 1; x.textContent = tr('Confirmar?'); return; } x.disabled = true; try { await moderateApi(body); } catch { /* a lista nova mostra se valeu */ } again(); }; return x; };
+  for (const r of d.reports) { const c = mk('div', 'hp-rep'), h = mk('b', '', r.whoName), t = mk('small', '', `${tr(WHYS[r.why] || 'Outro')} · ${tr('por')} ${r.byName} · ${new Date(r.at * 1000).toLocaleString()}${r.count > 1 ? ` · ${r.count}×` : ''}`), q = mk('blockquote'), row = mk('div', 'acc-row'); h.translate = q.translate = false; for (const l of r.lines) q.append(mk('div', '', l)); if (!r.lines.length) q.append(mk('i', '', tr('sem falas guardadas'))); row.append(btn(tr('Silenciar 24 h'), { what: 'silence', account: r.who }), btn(tr('Suspender'), { what: 'ban', account: r.who }, true), btn(tr('Descartar'), { what: 'dismiss', report: r.id })); c.append(h, t, q, row); b.append(c); }
+  for (const [list, name] of [[d.banned, 'Suspensos'], [d.silenced, 'Silenciados']]) if (list.length) { b.append(mk('h4', '', tr(name))); for (const x of list) { const r = mk('div', 'acc-row'); r.append(mk('span', '', x.name || `#${x.account}`), btn(tr('Perdoar'), { what: 'clear', account: x.account })); b.append(r); } }
+}
+async function load(b) { try { renderHealth(b, await healthApi()); const r = await reportsApi().catch(() => null); if (r) renderReports(b, r, () => load(b)); } catch (e) { b.replaceChildren(mk('p', '', `${tr('Não consegui ler o servidor')}: ${e.message}`)); } }
 export function closeHealth() { clearInterval(timer); el?.remove(); el = null; }
 export function openHealth() {
-  closeHealth(); el = mk('div'); el.id = 'healthov'; const box = mk('div', 'secretbox hp-box'), x = mk('button', 'secretx', '✕'), b = mk('div'); x.onclick = closeHealth; b.append(mk('p', '', 'Lendo o servidor…')); box.append(x, mk('h3', '', '🩺 Saúde do servidor'), b); el.append(box); el.onclick = e => { if (e.target === el) closeHealth(); }; document.body.append(el); load(b); timer = setInterval(() => { if (!document.hidden && !b.querySelector('details[open]')) load(b); }, 10000);
+  closeHealth(); el = mk('div'); el.id = 'healthov'; const box = mk('div', 'secretbox hp-box'), x = mk('button', 'secretx', '✕'), b = mk('div'); x.onclick = closeHealth; b.append(mk('p', '', 'Lendo o servidor…')); box.append(x, mk('h3', '', '🩺 Saúde do servidor'), b); el.append(box); el.onclick = e => { if (e.target === el) closeHealth(); }; document.body.append(el); load(b); timer = setInterval(() => { if (!document.hidden && !b.querySelector('details[open],[data-sure]')) load(b); }, 10000);
 }

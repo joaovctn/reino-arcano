@@ -36,7 +36,7 @@ public partial class Zone
         switch (what)
         {
             case "ask":
-                if (!Players.TryGetValue(id, out var o) || o == p) return; if (Pals(p.Account).ContainsKey(o.Account)) { p.Say("msg", $"{o.Name} já é seu amigo."); return; } if (Pals(p.Account).Count >= 50) { p.Say("msg", "Sua lista de amigos está cheia."); return; }
+                if (!Players.TryGetValue(id, out var o) || o == p || Muted(o.Account, p.Account)) return; if (Pals(p.Account).ContainsKey(o.Account)) { p.Say("msg", $"{o.Name} já é seu amigo."); return; } if (Pals(p.Account).Count >= 50) { p.Say("msg", "Sua lista de amigos está cheia."); return; }
                 o.FriendFrom = p.Id; o.Say("invite", "friend", p.Id, p.Name); p.Say("msg", $"Pedido de amizade enviado para {o.Name}."); return;
             case "accept":
                 if (p.FriendFrom != id || !Players.TryGetValue(id, out var f)) return; p.FriendFrom = 0; if (Pals(p.Account).Count >= 50 || Pals(f.Account).Count >= 50) { p.Say("msg", "Lista de amigos cheia."); return; }
@@ -49,7 +49,7 @@ public partial class Zone
     // recado: só entre amigos, para ninguém receber mensagem de desconhecido
     private void Tell(Player p, string rest)
     {
-        var cut = rest.IndexOf(' '); if (cut < 1 || !int.TryParse(rest[..cut], out var acc)) return; var text = rest[(cut + 1)..].Trim(); if (text.Length == 0 || !Pals(p.Account).TryGetValue(acc, out var name)) return;
+        var cut = rest.IndexOf(' '); if (cut < 1 || !int.TryParse(rest[..cut], out var acc)) return; var text = rest[(cut + 1)..].Trim(); if (text.Length == 0 || !Pals(p.Account).TryGetValue(acc, out var name) || Silenced(p)) return; if (Muted(acc, p.Account)) { p.Say("tell", acc, name, text, 1); return; } // não avisa que foi silenciado: avisar só atiça
         if (ByAccount(acc) is { } o) { o.Say("tell", p.Account, p.Name, text, 0); p.Say("tell", acc, o.Name, text, 1); return; }
         if (!Docs.Letters.TryGetValue(acc, out var box)) Docs.Letters[acc] = box = []; if (box.Count >= 20) { p.Say("msg", $"A caixa de recados de {name} está cheia."); return; }
         box.Add(new Letter { From = p.Account, Name = p.Name, Text = text }); p.Say("tell", acc, name, text, 1); p.Say("msg", $"{name} lê quando entrar no reino."); Settle(p);

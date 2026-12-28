@@ -7,6 +7,7 @@ import { tr } from '../ui/i18n.js';
 import { TEST_PROFILES, freshAdminMeta, freshPlayerMeta, isAdminAccount, mmoRuntime } from './mmo_core.js';
 import { mergeVaults, vaultKeyForAccount } from './endgame_calc.js';
 import { saveLock } from '../core/store.js';
+import { firstCode, openMyAccount } from '../ui/account_panel.js';
 // @imports-end
 // O token fica no localStorage e vai no cabeçalho "Authorization: Bearer ..." de cada pedido.
 // RISCO LATENTE (review 2026-12-07): token em localStorage é legível por qualquer XSS futuro.
@@ -63,7 +64,9 @@ async function call(path, method = 'GET', body, token = account.token) {
 }
 export const healthApi = () => call('/api/admin/health');
 export async function login(user, pass, register = false) {
-  const d = await call(register ? '/api/auth/register' : '/api/auth/login', 'POST', { username: user, password: pass });
+  return enterWith(await call(register ? '/api/auth/register' : '/api/auth/login', 'POST', { username: user, password: pass }), register);
+}
+async function enterWith(d, register) {
   const to = 'cloud:' + String(d.username || '').toLowerCase(); let cloud = null, known = holder() === to; try { known ||= !!localStorage.getItem(slotKey(to)); } catch { /* ignora */ }
   // primeira vez desta conta neste aparelho: o progresso que vale é o da nuvem. O do visitante fica guardado na gaveta dele
   if (!register && !known) cloud = await cloudInfo(d.token).catch(() => null);
@@ -78,6 +81,20 @@ export function logout() {
 }
 /** Jogar sem conta. Devolve true se é preciso recarregar a página. */
 export function playAsGuest() { if (account.token) logout(); const swapped = handOver('jogador_nv1'); account.profile = 'jogador_nv1'; keep(); return swapped; }
+// ---------- cuidar da conta (as telas ficam em ui/account_panel.js) ----------
+export const accountApi = { newCode: password => call('/api/auth/recovery-code', 'POST', { password }), myData: async () => ({ conta: account.user, progresso: await call('/api/save'), herois: await call('/api/world/heroes'), lista: await call('/api/world/roster', 'POST', {}) }) };
+export const hasCode = () => account.code === account.user; // só sabe o que passou por este aparelho
+export const keepCode = () => { account.code = account.user; keep(); };
+export async function changePassword(password, newPassword) { const d = await call('/api/auth/password', 'POST', { password, newPassword }); account.token = d.token; keep(); }
+/** Esqueceu a senha: entra com o código. A conta pode ser outra neste aparelho, então segue o mesmo caminho de um login. */
+export async function recoverAccount(username, code, newPassword) { const d = await call('/api/auth/recover', 'POST', { username, code, newPassword }, null); return enterWith(d, false); }
+/** Apaga no servidor e só então limpa o aparelho. */
+export async function eraseAccount(password) {
+  await call('/api/auth/delete', 'POST', { password }); const id = account.profile; saveLock.on = true;
+  try { for (const k of [...KEYS, slotKey(id), META_KEY, SYNC_KEY, 'reino-retrato', 'reino-roster-' + id, accountVaultKey()]) localStorage.removeItem(k); } catch { /* ignora */ }
+  account.user = account.token = account.last = account.code = null; account.admin = false; account.profile = 'jogador_nv1'; keep();
+}
+export const reportsApi = () => call('/api/admin/reports'), moderateApi = body => call('/api/admin/moderate', 'POST', body);
 export const heroesApi = () => call('/api/world/heroes');
 export const rosterApi = doc => call('/api/world/roster', 'POST', doc);
 /** Jogou em outro aparelho e aqui nada mudou: traz o progresso de lá. Devolve true se a página precisa recarregar. */
@@ -189,9 +206,10 @@ export function renderAccount() {
 }
 export function initAccountUi() {
   const msg = t => { $('accmsg').textContent = t; };
-  const go = async reg => { try { msg('...'); const r = await login($('accname').value.trim(), $('accpass').value, reg); $('accpass').value = ''; if (r.swapped) { reopen('roster'); return; } renderAccount(); msg(reg ? 'Conta criada!' : 'Bem-vindo!'); } catch (e) { msg('❌ ' + e.message); } };
+  const go = async reg => { try { msg('...'); const pass = $('accpass').value, r = await login($('accname').value.trim(), pass, reg); $('accpass').value = ''; await firstCode(r, pass); if (r.swapped) { reopen('roster'); return; } renderAccount(); msg(reg ? 'Conta criada!' : 'Bem-vindo!'); } catch (e) { msg('❌ ' + e.message); } };
   $('acclogin').onclick = () => go(false);
   $('accreg').onclick = () => go(true);
+  if ($('accmine')) $('accmine').onclick = () => openMyAccount(() => reopen('login'));
   $('acclogout').onclick = () => { logout(); renderAccount(); };
   // conflito: mostra as datas e deixa o jogador escolher — nunca sobrescreve em silêncio
   let pendingCloud = null;

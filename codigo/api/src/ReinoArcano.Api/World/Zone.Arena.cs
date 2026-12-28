@@ -36,7 +36,7 @@ public partial class Zone
                 if (rival is not null) { queue.Remove(rival); StartMatch(rival, mine); return; }
                 queue.Add(mine); foreach (var m in mine) { m.Say("msg", $"Na fila da arena ({mine.Count} contra {mine.Count})."); SendMe(m); } break;
             case "ask":
-                if (!Players.TryGetValue(id, out var o) || o == p || TeamOf(p) is not { } a) return; if (o.Party is { } op) { if (op == p.Party) { p.Say("msg", "Vocês estão no mesmo grupo. Saia dele para duelar."); return; } o = op.Members[0]; }
+                if (!Players.TryGetValue(id, out var o) || o == p || Muted(o.Account, p.Account) || TeamOf(p) is not { } a) return; if (o.Party is { } op) { if (op == p.Party) { p.Say("msg", "Vocês estão no mesmo grupo. Saia dele para duelar."); return; } o = op.Members[0]; }
                 if ((o.Party?.Members.Count ?? 1) != a.Count) { p.Say("msg", "Os times precisam ter o mesmo tamanho."); return; } o.ArenaFrom = p.Id; o.Say("invite", "arena", p.Id, $"{p.Name} ({a.Count} contra {a.Count})"); p.Say("msg", $"Desafio enviado para {o.Name}."); break;
             case "accept":
                 if (p.ArenaFrom != id || !Players.TryGetValue(id, out var c)) return; p.ArenaFrom = 0; if (TeamOf(p) is not { } b) return;

@@ -17,6 +17,7 @@ public class WorldDocs
     public Dictionary<string, Ballot> City { get; set; } = []; public Dictionary<int, Dictionary<int, string>> Friends { get; set; } = []; public Dictionary<int, List<Letter>> Letters { get; set; } = [];
     public int ArenaSeason { get; set; } public List<PodiumRow> Podium { get; set; } = []; public int AbyssWeek { get; set; } public List<AbyssRow> Abyss { get; set; } = []; public AbyssRow? AbyssKing { get; set; }
     public int WeekNo { get; set; } public string WeekKing { get; set; } = ""; public List<WeekRow> WeekSolo { get; set; } = []; public List<WeekRow> WeekTeam { get; set; } = []; public HashSet<int> WeekCrown { get; set; } = [];
+    public Dictionary<int, Dictionary<int, string>> Muted { get; set; } = []; public List<Report> Reports { get; set; } = []; public Dictionary<int, long> Silenced { get; set; } = []; public Dictionary<int, string> Banned { get; set; } = []; // conversa segura (Zone.Moderation.cs)
     public Dictionary<string, int> Fallen { get; set; } = []; // quantas vezes o reino derrubou cada chefe: é o que faz a cidade crescer
     public string ToJson() => JsonSerializer.Serialize(this);
 }
@@ -34,7 +35,7 @@ public partial class Zone
         switch (what)
         {
             case "invite":
-                if (!Players.TryGetValue(id, out var o) || o == p) return; if (o.Party is not null) { p.Say("msg", $"{o.Name} já está em um grupo."); return; } if (p.Party is { } pt && (pt.Members[0] != p || pt.Members.Count >= Data.PartyMax)) { p.Say("msg", pt.Members[0] != p ? "Só o líder convida." : "O grupo está cheio."); return; }
+                if (!Players.TryGetValue(id, out var o) || o == p || Muted(o.Account, p.Account)) return; if (o.Party is not null) { p.Say("msg", $"{o.Name} já está em um grupo."); return; } if (p.Party is { } pt && (pt.Members[0] != p || pt.Members.Count >= Data.PartyMax)) { p.Say("msg", pt.Members[0] != p ? "Só o líder convida." : "O grupo está cheio."); return; }
                 o.InvitedBy = p.Id; o.Say("invite", "party", p.Id, p.Name); p.Say("msg", $"Convite enviado para {o.Name}."); break;
             case "accept":
                 if (p.InvitedBy != id || p.Party is not null || !Players.TryGetValue(id, out var l)) return; p.InvitedBy = 0; l.Party ??= new Party { Members = [l] }; if (l.Party.Members.Count >= Data.PartyMax) { p.Say("msg", "O grupo está cheio."); return; }
@@ -54,7 +55,7 @@ public partial class Zone
     private void TradeAct(Player p, string what, string[] a)
     {
         int id = a.Length > 0 && int.TryParse(a[0], out var n) ? n : 0; var t = p.Trade;
-        if (what == "ask") { if (!p.Dead && t is null && Players.TryGetValue(id, out var o) && !o.Dead && o != p && o.Trade is null && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 15) { o.TradeFrom = p.Id; o.Say("invite", "trade", p.Id, p.Name); p.Say("msg", $"Proposta enviada para {o.Name}."); } else p.Say("msg", "Chegue mais perto para trocar."); return; }
+        if (what == "ask") { if (!p.Dead && t is null && Players.TryGetValue(id, out var o) && !o.Dead && o != p && !Muted(o.Account, p.Account) && o.Trade is null && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 15) { o.TradeFrom = p.Id; o.Say("invite", "trade", p.Id, p.Name); p.Say("msg", $"Proposta enviada para {o.Name}."); } else p.Say("msg", "Chegue mais perto para trocar."); return; }
         if (what == "accept") { if (!p.Dead && t is null && p.TradeFrom == id && Players.TryGetValue(id, out var o) && !o.Dead && o.Trade is null && o != p && o.Inst == p.Inst && Dist(o.X, o.Z, p.X, p.Z) < 15) { p.TradeFrom = 0; o.Trade = p.Trade = new Trade { A = o, B = p }; TradeShow(p.Trade); } else { p.TradeFrom = 0; p.Say("msg", "Chegue mais perto para trocar."); } return; }
         if (t is null) return; var isA = t.A == p;
         if (what == "cancel") { CancelTrade(p); return; }
@@ -132,10 +133,10 @@ public partial class Zone
         switch (what)
         {
             case "create":
-                var tag = new string(a.Where(char.IsAsciiLetterOrDigit).Take(4).ToArray()).ToUpperInvariant(); var name = Clean(b); if (name.Length > 24) name = name[..24]; if (mine is not null || tag.Length < 2 || name.Length < 3) { p.Say("msg", mine is null ? "Sigla de 2 a 4 letras e nome de 3 a 24." : "Você já tem um clã."); return; }
+                var tag = new string(a.Where(char.IsAsciiLetterOrDigit).Take(4).ToArray()).ToUpperInvariant(); var name = Clean(b); if (name.Length > 24) name = name[..24]; if (mine is not null || tag.Length < 2 || name.Length < 3 || Words.AnyBad(name) || Words.Bad(tag)) { p.Say("msg", mine is null ? "Sigla de 2 a 4 letras e nome de 3 a 24." : "Você já tem um clã."); return; }
                 if (Docs.Clans.Any(c => c.Tag == tag || c.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) { p.Say("msg", "Já existe um clã com esse nome ou sigla."); return; } if (p.C.Gold < Data.ClanPrice) { p.Say("msg", $"Fundar um clã custa {Data.ClanPrice} de ouro."); return; }
                 p.C.Gold -= Data.ClanPrice; if (color.Length != 7 || color[0] != '#' || !color.Skip(1).All(char.IsAsciiHexDigit)) color = "#c89b3c"; Docs.Clans.Add(mine = new Clan { Id = ++Docs.Seq, Tag = tag, Name = name, Color = color, Owner = p.Account, Members = new() { [p.Account] = p.Name } }); foreach (var o in Players.Values) o.Say("sys", $"{p.Name} fundou o clã [{tag}] {name}."); See(); break;
-            case "invite": if (mine is not null && mine.Owner == p.Account && int.TryParse(a, out var id) && Players.TryGetValue(id, out var g) && ClanOf(g.Account) is null) { g.ClanInvite = mine.Id; g.Say("invite", "clan", mine.Id, $"{p.Name} · [{mine.Tag}] {mine.Name}"); p.Say("msg", $"Convite enviado para {g.Name}."); } break;
+            case "invite": if (mine is not null && mine.Owner == p.Account && int.TryParse(a, out var id) && Players.TryGetValue(id, out var g) && ClanOf(g.Account) is null && !Muted(g.Account, p.Account)) { g.ClanInvite = mine.Id; g.Say("invite", "clan", mine.Id, $"{p.Name} · [{mine.Tag}] {mine.Name}"); p.Say("msg", $"Convite enviado para {g.Name}."); } break;
             case "accept": if (mine is null && int.TryParse(a, out var cid) && cid == p.ClanInvite && Docs.Clans.FirstOrDefault(c => c.Id == cid) is { Members.Count: < 40 } j) { p.ClanInvite = 0; j.Members[p.Account] = p.Name; mine = j; See(); } break;
             case "leave":
                 if (mine is null) return; if (p.HomeIn == -mine.Id) { GoOut(p); Home(p); } mine.Members.Remove(p.Account); if (mine.Members.Count == 0) Docs.Clans.Remove(mine); else if (mine.Owner == p.Account) mine.Owner = mine.Members.Keys.First(); See(); break;

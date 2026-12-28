@@ -50,3 +50,24 @@ public class AuthServiceTests
     [InlineData("joao", "curta")]             // senha curta
     public void Entrada_invalida_e_recusada(string u, string p) => Assert.NotNull(AuthService.ValidateInput(new(u, p)));
 }
+
+public class RecoveryTests
+{
+    private readonly AuthService _auth = new("chave-de-teste-com-mais-de-32-caracteres!!");
+
+    [Fact]
+    public void Codigo_certo_passa_e_o_antigo_morre_quando_sai_outro()
+    {
+        var a = new Account { Id = 1, Username = "joao", PasswordHash = _auth.Hash("senha-forte-123") };
+        Assert.False(_auth.VerifyRecovery(a, "")); // conta antiga, sem código
+        var first = _auth.Renew(a); Assert.True(_auth.VerifyRecovery(a, first.ToLowerInvariant())); Assert.DoesNotContain(Recovery.Normalize(first), a.RecoveryHash!);
+        var second = _auth.Renew(a); Assert.False(_auth.VerifyRecovery(a, first)); Assert.True(_auth.VerifyRecovery(a, second)); Assert.False(_auth.VerifyRecovery(null, second));
+    }
+
+    [Fact]
+    public async Task Login_carrega_o_carimbo_da_senha()
+    {
+        var t = await new JsonWebTokenHandler().ValidateTokenAsync(_auth.CreateToken(new Account { Id = 7, Username = "maga", Stamp = 3 }), _auth.ValidationParameters);
+        Assert.True(t.IsValid); Assert.Equal(3, AuthService.StampOf(new System.Security.Claims.ClaimsPrincipal(t.ClaimsIdentity)));
+    }
+}

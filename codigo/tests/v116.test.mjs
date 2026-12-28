@@ -36,3 +36,11 @@ test('v117: a trava de classe fica na origem e cobre as magias de segurar', () =
   for (const f of ['export function spend(', 'export function tryCast(', 'export function pressSpell(', 'export function beginCharge(', 'export function castStorm(']) assert.ok(at(f).includes('mageHands()'), f);
   assert.ok(s.includes('if (!mine) iceOn = shieldOn = false')); assert.ok(!/if \(keys\[spellKey\(/.test(s), 'tecla de segurar lida sem olhar a classe');
 });
+// ---------- v118: conta, conversa e nada de marca dos outros ----------
+test('v118: nenhuma marca de outro jogo aparece para o jogador', () => {
+  for (const f of ['ui/mmo_lobby.js', 'ui/i18n_en2.js', 'core/assets3d.js', 'world/grand35calc.js', 'index.html']) assert.ok(!/Lineage|MU Online|× MU|Zelda|Diablo|Warcraft/.test(src(f).replace(/\/\/.*$/gm, '')), f);
+});
+test('v118: o código de resgate não fica guardado no aparelho', () => { const a = src('meta/account.js'), p = src('ui/account_panel.js'); assert.ok(a.includes('account.code = account.user')); assert.ok(!/localStorage/.test(p)); });
+test('v118: poder do modo antigo não aparece no mundo online', () => {
+  const q = src('ui/quickbar.js'); for (const id of ['classselect', 'totem', 'bloodcastle', 'awaken', 'singularity', 'rewind', 'supremes', 'epic36', 'golem', 'f0']) assert.ok(new RegExp(`id: '${id}',[^\\n]*show: \\(\\) => !online\\.on`).test(q), id);
+});

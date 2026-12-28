@@ -92,7 +92,7 @@ import { castMech, castSlam, dropFightHud, onEffects, onMeter, onReady, tickFigh
 import { starGoal } from './tracker.js';
 import { dropRegions, onPlace, onRegionDone, tickRegions } from './regions.js';
 import { moonlit, tickMoon } from '../fx/night_rim.js';
-import { onChat, phrase } from './chat.js';
+import { onChat, onMuted, phrase } from './chat.js';
 import { dressBody, tickBossWear } from '../enemies/mob_looks.js';
 import { armById, armsOf } from '../meta/arms_calc.js';
 import { armSpin, remoteArm } from '../magic/arm_combat.js';
@@ -120,7 +120,7 @@ async function connect(quiet = false) {
     await loadSignalR();
     const h = new window.signalR.HubConnectionBuilder().withUrl(API_URL + '/hubs/world', { withCredentials: false, accessTokenFactory: () => account.token || '' }).withAutomaticReconnect(BACK).configureLogging(window.signalR.LogLevel?.None ?? 6).build();
     h.serverTimeoutInMilliseconds = 40000;
-    h.on('s', d => { if (hub === h) snapshot(d); }); h.on('kicked', () => { if (hub !== h) return; leaving = true; endOnline('Sua conta entrou por outro aparelho.'); });
+    h.on('s', d => { if (hub === h) snapshot(d); }); h.on('kicked', () => { if (hub !== h) return; leaving = true; endOnline('Sua sessão acabou aqui: a conta entrou em outro aparelho ou a senha mudou.'); });
     h.onreconnecting(() => { if (hub === h) lost(); });
     h.onreconnected(() => hub === h && enter().catch(() => endOnline('Não foi possível voltar ao reino.')));
     h.onclose(() => { if (hub === h && !leaving) endOnline('Você saiu do reino: a conexão caiu.'); });
@@ -271,7 +271,7 @@ function event(ev) {
   else if (k === 'seal') { const p = V(a, 0, b); decal('rune', p, 3.4, 1.4, '#4ade80'); sound.perk(); }
   else if (k === 'share') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#ffb020'); dome(p, c, by, '#ffb020'); banner(ev[5] ? '☄️ Golpe pesado! Saia do círculo ou role!' : '☄️ Golpe dividido! Juntem-se no círculo!', by); sound.warCry(); later(by, () => { decal('crack', p, c, 4, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.4, .6, .3); dust(p, 20, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, 1.2); }); }
   else if (k === 'furnace') { banner({ open: '🔓 A grade se abriu!', hurry: `⏳ ${b} s para derrubar o irmão!`, twin: '🔥 O irmão se levantou! Derrubem os dois juntos.', shield: '🪨 Vulkar se cobriu de rocha! Pisem nos dois selos!', unshield: '💥 O escudo rachou! Ataquem!' }[a], 3.4); (a === 'open' || a === 'unshield' ? sound.collapse : sound.warCry)(); }
-  else if (k === 'friends') onFriends(a); else if (k === 'tell') onTell(a, b, c, by); else if (k === 'city') { banner(`🏛️ Valdória mudou: ${online.cat.choices[a][b]}`, 4.5); sound.win(); }
+  else if (k === 'friends') onFriends(a); else if (k === 'muted') onMuted(a, b, c); else if (k === 'tell') onTell(a, b, c, by); else if (k === 'city') { banner(`🏛️ Valdória mudou: ${online.cat.choices[a][b]}`, 4.5); sound.win(); }
   else if (k === 'gather') onGather(a, b, c); else if (k === 'craft') onCraft(a);
   else if (k === 'titan') { banner({ start: '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!', win: '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.', gone: 'O Titã de Ferro foi embora sem ser vencido.' }[a], 4.6); (a === 'win' ? sound.win : a === 'start' ? sound.warCry : sound.crumble)(); }
   else if (k === 'raid') onRaid(a, b, c, by); else if (k === 'week') onWeek(a, b, c, by, ev[5], ev[6], ev[7]);
