@@ -105,6 +105,7 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^(.+) domou uma montaria lendária: (.+)!$/, '$1 tamed a legendary mount: $2!'],
   [/^✅ Todos prontos! Falta chegar na praça: (.+)$/, '✅ Everyone is ready! Not at the square yet: $1'],
   [/^✋ Ainda não: (.+)$/, '✋ Not yet: $1'],
   [/^Abre no nível (\d+)$/, 'Opens at level $1'],

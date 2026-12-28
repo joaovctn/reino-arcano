@@ -21,8 +21,8 @@ public class WorldZoneTests
         z.Handle(p, new MoveCmd(5, 20, 0)); Assert.Equal(5.0, p.X);
         z.Handle(p, new MoveCmd(400, 400, 0)); Assert.Equal(5.0, p.X); Assert.True(Got(p, "fix"));
         z.Handle(p, new MoveCmd(double.NaN, 0, 0)); Assert.Equal(5.0, p.X);
-        for (int i = 0; i < 100; i++) { z.Tick(.1); z.Handle(p, new MoveCmd(p.X + 3, 20, 0)); } // 30 m/s cabe no limite
-        Assert.Equal(305.0, Math.Round(p.X));
+        for (int i = 0; i < 100; i++) { z.Tick(.1); z.Handle(p, new MoveCmd(p.X + 2.3, 20, 0)); } // 23 m/s cabe no limite
+        Assert.Equal(235.0, Math.Round(p.X));
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public class WorldZoneTests
     [Fact]
     public void Montaria_exige_nivel_e_atacar_desmonta()
     {
-        var (z, p) = New(); Act(z, p, "mount", "1"); Assert.False(p.Mounted); p.C.Level = 4; Act(z, p, "mount", "1"); Assert.True(p.Mounted); z.Handle(p, new CastCmd("basic_sword", 0)); Assert.False(p.Mounted);
+        var (z, p) = New(); Act(z, p, "mount", "1"); Assert.False(p.Mounted); p.C.Level = 4; Act(z, p, "mount", "1"); Assert.False(p.Mounted); p.C.Mounts.Add("warhorse"); Act(z, p, "mount", "1"); Assert.True(p.Mounted); z.Handle(p, new CastCmd("basic_sword", 0)); Assert.False(p.Mounted);
     }
 
     [Fact]

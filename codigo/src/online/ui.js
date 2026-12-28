@@ -8,7 +8,7 @@ import { enchantText } from '../meta/enchant_calc.js';
 import { drawTrial, travelButton, trialNow } from './frost.js';
 import { player } from '../state.js';
 import { facLine, openBank, openFinder } from './social2.js';
-import { drawSets, setLine } from './deeds.js';
+import { drawSets, rideLine, setLine } from './deeds.js';
 import { drawTale, taleLine } from './tales.js';
 import { TALES_AFTER, chronicle } from './chronicle.js';
 import { tr } from '../ui/i18n.js';
@@ -63,7 +63,7 @@ export function renderOnlineUi() {
   if (me.inst) { q.append(mkEl('b', '', placeName())); const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; q.append(goal); goalSig = ''; drawGoal(); qolRows(q); redrawPanel(); return; } // lá dentro interessa o lugar, não a missão de fora
   const goal = mkEl('span', 'on-goal'); goal.id = 'ongoal'; goalSig = '';
   if (shownRow('main') && me.quest) { const d = online.cat.quests[me.quest.id]; q.append(mkEl('b', '', `📜 ${d.name}`), mkEl('span', '', me.quest.n >= 0 && me.quest.n < me.quest.count ? `${me.quest.n} / ${me.quest.count}` : '')); } else if (shownRow('main')) q.append(mkEl('b', '', '🏆 Todas as missões cumpridas'));
-  q.append(goal); drawGoal(); for (const [id, line] of [['bounty', bountyLine], ['fac', facLine], ['trial', trialNow], ['tale', taleLine]]) { const t = shownRow(id) && line(); if (t) q.append(mkEl('span', starOn(id) ? 'on-starred' : '', t)); }
+  q.append(goal); drawGoal(); for (const [id, line] of [['bounty', bountyLine], ['fac', facLine], ['trial', trialNow], ['tale', taleLine], ['ride', rideLine]]) { const t = shownRow(id) && line(); if (t) q.append(mkEl('span', starOn(id) ? 'on-starred' : '', t)); }
   const far = mkEl('span', 'on-far'); far.id = 'onfar'; q.append(far); qolRows(q);
   redrawPanel();
 }

@@ -303,12 +303,20 @@ export class ArmRig {
     // parte da torção do punho passa para o antebraço, senão a pele do pulso "torce como papel de bala"
     C.parent.getWorldQuaternion(_q2).invert(); C.quaternion.copy(_q2.multiply(q)); C.updateMatrixWorld(true);
   }
+  // montado: coxas abertas em volta do lombo, joelho dobrado, canela descendo até o estribo e o tronco indo com o galope
+  ride(st, yaw) {
+    const H = this.b.Hips, L = this.legs, lean = st.lean || 0; for (const l of L) l.c.getWorldQuaternion(l.q); this.turnBone(H, v[15].copy(LEFT).applyAxisAngle(UP, yaw).applyQuaternion(_gq), lean * .55); this.turnBone(this.b.Spine1, v[15].copy(LEFT).applyQuaternion(_gq), lean * .5); this.turnBone(this.b.Head, v[15].copy(LEFT).applyQuaternion(_gq), -lean * .75);
+    for (const [i, l] of L.entries()) {
+      const sd = i ? -1 : 1, dir = (x, y, z, o) => o.set(sd * x, y, z).normalize().applyAxisAngle(UP, yaw).applyQuaternion(_gq), a = v[0].setFromMatrixPosition(l.a.matrixWorld), b = v[1].setFromMatrixPosition(l.b.matrixWorld); this.swingBone(l.a, v[7].copy(b).sub(a).normalize(), dir(st.seat, -.62, .74, v[8]));
+      b.setFromMatrixPosition(l.b.matrixWorld); const c = v[2].setFromMatrixPosition(l.c.matrixWorld); this.swingBone(l.b, v[7].copy(c).sub(b).normalize(), dir(st.seat * .10, -1, -.34, v[8])); l.b.getWorldQuaternion(_q2).invert(); l.c.quaternion.copy(_q2.multiply(l.q)); l.c.updateMatrixWorld(true);
+    }
+  }
   // pernas: giram para onde o herói anda sem levar o peito junto, dobram no peso do pouso e pisam no terreno de verdade.
   // A animação diz onde o pé estaria num chão plano; daqui para a frente o quadril se mexe e a perna é recalculada para o pé voltar ao lugar.
   lower(dt, st, upW) {
     const H = this.b.Hips, L = this.legs, yaw = st.legs || 0; if (!L) return;
     if (this.hipW && H.position.distanceToSquared(this.hipW) < 1e-12) H.position.copy(this.hip0); // se a animação não mexeu no quadril, a correção do quadro passado não pode somar
-    (this.hip0 ||= new V3()).copy(H.position); this.hipW = null; this.turnBone(H, upW, yaw); this.turnBone(this.b.Spine, upW, -yaw);
+    (this.hip0 ||= new V3()).copy(H.position); this.hipW = null; this.turnBone(H, upW, yaw); this.turnBone(this.b.Spine, upW, -yaw); if (st.seat) { this.ride(st, yaw); return; }
     const W = this.W || 0, F = this.F, B = this.cur.b || NOB, wl = W * this.still, wb = this.still, leg = this.legLen ||= v[0].setFromMatrixPosition(L[0].a.matrixWorld).distanceTo(v[1].setFromMatrixPosition(L[0].b.matrixWorld)) + v[1].distanceTo(v[2].setFromMatrixPosition(L[0].c.matrixWorld));
     const busy = W > .01 || Math.abs(B[0]) + Math.abs(B[1]) + Math.abs(B[2]) + Math.abs(B[3]) > .01;
     const gy = this.group.position.y, foot = st.foot, k = 1 - Math.exp(-dt * 16); let low = 0;
@@ -346,7 +354,7 @@ export class ArmRig {
       r = mixv(c.r, R, W); l = mixv(c.l, Lp, wL); const a = norm(mixv(rt, Rt, W)), b = norm(mixv(lt, Lt, wL)); for (let i = 0; i < 3; i++) { rt[i] = a[i]; lt[i] = b[i]; } er = [F[3], F[4], F[5]]; el = [F[12], F[13], F[14]];
     }
     // correndo, a mão segue o braço da própria animação: vai e volta no compasso exato das pernas
-    const free = st.move && !st.soft || st.draw > 0 || st.tuck || st.foot === null || st.swim ? 0 : clamp01(((st.speed || 0) - .7) / 2.2); this.pump = lerp(this.pump || 0, free, dt > 0 ? 1 - Math.exp(-dt * 10) : 1);
+    const free = st.move && !st.soft || st.draw > 0 || st.tuck || st.foot === null || st.swim || st.seat ? 0 : clamp01(((st.speed || 0) - .7) / 2.2); this.pump = lerp(this.pump || 0, free, dt > 0 ? 1 - Math.exp(-dt * 10) : 1);
     let pr = 0, pl = 0; if (this.pump * calm > .01) { const w = PUMP[this.style] || PUMP.staff, k = this.pump * calm; pr = w[0] * k; pl = w[1] * k; const a = this.clipArm('Right', r, rt, pr), b = this.clipArm('Left', l, lt, pl); r = a.p; l = b.p; er = er && W > .02 ? er : a.e; el = el && W > .02 ? el : b.e; }
     r = this.glide('r', r, dt, .16); l = this.glide('l', l, dt, .16); this.lag(rt, 'rt', dt, st.move ? 42 : 26); this.lag(lt, 'lt', dt, st.move ? 42 : 26);
     this.arm('Right', r, rt, er, Math.max(W, pr)); this.arm('Left', l, lt, el, Math.max(wL, pl));

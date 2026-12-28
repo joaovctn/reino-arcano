@@ -78,7 +78,7 @@ public static partial class Data
         new("spider", "Aranha Sombria", 10, 420, 22, 6.4, 82, 34, false, 24, 62, .9), new("orc", "Orc Brutamontes", 12, 600, 27, 5.2, 110, 46, false, 26, 65, 1),
         new("cursed_knight", "Cavaleiro Amaldiçoado", 15, 850, 33, 5.2, 150, 62, false, 28, 68, .8),
     ];
-    public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).Concat(DeepMobs).Concat(CarcassMobs).Concat(RaidMobs).Concat(SkyBoss).Concat(NightMobs).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
+    public static readonly Dictionary<string, Species> MobById = Mobs.Append(new("minotaur", "Minotauro de Tarkan", 14, 700, 30, 5.0, 160, 70, false, 34, 60, 1.1)).Concat(DeepMobs).Concat(CarcassMobs).Concat(RaidMobs).Concat(SkyBoss).Concat(NightMobs).Concat(RideMobs).ToDictionary(m => m.Id); // o minotauro só vem como chefe mundial: fora dos contratos
     // Monstro solto no mundo, do nível 4 em diante: mais vida e golpe mais pesado. Chefes, cripta e invasão têm a conta deles.
     // Antes, três do seu nível tiravam uns 10% da vida de quem nem desviava.
     public static double WildHp(int lv) => lv < 4 ? 1 : 1.25 + .015 * (lv - 4);

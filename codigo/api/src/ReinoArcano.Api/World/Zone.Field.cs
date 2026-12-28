@@ -59,7 +59,7 @@ public partial class Zone
         }
     }
     // apanhou montado: aguenta um pouco antes de cair
-    private void Unhorse(Player p, double dmg) { if (Now - p.RideHitT > 8) p.RideHurt = 0; p.RideHitT = Now; p.RideHurt += dmg; if (p.RideHurt < p.C.MaxHp * RideBreak) return; p.RideHurt = 0; Mount(p, false); p.Say("ride", p.Id, "fall", 0); }
+    private void Unhorse(Player p, double dmg) { if (Now - p.RideHitT > 8) p.RideHurt = 0; p.RideHitT = Now; p.RideHurt += dmg; if (p.RideHurt < p.C.MaxHp * RideBreak * (Data.MountOf(p.C)?.Grip ?? 1)) return; p.RideHurt = 0; Mount(p, false); p.Say("ride", p.Id, "fall", 0); }
 
     // ---------- empurrão: nas ilhas do céu, quem passa da beirada cai ----------
     private static readonly HashSet<string> Shoves = ["wave", "seismic_slam", "heroic_charge", "piercing_arrow", "pillar", "shadow_nova", "whirlwind"];

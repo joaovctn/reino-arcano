@@ -10,7 +10,7 @@ public class WorldV102Tests
     static void Run(Zone z, double s) { for (double t = 0; t < s; t += .1) z.Tick(.1); }
     static void Do(Zone z, Player p, string w, params string[] a) => z.Handle(p, new ActCmd(w, a));
     static Mob Wolf(Zone z, Player p, double dx, double dz) { var m = z.Mobs.First(o => o.S.Id == "orc" && o.Alive && !o.Boss && o.Inst == 0); m.X = p.X + dx; m.Z = p.Z + dz; m.Hp = m.MaxHp = 1e6; m.State = 0; m.HomeX = m.X; m.HomeZ = m.Z; m.StunT = 5; return m; }
-    static Player Rider(Zone z) { var a = Add(z, 1); a.X = 40; a.Z = 95; a.HurtT = 99; Do(z, a, "mount", "1"); Assert.True(a.Mounted); a.Yaw = 0; a.InvulnT = -1; return a; } // yaw 0 olha para -z
+    static Player Rider(Zone z) { var a = Add(z, 1); a.X = 40; a.Z = 95; a.HurtT = 99; a.C.Mounts.Add("warhorse"); Do(z, a, "mount", "1"); Assert.True(a.Mounted); a.Yaw = 0; a.InvulnT = -1; return a; } // yaw 0 olha para -z
     [Fact] public void GolpeMontadoAcertaSoOLadoEscolhidoENaoDesmonta()
     {
         var z = new Zone(1); var a = Rider(z); var r = Wolf(z, a, 3, 0); var hp = r.Hp; Do(z, a, "ride", "swing", "e"); Assert.Equal(hp, r.Hp); Run(z, 1.2); r.X = a.X + 3; r.Z = a.Z; Do(z, a, "ride", "swing", "d"); Assert.True(r.Hp < hp); Assert.True(a.Mounted); var h2 = r.Hp; Do(z, a, "ride", "swing", "d"); Assert.Equal(h2, r.Hp); // ainda recarregando

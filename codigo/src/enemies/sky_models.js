@@ -14,6 +14,10 @@ export const SKY_TYPES = {
   broken_seraph: { hp: 520, speed: 5.4, dmg: 80, reach: 3.4, cd: 1.2, points: 900, role: 'melee', dodge: .2, height: 5.2, radius: 1.2 },
   star_eater:    { hp: 600, speed: 6, dmg: 86, reach: 3.6, cd: 1.1, points: 1000, role: 'melee', dodge: .1, height: 3.6, radius: 1.7 },
   hollow_giant:  { hp: 800, speed: 4.6, dmg: 98, reach: 4.4, cd: 1.7, points: 1200, role: 'melee', dodge: 0, height: 8, radius: 1.8 },
+  wild_nightmare: { hp: 700, speed: 6.6, dmg: 60, reach: 3, cd: 1.1, points: 1200, role: 'melee', dodge: .1, height: 2.5, radius: 1 },
+  wild_fenrir:   { hp: 900, speed: 6.8, dmg: 74, reach: 3.2, cd: 1.1, points: 1500, role: 'melee', dodge: .1, height: 2.4, radius: 1.1 },
+  wild_stag:     { hp: 1100, speed: 6.8, dmg: 90, reach: 3.2, cd: 1.1, points: 2200, role: 'melee', dodge: .15, height: 3.1, radius: 1 },
+  wild_dragon:   { hp: 2400, speed: 6.4, dmg: 120, reach: 5, cd: 1.3, points: 6000, role: 'melee', dodge: 0, height: 5.2, radius: 1.8 },
   sky_king:      { hp: 4000, speed: 4.4, dmg: 110, reach: 6, cd: 1.6, points: 9000, role: 'melee', dodge: 0, height: 6.4, radius: 3 }
 };
 const lit = (r, g, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }), std = o => new THREE.MeshStandardMaterial(o), bite = e => e.swing > 0 ? Math.sin(Math.min(1, (.7 - e.swing) / .7) * Math.PI) : 0;

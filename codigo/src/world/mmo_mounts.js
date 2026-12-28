@@ -6,7 +6,7 @@ import { S, mods, player } from '../state.js';
 import { groundY } from './buildings.js';
 import { flatForward, withKind } from '../magic/spells.js';
 import { damageEnemy, enemies } from '../enemies/enemies.js';
-import { mount, wolf } from './mount.js';
+import { mount, mountUnlocked, wolf } from './mount.js';
 import { dungeon } from './dungeon.js';
 import { lvl } from '../meta/progress.js';
 import { isAdmin } from '../meta/account.js';
@@ -18,25 +18,22 @@ import { shockRing } from '../fx/spellfx.js';
 import { dust, glow } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { MMO_MOUNTS, canBuyMmoMount, chargeDamageFor, mmoMountById } from './mmo_mounts_calc.js';
-import { attachGlbToGroup } from '../core/assets3d.js';
+import { afterMixers, attachGlbToGroup, heroAvatar } from '../core/assets3d.js';
 import { online, onlineBlocks } from '../online/state.js';
 import { rideSpeed } from '../online/deeds.js';
 import { lanceSpeed, rideLance } from '../online/field.js';
+import { surfaceAt } from '../core/footsteps.js';
+import { flagAt, heightAt } from './terrain.js';
+import { snowU } from '../core/weather.js';
+import { rand, rv } from '../core/math.js';
+import { Steed, seatRider } from './steed.js';
+import { bump, riderLean, stepRide } from './ride_calc.js';
+import { wrap } from '../fx/gait_calc.js';
 // @imports-end
 // Cavalo de Guerra Blindado (Nv 10) → Corcel Sombrio de Aço (Nv 22) → Fenrir de Obsidiana (Nv 35).
 // Sincronizadas em 3D no Cooperativo (códigos 3, 4 e 5 em net/mountsync.js)!
 
-export const mmoMount = {
-  on: false,
-  id: null,
-  g: null,
-  legs: [],
-  ph: 0,
-  chargeT: 0,
-  chargeCd: 0,
-  hitIds: new Set()
-};
-
+export const mmoMount = { on: false, id: null, s: null, r: {}, tw: 0, chargeT: 0, chargeCd: 0, hitIds: new Set() };
 let modalEl = null;
 let chargeBtn = null;
 
@@ -44,93 +41,29 @@ function ensureOwned() {
   if (!Array.isArray(meta.mounts)) meta.mounts = [];
   return meta.mounts;
 }
+// só o modelo (a carroça da caravana usa)
+export function buildMmoMountModel(id) { const g = new THREE.Group(); attachGlbToGroup(g, 'mount_' + (mmoMountById(id) ? id : 'warhorse')); return { g, spec: mmoMountById(id) || MMO_MOUNTS[0] }; }
 
-export function buildMmoMountModel(id) {
-  const spec = mmoMountById(id) || MMO_MOUNTS[0];
-  const g = new THREE.Group();
-  const isFenrir = spec.id === 'fenrir';
-
-  const bodyM = new THREE.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.72, metalness: 0.15 });
-  const armorM = new THREE.MeshStandardMaterial({ color: spec.armorColor, roughness: 0.32, metalness: 0.82 });
-  const trimM = new THREE.MeshStandardMaterial({ color: spec.trimColor, roughness: 0.25, metalness: 0.9 });
-  const runeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(spec.runeColor) });
-
-  // Tronco musculoso + placa de armadura dorsal e lateral (barding)
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.82, 2.25), bodyM);
-  torso.position.set(0, 1.38, 0);
-  torso.castShadow = true;
-  g.add(torso);
-
-  const barding = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.56, 1.85), armorM);
-  barding.position.set(0, 1.48, 0.05);
-  barding.castShadow = true;
-  g.add(barding);
-
-  // Peitoral blindado frontal com runa brilhante
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.74, 0.34), armorM);
-  chest.position.set(0, 1.35, 1.15);
-  g.add(chest);
-  const chestRune = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), runeM);
-  chestRune.position.set(0, 1.38, 1.35);
-  g.add(chestRune);
-
-  // Sela metálica com encosto
-  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.22, 0.92), trimM);
-  saddle.position.set(0, 1.84, -0.05);
-  g.add(saddle);
-
-  // Pescoço e cabeça com elmo chanfro e olhos acesos
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.92, 0.56), bodyM);
-  neck.position.set(0, 1.92, 1.05);
-  neck.rotation.x = isFenrir ? 0.55 : 0.34;
-  g.add(neck);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.44, 0.88), armorM);
-  head.position.set(0, isFenrir ? 2.15 : 2.38, isFenrir ? 1.56 : 1.42);
-  head.rotation.x = isFenrir ? 0.08 : 0.22;
-  g.add(head);
-
-  // Orelhas ou chifres blindados
-  for (const s of [-1, 1]) {
-    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.08, isFenrir ? 0.42 : 0.28, 6), trimM);
-    horn.position.set(s * 0.18, isFenrir ? 2.48 : 2.66, isFenrir ? 1.35 : 1.24);
-    horn.rotation.x = -0.25;
-    g.add(horn);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), runeM);
-    eye.position.set(s * 0.22, isFenrir ? 2.2 : 2.42, isFenrir ? 1.78 : 1.62);
-    g.add(eye);
-  }
-
-  // Placas rúnicas nos ombros
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.48, 0.65), trimM);
-    sh.position.set(s * 0.58, 1.48, 0.72);
-    g.add(sh);
-  }
-
-  // Cauda blindada/esvoaçante
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.05, 6), isFenrir ? armorM : bodyM);
-  tail.position.set(0, 1.36, -1.45);
-  tail.rotation.x = -1.05;
-  g.add(tail);
-
-  // 4 Pernas articuladas com grevas de aço
-  const legs = [[-0.36, 0.84], [0.36, 0.84], [-0.36, -0.82], [0.36, -0.82]].map(([lx, lz]) => {
-    const piv = new THREE.Group();
-    piv.position.set(lx, 1.15, lz);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.65, 0.28), bodyM);
-    upper.position.y = -0.32;
-    piv.add(upper);
-    const greave = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.55, 0.30), armorM);
-    greave.position.y = -0.86;
-    piv.add(greave);
-    g.add(piv);
-    return piv;
-  });
-
-  attachGlbToGroup(g, 'mount_' + spec.id);
-  return { g, legs, spec };
+// casco no chão: som do piso, poeira e, nas feras, a marca de cada uma
+function hoofFall(s, kind, n, mine) {
+  const x = s.g.position.x, z = s.g.position.z, y = groundY(x, z), run = kind === 'run', f = s.g.rotation.y, near = mine || Math.hypot(x - player.x, z - player.z) < 34; if (!near) return; const e = Math.random() < .5 ? 1 : -1, L = s.def.len / 2 * e, px = x + Math.sin(f) * L, pz = z + Math.cos(f) * L;
+  if (mine) sound.step(surfaceAt(x, z, flagAt(x, z), heightAt(x, z), snowU.value), run || s.def.foot === 'paw'); if (run) dust(V(px, y + .1, pz), 2, .9, 1.8); if (s.def.spark) for (let i = 0; i < (run ? 5 : 2) * n; i++) glow.add(px + rv(.3), y + .08, pz + rv(.3), rv(1.4), rand(.6, 2.4), rv(1.4), rand(.3, .7), .13, .02, s.def.spark, s.def.spark.map(c => c * .15), .95, .2, 3);
 }
+export const newSteed = (id, mine = false) => new Steed(id, { scene, ground: groundY, step: (s, k, n) => hoofFall(s, k, n, mine) });
+let seatHook = false;
+function saddleUp(id) {
+  if (!seatHook) { seatHook = true; afterMixers(() => { const a = heroAvatar(); if (mmoMount.on && mmoMount.s && a?.visible) seatRider(a, mmoMount.s, mmoMount.tw); }); }
+  mmoMount.s?.dispose(); const f = flatForward(); Object.assign(mmoMount, { s: newSteed(id, true), id, on: true, chargeT: 0, tw: 0, r: { face: Math.atan2(f.x, f.z), v: 0, w: 0 } }); player.ride = mmoMount.s.def.seat[1] - .75; ensureChargeBtn().hidden = false;
+}
+// direção: o bicho vai para onde você aponta, mas faz a curva. Na investida ele segue reto para onde você olha
+export function steerMount(dt, dx, dz, max) {
+  const m = mmoMount, b = m.s?.def, rush = m.chargeT > 0 || m.lance > 0; if (rush) { const f = flatForward(); dx = f.x; dz = f.z; if (m.chargeT > 0) max = Math.max(max, 26); }
+  bump(m.r, Math.hypot(player.vx || 0, player.vz || 0), dt); return stepRide(m.r, { dx, dz, max, dt, boost: rush ? 3.2 : 1 }, b);
+}
+export const mountCam = () => mmoMount.on ? (mmoMount.s?.def.cam || 0) + (mmoMount.s?.lift || 0) * .8 : 0;
+export const mountLean = () => mmoMount.on ? riderLean(mmoMount.r.v || 0, mmoMount.r.acc || 0) : 0;
+// lutando, o peito do cavaleiro vira para o alvo sem virar o bicho
+export function mountTwist(aim, dt) { const w = aim === null ? 0 : Math.max(-1.25, Math.min(1.25, wrap(aim - (mmoMount.r.face || 0)))); mmoMount.tw += (w - mmoMount.tw) * (1 - Math.exp(-dt * 10)); return mmoMount.tw; }
 
 function ensureChargeBtn() {
   if (chargeBtn) return chargeBtn;
@@ -151,16 +84,13 @@ function ensureChargeBtn() {
 export function dismountMmoMount() {
   if (!mmoMount.on) return;
   mmoMount.on = false;
-  mmoMount.chargeT = 0;
-  if (mmoMount.g) mmoMount.g.visible = false;
-  player.ride = 0;
+  mmoMount.chargeT = 0; mmoMount.s?.dispose(); mmoMount.s = null; player.ride = 0; const a = heroAvatar(); if (a) a.rotation.set(0, mmoMount.r.face || 0, 0, 'YXZ');
   if (chargeBtn) chargeBtn.hidden = true;
 }
 
 // o servidor confirmou a montaria: mostra o cavalo
 export function rideOnline(beast) {
-  if (mmoMount.on) return; if (mmoMount.g) scene.remove(mmoMount.g);
-  const id = beast || 'warhorse', b = buildMmoMountModel(id); Object.assign(mmoMount, { g: b.g, legs: b.legs, id, on: true, chargeT: 0 }); scene.add(b.g); player.ride = 1.05; ensureChargeBtn().hidden = false;
+  if (mmoMount.on) return; saddleUp(beast || 'warhorse');
   dust(V(player.x, groundY(player.x, player.z), player.z), 10, 2, 3); sound.gust();
 }
 export function toggleMmoMount(id) {
@@ -180,19 +110,8 @@ export function toggleMmoMount(id) {
     return false;
   }
   if (wolf.on) { wolf.on = false; if (wolf.g) wolf.g.visible = false; }
-  if (mmoMount.g) { scene.remove(mmoMount.g); mmoMount.g = null; }
-
-  const built = buildMmoMountModel(targetId);
-  mmoMount.g = built.g;
-  mmoMount.legs = built.legs;
-  mmoMount.id = targetId;
-  mmoMount.on = true;
-  mmoMount.chargeT = 0;
-  meta.activeMount = targetId;
+  saddleUp(targetId); meta.activeMount = targetId;
   saveMeta();
-  scene.add(mmoMount.g);
-  player.ride = 1.05;
-  ensureChargeBtn().hidden = false;
   const spec = mmoMountById(targetId);
   dust(V(player.x, groundY(player.x, player.z), player.z), 18, 3, 4);
   sound.step?.('stone', true);
@@ -239,14 +158,10 @@ export function updateMmoMount(dt) {
   if (!mmoMount.on) return;
   if (!S.playing || mount.on || dungeon.on) { dismountMmoMount(); return; }
 
-  const f = flatForward();
   const gy = groundY(player.x, player.z);
-
-  // Investida ativa: empurra o jogador para frente a 28 m/s e atropela inimigos!
+  // Investida: o bicho dispara para a frente (steerMount) e atropela quem estiver no caminho
   if (mmoMount.chargeT > 0) {
     mmoMount.chargeT = Math.max(0, mmoMount.chargeT - dt);
-    player.mx = f.x * 28;
-    player.mz = f.z * 28;
     const dmg = chargeDamageFor(mmoMount.id, mods.dmg || 1);
     for (const e of enemies) {
       if (!e.alive || mmoMount.hitIds.has(e)) continue;
@@ -256,31 +171,9 @@ export function updateMmoMount(dt) {
         dust(e.pos.clone(), 8, 2.2, 3);
       }
     }
-    if (Math.random() < 0.7) {
-      glow.add(player.x, gy + 0.6, player.z, 0, 1.5, 0, 0.6, 0.3, 0.06, [4.2, 2.2, 0.4], [1.2, 0.4, 0.1], 0.9, 0, 0);
-    }
+    if (Math.random() < 0.7) glow.add(player.x, gy + 0.6, player.z, 0, 1.5, 0, 0.6, 0.3, 0.06, [4.2, 2.2, 0.4], [1.2, 0.4, 0.1], 0.9, 0, 0);
   }
-
-  const spd = Math.hypot(player.vx || 0, player.vz || 0);
-  mmoMount.ph += dt * (2.2 + spd * 0.38);
-  mmoMount.g.position.set(
-    player.x - f.x * 0.15,
-    gy + (player.jump || 0) + Math.abs(Math.sin(mmoMount.ph)) * 0.09 * (spd > 2 ? 1 : 0),
-    player.z - f.z * 0.15
-  );
-  mmoMount.g.rotation.y = Math.atan2(f.x, f.z);
-  if (mmoMount.g.__glbAnim) {
-    mmoMount.g.__glbAnim.play(mmoMount.chargeT > 0 ? 'attack' : spd > 10 ? 'run' : spd > 0.8 ? 'walk' : 'idle');
-  }
-  mmoMount.legs.forEach((l, i) => {
-    l.rotation.x = spd > 1 ? Math.sin(mmoMount.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? 0.85 : 0)) * 0.72 : 0;
-  });
-}
-
-export function unlockAllMmoMountsAdm() {
-  const owned = ensureOwned();
-  for (const m of MMO_MOUNTS) if (!owned.includes(m.id)) owned.push(m.id);
-  saveMeta();
+  const r = mmoMount.r, s = mmoMount.s; if (!s) return; s.update(dt, { x: player.x, z: player.z, face: r.face, v: Math.min(r.v, Math.hypot(player.vx || 0, player.vz || 0) * 1.25 + .4), w: r.w, lean: r.lean, jump: player.jump || 0 }); player.ride = s.def.seat[1] - .75 + s.lift;
 }
 
 export function openStablesModal() {
@@ -305,8 +198,8 @@ export function openStablesModal() {
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0">${MMO_MOUNTS.map(m => {
       const has = owned.includes(m.id) || adm;
       const riding = mmoMount.on && mmoMount.id === m.id;
-      const chk = canBuyMmoMount(m.id, lv, gold, owned, adm);
-      const btnText = riding ? '⬇️ Desmontar' : has ? '🐎 Montar Agora' : chk.ok ? `🪙 Comprar (${m.price} Ouro)` : chk.reason === 'level' ? `🔒 Nv ${m.reqLv}` : `🪙 ${m.price} Ouro`;
+      const chk = canBuyMmoMount(m.id, lv, gold, owned, adm, mountUnlocked());
+      const btnText = riding ? '⬇️ Desmontar' : has ? '🐎 Montar Agora' : chk.reason === 'quest' ? '🔒 Derrote o dragão' : chk.ok ? m.quest ? '🐺 Domar' : `🪙 Comprar (${m.price} Ouro)` : chk.reason === 'level' ? `🔒 Nv ${m.reqLv}` : `🪙 ${m.price} Ouro`;
       return `<div class="mmo-card" style="padding:12px;border-color:${riding ? '#facc15' : '#c89b3c55'}">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <b>${m.icon} ${m.name}</b>
@@ -326,7 +219,7 @@ export function openStablesModal() {
       const id = b.dataset.mnt;
       const has = owned.includes(id) || adm;
       if (!has) {
-        const chk = canBuyMmoMount(id, lv, meta.gold || 0, owned, adm);
+        const chk = canBuyMmoMount(id, lv, meta.gold || 0, owned, adm, mountUnlocked());
         if (!chk.ok) return;
         meta.gold = Math.max(0, (meta.gold || 0) - chk.mount.price);
         owned.push(id);

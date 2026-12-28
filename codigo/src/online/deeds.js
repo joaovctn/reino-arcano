@@ -8,12 +8,15 @@ import { sound } from '../core/audio.js';
 import { toast } from '../meta/achievements.js';
 import { banner, popNumber } from '../ui/hud.js';
 import { V } from '../core/util.js';
-import { player } from '../state.js';
+import { S, player } from '../state.js';
 import { groundY } from '../world/buildings.js';
 import { scene } from '../core/engine.js';
 import { dust, glow } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { shockRing } from '../fx/spellfx.js';
+import { RUN } from '../world/ride_calc.js';
+import { onlineGoal } from '../meta/quest_path_calc.js';
+import { setStar, starOn } from './tracker.js';
 // @imports-end
 const act = (what, ...a) => online.act('Act', what, a.map(String)); let abyss = null, blessEl = null, blessSig = '', riftG = null, riftKey = '', glowT = 0; const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const row = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl('div', 'on-it'); t.append(mkEl('b', '', title)); if (sub) t.append(mkEl('small', '', sub)); r.append(t, ...bs); return r; };
@@ -27,13 +30,34 @@ export function drawSets(b) {
 }
 
 // ---------- estábulo ----------
-export const rideSpeed = () => (online.cat?.mounts || []).find(m => m.id === online.me?.ride)?.speed || 2;
+const mountOf = id => (online.cat?.mounts || []).find(m => m.id === id), kmh = m => Math.round(m.speed * RUN * 3.6), ridesNow = () => Object.entries(online.me?.rides || {}).map(([id, at]) => ({ m: mountOf(id), step: at[0], n: at[1] })).filter(r => r.m?.quest?.steps[r.step]);
+export const rideSpeed = () => mountOf(online.me?.ride)?.speed || 1.7;
+let chased = ''; // qual das missões aceitas a estrela segue
+const chase = () => { const l = ridesNow(); return l.find(r => r.m.id === chased) || l[0]; };
+export function rideLine() { const r = chase(); if (!r) return ''; const [text, count] = r.m.quest.steps[r.step]; return `${r.m.icon} ${tr(text)}${count > 1 ? `: ${r.n} / ${count}` : ''}`; }
+export function rideGoal() {
+  const r = chase(); if (!r) return null; const [text, count, goal] = r.m.quest.steps[r.step], q = r.m.quest, say = `${r.m.icon} ${tr(text)}`; if (r.step === q.steps.length - 1) return { x: q.x, z: q.z, text: say }; if (goal === 'hunt') return online.hunt ? { x: online.hunt.x, z: online.hunt.z, text: say } : null; if (goal === 'abyss') return null;
+  const g = onlineGoal({ id: '', mob: goal, n: r.n, count }, online.cat, { me: player, lv: 999, titan: online.titan, free: i => !(online.nd || []).includes(i), minute: new Date().getUTCMinutes(), bossUp: () => true }); return g ? { ...g, text: say } : null;
+}
 export function openStable() {
   if (!online.me) return; openPanel('🐎 Estábulo', b => {
-    const me = online.me, own = me.mounts || []; b.append(mkEl('p', 'on-sum', 'A montaria só anda fora da masmorra, e um golpe derruba você dela. Montado, use 💥 Investida: você desce acertando e atordoando quem estiver perto.'));
-    const ride = mkBtn(me.mount ? '🐎 Desmontar' : `🐎 ${tr('Montar')}${me.lv < online.cat.mountLv ? ` (Nv ${online.cat.mountLv})` : ''}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }, 'on-main'); ride.disabled = me.lv < online.cat.mountLv; b.append(ride);
-    for (const m of online.cat.mounts || []) { const has = own.includes(m.id), on = has && me.ride === m.id, x = mkBtn(on ? '✔ Em uso' : has ? 'Usar' : me.lv < m.lv ? `Nv ${m.lv}` : m.need ? '🔒' : `${m.price} 🪙`, () => act('stable', has ? 'use' : 'buy', m.id)); x.disabled = on || !has && (me.lv < m.lv || !!m.need || me.gold < m.price); b.append(row(`${m.icon} ${tr(m.name)}`, `${tr('Velocidade')} ×${m.speed} · ${tr(!has && m.need ? m.need : m.text)}`, x)); }
+    const me = online.me, own = me.mounts || [], all = online.cat.mounts || [], live = ridesNow(); b.append(mkEl('p', 'on-sum', 'A montaria só anda fora da masmorra. Se você apanhar muito montado, cai dela. Para comprar ou aceitar missão, venha à praça de Valdória.'));
+    const ride = mkBtn(!own.length ? 'Compre sua primeira montaria' : me.mount ? '🐎 Desmontar' : `🐎 ${tr('Montar')}`, () => { act('mount', me.mount ? 0 : 1); closePanel(); }, 'on-main'); ride.disabled = !own.length || me.lv < online.cat.mountLv; b.append(ride);
+    const info = m => `${kmh(m)} km/h${m.grip > 1 ? ` · ${tr('difícil de derrubar')} ×${m.grip}` : ''} · ${tr(m.text)}`, use = m => { const on = me.ride === m.id, x = mkBtn(on ? '✔ Em uso' : 'Usar', () => act('stable', 'use', m.id)); x.disabled = on; return x; };
+    b.append(mkEl('h4', '', 'À venda na vila')); for (const m of all.filter(q => !q.quest)) { let x; if (own.includes(m.id)) x = use(m); else { x = mkBtn(me.lv < m.lv ? `Nv ${m.lv}` : `${m.price} 🪙`, () => act('stable', 'buy', m.id)); x.disabled = me.lv < m.lv || me.gold < m.price; } b.append(row(`${m.icon} ${tr(m.name)}`, info(m), x)); }
+    b.append(mkEl('h4', '', 'Lendárias: só por missão')); for (const m of all.filter(q => q.quest)) {
+      if (own.includes(m.id)) { b.append(row(`${m.icon} ${tr(m.name)}`, info(m), use(m))); continue; } const r = live.find(q => q.m.id === m.id); let x;
+      if (r) { const on = starOn('ride') && chase()?.m.id === m.id; x = mkBtn(on ? '⭐ Seguindo' : '☆ Seguir', () => { chased = m.id; setStar('ride'); redrawPanel(); }, on ? 'on-star' : ''); } else { x = mkBtn(me.lv < m.lv ? `Nv ${m.lv}` : 'Aceitar', () => act('stable', 'quest', m.id)); x.disabled = me.lv < m.lv; }
+      const e = row(`${m.icon} ${tr(m.name)}`, info(m), x), box = mkEl('div', 'on-setbox' + (r ? ' on' : '')); e.classList.add('on-wide'); box.append(mkEl('small', '', m.quest.intro)); m.quest.steps.forEach(([text, count], i) => { const ok = r && i < r.step, now = r && i === r.step; box.append(mkEl('small', ok ? 'ok' : '', `${ok ? '✅' : now ? '▶' : '○'} ${tr(text)}${now && count > 1 ? ` · ${r.n} / ${count}` : ''}`)); }); b.append(e, box);
+    }
   });
+}
+export function onTame(what, id, step) {
+  const m = mountOf(id); if (!m) return; const s = m.quest?.steps[step];
+  if (what === 'start') { chased = id; setStar('ride'); sound.perk(); banner(`${m.icon} ${tr(m.name)}: ${tr('missão aceita')}`, 2.6); }
+  else if (what === 'step' && s) { sound.perk(); toast(`${m.icon} ${tr(m.name)}`, `${tr('Próxima etapa')}: ${tr(s[0])}`); feed(`${m.icon} ${tr(s[0])}`); }
+  else if (what === 'wake') { sound.warCry(); S.shake = Math.max(S.shake, 1); banner(`${m.icon} ${tr('A fera acordou. Dome-a na luta!')}`, 3.2); }
+  else if (what === 'got') { sound.win(); toast(`${m.icon} ${tr(m.name)}`, tr(m.quest?.end || 'É sua. Toque em 🐎 para montar.')); banner(`${m.icon} ${tr('Nova montaria')}: ${tr(m.name)}`, 3.6); }
 }
 
 // ---------- conquistas ----------

@@ -67,7 +67,7 @@ test('coop.js: syncPeerMount cria dragão e lobo e anima os dois', () => {
   assert.ok(coop.includes('mg.g.position.set(a.position.x - fx * 4.2, gy + r.fly - 2.6'), 'o dragão remoto devia ficar embaixo do avatar, como no local');
 });
 test('coop.js: sair e voltar mantém/troca a montaria junto com o avatar', () => {
-  assert.ok(coop.includes('if (peer.mountG) { scene.remove(peer.mountG.g); peer.mountG = null; }'), 'sair devia remover a montaria remota');
+  assert.ok(coop.includes('if (peer.mountG) { peer.mountG.s?.dispose(); scene.remove(peer.mountG.g); peer.mountG = null; }'), 'sair devia remover a montaria remota');
   assert.ok(coop.includes('peer.mount = old.mount; peer.mountG = old.mountG; peer.mountShown = old.mountShown;'), 'a reentrada devia transferir a montaria com o avatar');
 });
 test('coop.js: o nome do amigo mostra a montaria', () => {

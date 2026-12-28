@@ -63,7 +63,7 @@ public partial class Zone
     private object? RiftRow() => rift is not { } r ? null : new { k = r.Kind, x = Math.Round(r.X, 1), z = Math.Round(r.Z, 1), lv = r.Lv, t = Math.Ceiling(r.T), wave = r.Wave, left = r.Kind == "fenda" ? Mobs.Count(m => m.Camp.Id == "fenda" && m.Alive) : r.Bits.Count, total = r.Total, hp = r.Thief is { } t ? Math.Ceiling(t.Hp / t.MaxHp * 100) : 0, bits = r.Bits.Select(b => new[] { b.X, b.Z }) };
     private static string[] PreyPool(int lv) => lv >= 26 ? Data.ThroneLoot : lv >= 22 ? Data.RootLoot : lv >= 17 ? ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"] : lv >= 11 ? ["peitoral_ossos", "garras_cripta", "veu_cripta", "arma_runica", "couraca_aco"] : lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : lv >= 5 ? ["manoplas", "arma_ferro", "gibao_couro"] : ["arma_ferro", "gibao_couro", "manto_lobo"];
 
-    // ---------- conquistas e estábulo ----------
+    // ---------- conquistas ----------
     private double achT; private double SetV(Player p, string key) => MatchOf(p) is null ? p.C.SetB(key) : 0; // na arena os conjuntos não contam
     private void TickDeeds(double dt)
     {
@@ -73,13 +73,6 @@ public partial class Zone
             var got = Data.Achs.Where(a => !p.C.Ach.Contains(a.Id) && a.Count(p.C) >= a.Goal).ToArray(); if (got.Length == 0) continue; // quem já tinha feito recebe tudo de uma vez, num aviso só
             foreach (var a in got) { p.C.Ach.Add(a.Id); p.C.Gold += a.Gold; } p.Say("ach", got.Select(a => a.Id).ToArray(), got.Sum(a => a.Gold)); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
         }
-    }
-    private void StableAct(Player p, string what, string id)
-    {
-        if (Data.Mounts.FirstOrDefault(m => m.Id == id) is not { } d) return;
-        if (what == "buy") { if (p.Dead || p.Trade is not null || d.Price == 0 || p.C.Mounts.Contains(id)) return; if (!NearShop(p)) { p.Say("msg", "O estábulo fica na praça de Valdória."); return; } if (p.C.Level < d.Lv) { p.Say("msg", $"Precisa do nível {d.Lv}."); return; } if (p.C.Gold < d.Price) { p.Say("msg", "Ouro insuficiente."); return; } p.C.Gold -= d.Price; p.C.Mounts.Add(id); p.C.Mount = id; }
-        else { if (!Data.Owns(p.C, d)) return; p.C.Mount = id; }
-        p.Ver++; p.Dirty = true; SendMe(p); if (what == "buy") Checkpoint?.Invoke(p);
     }
     // investida: desce da montaria acertando quem estiver na frente
     public const double ChargeCd = 12, ChargeR = 8;

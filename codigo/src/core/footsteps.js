@@ -16,8 +16,8 @@ export function surfaceAt(x, z, flag, h, snowK) {
   if (nearLake(x, z) > 0 && h < WATER + 2) return 'mud'; // beira do lago
   return 'grass';
 }
-// passo a cada passada: andando ~2,4 m, correndo ~3,1 m (a passada é maior)
-export const strideFor = speed => speed > 13 ? 3.1 : 2.4;
+// passo a cada passada: andando ~2,1 m, correndo ~2,9 m (a passada é maior)
+export const strideFor = speed => speed > 7.5 ? 2.9 : 2.1;
 export const createStepper = () => ({ acc: 0 });
 // devolve true quando completou um passo; parado ou no ar não conta
 export function stepTick(st, dt, speed, onGround) {

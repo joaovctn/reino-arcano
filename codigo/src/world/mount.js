@@ -12,7 +12,7 @@ import { V } from '../core/util.js';
 import { groundY } from './buildings.js';
 import { sound } from '../core/audio.js';
 import { flatForward, withKind } from '../magic/spells.js';
-import { keys, touch } from '../player.js';
+import { keys, thirdPersonOn, touch } from '../player.js';
 import { clamp, rand, rv } from '../core/math.js';
 import { EDGE } from './mapdata.js';
 import { dungeon } from './dungeon.js';
@@ -82,11 +82,12 @@ export function updateMount(dt, now) {
   // o dragão fica embaixo da câmera, inclinando nas curvas
   const g = mount.model.g, ud = g.userData;
   const dyaw = (player.yaw - (mount.lastYaw ?? player.yaw)) / Math.max(dt, .001); mount.lastYaw = player.yaw;
-  g.position.set(player.x - f.x * 4.2, gy + mount.alt - 2.6, player.z - f.z * 4.2); // você senta na base do pescoço
+  const back = thirdPersonOn() ? .35 : 4.2; g.position.set(player.x - f.x * back, gy + mount.alt - (back > 1 ? 2.6 : 1.45), player.z - f.z * back); // você senta na base do pescoço; em primeira pessoa ele fica atrás para não tapar a vista
   g.rotation.set(-player.pitch * .5, Math.atan2(f.x, f.z), clamp(-dyaw * .25, -.6, .6), 'YXZ');
   mount.flap += dt * (mount.speed > 35 ? 7 : 4.5);
   ud.wings?.forEach((w, i) => { w.rotation.z = Math.sin(mount.flap) * .7 * (i ? 1 : -1); });
   ud.tail?.forEach((s, i) => { s.position.x = Math.sin(now / 300 - i * .5) * .15 * i; });
+  const A = g.__glbAnim; if (A) { A.play('run', .3); A.rate(mount.speed > 35 ? 1.3 : .95); }
   if (Math.random() < .3) glow.add(g.position.x + rv(3), g.position.y, g.position.z + rv(3), 0, -2, 0, .6, .3, .05, [4, 1.5, .4], [1, .2, 0], .8, 0, 0);
 }
 

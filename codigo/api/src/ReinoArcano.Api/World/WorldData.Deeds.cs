@@ -3,8 +3,8 @@ namespace ReinoArcano.Api.World;
 public record SetTier(int N, string Key, double V, string Text);
 /// <summary>Conjunto: vestir N peças da mesma família liga um bônus. Na arena não vale.</summary>
 public record SetDef(string Id, string Icon, string Name, string[] Items, SetTier[] Tiers);
-/// <summary>Montaria: Price compra no estábulo; Need é uma proeza (então não se compra).</summary>
-public record MountDef(string Id, string Icon, string Name, int Lv, int Price, double Speed, string Text, string NeedText = "", Func<Character, bool>? Need = null);
+/// <summary>Montaria: Price compra no estábulo; as sem preço vêm de missão (WorldData.Rides.cs).</summary>
+public record MountDef(string Id, string Icon, string Name, int Lv, int Price, double Speed, string Text, double Grip = 1);
 public record AchDef(string Id, string Icon, string Group, string Name, string Text, long Goal, Func<Character, long> Count, int Gold);
 public record BlessDef(string Id, string Icon, string Name, string Text, double V);
 
@@ -25,15 +25,6 @@ public static partial class Data
         new("cinza", "🌑", "Luto da Cinza", ["fac_luvas_cinza", "fac_sudario"], [new(2, "atk", .07, "+7% de ataque")]),
         new("trilha", "🐾", "Pele da Trilha", ["fac_capuz", "fac_garras"], [new(2, "leech", .02, "2% do dano vira vida")]),
     ];
-    public static readonly MountDef[] Mounts =
-    [
-        new("warhorse", "🐴", "Cavalo de Guerra", MountLv, 0, 2.0, "O primeiro companheiro de estrada."),
-        new("dark_steed", "🖤", "Corcel Sombrio", 10, 4500, 2.25, "Ferradura que não deixa marca. Mais veloz que o cavalo."),
-        new("fenrir", "🐺", "Fenrir de Obsidiana", 15, 0, 2.5, "Só aceita quem já caçou o que ele caça.", "Vença 8 caçadas de elite ou chegue ao andar 10 do Abismo", c => c.Hunts >= 8 || c.Abyss >= 10),
-    ];
-    public static bool Owns(Character c, MountDef m) => c.Level >= m.Lv && (m.Need is not null ? m.Need(c) : m.Price == 0 || c.Mounts.Contains(m.Id));
-    public static MountDef MountOf(Character c) => Mounts.FirstOrDefault(m => m.Id == c.Mount && Owns(c, m)) ?? Mounts[0];
-
     private static long D(Character c, string k) => c.Deeds.GetValueOrDefault(k);
     private static AchDef[]? achs; public static AchDef[] Achs => achs ??= // sob demanda: lê Quests, que mora em outro arquivo, e a ordem de criação entre arquivos não é garantida
     [

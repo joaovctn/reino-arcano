@@ -8,7 +8,7 @@ export const MMO_MOUNTS = [
     icon: '🐴',
     reqLv: 10,
     price: 800,
-    speedMul: 2.0,
+    speedMul: 1.7,
     chargeDmg: 28,
     chargeCd: 6,
     coopCode: 3,
@@ -16,7 +16,7 @@ export const MMO_MOUNTS = [
     armorColor: '#5c6678',
     trimColor: '#c89b3c',
     runeColor: '#ef4444',
-    desc: 'Corcel de aço forjado em Valdória. +100% vel. e Investida Blindada.'
+    desc: 'Corcel de aço forjado em Valdória. +70% vel. e Investida Blindada.'
   },
   {
     id: 'dark_steed',
@@ -24,7 +24,7 @@ export const MMO_MOUNTS = [
     icon: '🖤',
     reqLv: 22,
     price: 2400,
-    speedMul: 2.4,
+    speedMul: 2.0,
     chargeDmg: 48,
     chargeCd: 5.5,
     coopCode: 4,
@@ -32,15 +32,16 @@ export const MMO_MOUNTS = [
     armorColor: '#2d3145',
     trimColor: '#a855f7',
     runeColor: '#c084fc',
-    desc: 'Garanhão encouraçado de runas sombrias. +140% vel. e Investida Arcana.'
+    desc: 'Garanhão encouraçado de runas sombrias. +100% vel. e Investida Arcana.'
   },
   {
     id: 'fenrir',
     name: 'Fenrir de Obsidiana',
     icon: '🐺',
     reqLv: 35,
-    price: 5500,
-    speedMul: 2.8,
+    price: 0,
+    quest: true,
+    speedMul: 2.4,
     chargeDmg: 78,
     chargeCd: 5,
     coopCode: 5,
@@ -48,7 +49,7 @@ export const MMO_MOUNTS = [
     armorColor: '#241c24',
     trimColor: '#f59e0b',
     runeColor: '#ff6b1a',
-    desc: 'Fera mítica blindada de obsidiana e brasas. +180% vel. e Investida Sísmica.'
+    desc: 'Fera mítica blindada de obsidiana e brasas. +140% vel. e Investida Sísmica. Só aceita quem já derrotou o dragão.'
   }
 ];
 
@@ -56,11 +57,12 @@ export const MMO_MOUNT_BY_ID = Object.fromEntries(MMO_MOUNTS.map(m => [m.id, m])
 export const mmoMountById = id => MMO_MOUNT_BY_ID[id] || null;
 export const mmoMountByCode = code => MMO_MOUNTS.find(m => m.coopCode === code) || null;
 
-export function canBuyMmoMount(id, lv = 1, gold = 0, owned = [], adm = false) {
+export function canBuyMmoMount(id, lv = 1, gold = 0, owned = [], adm = false, feat = false) {
   const m = mmoMountById(id);
   if (!m) return { ok: false, reason: 'invalid' };
   if (owned.includes(id)) return { ok: false, reason: 'owned' };
   if (!adm && lv < m.reqLv) return { ok: false, reason: 'level', reqLv: m.reqLv };
+  if (!adm && m.quest && !feat) return { ok: false, reason: 'quest' };
   if (!adm && gold < m.price) return { ok: false, reason: 'gold', price: m.price };
   return { ok: true, mount: m };
 }

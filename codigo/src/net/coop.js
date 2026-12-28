@@ -39,11 +39,12 @@ import { applyPaperdoll3D } from '../world/paperdoll3d.js';
 import { MMO_REALM_IDS } from '../world/realms_calc.js';
 import { lvl } from '../meta/progress.js';
 import { getActiveRealmId } from '../world/realms_mmo.js';
-import { buildMmoMountModel, mmoMountCoopCode } from '../world/mmo_mounts.js';
+import { buildMmoMountModel, mmoMountCoopCode, newSteed } from '../world/mmo_mounts.js';
 import { onIncomingCoopChat, onIncomingCoopTrade } from './coop_social.js';
 import { generateRoomCode, isValidRoomCode } from './roomcode.js';
 import { acceptHit, acceptHurt, allowMessage } from './p2pguard.js';
 import { ARM_IDS } from '../meta/arms_calc.js';
+import { followRide } from '../world/ride_calc.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -601,7 +602,7 @@ function sampleAt(buf, t) {
   }
   return buf[buf.length - 1];
 }
-function removeAvatar(peer) { if (!peer) return; if (peer.avatar) { scene.remove(peer.avatar); peer.avatar = null; } if (peer.mountG) { scene.remove(peer.mountG.g); peer.mountG = null; } peer.mount = MOUNT_NONE; peer.mountShown = MOUNT_NONE; peer.buf = []; }
+function removeAvatar(peer) { if (!peer) return; if (peer.avatar) { scene.remove(peer.avatar); peer.avatar = null; } if (peer.mountG) { peer.mountG.s?.dispose(); scene.remove(peer.mountG.g); peer.mountG = null; } peer.mount = MOUNT_NONE; peer.mountShown = MOUNT_NONE; peer.buf = []; }
 // Montaria do amigo (Parte B, item 4): o modelo da montaria (dragão/lobo) fica
 // embaixo do avatar dele e acompanha posição, rotação e animação — mesma conta
 // da montaria local (world/mount.js), com os dados que chegam no pacote {p}.
@@ -609,12 +610,12 @@ function syncPeerMount(peer, r, sp, dt) {
   const a = peer.avatar; if (!a) return;
   const code = peer.mmoMount || peer.mount || MOUNT_NONE;
   if (code !== (peer.mountShown ?? MOUNT_NONE)) {
-    if (peer.mountG) { scene.remove(peer.mountG.g); peer.mountG = null; }
+    if (peer.mountG) { peer.mountG.s?.dispose(); scene.remove(peer.mountG.g); peer.mountG = null; }
     if (code === MOUNT_DRAGON) { const m = dragonModel(mm => mm.clone()); m.g.scale.setScalar(.85); scene.add(m.g); peer.mountG = { type: code, g: m.g, ud: m.g.userData, flap: 0 }; }
     else if (code === MOUNT_WOLF) { const w = buildWolf(); scene.add(w.g); peer.mountG = { type: code, g: w.g, legs: w.legs, ph: 0 }; }
     else if (code === 3 || code === 4 || code === 5) {
       const mid = code === 5 ? 'fenrir' : code === 4 ? 'dark_steed' : 'warhorse';
-      const bm = buildMmoMountModel(mid); scene.add(bm.g); peer.mountG = { type: code, g: bm.g, legs: bm.legs, ph: 0 };
+      const s = newSteed(mid); peer.mountG = { type: code, g: s.g, s, r: {} };
     }
     peer.mountShown = code;
   }
@@ -631,14 +632,15 @@ function syncPeerMount(peer, r, sp, dt) {
     mg.lastYaw = yawA;
     mg.ud.wings?.forEach((w, i) => { w.rotation.z = Math.sin(mg.flap) * .7 * (i ? 1 : -1); });
     mg.ud.tail?.forEach((s, i) => { s.position.x = Math.sin(performance.now() / 300 - i * .5) * .15 * i; });
-  } else if (mg.type === MOUNT_WOLF || mg.type === 3 || mg.type === 4 || mg.type === 5) {
+  } else if (mg.s) { const R = followRide(mg.r, Math.sin(a.rotation.y) * sp, Math.cos(a.rotation.y) * sp, a.rotation.y, dt); mg.s.update(dt, { x: a.position.x, z: a.position.z, face: a.rotation.y, v: R.v, w: R.w, lean: R.lean }); mg.s.seat(tmpSeat, tmpSeatQ); a.position.y = tmpSeat.y - .95;
+  } else if (mg.type === MOUNT_WOLF) {
     mg.ph += dt * (2 + sp * .35);
     mg.g.position.set(a.position.x - fx * .2, gy, a.position.z - fz * .2);
     mg.g.rotation.y = Math.atan2(fx, fz);
     mg.legs.forEach((l, i) => { l.rotation.x = sp > 1 ? Math.sin(mg.ph + (i % 2 ? Math.PI : 0) + (i > 1 ? .8 : 0)) * .7 : 0; });
   }
 }
-const tmpOrb = V(); // reutilizável: a posição do orbe do avatar era um V() novo por quadro
+const tmpSeat = new THREE.Vector3(), tmpSeatQ = new THREE.Quaternion(), tmpOrb = V(); // reutilizável: a posição do orbe do avatar era um V() novo por quadro
 let coopbarHidden = null, partySendT = 0;
 export function coopPartyCount() { return coop.on ? connectedPeers(peers).length : 0; }
 export function coopPartyPeers() {

@@ -33,5 +33,8 @@ Modelos otimizados via pipeline glTF 2.0 / Meshopt a partir de fontes abertas ca
 ### Animações de combate
 - **KayKit : Adventurers Character Pack 1.0**, de **Kay Lousberg** (www.kaylousberg.com) — `CC0 1.0`. Só os movimentos de golpe, bloqueio e magia, convertidos por `codigo/tools/bakestrikes.py` para `codigo/src/fx/strikes_data.js`.
 
+### Montarias (v112)
+- **Quaternius — Ultimate Animated Animals** (`CC0 1.0`, https://quaternius.com/packs/ultimateanimatedanimals.html): modelo do Cervo do Véu (`stag.glb`, recolorido) e os movimentos de andar, trotar e galopar do cavalo, do Fenrir, do urso e o andar do dragão, copiados para os esqueletos do jogo por `codigo/tools/rigmounts.mjs`. O esqueleto do cavalo e do dragão e o voo do dragão foram criados para este projeto.
+
 ## 4. Bibliotecas de Runtime
 - **Three.js** (`MIT License`), **MeshoptDecoder** (`MIT License`), **Draco** (`Apache-2.0`).

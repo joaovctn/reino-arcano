@@ -141,7 +141,7 @@ function tuneLoadedModel(root, targetHeight = 2.0, rotY = 0, scaleMul = 1, entry
   root.position.set(norm.offsetX, norm.offsetY, norm.offsetZ);
   if (rotY) root.rotation.y += rotY;
 
-  const tintCol = entry?.tint ? new THREE.Color(entry.tint) : null;
+  const tintCol = entry?.tint ? new THREE.Color(entry.tint).multiplyScalar(entry.gain || 1) : null;
   const emisCol = entry?.emissive ? new THREE.Color(entry.emissive) : null;
 
   root.traverse(o => {
@@ -248,7 +248,7 @@ export function createAnimController(root, clips = []) {
   const mixer = new THREE.AnimationMixer(root);
   const clipNames = clips.map(c => c.name);
   const actions = {};
-  for (const act of ['idle', 'walk', 'run', 'attack', 'cast', 'hit', 'die']) {
+  for (const act of ['idle', 'walk', 'run', 'attack', 'cast', 'hit', 'die', 'glide']) {
     const name = matchClipName(clipNames, act);
     if (!name) continue;
     const clip = clips.find(c => c.name === name);
@@ -526,6 +526,8 @@ export async function initAssets3D() {
   return assetsState.manifest;
 }
 
+const mixHooks = []; // roda entre a animação dos bichos e a pose do herói: é onde o cavaleiro é posto na sela
+export function afterMixers(f) { mixHooks.push(f); }
 export function updateAssets3D(dt) {
   if (!(dt > 0)) return;
   if (activeMixers.size) {
@@ -534,6 +536,7 @@ export function updateAssets3D(dt) {
       ctrl.mixer.update(dt);
     }
   }
+  for (const f of mixHooks) f(dt);
   const rig = heroRef?.__armRig;
   if (rig && heroRef.visible) {
     rig.update(dt, heroRef.__rigState || PREVIEW_STATE);

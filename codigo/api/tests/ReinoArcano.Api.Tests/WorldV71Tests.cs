@@ -35,8 +35,8 @@ public class WorldV71Tests
     [Fact]
     public void Montaria_se_compra_uma_vez_e_a_velocidade_vem_do_servidor()
     {
-        var (z, p) = New(9); p.C.Gold = 9000; Act(z, p, "stable", "buy", "dark_steed"); Assert.Equal(9000L, p.C.Gold); p.C.Level = 10; Act(z, p, "stable", "buy", "dark_steed"); Act(z, p, "stable", "buy", "dark_steed"); Assert.Equal(4500L, p.C.Gold); Assert.Equal("dark_steed", Data.MountOf(p.C).Id);
-        Act(z, p, "stable", "use", "fenrir"); Assert.Equal("dark_steed", p.C.Mount); p.C.Level = 15; p.C.Hunts = 8; Act(z, p, "stable", "use", "fenrir"); Assert.Equal("fenrir", Data.MountOf(p.C).Id); var c = Character.FromJson(p.C.ToJson(), "warrior"); Assert.Equal("fenrir", c.Mount); Assert.Equal(1, c.Mounts.Count);
+        var (z, p) = New(9); p.C.Gold = 9000; Act(z, p, "stable", "buy", "dark_steed"); Assert.Equal(9000L, p.C.Gold); p.C.Level = 12; Act(z, p, "stable", "buy", "dark_steed"); Act(z, p, "stable", "buy", "dark_steed"); Assert.Equal(4500L, p.C.Gold); Assert.Equal("dark_steed", Data.MountOf(p.C)!.Id);
+        Act(z, p, "stable", "use", "fenrir"); Assert.Equal("dark_steed", p.C.Mount); p.C.Level = 15; p.C.Hunts = 8; var c = Character.FromJson(p.C.ToJson(), "warrior"); Assert.Equal("dark_steed", c.Mount); Assert.Equal(1, c.Mounts.Count);
         var w = z.Mobs.First(m => m.S.Id == "wolf"); p.X = w.X + 3; p.Z = w.Z; p.HurtT = 99; Act(z, p, "mount", "1"); Assert.True(p.Mounted); var hp = w.Hp; Act(z, p, "charge"); Assert.False(p.Mounted); Assert.True(w.Hp < hp); Act(z, p, "mount", "1"); var h2 = w.Hp; Act(z, p, "charge"); Assert.Equal(h2, w.Hp); // recarga
     }
     [Fact]

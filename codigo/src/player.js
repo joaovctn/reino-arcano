@@ -53,7 +53,7 @@ import { applyPaperdoll3D } from './world/paperdoll3d.js';
 import { onGearLook } from './meta/gear.js';
 import { interactNearestTownNpc } from './world/town_npcs.js';
 import { activeMmoSetBonuses } from './meta/gear_mmo.js';
-import { mmoMount, mmoMountSpeed } from './world/mmo_mounts.js';
+import { mmoMount, mmoMountSpeed, mountCam, mountLean, mountTwist, steerMount } from './world/mmo_mounts.js';
 import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
 import { attachGlbToGroup, registerHeroAvatarRef, syncHeroClassAvatar, syncHeroGlbWeapons } from './core/assets3d.js';
@@ -83,6 +83,8 @@ import { holdDown, holdDrop, holdSlow, holdUp } from './magic/hold_cast.js';
 import { basicReady } from './magic/arm_combat.js';
 import { isAdmin } from './meta/account.js';
 import { openHealth } from './meta/health_panel.js';
+import { RUN } from './world/ride_calc.js';
+import { WALK } from './world/residents_calc.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -336,10 +338,10 @@ function updateAvatar(dt) {
     const fight = now < (player.fightUntil || 0) || photoMode.on, g = stepGait(gait, { vx: mounted ? 0 : player.vx, vz: mounted ? 0 : player.vz, aim, fight: fight || mounted, dt });
     const rolling = player.rollT > 0, air = airH > .35 && !mounted; if (rolling) player.rollT -= dt; const ru = rolling ? 1 - Math.max(0, player.rollT) / ROLL_S : 0;
     myAvatar.rotation.set(0, g.face + spin, 0, 'YXZ'); if (rolling) { g.face = player.rollYaw; myAvatar.rotation.y = g.face; const a = rollAngle(ru), h = .95 - tuck(ru) * .4; myAvatar.rotation.x = a; myAvatar.position.y += h - Math.cos(a) * h; myAvatar.position.x -= Math.sin(a) * h * Math.sin(g.face); myAvatar.position.z -= Math.sin(a) * h * Math.cos(g.face); }
-    myAvatar.__contactShadow.visible = !rolling;
+    myAvatar.__contactShadow.visible = !rolling && !mmoMount.on; st.seat = mmoMount.on ? mmoMount.s?.def.w || .5 : mount.on ? .74 : 0;
     const fell = online.dead || stats.hp <= 0; player.downT = fell ? (player.downT || 0) + dt : 0; player.airT = air ? (player.airT || 0) + dt : 0;
     myAvatar.__glbAnim.play(air || fell ? 'idle' : g.clip, air ? .12 : .2); myAvatar.__glbAnim.rate(air || fell ? 1 : g.rate); // pernas; os braços e a arma são do fx/armrig.js
-    player.landT = (player.landT ?? 9) + dt; st.legs = rolling ? 0 : g.legs; st.tuck = rolling ? tuck(ru) : 0; st.dip = landDip(player.landT, player.landK || 0); st.lean = mounted || rolling ? 0 : g.lean; st.roll = mounted || rolling ? 0 : g.roll; st.air = air; st.foot = mounted || rolling ? null : air ? () => myAvatar.position.y : groundY; st.flinch = 0;
+    player.landT = (player.landT ?? 9) + dt; st.legs = mmoMount.on ? -mountTwist(fight ? aim : null, dt) : rolling ? 0 : g.legs; st.tuck = rolling ? tuck(ru) : 0; st.dip = landDip(player.landT, player.landK || 0); st.lean = mmoMount.on ? mountLean() : mounted || rolling ? 0 : g.lean; st.roll = mounted || rolling ? 0 : g.roll; st.air = air; st.foot = mounted || rolling ? null : air ? () => myAvatar.position.y : groundY; st.flinch = 0;
     if (stats.hurtT > (st.hurtWas || 0) + .05 && now > (st.hurtNext || 0)) { st.hurtAt = now; st.hurtNext = now + 850; st.hurtBig = (st.hpWas ?? stats.hp) - stats.hp > stats.maxHp * .14; } st.hurtWas = stats.hurtT; st.hpWas = stats.hp; st.soft = false; // reage no máximo a cada 0,85 s: apanhar de vários não trava o corpo
     st.look = !fight && !mounted ? (st.look || 0) + (clamp(wrap(aim - g.face), -1, 1) * (Math.abs(wrap(aim - g.face)) < 2 ? .8 : 0) - (st.look || 0)) * Math.min(1, dt * 6) : 0;
     if ((player.castT || 0) > (st.castPrev || 0) + .02) { st.castMax = player.castT; st.castMove = castGesture(player.castId, player.castN || 0); } st.castPrev = player.castT || 0;
@@ -376,16 +378,16 @@ const shakeAt = s => { const t = performance.now() / 1000; return [s * (Math.sin
 export function updatePlayer(dt) {
   if (locked() && (!S.playing || S.paused || S.tutorial)) document.exitPointerLock(); // menus precisam da seta
   const stepper = updatePlayer.stepper || (updatePlayer.stepper = createStepper()); // passos (item 23)
-  let f = 0, s = 0, speed = (keys.ShiftLeft || keys.ShiftRight ? 20 : 9) * Math.max(wolfSpeed(), mmoMountSpeed()) * (speedBuff.t > 0 ? 1.6 : 1); // montaria: até 2,8x · poção: 1,6x
+  let f = 0, s = 0, beast = Math.max(wolfSpeed(), mmoMountSpeed()), pace = beast > 1 || keys.ShiftLeft || keys.ShiftRight ? RUN : WALK, speed = pace * beast * (speedBuff.t > 0 ? 1.6 : 1); // montaria: até 2,9x · poção: 1,6x
   if (S.playing && !S.paused) {
     if (keys.KeyW || keys.ArrowUp) f++;
     if (keys.KeyS || keys.ArrowDown) f--;
     if (keys.KeyD || keys.ArrowRight) s++;
     if (keys.KeyA || keys.ArrowLeft) s--;
-    if (pad.active && (pad.x || pad.y)) { s = pad.x; f = -pad.y; speed = 12; } // analógico do controle
-    if (move) { const joy = 60 * clampTouchScale(settings.touchScale); s = clamp((move.x - move.x0) / joy, -1, 1); f = clamp((move.y0 - move.y) / joy, -1, 1); speed = 14; if (touchOn()) { player.yaw -= s * 2.2 * dt; s = 0; } } // modo gestos antigo: joystick gira; no padrão: anda em 360° e o lado direito gira a câmera
+    if (pad.active && (pad.x || pad.y)) { s = pad.x; f = -pad.y; speed = RUN * beast; } // analógico do controle
+    if (move) { const joy = 60 * clampTouchScale(settings.touchScale); s = clamp((move.x - move.x0) / joy, -1, 1); f = clamp((move.y0 - move.y) / joy, -1, 1); speed = RUN * beast * (speedBuff.t > 0 ? 1.6 : 1); if (touchOn()) { player.yaw -= s * 2.2 * dt; s = 0; } } // modo gestos antigo: joystick gira; no padrão: anda em 360° e o lado direito gira a câmera
     // ☝️ só o indicador: anda para frente; a posição da mão na tela vira a câmera
-    if (S.hand && S.hand.gesture === 'point') { f = 1; speed = 9; player.yaw -= (S.hand.pts[8].x / innerWidth - .5) * 2.4 * dt; }
+    if (S.hand && S.hand.gesture === 'point') { f = 1; speed = WALK * beast; player.yaw -= (S.hand.pts[8].x / innerWidth - .5) * 2.4 * dt; }
   }
   player.manualMoving = Math.abs(f) > 0.08 || Math.abs(s) > 0.08;
   if (player.rooted > 0) { player.rooted -= dt; f = s = 0; } // preso pelas raízes do duelo
@@ -403,8 +405,9 @@ export function updatePlayer(dt) {
   // #3: inércia e peso real (arrancada/frenagem suaves; derrapa no gelo e arrasta na água)
   player.mx = playerAccel(player.mx || 0, wantVx, dt, traction);
   player.mz = playerAccel(player.mz || 0, wantVz, dt, traction);
+  if (mmoMount.on) { const R = steerMount(dt, wantVx / speed, wantVz / speed, speed); player.mx = R.vx; player.mz = R.vz; } // o bicho tem peso: arranca, faz curva e freia
   // #3: escorregar em encostas muito íngremes (só a pé no chão)
-  if (!mount.on && !(player.fly > 1) && player.jump <= .1 && !dungeon.on && !bloodCastle.on) {
+  if (!mount.on && !mmoMount.on && !(player.fly > 1) && player.jump <= .1 && !dungeon.on && !bloodCastle.on) {
     const gx = (heightAt(player.x + 1, player.z) - heightAt(player.x - 1, player.z)) * .5;
     const gz = (heightAt(player.x, player.z + 1) - heightAt(player.x, player.z - 1)) * .5;
     const sl = slopeSlide(gx, gz);
@@ -452,16 +455,16 @@ export function updatePlayer(dt) {
   const spd = Math.hypot(player.vx, player.vz), walking = spd > 1 && player.jump === 0 && !(player.fly > 0) && !(player.ride > 0); // montado (lobo/dragão) não há passo: os pés não tocam o chão
   if (stepTick(stepper, dt, spd, walking)) { // item 23: passo por superfície + poeira ao correr
     const s = floorOf() || surfaceAt(player.x, player.z, flagAt(player.x, player.z), heightAt(player.x, player.z), snowU.value);
-    sound.step(s, spd > 13);
+    sound.step(s, spd > 7.5);
     const feet = V(player.x, groundY(player.x, player.z) + .2, player.z);
     if (s === 'water') { sparks(feet, 8, [1.6, 1.9, 2.3], 4, .5); addRipple(prints, player.x, player.z, performance.now()); } // respingo ao atravessar água rasa (item 25)
-    else if (spd > 13) dust(feet, 3, 1, 2.5); // poeira ao correr
+    else if (spd > 8) dust(feet, 2, .8, 1.8); // poeira ao correr
     if (s === 'snow' || s === 'mud') { footSide *= -1; addStep(prints, player.x, player.z, player.yaw + Math.PI, s, performance.now(), footSide); } // pegada (item 25)
   }
   player.bobT = (player.bobT || 0) + dt * spd * .9; const bob = walking && !settings.calm ? Math.sin(player.bobT) * .045 * Math.min(1, spd / 9) : 0;
   const sk = 1 - Math.pow(.005, dt);
   player.roll = (player.roll || 0) + ((settings.calm ? 0 : -s * .022) - (player.roll || 0)) * sk;
-  player.sprintK = (player.sprintK || 0) + ((speed > 15 && f > 0 && !settings.calm ? 1 : 0) - (player.sprintK || 0)) * sk;
+  player.sprintK = (player.sprintK || 0) + ((spd > 12.5 && !settings.calm ? 1 : 0) - (player.sprintK || 0)) * sk;
   const tp = thirdPersonOn() && S.playing;
   if (photoMode.on) { // modo foto (item 22): o mago aparece mesmo em primeira pessoa e a câmera orbita ele
     updateAvatar(dt);
@@ -469,10 +472,10 @@ export function updatePlayer(dt) {
   } else if (tp) {
     updateAvatar(dt);
     // câmera atrás do mago, na direção contrária ao olhar, subindo/descendo com o pitch
-    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), big = battle.boss?.alive && Math.hypot(battle.boss.pos.x - player.x, battle.boss.pos.z - player.z) < 26 ? 1.9 : 0, full = (innerWidth < innerHeight ? 8.5 : 6) + (player.camBig = (player.camBig || 0) + ((player.soar ? 3.2 : big) - (player.camBig || 0)) * (1 - Math.exp(-dt * 2))); // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
+    const cp = Math.cos(player.pitch), fx = -cp * Math.sin(yaw), fy = Math.sin(player.pitch), fz = -cp * Math.cos(yaw), big = battle.boss?.alive && Math.hypot(battle.boss.pos.x - player.x, battle.boss.pos.z - player.z) < 26 ? 1.9 : 0, full = (innerWidth < innerHeight ? 8.5 : 6) + (player.camBig = (player.camBig || 0) + ((player.soar ? 3.2 : Math.max(big, mount.on ? 5 : mountCam())) - (player.camBig || 0)) * (1 - Math.exp(-dt * 2))); // retrato: a tela é estreita, o mago cobria o meio; a câmera recua
     // parede atrás do herói: a câmera chega mais perto na hora e volta devagar, em vez de entrar na casa
     const reach = player.soar ? full : cameraReach(player.x, groundY(player.x, player.z) + 1.75 + player.jump, player.z, -fx, -fy, -fz, full); player.camD = Math.min(reach, roomReach(-fx, -fz), (player.camD ?? full) + dt * 7);
-    const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 2.1;
+    const dist = player.camD; if (myAvatar) myAvatar.visible = dist > 2.1; mmoMount.s?.show(dist > 2.1);
     // espremida contra a parede, a câmera passa por cima do ombro em vez de ficar com as costas do herói tapando a tela
     const tight = Math.max(0, Math.min(1, (4.2 - dist) / 2.4)), side = .62 * tight * tight * (3 - 2 * tight);
     const cx = player.x - fx * dist + Math.cos(yaw) * side, cz = player.z - fz * dist - Math.sin(yaw) * side;

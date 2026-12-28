@@ -87,7 +87,7 @@ public partial class Zone
     private void Mount(Player p, bool on)
     {
         if (on == p.Mounted) return;
-        if (on) { if (p.Dead || p.Inst != 0) return; if (p.C.Level < Data.MountLv) { p.Say("msg", $"A montaria chega no nível {Data.MountLv}."); return; } if (p.HurtT < 4) { p.Say("msg", "Não dá para montar no meio da luta."); return; } }
+        if (on) { if (p.Dead || p.Inst != 0) return; if (p.C.Level < Data.MountLv) { p.Say("msg", $"A montaria chega no nível {Data.MountLv}."); return; } if (Data.MountOf(p.C) is null) { p.Say("msg", "Você ainda não tem montaria. Compre a primeira no estábulo da praça."); return; } if (p.HurtT < 4) { p.Say("msg", "Não dá para montar no meio da luta."); return; } }
         p.Mounted = on; p.Ver++; SendMe(p);
     }
     private void Choose(Player p, string skill, string key)

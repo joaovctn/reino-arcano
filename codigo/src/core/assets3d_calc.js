@@ -29,6 +29,10 @@ export const ASSET_CATALOG = [
   { id: 'mount_warhorse', cat: 'mounts', label: '🐴 Cavalo de Guerra Blindado', targetHeight: 2.2, animated: true, path: 'assets/mounts/warhorse.glb' },
   { id: 'mount_dark_steed', cat: 'mounts', label: '🖤 Corcel Sombrio de Aço', targetHeight: 2.3, animated: true, path: 'assets/mounts/dark_steed.glb' },
   { id: 'mount_fenrir', cat: 'mounts', label: '🐺 Fenrir de Obsidiana', targetHeight: 2.35, animated: true, path: 'assets/mounts/fenrir.glb' },
+  { id: 'mount_palfrey', cat: 'mounts', label: '🐎 Palafrém Cinzento', targetHeight: 2.15, animated: true, path: 'assets/mounts/palfrey.glb' },
+  { id: 'mount_bear', cat: 'mounts', label: '🐻 Urso Couraçado', targetHeight: 2.0, animated: true, path: 'assets/mounts/bear.glb' },
+  { id: 'mount_nightmare', cat: 'mounts', label: '🔥 Pesadelo', targetHeight: 2.35, animated: true, path: 'assets/mounts/nightmare.glb' },
+  { id: 'mount_stag', cat: 'mounts', label: '🦌 Cervo do Véu', targetHeight: 3.0, animated: true, path: 'assets/mounts/stag.glb' },
   { id: 'mount_dragon', cat: 'mounts', label: '🐉 Dragão Montável', targetHeight: 5.2, animated: true, path: 'assets/mounts/dragon.glb' },
 
   // Monstros & Chefes de Mundo
@@ -96,6 +100,10 @@ export const ASSET_ALIASES = {
   mob_lich: 'mob_necromancer',
   mob_titan: 'boss_world',
   mob_acid_slime: 'mob_slime',
+  mob_wild_nightmare: 'mount_nightmare',
+  mob_wild_fenrir: 'mount_fenrir',
+  mob_wild_stag: 'mount_stag',
+  mob_wild_dragon: 'mount_dragon',
   mob_storm_wolf: 'mob_werewolf',
   mob_sky_golem: 'mob_golem',
   mob_high_wyvern: 'mob_wyvern',
@@ -219,7 +227,7 @@ const CLIP_PATTERNS = {
   attack: [/attack/i, /slash/i, /sword/i, /punch/i, /bite/i, /swing/i, /strike/i, /melee/i],
   cast: [/cast/i, /spell/i, /magic/i, /channel/i, /shoot/i, /attack/i],
   hit: [/hit/i, /hurt/i, /damage/i, /flinch/i, /impact/i],
-  die: [/die/i, /death/i, /dead/i, /fall/i]
+  die: [/die/i, /death/i, /dead/i, /fall/i], glide: [/glide/i]
 };
 
 export function matchClipName(clipNames = [], action = 'idle') {
@@ -269,6 +277,7 @@ export function sanitizeManifest(raw) {
         if (typeof entry?.tint === 'string' && SAFE_HEX.test(entry.tint)) clean.tint = entry.tint;
         if (typeof entry?.emissive === 'string' && SAFE_HEX.test(entry.emissive)) clean.emissive = entry.emissive;
         if (Number.isFinite(entry?.emissiveIntensity)) clean.emissiveIntensity = Math.max(0, Math.min(5, entry.emissiveIntensity));
+        if (Number.isFinite(entry?.gain)) clean.gain = Math.max(.1, Math.min(4, entry.gain)); // clareia a textura além do que a cor sozinha consegue
         if (typeof entry?.animLib === 'string' && SAFE_PATH.test(entry.animLib) && !entry.animLib.includes('..')) clean.animLib = entry.animLib;
         out.models[id] = clean;
       }
