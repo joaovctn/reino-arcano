@@ -26,7 +26,7 @@ public partial class Zone
         if (m.LeapCd > 0 || Now < t.LeapAt || m.Job is "curandeiro" or "atirador" or "conjurador" || !Tactics.Leaps.TryGetValue(m.S.Id, out var d)) return false;
         var run = Math.Sqrt(t.Vx * t.Vx + t.Vz * t.Vz); if (dist < d.Min || dist > d.Max * (run > 3 ? 1.15 : 1)) return false;
         var (x, z) = Tactics.Lead(m.X, m.Z, t.X, t.Z, t.Vx, t.Vz, (d.Wind + d.Air) * (m.Boss ? 1.1 : 1) + .08, d.Max * 1.25, t.Turn);
-        if (m.Inst != 0) { x = Math.Clamp(x, Data.CryptX - 44, Data.CryptX + 16); z = Math.Clamp(z, Data.CryptZ - 12, Data.CryptZ + 112); if (runs.TryGetValue(m.Inst, out var r)) z = Math.Min(z, r.GateZ - 1); }
+        if (m.Inst != 0) { x = Math.Clamp(x, Data.CryptX - 41, Data.CryptX + 13); z = Math.Clamp(z, Data.CryptZ - 10, Data.CryptZ + 110); if (runs.TryGetValue(m.Inst, out var r)) z = Math.Min(z, r.GateZ - 1); }
         else if (!Walls.Clear(m.X, m.Z, x, z)) { (x, z) = (t.X, t.Z); if (!Walls.Clear(m.X, m.Z, x, z)) return false; }
         if (m.Inst == 0 && x * x + z * z < Data.SafeR * Data.SafeR) return false; // ninguém salta para dentro da cidade
         var big = m.Boss ? 1.35 : 1; m.Leap = new LeapRun { D = m.Boss ? d with { Wind = d.Wind * 1.25, Mul = 1 } : d, X0 = m.X, Z0 = m.Z, X = x, Z = z, R = d.R * big }; m.LeapCd = d.Cd * big * (.85 + rng.NextDouble() * .35); t.LeapAt = Now + Tactics.LeapGap;

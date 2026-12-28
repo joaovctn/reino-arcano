@@ -446,8 +446,11 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         else { m.Way = null; m.LostT = 0; }
         var k = Dist(m.X, m.Z, tx, tz); if (k < .01) return d; var s = Math.Min(k, speed * dt); m.X += (tx - m.X) / k * s; m.Z += (tz - m.Z) / k * s; m.Yaw = Math.Atan2(tx - m.X, tz - m.Z);
         if (m.Inst != 0) foreach (var (cx, cz) in Data.CryptColumns) { var q = Dist(m.X, m.Z, cx, cz); if (q < 2.1 && q > .01) { m.X = cx + (m.X - cx) / q * 2.1; m.Z = cz + (m.Z - cz) / q * 2.1; } }
+        Pen(m);
         return Dist(m.X, m.Z, x, z);
     }
+    // dentro da masmorra ninguém atravessa a grade fechada nem a parede: monstro que recuava andando saía da sala, e a grade nunca mais abria
+    private void Pen(Mob m) { if (m.Inst == 0 || !runs.TryGetValue(m.Inst, out var r)) return; m.X = Math.Clamp(m.X, Data.CryptX - 41, Data.CryptX + 13); m.Z = Math.Clamp(m.Z, Data.CryptZ - 10, Math.Min(Data.CryptZ + 110, r.GateZ - 1)); }
     private void Hurt(Player p, Mob m, double raw, string how)
     {
         if (p.Dead || p.Safe || p.InvulnT > 0) return; if (Parried(p, m, how)) return;

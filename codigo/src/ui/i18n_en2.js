@@ -2583,7 +2583,7 @@ export const EN2 = {
   'O Titã está no reino! Siga a estrela': 'The Titan is in the realm! Follow the star',
   'O Titã aparece de meia em meia hora. Próximo em ${titanWait(c.minute)} min': 'The Titan appears every half hour. Next in ${titanWait(c.minute)} min',
   'Fica nos Picos Gelados. Da praça, vá pelo botão abaixo': 'It is in the Frozen Peaks. From the square, use the button below',
-  'O chefe caiu há pouco. Ele volta aqui em até 5 min': 'The boss fell recently. It returns here within 5 min',
+  'O chefe caiu há pouco. Ele volta aqui em alguns minutos': 'The boss fell recently. It returns here in a few minutes',
   'Derrote o chefe: siga a estrela': 'Defeat the boss: follow the star',
   'Siga a estrela até o acampamento': 'Follow the star to the camp',
   'Siga a estrela': 'Follow the star',

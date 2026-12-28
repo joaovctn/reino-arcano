@@ -24,7 +24,7 @@ function goalOf(q, cat, c) { // c = { me, lv, titan, free(i), minute, bossUp(id)
   if (inSky(camp.x) && !inSky(c.me.x)) return at(SKY_GATE, 'Fica nas Ilhas do Céu. Entre no anel de pedra, na beira do lago: siga a estrela', safe(c.me) ? 'sky' : '');
   const wet = camp.x > 420 && camp.z > 560 && !(c.me.x > 420 && c.me.z > 520); if (wet) return at(camp, 'Fica no Pântano Sombrio. Da praça, vá pelo botão abaixo', safe(c.me) ? 'bog' : '');
   const cold = camp.x < -300 && camp.z < -440 && !inFrost(c.me); if (cold) return at(camp, 'Fica nos Picos Gelados. Da praça, vá pelo botão abaixo', safe(c.me) ? 'frost' : '');
-  if (kind === 'boss' && far(camp, c.me) < 45 && !c.bossUp(id)) return at(camp, 'O chefe caiu há pouco. Ele volta aqui em até 5 min');
+  if (kind === 'boss' && far(camp, c.me) < 45 && !c.bossUp(id)) return at(camp, 'O chefe caiu há pouco. Ele volta aqui em alguns minutos');
   return at(camp, kind === 'boss' ? 'Derrote o chefe: siga a estrela' : 'Siga a estrela até o acampamento');
 }
 // solo: s = { quests, status(q), realm, lv, me, zones, bosses, mobLv(id), realmName(id), canGo(id) }
