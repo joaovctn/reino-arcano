@@ -4,6 +4,7 @@ import { DEFAULT_KEYS, DEFAULT_PAD, PAD_ACTIONS, keyLabel, padButton, padLabel, 
 import { SPELLS } from '../magic/spells.js';
 import { $ } from '../core/util.js';
 import { tr } from './i18n.js';
+import { RESERVED_CODES } from '../core/keymap.js';
 // @imports-end
 // Clicou num botão da lista → a próxima tecla (ou botão do controle) vira a nova ligação.
 // Se a tecla já era de outra magia, as duas trocam — nunca ficam duas magias na mesma tecla.
@@ -13,7 +14,7 @@ let pollToken = 0;
 // Teclas que o jogo já usa para outra coisa (mover, câmera, montaria, runas…): remapear
 // uma magia para elas faria as duas coisas ao mesmo tempo. Digit1–Digit9 ficam livres:
 // o conflito com a escolha de perk (1/2/3) já existia antes do remapeamento.
-const RESERVED = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyF', 'KeyT', 'KeyQ', 'KeyX', 'KeyK', 'KeyM', 'KeyP', 'KeyL', 'KeyZ', 'KeyH', 'KeyJ', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyG', 'KeyR', 'KeyY', 'Tab', 'Enter']);
+const RESERVED = RESERVED_CODES; // a lista vive no mapa do teclado (core/keymap.js)
 export function renderKeybinds() {
   const kb = $('keybinds'); if (!kb) return;
   kb.innerHTML = SPELLS.filter(s => s.id in DEFAULT_KEYS).map(s =>

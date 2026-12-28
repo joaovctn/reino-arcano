@@ -3,10 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { RESERVED_CODES } from '../src/core/keymap.js';
 import { DEFAULT_KEYS, DEFAULT_PAD, PAD_ACTIONS, keyLabel, padButton, padLabel, settings, spellKey } from '../src/core/settings.js';
 
-test('DEFAULT_KEYS cobre as 12 magias de tecla (1–9, 0, I e O)', () => {
-  assert.deepEqual(Object.keys(DEFAULT_KEYS).sort(), ['blink', 'heal', 'ice', 'meteor', 'pillar', 'quake', 'roots', 'shield', 'slash', 'storm', 'tornado', 'wave']);
+test('DEFAULT_KEYS cobre as 18 magias de tecla', () => {
+  assert.deepEqual(Object.keys(DEFAULT_KEYS).sort(), ['blink', 'cataclysm', 'grab', 'heal', 'horizon', 'ice', 'meteor', 'pillar', 'quake', 'rockfall', 'roots', 'shield', 'singularity', 'slash', 'spikes', 'storm', 'tornado', 'wave']);
   assert.equal(DEFAULT_KEYS.meteor, 'Digit1');
   assert.equal(DEFAULT_KEYS.roots, 'Digit9');
   assert.equal(DEFAULT_KEYS.pillar, 'Digit0'); // Pilar de Pedra (item 29): o 0 era a única tecla livre
@@ -76,11 +77,11 @@ test('I3: captura morre quando Configurações fecha', () => assert.ok(kb.includ
 test('I4: teclas reservadas são recusadas', () => {
   assert.ok(kb.includes("RESERVED"), 'falta a lista de teclas reservadas');
   assert.ok(kb.includes("RESERVED.has(e.code)"), 'captura devia recusar tecla reservada');
-  assert.ok(kb.includes("'KeyF'") && kb.includes("'KeyW'") && kb.includes("'Space'"), 'WASD, Espaço e F deviam ser reservados');
+  assert.ok(RESERVED_CODES.has('KeyF') && RESERVED_CODES.has('KeyW') && RESERVED_CODES.has('Space'), 'WASD, Espaço e F deviam ser reservados');
 });
 test('I5: botão do controle troca como as teclas', () => assert.ok(kb.includes('settings.pad[other] = padButton(id)'), 'remap do controle devia trocar com quem tinha o botão'));
 
-test('M11: KeyY (ping) é reservada', () => assert.ok(kb.includes("'KeyY'"), 'KeyY devia estar na lista de reservadas'));
+test('M11: KeyY (ping) é reservada', () => assert.ok(RESERVED_CODES.has('KeyY'), 'KeyY devia estar na lista de reservadas'));
 
 // Bug da Tempestade: o disparo contínuo usava keys.Digit5 fixo (e Nevasca/Escudo
 // Digit6/Digit7), ignorando o remapeamento — remarcar a tecla em Configurações não

@@ -191,7 +191,7 @@ export function buildChunk(cx, cz, k) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('rock', new THREE.BufferAttribute(rk, 1)); g.setIndex(idx); g.computeBoundingSphere();
-  const mesh = new THREE.Mesh(g, terrainMat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+  const mesh = new THREE.Mesh(g, terrainMat); mesh.userData.floor = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
   mesh.userData.world = true; if (S.ar) mesh.layers.disable(0);
   scene.add(mesh);
   return mesh;

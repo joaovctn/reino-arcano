@@ -37,7 +37,7 @@ const chatBtn = () => { const b = mkBtn('💬', () => openChat(), 'on-chatbtn');
 function ensure() {
   if (root) return root; root = mkEl('div'); root.id = 'onlineui';
   const q = mkEl('div', 'on-quest'); q.id = 'onquest'; const log = mkEl('div', 'on-log'); log.id = 'onlog';
-  const row = mkEl('div', 'on-row'); const count = mkEl('span', 'on-count'); count.id = 'oncount'; row.append(count, chatBtn(), mkBtn('⚜️', () => openRealmMenu(), 'on-chatbtn'), mkBtn('📊', toggleMeter, 'on-chatbtn on-mt')); row.lastChild.id = 'onmtbtn'; row.lastChild.hidden = true; row.lastChild.setAttribute('aria-label', 'Dano do grupo');
+  const row = mkEl('div', 'on-row'); const count = mkEl('span', 'on-count'); count.id = 'oncount'; row.append(count, chatBtn(), mkBtn('⚜️', () => openRealmMenu(), 'on-chatbtn'), mkBtn('📊', toggleMeter, 'on-chatbtn on-mt')); row.lastChild.id = 'onmtbtn'; row.children[2].id = 'onrealmbtn'; row.lastChild.hidden = true; row.lastChild.setAttribute('aria-label', 'Dano do grupo');
   const f = mkEl('form', 'on-chat'); f.id = 'onchat'; f.hidden = true; const inp = mkEl('input'); inp.maxLength = 120; inp.placeholder = 'Fale com o reino…'; inp.enterKeyHint = 'send'; inp.setAttribute('aria-label', 'Mensagem'); f.append(inp); f.onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); if (t) sayTo(t); inp.value = ''; closeChat(); }; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') closeChat(); }; inp.onblur = () => setTimeout(closeChat, 150);
   const pt = mkEl('div', 'on-party'); pt.id = 'onparty'; const evb = mkEl('div', 'on-event'); evb.id = 'onevent'; root.append(row, evb, q, pt, log, f); document.body.append(root);
   addEventListener('keydown', e => { if (!online.on || chatOpen || e.target?.tagName === 'INPUT') return; if (e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); openOnlineChat(); } if (e.code === 'Escape' && panel) { e.stopImmediatePropagation(); closePanel(); } }, true);
@@ -68,6 +68,7 @@ export function renderOnlineUi() {
   redrawPanel();
 }
 
+export const panelOpen = () => !!panel;
 export function closePanel() { const p = panel; panel = null; p?.el.remove(); p?.onClose?.(); }
 export function redrawPanel() { if (panel && !panel.el.contains(document.activeElement?.closest?.('input'))) panel.redraw(); } // não redesenha enquanto você digita: apagaria o texto
 export function openPanel(title, draw, onClose = null) {

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { windU } from '../core/materials.js';
 import { LEG_FAM, legFam } from './leg_art.js';
+import { swapWhenReady } from '../core/lighten.js';
 // @imports-end
 // COMO FUNCIONA: na pose de fábrica (braços abertos) os quatro corpos têm as juntas no mesmo lugar. O shader leva cada ponto para esse
 // "manequim" (x = esquerda, y = cima, z = frente, quadril no zero, cabeça em .62) e decide: aqui é peito, canela, elmo ou manga? Depois pinta
@@ -42,6 +43,9 @@ export const GEAR_GLSL = `
     else { vec2 r = q * vec2(17., 13.); r.x += step(1., mod(r.y, 2.)) * .5; vec2 f = fract(r) - vec2(.5, 0.); float d = length(vec2(f.x, f.y * .8)); o.h = (1. - f.y) * smoothstep(0., .15, f.y) * .009 * (1.-smoothstep(.35, .75, abs(f.x) * 1.4)); o.c = mix(A, B, oh(vec3(floor(r), 3.)) * .6) * (.45 + .6 * (1. - smoothstep(.30, .62, d)) + .2 * n); o.r = .30 + .25 * n; o.m = .35; }
     return o;
   }`;
+// O texto acima tem os 22 materiais. Cada roupa usa 1 a 5: mandar todos fazia o programa de vídeo levar até um segundo para montar no computador, com o jogo parado.
+const GEAR_PART = (() => { const L = GEAR_GLSL.split('\n'), at = L.findIndex(l => /^\s*if \(K == 0\)/.test(l)); let end = at; while (/^\s*(else )?(if \(K == \d+\)|\{)/.test(L[end])) end++; const by = {}; for (let i = at; i < end; i++) { const m = L[i].match(/K == (\d+)/); by[m ? +m[1] : 16] = L[i].replace(/^\s*(else )?(if \(K == \d+\) )?/, ''); } return { head: L.slice(0, at).join('\n'), by, tail: L.slice(end).join('\n') }; })();
+export function gearGlsl(ids) { const u = [...new Set(ids)].filter(i => i !== undefined); return GEAR_PART.head + '\n' + u.map((i, n) => `    ${n ? 'else ' : ''}if (K == ${i}) ${GEAR_PART.by[i]}`).join('\n') + '\n' + GEAR_PART.tail; }
 /* Corte de cada armadura no manequim. head: material do capuz, quando é outro · dye: pano na cor da placa. hem: até onde o peito desce · wave: recorte da barra · neck: altura da gola · arm: até onde a manga cobre (0..1 do braço)
    shin: caneleira · cloth: quanto o pano que sobra pega a cor da peça · fat: quanto a peça engorda o corpo · plate: canela com outro material */
 export const BODY_CUT = {
@@ -112,13 +116,14 @@ function program(ak, gk, lk, bk) {
       ${gk === 'leg_geada' || gk === 'luvas_cera' ? 'o.e += oGC * smoothstep(oX.z, oX.w, ax) * .5;' : ''} col = mix(col, o.c, k); rou = mix(rou, o.r, k); met = mix(met, o.m, k); oH = o.h * k; oE = o.e * k; } }` : ''}
   }`;
 }
+const withGear = code => gearGlsl([...code.matchAll(/opat\((\d+)/g)].map(m => +m[1])) + code;
 /** Veste o corpo. rig: fx/armrig.js (sabe onde estão as juntas) */
 export function paintBody(rig, inst, armor, gloves, helm = true, legs = null, boots = null) {
   const ak = armorId(armor), gk = gloveId(gloves), lk = legFam(legs), fk = legFam(boots), key = `${ak}|${gk}|${lk}|${fk}`; inst.traverse(o => {
     if (!o.isSkinnedMesh || Array.isArray(o.material)) return; const F = o.__fit ||= { base: o.material }, L = rig.marks; if (!L) return;
-    if (!ak && !gk && !lk && !fk) { if (o.material !== F.base) { o.material.dispose(); o.material = F.base; F.key = ''; } return; }
+    if (!ak && !gk && !lk && !fk) { if (F.mat) { F.mat.dispose(); F.mat = null; o.__next = null; o.material = F.base; F.key = ''; } return; }
     if (F.key !== key) {
-      if (o.material !== F.base) o.material.dispose(); const b = F.base, m = b.clone(), old = b.onBeforeCompile, bk = b.customProgramCacheKey?.() || ''; F.key = key;
+      const gone = F.mat; if (gone) setTimeout(() => gone.dispose(), 4000); /* o de antes ainda está na tela até o novo ficar pronto */ const b = F.base, m = b.clone(), old = b.onBeforeCompile, bk = b.customProgramCacheKey?.() || ''; F.key = key;
       const u = F.u = { oM: { value: L.M }, oInv: { value: L.inv }, oHi: { value: L.head }, oA: { value: col() }, oB: { value: col() }, oC: { value: col() }, oGA: { value: col() }, oGB: { value: col() }, oGC: { value: col() }, oLA: { value: col() }, oLB: { value: col() }, oLC: { value: col() }, oFA: { value: col() }, oFB: { value: col() }, oFC: { value: col() }, oX: { value: L.X }, oY: { value: L.Y }, oK: { value: L.K }, oSk: { value: L.skirt }, oHelm: { value: 1 }, oDim: { value: rig.dim || 1 }, oT: windU, oFat: { value: BODY_CUT[ak]?.fat || 0 } };
       m.onBeforeCompile = (sh, r) => {
         old?.call(b, sh, r); Object.assign(sh.uniforms, u);
@@ -131,12 +136,12 @@ export function paintBody(rig, inst, armor, gloves, helm = true, legs = null, bo
               vHd = 0.;
             #endif
             transformed += normalize(normal) * oInv * oFat * smoothstep(-.02, .06, vO.y) * (1.-smoothstep(.50, .56, vO.y)) * (1.-smoothstep(.22, .34, abs(vO.x))) * (1. - vHd);`);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GEAR_GLSL + program(ak, gk, lk, fk))
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + withGear(program(ak, gk, lk, fk)))
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\noutfit(diffuseColor.rgb, roughnessFactor, metalnessFactor);')
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = oBump(normal, -vViewPosition, oH);')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += oE;');
       };
-      m.customProgramCacheKey = () => bk + 'veste:' + key; o.material = m;
+      m.customProgramCacheKey = () => bk + 'veste:' + key; swapWhenReady(o, m); F.mat = m;
     }
     const u = F.u, a = armor || {}, g = gloves || {}; u.oA.value.set(a.plate || a.color || '#888'); u.oB.value.set(a.color || '#555'); u.oC.value.set(a.trim || '#a8894f'); u.oGA.value.set(g.plate || g.color || '#888'); u.oGB.value.set(g.color || '#555'); u.oGC.value.set(g.trim || '#a8894f'); for (const [n, i] of [['oL', legs || {}], ['oF', boots || {}]]) { u[n + 'A'].value.set(i.plate || i.color || '#888'); u[n + 'B'].value.set(i.color || '#555'); u[n + 'C'].value.set(i.trim || '#a8894f'); } u.oHelm.value = helm && ak ? 1 : 0;
   });
@@ -184,7 +189,7 @@ export function capeMat(cloak) {
   const id = cloakId(cloak), d = CAPE_CUT[id], m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .85, metalness: 0, side: THREE.DoubleSide, alphaTest: .5 }), u = { cA: { value: col(cloak.color) }, cB: { value: col(cloak.plate) }, cC: { value: col(cloak.trim) }, oT: windU };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCape;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCape = vec2(uv.x, 1. - uv.y);');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCape; uniform vec3 cA, cB, cC; uniform float oT; float cH; vec3 cE; ${GEAR_GLSL}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCape; uniform vec3 cA, cB, cC; uniform float oT; float cH; vec3 cE; ${gearGlsl([...CAPE_ART[d.k].matchAll(/opat\((\d+)/g)].map(m => +m[1]))}`)
       .replace('#include <alphatest_fragment>', `float cm = 0., cr = .85; { vec2 v = vCape; vec3 A = cA, B = cB, C = cC, c = A, e = vec3(0.); float h = 0., m = 0., r = .85, al = 1., n = on(vec3(v * 9., 1.)); ${CAPE_ART[d.k]} if (v.y > 1. - (${EDGE[d.edge]})) al = 0.; if (al < .02) discard; if (al < .98 && al < oh(vec3(floor(gl_FragCoord.xy), 1.)) ) discard; diffuseColor.rgb = c; diffuseColor.a = 1.; cm = m; cr = r; cH = h; cE = e; }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = cr;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = cm;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = oBump(normal, -vViewPosition, cH * (gl_FrontFacing ? 1. : -1.));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += cE;');

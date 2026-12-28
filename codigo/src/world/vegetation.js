@@ -16,6 +16,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { regionAt } from './regions.js';
 import { gpuGrass } from './grassgpu.js';
 import { settings } from '../core/settings.js';
+import { cullInstances } from '../core/lighten.js';
 // @imports-end
 // @exported
 export const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -27,7 +28,7 @@ export class Kind {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion();
     this.meshes = this.parts.map(p => {
       const im = new THREE.InstancedMesh(p.geo, p.mat, n);
-      im.castShadow = !!Q.shadow && this.o.shadow !== false; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return im;
+      im.castShadow = !!Q.shadow && this.o.shadow !== false; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return cullInstances(im, true);
     });
     this.items.forEach((it, i) => {
       m.compose(V(it.x, it.y, it.z), q.setFromAxisAngle(UP, it.rot), V(it.s, it.s, it.s));
@@ -115,8 +116,9 @@ function farCrown(y) { const g = new THREE.IcosahedronGeometry(1, 0), p = g.attr
 export function plantTrees() {
   for (const [type, T] of Object.entries(TREE)) {
     const n = trees.filter(t => t.type === type).length; if (!n) continue;
-    const mk = (geo, mat, shadow) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return im; };
+    const mk = (geo, mat, shadow) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return cullInstances(im); };
     treeMesh[type] = { hiT: mk(T.hi[0], T.bark, !!Q.shadow), hiL: mk(T.hi[1], T.leaf, !!Q.shadow), loT: mk(T.lo[0], T.bark, false), loL: mk(T.lo[1], T.leaf, false) };
+    treeMesh[type].hiT.userData.lowShadow = treeMesh[type].loT; treeMesh[type].hiL.userData.lowShadow = treeMesh[type].loL;
     if (T.cards) treeMesh[type].hiC = mk(T.cards, cardMat, !!Q.shadow);
     // v27 (item 18): 3º nível, MUITO longe — só a silhueta da copa (4 a 8 triângulos), sem tronco
     treeMesh[type].far = mk(type === 'pine' ? new THREE.ConeGeometry(2.2, 7.5, 5, 1).translate(0, 5.2, 0) : farCrown(type === 'birch' ? 7 : 4.8), farMat, false);

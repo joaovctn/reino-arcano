@@ -18,7 +18,9 @@ import { gatePrompt } from '../online/gates.js';
 import { ruinPrompt } from '../online/ruins.js';
 import { alleyPrompt } from '../online/alley.js';
 import { homePrompt } from '../online/home.js';
+import { MOBILE } from '../config.js';
 // @imports-end
+const KEY_E = MOBILE ? '' : ' [E]';
 // 1. 📚 Mestre Arcano Eldrin (-10, 6)  — Livros de Magia & Evolução de Classe
 // 2. ⚒️ Ferreiro Borin (5, 8)          — Equipamento 3D, Ferreiro +1..+15 & Loja de Ouro
 // 3. 🧪 Alquimista Lyra (-5.5, -12.5)  — Poções HP/MP & Pergaminho de Retorno
@@ -222,7 +224,7 @@ export function updateTownNpcs(dt, now) {
   activeNpc = best;
   if (best && !talking()) { // conversando, o convite some: a fala ocupa o lugar dele
     const qTag = best.id === 'quest_captain' ? (qReady ? ' ❓' : qAvail ? ' ❗' : '') : '';
-    pr.textContent = best.verb ? `${best.verb} [R]` : `${best.icon} Falar com ${best.name}${qTag} · ${best.role} [R]`;
+    pr.textContent = best.verb ? `${best.verb}${KEY_E}` : `${best.icon} Falar com ${best.name}${qTag} · ${best.role}${KEY_E}`;
     pr.hidden = false;
   } else {
     pr.hidden = true;

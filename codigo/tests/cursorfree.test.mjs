@@ -37,16 +37,15 @@ test('worldClickRelocks: clicar no mundo com o cursor solto só trava de novo', 
 test('Tab solta o cursor sem pausar: preventDefault, exitPointerLock e banner explicando', () => {
   assert.ok(player.includes("e.code === 'Tab'"), 'o Tab devia ser tratado no keydown');
   assert.ok(player.includes('canReleaseCursor('), 'o Tab devia decidir por canReleaseCursor');
-  assert.ok(player.includes('document.exitPointerLock()'), 'o Tab devia soltar o ponteiro');
-  assert.ok(player.includes('cursorFree = true'), 'o Tab devia marcar o cursor como solto de propósito');
-  assert.ok(player.includes('Cursor livre — clique na magia na barra para lançar'), 'o banner devia explicar como lançar com o cursor solto');
+  assert.ok(player.includes("freeCursor('tab')"), 'o Tab devia soltar o ponteiro de propósito');
+  assert.ok(player.includes('cursorBack()'), 'o Tab de novo devia prender a seta');
 });
 
 test('destravar por Tab não pausa: pointerlockchange decide por shouldPauseOnUnlock', () => {
   const lockStart = player.indexOf('function tryLock()');
   const lockBlock = player.slice(lockStart, player.indexOf('world.onpointerdown'));
   assert.ok(lockBlock.includes('shouldPauseOnUnlock('), 'o handler devia usar shouldPauseOnUnlock');
-  assert.ok(lockBlock.includes('cursorFree = false'), 'travar de novo devia limpar o cursor solto');
+  assert.ok(lockBlock.includes('cursorLocked()'), 'travar de novo devia limpar o cursor solto');
 });
 
 test('clique no mundo com o cursor solto só trava de novo (não lança nem desenha)', () => {
@@ -55,11 +54,11 @@ test('clique no mundo com o cursor solto só trava de novo (não lança nem dese
   assert.ok(downBlock.includes('worldClickRelocks('), 'o clique devia decidir por worldClickRelocks');
   const i = downBlock.indexOf('worldClickRelocks(');
   const seg = downBlock.slice(i, i + 200);
-  assert.ok(seg.includes('cursorFree = false; tryLock(); return;'), 'o clique devia limpar o cursor solto, travar e voltar');
+  assert.ok(seg.includes('cursorBack(); return;'), 'o clique devia limpar o cursor solto, travar e voltar');
 });
 
 test('o banner de controles documenta o Tab', () => {
-  assert.ok(player.includes('Tab solta o cursor'), 'o banner devia dizer que o Tab solta o cursor');
+  assert.ok(player.includes('Tab mostra a seta'), 'o banner devia dizer que o Tab solta o cursor');
 });
 
 // --- a barra continua lançando: com o cursor solto o clique chega nela ---

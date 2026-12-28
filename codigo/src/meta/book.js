@@ -141,7 +141,7 @@ export const BOOK = [
   T({ id: 'portals', ch: 'O mundo', icon: '🌀', title: 'Portais e névoa do mapa',
     text: 'Cada região tem um círculo de pedras. Chegue perto para liberar o portal. No mapa (M), toque num 🌀 liberado para viajar até ele, fora de combate. O mapa só mostra o terreno por onde você já passou.' }),
   T({ id: 'questlog', ch: 'Controles', icon: '📜', title: 'Diário de missões e barra', open: true,
-    text: 'Tecla . (ponto) ou 📜: lista tudo o que falta fazer, do mais perto ao mais longe. Toque num objetivo para rastrear: a bússola no topo aponta para ele. Tecla , (vírgula) ou ⚙️ na barra: escolha quais magias ficam na barra, a ordem e uma segunda barra opcional.' }),
+    text: 'Tecla J ou 📜: lista tudo o que falta fazer, do mais perto ao mais longe. Toque num objetivo para rastrear: a bússola no topo aponta para ele. Tecla , (vírgula) ou ⚙️ na barra: escolha quais magias ficam na barra, a ordem e uma segunda barra opcional.' }),
   T({ id: 'wizard', ch: 'Progresso', icon: '🧙', title: 'Escolas e criação do mago', open: true,
     text: 'Menu → 🧙 Criar mago: escolha a escola (Piromante, Criomante, Tempestuoso ou Druida) e as cores do seu mago. A escola dá +20% de dano nos elementos dela, −15% de mana nas magias dela e um bônus passivo. Todas as magias continuam funcionando.' }),
   T({ id: 'rep', ch: 'Progresso', icon: '🤝', title: 'Reputação e mercador', when: () => Object.values(meta.rep || {}).some(v => v > 0),

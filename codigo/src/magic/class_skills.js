@@ -49,6 +49,7 @@ import { aether } from '../fx/aether.js';
 import { armDur, armFire, armHit, armMove, armShot, armSound, armSpin, basicReady, heroArm, meleeArm, pickArm } from './arm_combat.js';
 import { armOpen, armsOf } from '../meta/arms_calc.js';
 import { openArsenal } from '../ui/arsenal.js';
+import { MOBILE } from '../config.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -720,6 +721,7 @@ export function openClassShopModal(slotIndex = 0) {
 }
 
 let clusterEl = null;
+const kbd = k => MOBILE ? '' : ` data-key="${k}"`; // selo com a tecla, só no computador
 
 export function ensureClassSkillBar() {
   if (!barEl) {
@@ -760,7 +762,7 @@ export function refreshClassSkillBar() {
     return;
   }
   syncMageBar(false); el.style.display = 'flex';
-  if (clusterEl) clusterEl.style.display = 'block';
+  if (clusterEl) clusterEl.style.display = MOBILE ? 'block' : 'none';
   const now = performance.now();
   const atk = cls.basicAttack;
   const atkRem = atk ? Math.max(0, ((classState.cooldowns[atk.id] || 0) - now) / 1000) : 0;
@@ -770,12 +772,12 @@ export function refreshClassSkillBar() {
   const usesLock = classUsesTargetLock(cls.id);
 
   // 1) Micro-barra tática (Alvo apenas no Arqueiro + Postura de Arma + 2 Slots Compráveis da Classe)
-  const tgtBtn = usesLock ? `<button data-ctgt="1" title="Travar próximo alvo (Tab · Arqueiro)" style="border:1.5px solid ${tgt.e?.alive ? '#ef4444' : '#64748b'};background:linear-gradient(160deg,#2a1215,#0f0a0c)">
+  const tgtBtn = usesLock ? `<button data-ctgt="1"${kbd('U')} title="Travar próximo alvo" style="border:1.5px solid ${tgt.e?.alive ? '#ef4444' : '#64748b'};background:linear-gradient(160deg,#2a1215,#0f0a0c)">
     <span>🎯</span>
     <span style="font-size:8px;color:#fca5a5;margin-top:-2px">ALVO</span>
   </button>` : '';
 
-  const stanceBtn = stance ? `<button data-cstance="1" title="Arsenal: trocar o tipo de arma" style="border:1.5px solid #e5b94c;background:linear-gradient(160deg,#272014,#0f0d0a)">
+  const stanceBtn = stance ? `<button data-cstance="1"${kbd('N')} title="Arsenal: trocar o tipo de arma" style="border:1.5px solid #e5b94c;background:linear-gradient(160deg,#272014,#0f0d0a)">
     <span>${stance.icon}</span>
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">ARMA</span>
   </button>` : '';
@@ -783,13 +785,13 @@ export function refreshClassSkillBar() {
   const extraSlots = slots.map((skId, sIdx) => {
     const sk = skId ? classSkillById(cls.id, skId) : null;
     if (!sk) {
-      return `<button data-cslot-empty="${sIdx}" title="Slot vazio de ${cls.name}: toque para comprar/equipar técnica" style="border:1.5px dashed #c89b3c88;background:rgba(12,15,28,.65);color:#fde68a">
+      return `<button data-cslot-empty="${sIdx}"${kbd(sIdx + 6)} title="Slot vazio de ${cls.name}: toque para comprar/equipar técnica" style="border:1.5px dashed #c89b3c88;background:rgba(12,15,28,.65);color:#fde68a">
         <span style="font-size:16px">＋</span>
         <span style="font-size:8px;opacity:.75;margin-top:-2px">SLOT</span>
       </button>`;
     }
     const st = skillState(cls, sk, now), cdTxt = st.over;
-    return `<button data-csk-id="${sk.id}" class="${st.cls}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid #facc15aa;background:linear-gradient(160deg,#251b38,#0d0f1d)">
+    return `<button data-csk-id="${sk.id}"${kbd(sIdx + 6)} class="${st.cls}" title="${sk.name}: ${sk.desc}" style="border:1.5px solid #facc15aa;background:linear-gradient(160deg,#251b38,#0d0f1d)">
       <span>${sk.icon}</span>
       <span style="font-size:8px;color:#fde68a;margin-top:-2px">${sIdx + 6}</span>
       ${cdTxt}
@@ -797,24 +799,25 @@ export function refreshClassSkillBar() {
   }).join('');
 
   const sup = cls.supreme && (online.on ? online.me?.lv || 1 : lvl.level || 1) >= 15 ? cls.supreme : null, sst = sup && skillState(cls, sup, now); // aparece no nível 15, trancada, para você ver o que vem
-  const supBtn = sup ? `<button data-csk-id="${sup.id}" class="sup ${sst.cls}" title="${sup.name}: ${sup.desc}"><span>${sup.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPREMA</span>${sst.over}</button>` : '';
+  const supBtn = sup ? `<button data-csk-id="${sup.id}"${kbd(8)} class="sup ${sst.cls}" title="${sup.name}: ${sup.desc}"><span>${sup.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPREMA</span>${sst.over}</button>` : '';
   const sp2 = cls.supreme2 && (online.on ? online.me?.lv || 1 : lvl.level || 1) >= 50 ? cls.supreme2 : null, st2 = sp2 && skillState(cls, sp2, now);
-  const sup2Btn = sp2 ? `<button data-csk-id="${sp2.id}" class="sup two ${st2.cls}" title="${sp2.name}: ${sp2.desc}"><span>${sp2.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPR. 2</span>${st2.over}</button>` : '';
-  const dodgeBtn = `<button data-cdodge="1" title="Rolamento tático com invulnerabilidade (Shift)" style="border:1.5px solid #38bdf8aa;background:linear-gradient(160deg,#0f2536,#0a101d)">
+  const sup2Btn = sp2 ? `<button data-csk-id="${sp2.id}"${kbd(9)} class="sup two ${st2.cls}" title="${sp2.name}: ${sp2.desc}"><span>${sp2.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPR. 2</span>${st2.over}</button>` : '';
+  const dodgeBtn = `<button data-cdodge="1"${kbd('Q')} title="Rolamento tático com invulnerabilidade" style="border:1.5px solid #38bdf8aa;background:linear-gradient(160deg,#0f2536,#0a101d)">
     <span>💨</span>
     <span style="font-size:8px;color:#7dd3fc;margin-top:-2px">ROLAR</span>
   </button>`;
 
-  const parryBtn = `<button data-cparry="1" class="${parry.riposte > 0 ? 'ready' : ''}" title="Aparar no tempo certo (G)" style="border:1.5px solid ${parry.riposte > 0 ? '#facc15' : '#e5b94caa'};background:linear-gradient(160deg,#3a2a0e,#120d08);opacity:${parry.cd > 0 && !(parry.riposte > 0) ? .5 : 1}">
+  const parryBtn = `<button data-cparry="1"${kbd('G')} class="${parry.riposte > 0 ? 'ready' : ''}" title="Aparar no tempo certo" style="border:1.5px solid ${parry.riposte > 0 ? '#facc15' : '#e5b94caa'};background:linear-gradient(160deg,#3a2a0e,#120d08);opacity:${parry.cd > 0 && !(parry.riposte > 0) ? .5 : 1}">
     <span>🤺</span>
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">APARAR</span>
   </button>`;
 
-  const barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots + supBtn + sup2Btn; document.body.classList.toggle('csk4', barHtml.split('<button').length > 7); // em retrato, quatro fileiras: as barras de vida sobem uma
+  const desk = !MOBILE; // no computador tudo mora numa barra só, na ordem das teclas; o arco do polegar é do celular
+  let barHtml = tgtBtn + stanceBtn + dodgeBtn + parryBtn + extraSlots + supBtn + sup2Btn; document.body.classList.toggle('csk4', barHtml.split('<button').length > 7); // em retrato, quatro fileiras: as barras de vida sobem uma
 
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
   const autoCls = `l2-atk${pressed('atk') ? ' press' : ''}`;
-  const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1" title="${atk.name}: ${atk.desc}">
+  const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1"${kbd('🖱️')} title="${atk.name}: ${atk.desc}">
     <span class="l2-ico">${stance.icon}</span>
     <span class="l2-lab">ATK</span>
     ${atkRem > 0.05 ? `<span class="l2-cd">${atkRem.toFixed(1)}</span>` : ''}
@@ -822,14 +825,14 @@ export function refreshClassSkillBar() {
 
   const arcBtns = cls.skills.map((sk, idx) => {
     const st = skillState(cls, sk, now), cdTxt = st.over;
-    return `<button class="l2-sk l2-sk-${idx} ${st.cls}${held.id === sk.id ? ` hold h${held.lv}` : ''}" data-csk="${idx}" title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
+    return `<button class="l2-sk l2-sk-${idx} ${st.cls}${held.id === sk.id ? ` hold h${held.lv}` : ''}" data-csk="${idx}"${kbd(idx + 1)} title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
       <span>${sk.icon}</span>
       <span class="l2-k">${sk.key}</span>
       ${cdTxt}
     </button>`;
   }).join('');
 
-  const padHtml = bigAtk + arcBtns; if (el.__h === barHtml && clusterEl.__h === padHtml) return; // nada mudou: não troca o botão embaixo do dedo
+  let padHtml = bigAtk + arcBtns; if (desk) { barHtml = padHtml + extraSlots + supBtn + sup2Btn + '<u></u>' + dodgeBtn + parryBtn + stanceBtn + tgtBtn; padHtml = ''; } if (el.__h === barHtml && clusterEl.__h === padHtml) return; // nada mudou: não troca o botão embaixo do dedo
   el.innerHTML = el.__h = barHtml; clusterEl.innerHTML = clusterEl.__h = padHtml;
 
   const tBtn = el.querySelector('[data-ctgt]');
@@ -846,9 +849,9 @@ export function refreshClassSkillBar() {
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openClassShopModal(Number(b.dataset.cslotEmpty)); });
   });
 
-  const bBtn = clusterEl.querySelector('[data-cbasic]');
+  const padEl = desk ? el : clusterEl, bBtn = padEl.querySelector('[data-cbasic]');
   if (bBtn) bBtn.addEventListener('pointerdown', e => { padDown(e); });
-  clusterEl.querySelectorAll('button[data-csk]').forEach(b => {
+  padEl.querySelectorAll('button[data-csk]').forEach(b => {
     b.addEventListener('pointerdown', e => { padDown(e); });
   });
 }

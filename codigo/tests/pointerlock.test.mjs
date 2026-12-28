@@ -36,7 +36,7 @@ test('tryLock trava o ponteiro também no modo sem câmera', () => {
 
 test('soltar o pointer lock pausa o jogo — exceto quando foi o Tab soltando o cursor (Q-101)', () => {
   assert.ok(lockBlock.includes('shouldPauseOnUnlock'), 'destravar devia decidir pela função pura shouldPauseOnUnlock');
-  assert.ok(lockBlock.includes('cursorFree = false'), 'travar de novo devia limpar o cursor solto');
+  assert.ok(lockBlock.includes('cursorLocked()'), 'travar de novo devia limpar o cursor solto');
   assert.ok(!lockBlock.includes('if (S.playing && !S.paused && !S.tutorial) togglePause();'), 'o pause direto não pode mais existir: Tab não pode pausar');
 });
 

@@ -72,8 +72,8 @@ export function petAttack() {
 }
 function drawButton(me) {
   const show = online.on && S.playing && me && me.lv >= (online.cat?.petLv || 10) && !online.dead && !['arena', 'vale', 'casa'].includes(me.place); if (!btn) {
-    if (!show) return; btn = document.createElement('button'); btn.id = 'petbtn'; btn.title = 'Companheiro (tecla ,): toque para atacar, segure para trocar'; const ic = document.createElement('span'), cd = document.createElement('b'); btn.append(ic, cd); btn.ic = ic; btn.cd = cd; document.body.append(btn);
-    btn.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); hold = setTimeout(() => { hold = 0; openPets(); }, 480); }; btn.onpointerup = e => { e.stopPropagation(); if (hold) { clearTimeout(hold); hold = 0; petAttack(); } }; btn.onpointercancel = btn.onpointerleave = () => { clearTimeout(hold); hold = 0; }; btn.oncontextmenu = e => e.preventDefault(); addEventListener('keydown', e => { if (e.code === 'Comma' && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') && !btn.hidden) petAttack(); });
+    if (!show) return; btn = document.createElement('button'); btn.id = 'petbtn'; btn.title = 'Companheiro: toque para atacar, segure para trocar'; const ic = document.createElement('span'), cd = document.createElement('b'); btn.append(ic, cd); btn.ic = ic; btn.cd = cd; document.body.append(btn);
+    btn.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); hold = setTimeout(() => { hold = 0; openPets(); }, 480); }; btn.onpointerup = e => { e.stopPropagation(); if (hold) { clearTimeout(hold); hold = 0; petAttack(); } }; btn.onpointercancel = btn.onpointerleave = () => { clearTimeout(hold); hold = 0; }; btn.oncontextmenu = e => e.preventDefault();
   }
   btn.hidden = !show; if (!show) return; const ic = online.cat.pets.find(p => p.id === me.pet)?.icon || '🐾', left = me.pet ? Math.max(0, (readyAt - performance.now()) / 1000) : 0, tx = left > 0 ? left.toFixed(left < 3 ? 1 : 0) : ''; if (btn.ic.textContent !== ic) btn.ic.textContent = ic; if (btn.cd.textContent !== tx) { btn.cd.textContent = tx; btn.classList.toggle('cool', !!tx); }
 }

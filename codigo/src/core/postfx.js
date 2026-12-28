@@ -2,7 +2,7 @@
 // @imports-begin
 import * as THREE from 'three';
 import { MOBILE, level } from '../config.js';
-import { camera, composer, onResize, scene, sunDir } from './engine.js';
+import { camera, composer, grade, onResize, scene, sunDir } from './engine.js';
 import { S } from '../state.js';
 import { weather } from './weather.js';
 // @imports-end
@@ -19,14 +19,15 @@ export const rays = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, sun: { value: new THREE.Vector2(.5, .5) }, strength: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 sun; uniform float strength; varying vec2 vUv;
+    float ok1(float x){ return x < 48.0 ? max(x, 0.0) : (x >= 48.0 ? 48.0 : 0.0); } vec3 ok3(vec3 c){ return vec3(ok1(c.r), ok1(c.g), ok1(c.b)); }
     void main(){
-      vec4 c = texture2D(tDiffuse, vUv);
+      vec4 c = vec4(ok3(texture2D(tDiffuse, vUv).rgb), 1.0);
       if (strength <= .001) { gl_FragColor = c; return; }
       vec2 d = (vUv - sun) * (.85 / ${N}.0);
       // v41.0: dithering por pixel elimina faixas (banding) nos raios de sol usando 30-42% menos leituras de textura
       float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
       vec2 uv = vUv - d * jitter; float decay = 1.0; vec3 acc = vec3(0.0);
-      for (int i = 0; i < ${N}; i++) { uv -= d; vec3 s = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb; acc += min(s, vec3(3.0)) * max(0.0, dot(s, vec3(.3, .59, .11)) - 1.7) * decay; decay *= .93; }
+      for (int i = 0; i < ${N}; i++) { uv -= d; vec3 s = ok3(texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb); acc += min(s, vec3(3.0)) * max(0.0, dot(s, vec3(.3, .59, .11)) - 1.7) * decay; decay *= .93; }
       float nearSun = exp(-length((vUv - sun) * vec2(1.6, 1.0)) * 2.5); // os feixes nascem perto do sol
       gl_FragColor = vec4(c.rgb + acc * strength * nearSun * (1.25 / ${N}.0) * vec3(1.0, .88, .7), c.a);
     }`
@@ -36,7 +37,7 @@ export function setupPostFx() {
   if (!composer) return;
   const passes = composer.passes;
   // (testei a oclusão de ambiente GTAO: deixava manchas pretas no céu, então ficou de fora)
-  const outIdx = passes.findIndex(p => p.constructor.name === 'OutputPass');
+  const outIdx = passes.indexOf(grade);
   passes.splice(outIdx < 0 ? passes.length : outIdx, 0, rays); // em HDR, antes de converter as cores
   // reflexo de lente: luz "fantasma" (intensidade 0) longe, na direção do sol.
   // O Lensflare lê a tela para saber se o sol está tapado, e isso não funciona com antisserrilhado

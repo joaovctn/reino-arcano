@@ -56,58 +56,63 @@ function pending() {
   if (online.on) { const me = online.me, c = online.cat; return me && c?.paths ? Object.keys(me.uses || {}).filter(id => c.paths[id] && !me.path[id] && techRank(me.uses[id], c.rankAt) >= 2).length : 0; }
   const h = curClass(); return h ? treePoints(h) : meta.lvl?.points || 0;
 }
+export function openBag() { if (online.on) { openOnlineBag(); return; } renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; }
+export const openTreeWin = () => online.on ? openSkills() : curClass() ? openTree() : openMageMasterModal();
+export const openQuests = () => online.on ? openOnlineQuest() : S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog();
+export const drawerOpen = () => moreOpen;
+export function toggleDrawer(on) { moreOpen = on; if (moreEl) moreEl.hidden = !on; el?.querySelector('[data-q="more"]')?.classList.toggle('open', on); }
 const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
 
 // Barra principal: no máximo 6 botões compactos (nunca estoura a tela no celular!)
 const CORE_BTNS = [
-  { id: 'gear', icon: '🎒', key: 'B', show: () => true, go: () => { if (online.on) { openOnlineBag(); return; } renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; } },
-  { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => online.on ? openSkills() : curClass() ? openTree() : openMageMasterModal() }, // técnicas: árvore da classe, livraria do mago ou painel online
-  { id: 'realms', icon: '🌀', key: 'T', show: () => true, go: () => openWorldMapModal() },
-  { id: 'quests', icon: '📜', key: '.', show: () => true, go: () => online.on ? openOnlineQuest() : S.mode === 'mmorpg' ? openQuestCaptainModal() : toggleQuestLog() },
-  { id: 'more', icon: '✨', key: '+', show: () => true, go: () => { moreOpen = !moreOpen; if (moreEl) moreEl.hidden = !moreOpen; } }
+  { id: 'gear', icon: '🎒', name: 'Mochila', show: () => true, go: () => openBag() },
+  { id: 'books', icon: '📚', name: 'Habilidades', show: () => true, go: () => openTreeWin() }, // técnicas: árvore da classe, livraria do mago ou painel online
+  { id: 'realms', icon: '🌀', name: 'Reinos', show: () => true, go: () => openWorldMapModal() },
+  { id: 'quests', icon: '📜', name: 'Missões', show: () => true, go: () => openQuests() },
+  { id: 'more', icon: '✨', name: 'Mais opções', show: () => true, go: () => toggleDrawer(!moreOpen) }
 ];
 
 // Gaveta expansível ✨: poderes especiais, mapa grande, grimório, estábulo, castelo de sangue e forja
 const EXTRA_BTNS = [
-  { id: 'arsenal', icon: '⚔️', key: 'O', show: () => true, go: () => openArsenal() },
-  { id: 'swapchar', icon: '👥', key: '', show: () => true, go: () => leaveTo('roster') },
-  { id: 'classselect', icon: '🎭', key: 'J', show: () => true, go: () => openClassSelectModal() },
-  { id: 'subclass', icon: '⚡', key: 'N', show: () => true, go: () => openSubclassModal() },
-  { id: 'gems', icon: '💎', key: 'E', show: () => true, go: () => online.on ? openOnlineForge() : openGemsModal() },
-  { id: 'vault', icon: '📦', key: 'V', show: () => true, go: () => online.on ? openOnlineBag() : openAccountVaultModal() },
-  { id: 'bestiary', icon: '📖', key: 'B', show: () => true, go: () => openBestiaryMasteryModal() },
-  { id: 'market', icon: '🛒', key: 'M', show: () => true, go: () => online.on ? openMarket() : openRelicMarketModal() },
-  { id: 'raidboard', icon: '☠️', key: 'R', show: () => true, go: () => openRaidBoardModal(getBossRespawnMap()) },
-  { id: 'totem', icon: '🌿', key: 'G', show: () => true, go: () => castHealingTotem() },
-  { id: 'parry', icon: '🤺', key: 'G', show: () => S.mode === 'mmorpg', go: () => parryPress() },
-  { id: 'mark', icon: '📍', key: 'Y', show: () => true, go: () => toggleMarkMenu() },
-  { id: 'gest', icon: '🙌', key: 'G', show: () => true, go: () => toggleGestureMenu() },
-  { id: 'secrets', icon: '🗝️', key: 'S', show: () => S.mode === 'mmorpg' || online.on, go: () => openSecrets() },
-  { id: 'dodge', icon: '💨', key: 'Shift', show: () => true, go: () => triggerDodgeRoll() },
-  { id: 'stables', icon: '🐎', key: 'H', show: () => true, go: () => online.on ? toggleMmoMount() : openStablesModal() },
-  { id: 'bloodcastle', icon: '🩸', key: 'C', show: () => true, go: () => enterBloodCastle() },
-  { id: 'guild', icon: '🏰', key: 'Y', show: () => true, go: () => online.on ? openClan() : openGuildModal() },
-  { id: 'karma', icon: '⚖️', key: 'P', show: () => true, go: () => openKarmaModal() },
-  { id: 'chat', icon: '💬', key: 'Enter', show: () => true, go: () => online.on ? openOnlineChat() : openPartyChatModal() },
-  { id: 'trade', icon: '🤝', key: 'X', show: () => true, go: () => online.on ? openParty() : openTradeModal() },
-  { id: 'assets3d', icon: '📦', key: 'A', show: () => true, go: () => openAssetStudioModal() },
-  { id: 'grim', icon: '📖', key: 'K', show: () => true, go: () => online.on ? openSkills() : openTree() },
-  { id: 'map', icon: '🗺️', key: 'M', show: () => true, go: () => toggleBigMap() },
-  { id: 'target', icon: '🎯', key: 'U', show: () => (meta.heroClass || 'mage') === 'archer', go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
-  { id: 'awaken', icon: '🌟', key: 'X', show: () => highOrAdm() || awaken.meter >= 100, go: () => tryAwaken() },
-  { id: 'singularity', icon: '🕳️', key: 'V', show: () => highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
-  { id: 'rewind', icon: '⏳', key: 'R', show: () => highOrAdm(), go: () => triggerRewind() },
-  { id: 'supremes', icon: '⚡', key: 'N', show: () => highOrAdm(), go: () => openSupremesModal() },
-  { id: 'epic36', icon: '🌀', key: 'O', show: () => highOrAdm(), go: () => openEpic36Modal() },
-  { id: 'photo35', icon: '📸', key: 'F9', show: () => true, go: () => togglePhotoMode35() },
-  { id: 'hourglass', icon: '⌛', key: 'T', show: () => learned('hourglass'), go: () => castRune('hourglass') },
-  { id: 'golem', icon: '🗿', key: 'G', show: () => learned('golem'), go: () => castRune('golem') },
-  { id: 'wolf', icon: '🐺', key: 'K', show: () => highOrAdm(), go: () => toggleWolf() },
-  { id: 'pet', icon: '🐺', key: 'L', show: () => highOrAdm(), go: () => togglePet() },
-  { id: 'potion', icon: '🧪', key: 'P', show: () => Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n), go: () => openPotions() },
-  { id: 'f0', icon: '⚗️', key: 'Z', show: () => !!meta.forged?.[0], go: () => castForged(0) },
-  { id: 'f1', icon: '⚗️', key: 'H', show: () => !!meta.forged?.[1], go: () => castForged(1) },
-  { id: 'f2', icon: '⚗️', key: 'J', show: () => !!meta.forged?.[2], go: () => castForged(2) }
+  { id: 'arsenal', icon: '⚔️', name: 'Tipo de arma', show: () => true, go: () => openArsenal() },
+  { id: 'swapchar', icon: '👥', name: 'Trocar de personagem', show: () => true, go: () => leaveTo('roster') },
+  { id: 'classselect', icon: '🎭', name: 'Classe', show: () => true, go: () => openClassSelectModal() },
+  { id: 'subclass', icon: '⚡', name: 'Especialização', show: () => true, go: () => openSubclassModal() },
+  { id: 'gems', icon: '💎', name: 'Gemas e forja', show: () => true, go: () => online.on ? openOnlineForge() : openGemsModal() },
+  { id: 'vault', icon: '📦', name: 'Baú', show: () => true, go: () => online.on ? openOnlineBag() : openAccountVaultModal() },
+  { id: 'bestiary', icon: '📖', name: 'Bestiário', show: () => true, go: () => openBestiaryMasteryModal() },
+  { id: 'market', icon: '🛒', name: 'Mercado', show: () => true, go: () => online.on ? openMarket() : openRelicMarketModal() },
+  { id: 'raidboard', icon: '☠️', name: 'Chefes do mundo', show: () => true, go: () => openRaidBoardModal(getBossRespawnMap()) },
+  { id: 'totem', icon: '🌿', name: 'Totem de cura', show: () => true, go: () => castHealingTotem() },
+  { id: 'parry', icon: '🤺', name: 'Aparar', show: () => S.mode === 'mmorpg', go: () => parryPress() },
+  { id: 'mark', icon: '📍', name: 'Marcar', show: () => true, go: () => toggleMarkMenu() },
+  { id: 'gest', icon: '🙌', name: 'Gestos', show: () => true, go: () => toggleGestureMenu() },
+  { id: 'secrets', icon: '🗝️', name: 'Segredos', show: () => S.mode === 'mmorpg' || online.on, go: () => openSecrets() },
+  { id: 'dodge', icon: '💨', name: 'Rolar', show: () => true, go: () => triggerDodgeRoll() },
+  { id: 'stables', icon: '🐎', name: 'Montaria', show: () => true, go: () => online.on ? toggleMmoMount() : openStablesModal() },
+  { id: 'bloodcastle', icon: '🩸', name: 'Castelo de Sangue', show: () => true, go: () => enterBloodCastle() },
+  { id: 'guild', icon: '🏰', name: 'Clã', show: () => true, go: () => online.on ? openClan() : openGuildModal() },
+  { id: 'karma', icon: '⚖️', name: 'Reputação', show: () => true, go: () => openKarmaModal() },
+  { id: 'chat', icon: '💬', name: 'Conversa', show: () => true, go: () => online.on ? openOnlineChat() : openPartyChatModal() },
+  { id: 'trade', icon: '🤝', name: 'Grupo', show: () => true, go: () => online.on ? openParty() : openTradeModal() },
+  { id: 'assets3d', icon: '📦', name: 'Modelos 3D', show: () => true, go: () => openAssetStudioModal() },
+  { id: 'grim', icon: '📖', name: 'Grimório', show: () => true, go: () => online.on ? openSkills() : openTree() },
+  { id: 'map', icon: '🗺️', name: 'Mapa grande', show: () => true, go: () => toggleBigMap() },
+  { id: 'target', icon: '🎯', name: 'Alvo', show: () => (meta.heroClass || 'mage') === 'archer', go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
+  { id: 'awaken', icon: '🌟', name: 'Despertar', show: () => highOrAdm() || awaken.meter >= 100, go: () => tryAwaken() },
+  { id: 'singularity', icon: '🕳️', name: 'Singularidade', show: () => highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
+  { id: 'rewind', icon: '⏳', name: 'Voltar no tempo', show: () => highOrAdm(), go: () => triggerRewind() },
+  { id: 'supremes', icon: '⚡', name: 'Supremos', show: () => highOrAdm(), go: () => openSupremesModal() },
+  { id: 'epic36', icon: '🌀', name: 'Poderes épicos', show: () => highOrAdm(), go: () => openEpic36Modal() },
+  { id: 'photo35', icon: '📸', name: 'Câmera de cinema', show: () => true, go: () => togglePhotoMode35() },
+  { id: 'hourglass', icon: '⌛', name: 'Ampulheta', show: () => learned('hourglass'), go: () => castRune('hourglass') },
+  { id: 'golem', icon: '🗿', name: 'Golem', show: () => learned('golem'), go: () => castRune('golem') },
+  { id: 'wolf', icon: '🐺', name: 'Lobo espectral', show: () => highOrAdm(), go: () => toggleWolf() },
+  { id: 'pet', icon: '🐺', name: 'Faísca', show: () => highOrAdm(), go: () => togglePet() },
+  { id: 'potion', icon: '🧪', name: 'Poções', show: () => Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n), go: () => openPotions() },
+  { id: 'f0', icon: '⚗️', name: 'Magia forjada 1', show: () => !!meta.forged?.[0], go: () => castForged(0) },
+  { id: 'f1', icon: '⚗️', name: 'Magia forjada 2', show: () => !!meta.forged?.[1], go: () => castForged(1) },
+  { id: 'f2', icon: '⚗️', name: 'Magia forjada 3', show: () => !!meta.forged?.[2], go: () => castForged(2) }
 ];
 
 function build() {
@@ -117,17 +122,17 @@ function build() {
 #quickbar button,#quickmore button{width:40px;height:40px;border-radius:8px;border:1px solid #c89b3c88;background:linear-gradient(180deg,#1a1d28ee,#0c0d14f2);color:#f3e8d2;font-size:18px;position:relative;padding:0;touch-action:manipulation;box-shadow:0 2px 10px #000a;flex:0 0 auto}
 #quickbar button.pts{border-color:#facc15}#quickbar button.pts::after{content:attr(data-n);position:absolute;right:-4px;top:-5px;min-width:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:#facc15;color:#1c1204;font:800 10px/15px system-ui}
 #quickbar button[data-q="more"].open{border-color:#facc15;box-shadow:0 0 12px #facc1566}
-#quickbar button small,#quickmore button small{position:absolute;right:2px;bottom:0;font:700 9px system-ui;color:#c89b3c}#quickbar button.ready,#quickmore button.ready{background:linear-gradient(160deg,#b45309,#78350f);box-shadow:0 0 14px #f59e0b;animation:qpulse 1s ease-in-out infinite}
+#quickbar button.ready,#quickmore button.ready{background:linear-gradient(160deg,#b45309,#78350f);box-shadow:0 0 14px #f59e0b;animation:qpulse 1s ease-in-out infinite}
 #quickmore{position:absolute;top:46px;left:50%;transform:translateX(-50%);z-index:31;display:grid;grid-template-columns:repeat(5,40px);gap:5px;padding:7px;border-radius:10px;background:#0d0f18f2;border:1px solid #c89b3caa;box-shadow:0 10px 26px #000c}
 #quickmore[hidden]{display:none}
 @keyframes qpulse{50%{transform:scale(1.06)}}
 @media (max-width:720px){#quickbar{top:56px;left:8px;transform:none;gap:3px}#quickbar button,#quickmore button{width:33px;height:33px;font-size:15px}#quickmore{top:39px;left:0;transform:none;grid-template-columns:repeat(5,33px)}}
-@media (pointer:coarse){#quickbar small,#quickmore small{display:none}}
+#quickbar em,#quickmore em{display:none}
 @media (orientation:landscape) and (max-height:500px){#quickbar{top:6px;left:50%;transform:translateX(-50%);gap:4px}#quickbar button{width:36px;height:36px;font-size:17px;border-radius:6px}#quickmore{top:42px;left:50%;transform:translateX(-50%)}}
 #quickbar button.dim,#quickmore button.dim{opacity:.45}body.intro-on #quickbar,body.intro-on #quickmore{display:none}`;
   document.head.appendChild(st);
 
-  el.innerHTML = CORE_BTNS.map(b => `<button data-q="${b.id}" title="${b.id}">${b.icon}<small>${b.key}</small></button>`).join('');
+  el.innerHTML = CORE_BTNS.map(b => `<button data-q="${b.id}" title="${b.name}">${b.icon}<em>${b.name}</em></button>`).join('');
   el.appendChild(moreEl);
   for (const b of CORE_BTNS) {
     el.querySelector(`[data-q="${b.id}"]`).addEventListener('pointerdown', e => {
@@ -136,12 +141,11 @@ function build() {
       el.querySelector('[data-q="more"]')?.classList.toggle('open', moreOpen);
     });
   }
-  moreEl.innerHTML = EXTRA_BTNS.map(b => `<button data-q="${b.id}" title="${b.id}">${b.icon}<small>${b.key}</small></button>`).join('');
+  moreEl.innerHTML = EXTRA_BTNS.map(b => `<button data-q="${b.id}" title="${b.name}">${b.icon}<em>${b.name}</em></button>`).join('');
   for (const b of EXTRA_BTNS) {
     moreEl.querySelector(`[data-q="${b.id}"]`).addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
-      moreOpen = false; moreEl.hidden = true;
-      el.querySelector('[data-q="more"]')?.classList.remove('open');
+      toggleDrawer(false);
       b.go();
     });
   }

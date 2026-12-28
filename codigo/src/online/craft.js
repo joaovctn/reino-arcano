@@ -37,10 +37,10 @@ export function tickCraft(dt) {
     if (d < bd) { bd = d; best = s; }
   }
   nearSpot = best; btn ??= makeBtn(); const show = !!best && !online.dead && !S.paused; if (btn.hidden === show) btn.hidden = !show;
-  if (show) { const t = busy > 0 ? `${Math.round((1 - busy / busyMax) * 100)}%` : LABEL[best.kind] + (MOBILE ? '' : ' [F]'); if (btn.textContent !== t) btn.textContent = t; }
+  if (show) { const t = busy > 0 ? `${Math.round((1 - busy / busyMax) * 100)}%` : LABEL[best.kind] + (MOBILE ? '' : ' [E]'); if (btn.textContent !== t) btn.textContent = t; }
 }
 function makeBtn() { const b = mkEl('button', 'on-gather'); b.type = 'button'; b.hidden = true; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); gatherNearest(); }); document.body.append(b); return b; }
-// true = havia um ponto por perto (a tecla F então não chama a montaria)
+// true = havia um ponto por perto (a tecla E então não procura mais nada)
 export function gatherNearest() { if (!online.on || !nearSpot || online.dead) return false; if (busy <= 0) act('gather', nearSpot.i); return true; }
 export const craftSpots = () => spots; // minimapa
 export function onGather(what, a, b) {

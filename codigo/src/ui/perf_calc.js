@@ -8,3 +8,6 @@ export function perfAdvice(samples, level, slack, mobile) {
   if (mid >= 57 && low >= 52 && slack && level < 2) return { to: level + 1, mid: Math.round(mid), low: Math.round(low) };
   return null; // está bom: não incomoda ninguém
 }
+
+// navegador desenhando sem a placa de vídeo (aceleração desligada ou driver com problema): nenhum ajuste de gráfico salva isso
+export const softGpu = name => /swiftshader|llvmpipe|softpipe|basic render|software/i.test(name || '');

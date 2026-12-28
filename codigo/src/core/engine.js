@@ -1,6 +1,7 @@
 // Motor gráfico: renderizador, cena, câmera, céu, luz do sol e pós-processamento.
 // @imports-begin
 import { S } from '../state.js';
+import { admit, cullBegin, nearFirst, setWarmer } from './lighten.js';
 // @imports-end
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -30,6 +31,7 @@ try {
   renderer.setPixelRatio(outRatio || ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; // comprime luz forte como uma câmera de cinema
   renderer.toneMappingExposure = .64;
+  renderer.setOpaqueSort(nearFirst);
   renderer.shadowMap.enabled = Q.shadow > 0;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   // sombras redesenhadas a cada 2-3 quadros: o mapa de sombra desenha a cena inteira de novo (vista do sol),
@@ -41,10 +43,10 @@ let shadowTick = 0;
 
 export const scene = new THREE.Scene();
 export const camera = new THREE.PerspectiveCamera(70, 1, .25, 3200); // near 0.25: 2.5x mais precisão no z-buffer (menos z-fighting no celular)
-camera.rotation.order = 'YXZ';
+camera.rotation.order = 'YXZ'; setWarmer(renderer, camera, scene);
 
 // ---------- céu físico ----------
-export const sky = new Sky();
+export const sky = new Sky(); sky.renderOrder = 5; // por último entre os opacos: as nuvens só são calculadas onde o céu aparece de fato
 sky.scale.setScalar(10000);
 // limita o brilho do céu: o sol não "vaza" no efeito de brilho e não embaça a cena
 // e desenha as nuvens no próprio céu: uma camada plana lá em cima, vista em perspectiva, com ruído em várias escalas.
@@ -170,9 +172,18 @@ export const handCam = new THREE.PerspectiveCamera(50, 1, .1, 100);
 // ---------- pós-processamento ----------
 // correção de cor: um pouco mais de contraste e saturação, mais vinheta nas bordas
 const GradeShader = {
-  uniforms: { style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, heat: { value: new THREE.Vector4(.5, .5, .2, 0) }, lens: { value: new THREE.Vector4(.5, .5, .2, 0) }, speedLines: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
+  uniforms: { exposure: { value: .64 }, style: { value: 0 }, still: { value: 0 }, dark: { value: 0 }, ink: { value: 0 }, inkA: { value: new THREE.Color('#2b1259') }, inkB: { value: new THREE.Color('#ffe6b0') }, heat: { value: new THREE.Vector4(.5, .5, .2, 0) }, lens: { value: new THREE.Vector4(.5, .5, .2, 0) }, speedLines: { value: 0 }, texel: { value: new THREE.Vector2(1 / 1280, 1 / 720) }, tDiffuse: { value: null }, cmat: { value: new THREE.Matrix3() }, aberr: { value: 0 }, vig: { value: .32 }, grain: { value: .022 }, time: { value: 0 }, contrast: { value: 1.08 }, saturation: { value: 1.12 }, tint: { value: new THREE.Vector3(1.02, 1, .97) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; uniform vec4 heat; uniform vec4 lens; uniform float speedLines; uniform vec2 texel; varying vec2 vUv;
+  fragmentShader: `uniform float exposure;
+    float ok1(float x){ return x < 48.0 ? max(x, 0.0) : (x >= 48.0 ? 48.0 : 0.0); }
+    vec3 film(vec3 c){ // o mesmo ACES + sRGB do three.js
+      c = vec3(ok1(c.r), ok1(c.g), ok1(c.b)) * (exposure / .6);
+      c = mat3(.59719, .07600, .02840, .35458, .90834, .13383, .04823, .01566, .83777) * c;
+      c = (c * (c + .0245786) - .000090537) / (c * (.983729 * c + .4329510) + .238081);
+      c = clamp(mat3(1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602) * c, 0., 1.);
+      return mix(pow(c, vec3(.41666)) * 1.055 - vec3(.055), c * 12.92, vec3(lessThanEqual(c, vec3(.0031308))));
+    }
+    uniform sampler2D tDiffuse; uniform mat3 cmat; uniform float aberr; uniform float vig; uniform float grain; uniform float time; uniform float contrast; uniform float saturation; uniform vec3 tint; uniform float dark; uniform float style; uniform float still; uniform float ink; uniform vec3 inkA; uniform vec3 inkB; uniform vec4 heat; uniform vec4 lens; uniform float speedLines; uniform vec2 texel; varying vec2 vUv;
     void main() {
       vec2 uv = vUv;
       float einstein = 0.0;
@@ -193,8 +204,8 @@ const GradeShader = {
         uv.x += sin(uv.y * 55.0 + time * 26.0) * .0065 * hm;
         uv.y += cos(uv.x * 48.0 - time * 22.0) * .005 * hm;
       }
-      vec4 c = texture2D(tDiffuse, clamp(uv, .001, .999));
-      if (aberr > .0005) { vec2 d = (uv - .5) * aberr; c.r = texture2D(tDiffuse, clamp(uv + d, .001, .999)).r; c.b = texture2D(tDiffuse, clamp(uv - d, .001, .999)).b; } // cores separadas nas bordas
+      vec4 c = vec4(film(texture2D(tDiffuse, clamp(uv, .001, .999)).rgb), 1.0);
+      if (aberr > .0005) { vec2 d = (uv - .5) * aberr; c.r = film(texture2D(tDiffuse, clamp(uv + d, .001, .999)).rgb).r; c.b = film(texture2D(tDiffuse, clamp(uv - d, .001, .999)).rgb).b; } // cores separadas nas bordas
       vec3 col = (c.rgb - .5) * contrast + .5;
       col += vec3(.95, .72, .38) * einstein * .55; // anel de Einstein dourado em volta da Singularidade
       if (speedLines > .01) { // v34.0 #8: linhas radiais de velocidade estilo anime nas bordas
@@ -209,8 +220,8 @@ const GradeShader = {
         col = mix(vec3(L2), col, 1.0 + .28 * style);
         col += (vec3(.065, .04, -.035) * smoothstep(.42, 1.0, L2) + vec3(-.03, .012, .065) * (1.0 - smoothstep(.0, .48, L2))) * style;
         vec2 px = texel;
-        vec3 n1 = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
-        vec3 n2 = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
+        vec3 n1 = film(texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb);
+        vec3 n2 = film(texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb);
         float e1 = abs(L2 - dot(n1, vec3(.299, .587, .114)));
         float e2 = abs(L2 - dot(n2, vec3(.299, .587, .114)));
         float edge = smoothstep(.11, .28, e1 + e2);
@@ -218,8 +229,8 @@ const GradeShader = {
         col = mix(col, col * vec3(.58, .55, .64), edge * .28 * style);
       } else { // v42.0: Visual 3D Adulto PBR (Lineage II / Fantasia Sombria — sombras profundas, nitidez realista, sem contorno cartoon)
         vec2 px = texel;
-        vec3 n1 = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb;
-        vec3 n2 = texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb;
+        vec3 n1 = film(texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb);
+        vec3 n2 = film(texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb);
         col += clamp((c.rgb - (n1 + n2) * .5) * .22, -.05, .05); // micro-nitidez para pedra, metal e armaduras
         float Lr = dot(col, vec3(.299, .587, .114));
         col = mix(vec3(Lr), col, .94); // paleta sóbria e madura (tira o ar plástico/infantil)
@@ -258,7 +269,7 @@ const UpscaleShader = {
 export const grade = new ShaderPass(GradeShader);
 if (Q.bloom && renderer) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: level === 2 ? 4 : 0 });
-  composer = new EffectComposer(renderer, rt);
+  composer = new EffectComposer(renderer, rt); setWarmer(renderer, camera, scene, composer.renderTarget1);
   composer.addPass(new RenderPass(scene, camera));
   const hp = new RenderPass(handScene, handCam); hp.clear = false; hp.clearDepth = true; handPass = hp;
   composer.addPass(hp);
@@ -267,15 +278,10 @@ if (Q.bloom && renderer) {
   // inteira (o "escurecer" ao soltar magias em sequência). Aqui todo pixel inválido vira 0 e o
   // brilho é limitado a 48 — bem acima do que o olho distingue depois do tone mapping.
   // O truque (x < 48.0) é falso tanto para NaN quanto para infinito, então pega os dois sem isnan().
-  composer.addPass(new ShaderPass({
-    uniforms: { tDiffuse: { value: null } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
-      float safe(float x){ return x < 48.0 ? max(x, 0.0) : (x >= 48.0 ? 48.0 : 0.0); }
-      void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(safe(c.r), safe(c.g), safe(c.b), 1.0); }`
-  }));
+  // Era um passe só para isso. Agora a limpeza acontece onde o pixel é lido: no filtro do brilho e na conversão de cor.
   composer.addPass(bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .55, .45, 2.5)); // limiar alto: só magia brilha; em meia resolução fica mais macio e 4x mais leve
-  composer.addPass(new OutputPass());
+  const SAFE = 'float safe1(float x){ return x < 48.0 ? max(x, 0.0) : (x >= 48.0 ? 48.0 : 0.0); } vec4 safe4(vec4 c){ return vec4(safe1(c.r), safe1(c.g), safe1(c.b), 1.0); }\n', clean = (mat, name) => { const a = 'texture2D( tDiffuse, vUv )', f = mat.fragmentShader; if (!f.includes(a)) console.warn('[leve] limpeza não coube em', name); mat.fragmentShader = f.replace('void main', SAFE + 'void main').replace(a, `safe4( ${a} )`); };
+  clean(bloom.materialHighPassFilter, 'brilho'); // a conversão de cor (ACES e sRGB) é feita dentro da correção de cor: um passe de tela inteira a menos
   composer.addPass(grade);
   if (Q.fxaa) { fxaa = new ShaderPass(FXAAShader); composer.addPass(fxaa); } // suaviza serrilhado sem custo de MSAA
   composer.addPass(upscale = new ShaderPass(UpscaleShader));
@@ -298,12 +304,22 @@ export function resize() {
   resizeHooks.forEach(fn => fn(ratio));
 }
 addEventListener('resize', resize);
-export const shadowCalm = { on: false, last: new THREE.Vector3(), lastY: 0 };
+export const shadowCalm = { on: false, extra: 0, last: new THREE.Vector3(), lastY: 0 };
 export function render() {
   if (!renderer) return; // sem WebGL não há quadro para desenhar (o boot já abortou com erro)
   // sombra: redesenhada a cada 2 quadros (3 no celular); com a câmera parada e nada perto, a cada 6 (8 no celular)
-  if (renderer.shadowMap.enabled && shadowTick++ % shadowStride(shadowCalm.on, MOBILE) === 0) renderer.shadowMap.needsUpdate = true;
-  if (composer) { if (handPass) handPass.enabled = !S.intro && !S.cine; composer.render(); return; } // abertura: sem a mão 3D
+  const shade = renderer.shadowMap.enabled && shadowTick++ % (shadowStride(shadowCalm.on, MOBILE) + shadowCalm.extra) === 0; if (shade) renderer.shadowMap.needsUpdate = true;
+  admit(performance.now()); const undo = cullBegin(camera, shade ? sun : null);
+  try {
+    if (composer) {
+      if (handPass) handPass.enabled = !S.intro && !S.cine && handScene.visible && handScene.children.some(o => o.visible && !o.isLight && (!o.isPoints || o.geometry.drawRange.count > 0)); // sem mão na tela, sem passe
+      if (upscale) upscale.enabled = ratio < outRatio - .01; // na resolução cheia ele só copiava a imagem
+      grade.uniforms.exposure.value = renderer.toneMappingExposure; composer.render(); return;
+    }
+    renderPlain();
+  } finally { undo(); }
+}
+function renderPlain() {
   renderer.autoClear = true; renderer.render(scene, camera);
   if (!S.intro && !S.cine) { renderer.autoClear = false; renderer.clearDepth(); renderer.render(handScene, handCam); }
   renderer.autoClear = true;

@@ -23,14 +23,14 @@ import { F_BUILD, F_ROAD, F_WATER } from '../world/mapdata.js';
 function snowPatch(mat) {
   if (!mat || mat.userData.snowy) return;
   mat.userData.snowy = true;
-  const prev = mat.onBeforeCompile;
+  const prev = mat.onBeforeCompile, own = mat.customProgramCacheKey, was = own === THREE.Material.prototype.customProgramCacheKey ? String(prev) : own.call(mat);
   mat.onBeforeCompile = (sh, r) => {
     prev?.(sh, r);
     sh.uniforms.uSnow = snowU;
     sh.vertexShader = 'varying float vUpN;\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vUpN = normalize(mat3(modelMatrix) * objectNormal).y;');
     sh.fragmentShader = 'uniform float uSnow;\nvarying float vUpN;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93, .96, 1.), smoothstep(.45, .8, vUpN) * clamp(uSnow * 1.6, 0., .92));');
   };
-  mat.customProgramCacheKey = () => 'snowy' + (mat.uuid);
+  mat.customProgramCacheKey = () => was + '|neve';
   mat.needsUpdate = true;
 }
 let patched = false;

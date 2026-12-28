@@ -46,10 +46,9 @@ test('os gestos novos disparam as magias de Terra (e só elas)', () => {
   assert.ok(trainer.includes("['spikes', '⛰️', 'Espinhos (anelar e mindinho)']"), 'o Treino de gestos não ensina os espinhos');
 });
 
-test('Pilar de Pedra tem tecla (0); Chuva e Espinhos são só por gesto/barra', () => {
+test('Pilar, Chuva de Pedras e Espinhos têm tecla no computador', () => {
   assert.ok(settings.includes("pillar: 'Digit0'"), 'o Pilar não está no Digit0');
-  assert.ok(!settings.includes("rockfall: '"), 'a Chuva ganhou tecla — Q e E já têm função');
-  assert.ok(!settings.includes("spikes: '"), 'os Espinhos ganharam tecla — Q e E já têm função');
+  assert.ok(settings.includes("rockfall: 'KeyP'") && settings.includes("spikes: 'KeyU'"), 'botão sem tecla no computador');
   assert.ok(spells.includes("key: 'Só por gesto'"), 'falta o aviso "Só por gesto" na tabela');
 });
 
