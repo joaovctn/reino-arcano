@@ -32,6 +32,7 @@ import { resetHunt } from './hunts.js';
 let currentRealm = 'valdoria';
 const zoneState = new Map(); // zoneId -> { mobs: Set<enemy>, timers: number[] }
 const bossState = new Map(); // bossId -> { entity: enemy|null, respawnT: number, announced: boolean }
+export const bossRest = id => bossState.get(id)?.respawnT || 0; // segundos até o chefe do reino voltar
 const raidGuardState = new Map(); // guardId -> { entity: enemy|null, respawnT: number }
 const vaelgorState = { entity: null, respawnT: 0, announced: false, phase: 1, altarGroup: null, loreRead: false };
 let tickAcc = 0;

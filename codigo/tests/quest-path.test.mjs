@@ -25,3 +25,8 @@ test('solo: as 12 missões têm caminho no nível em que abrem, em qualquer rein
 test('solo: pronta volta ao Capitão, nova chama, trancada manda caçar e no fim não sobra estrela', () => {
   assert.equal(solo({ quests: { active: { q01_wolves: 5 } } }).x, VAREK.x); assert.match(solo({ lv: 1 }).text, /nova/); const l = solo({ lv: 2, quests: { done: ['q01_wolves'] } }); assert.match(l.text, /nível 3/); assert.notEqual(l.x, VAREK.x); assert.equal(solo({ quests: { done: MMO_QUESTS.map(q => q.id) } }), null);
 });
+
+test('solo: chefe caído avisa que volta, e a estrela prefere o chefe que está de pé', () => {
+  const go = (realm, down) => soloGoal({ quests: MMO_QUESTS, status: q => questStatus(q, { active: { q12_ignis: 1 }, done: [] }, 45, false), realm, lv: 45, me: { x: 0, z: 14 }, zones: [], bosses: WORLD_BOSSES_MMO, mobLv: () => 1, realmName: id => id, canGo: () => true, bossWait: id => (down.includes(id) ? 60 : 0) });
+  assert.match(go('abyss', ['ignis']).text, /caiu há pouco/); assert.match(go('abyss', []).text, /Siga/); const k = go('valdoria', ['krag']); assert.match(k.text, /Siga/); assert.equal(k.x, -360);
+});

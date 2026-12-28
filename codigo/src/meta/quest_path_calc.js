@@ -33,9 +33,9 @@ export function soloGoal(s) {
   const ready = all.find(q => st(q) === 'ready'); if (ready) return { ...varek('✅ Volte ao Capitão Varek'), q: ready };
   const act = all.find(q => st(q) === 'active');
   if (act) {
-    const spots = [...s.zones.filter(z => act.targets.includes(z.mobId)).map(z => ({ x: z.x, z: z.z, realm: z.realm, lv: s.mobLv(z.mobId) })), ...(act.bossOnly ? s.bosses.map(b => ({ x: b.x, z: b.z, realm: b.realm, lv: b.lv })) : [])].filter(p => s.canGo(p.realm)), here = spots.filter(p => p.realm === s.realm);
+    const spots = [...s.zones.filter(z => act.targets.includes(z.mobId)).map(z => ({ x: z.x, z: z.z, realm: z.realm, lv: s.mobLv(z.mobId) })), ...(act.bossOnly ? s.bosses.map(b => ({ x: b.x, z: b.z, realm: b.realm, lv: b.lv, down: (s.bossWait?.(b.id) || 0) > 0 })) : [])].filter(p => s.canGo(p.realm)), here = spots.filter(p => p.realm === s.realm);
     // primeiro o que dá para vencer; depois o mais perto
-    if (here.length) { const fair = here.filter(p => p.lv <= s.lv + 3); return { ...at(near(fair.length ? fair : here, s.me), 'Siga a estrela'), q: act }; }
+    if (here.length) { const fair = here.filter(p => p.lv <= s.lv + 3); const up = (fair.length ? fair : here).filter(p => !p.down), to = near(up.length ? up : fair.length ? fair : here, s.me); return { ...at(to, to.down ? 'O chefe caiu há pouco. Ele volta aqui em alguns minutos' : 'Siga a estrela'), q: act }; }
     if (spots.length) { const to = spots.sort((a, b) => a.lv - b.lv)[0]; return { ...at(SELENE, to.realm === 'valdoria' ? back : `Fale com Selene, no portal, e viaje para ${s.realmName(to.realm)}`), q: act }; }
     return { ...varek('Fale com o Capitão Varek'), q: act };
   }

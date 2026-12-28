@@ -12,12 +12,13 @@ import { MMO_MOBS, REALM_ZONES, WORLD_BOSSES_MMO } from '../world/mobs_mmo_calc.
 import { tr } from '../ui/i18n.js';
 import { canTravelRealm, realmById } from '../world/realms_calc.js';
 import { mission } from './missions.js';
+import { bossRest } from '../world/mobs_mmo.js';
 // @imports-end
 let el = null, t = 0, mine = null, sig = '';
 export const lastGoal = () => mine;
 export function soloPath() {
   if (S.mode !== 'mmorpg' || online.on || !S.playing || S.dungeon || S.tutorial) return null; const adm = isAdmin(), lv = lvl.level || 1;
-  return soloGoal({ quests: MMO_QUESTS, status: q => questStatus(q, meta.mmoQuests, lv, adm), realm: getActiveRealmId(), lv, me: player, zones: REALM_ZONES, bosses: WORLD_BOSSES_MMO, mobLv: id => MMO_MOBS[id]?.lv || 1, realmName: id => tr(realmById(id).name), canGo: id => canTravelRealm(id, lv, adm) });
+  return soloGoal({ quests: MMO_QUESTS, status: q => questStatus(q, meta.mmoQuests, lv, adm), realm: getActiveRealmId(), lv, me: player, zones: REALM_ZONES, bosses: WORLD_BOSSES_MMO, mobLv: id => MMO_MOBS[id]?.lv || 1, realmName: id => tr(realmById(id).name), bossWait: bossRest, canGo: id => canTravelRealm(id, lv, adm) });
 }
 export function tickQuestPath(dt) {
   if ((t -= dt) > 0) return; t = .4; const g = soloPath();
