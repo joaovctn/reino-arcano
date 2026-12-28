@@ -3,14 +3,14 @@
 import * as THREE from 'three';
 import { buildWizard } from '../net/coop.js';
 import { applyPaperdoll3D } from '../world/paperdoll3d.js';
-import { account, heroesApi, isAdmin, login, logout, playAsGuest, reopen, syncAccountBadge } from '../meta/account.js';
+import { account, heroesApi, isAdmin, login, logout, playAsGuest, reopen, rosterApi, syncAccountBadge } from '../meta/account.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
 import { HERO_CLASSES, heroAvatarAssetForClass, heroClassById } from '../meta/classes_calc.js';
 import { attachGlbToGroup, syncHeroGlbWeapons, tickGlb } from '../core/assets3d.js';
 import { refreshClassSkillBar, selectHeroClass } from '../magic/class_skills.js';
-import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRosterForAccount, deleteCharacterFromRoster, isValidHeroName, sanitizeHeroName, updateCharacterInRoster } from '../meta/roster_calc.js';
+import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRosterForAccount, deleteCharacterFromRoster, isValidHeroName, markBlank, mergeRoster, rosterToSend, sanitizeHeroName, updateCharacterInRoster } from '../meta/roster_calc.js';
 import { toast } from '../meta/achievements.js';
 import { startOnline } from '../online/world.js';
 import { tr } from './i18n.js';
@@ -67,6 +67,15 @@ export function saveAccountRoster(list, accId = activeAccountId()) {
   try { localStorage.setItem(ROSTER_PREFIX + accId, JSON.stringify(list)); } catch { /* ignora */ }
 }
 
+const GONE_PREFIX = 'reino-roster-fora-';
+const readGone = (accId = activeAccountId()) => { try { return JSON.parse(localStorage.getItem(GONE_PREFIX + accId) || '{}') || {}; } catch { return {}; } };
+const bury = (...ids) => { const g = readGone(); for (const id of ids) g[id] = Date.now(); try { localStorage.setItem(GONE_PREFIX + activeAccountId(), JSON.stringify(g)); } catch { /* ignora */ } };
+/** Conversa com o servidor e deixa a lista deste aparelho igual à da conta. Devolve os heróis de verdade: { classe: nível }. */
+export async function syncRoster() {
+  const acc = activeAccountId(), heroes = await heroesApi() || []; let list = markBlank(loadAccountRoster(acc), heroes, acc); const doc = await rosterApi(rosterToSend(list, readGone(acc)));
+  if (acc !== activeAccountId()) return null; // trocou de conta no meio do caminho
+  list = mergeRoster(list, doc, heroes, acc); if (list.length) saveAccountRoster(list, acc); return Object.fromEntries(heroes.map(h => [h.cls, h.level]));
+}
 export function syncActiveHeroToRoster() {
   if (!meta.activeCharId) return;
   const list = loadAccountRoster();
@@ -222,7 +231,8 @@ export function openMmoLobby(startStep = 'login') {
   let createClass = 'warrior';
   let loginErr = '';
   let loginBusy = false;
-  let heroes = null, heroesBusy = false; // { classe: nível } no mundo online
+  let heroes = null, heroesBusy = false, heroesErr = false; // { classe: nível } no mundo online
+  const share = () => { if (account.token) syncRoster().catch(() => {}); }; // avisa os outros aparelhos
   const onLv = cls => heroes?.[cls] ? `<span style="font-size:11px;color:#7dd3fc">🌐 ${tr('Nível')} ${heroes[cls]}</span>` : '';
 
   const ensureSelected = () => {
@@ -346,6 +356,8 @@ export function openMmoLobby(startStep = 'login') {
           <!-- 4 Slots de Personagens -->
           <div style="display:grid;gap:8px">
             <div style="font-size:12px;color:#fde68a;font-weight:700">Personagens da Conta (${roster.length} / ${MAX_CHARACTERS})</div>
+            ${account.token && !heroes && !heroesErr ? `<div style="font-size:12px;color:#7dd3fc">⏳ ${tr('Buscando seus personagens no servidor…')}</div>` : ''}${heroesErr ? `<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#fca5a5"><span>${tr('Não consegui falar com o servidor. Seus personagens estão salvos lá.')}</span><button id="lbagain" class="alt" style="margin:0;padding:8px 12px;font-size:12px">${tr('Tentar de novo')}</button></div>` : ''}
+            ${!account.token ? `<div style="font-size:12px;color:#fbbf24">${tr('Você está sem conta: estes personagens só existem neste aparelho.')}</div>` : ''}
             ${Array.from({ length: MAX_CHARACTERS }).map((_, idx) => {
               const ch = roster[idx];
               if (!ch) {
@@ -376,7 +388,8 @@ export function openMmoLobby(startStep = 'login') {
       </div>`;
 
       lobbyEl.querySelector('#lbchgacc').onclick = () => { step = 'login'; loginErr = ''; render(); };
-      if (account.token && !heroes && !heroesBusy) { heroesBusy = true; heroesApi().then(r => { heroes = Object.fromEntries((r || []).map(h => [h.cls, h.level])); if (step === 'roster' && !lobbyEl.hidden) render(); }).catch(() => { heroes = {}; }).finally(() => { heroesBusy = false; }); } // o nível de verdade vem do servidor
+      if (account.token && !heroes && !heroesBusy && !heroesErr) { heroesBusy = true; syncRoster().then(r => { if (!r) return; heroes = r; }).catch(() => { heroesErr = true; }).finally(() => { heroesBusy = false; if (step === 'roster' && !lobbyEl.hidden) render(); }); } // quem manda na lista é o servidor
+      const again = lobbyEl.querySelector('#lbagain'); if (again) again.onclick = () => { heroesErr = false; render(); };
       lobbyEl.querySelector('#lbopenmenu').onclick = () => closeMmoLobby();
       lobbyEl.querySelectorAll('[data-pick]').forEach(el => {
         el.onclick = () => { selectedId = el.dataset.pick; render(); };
@@ -384,9 +397,9 @@ export function openMmoLobby(startStep = 'login') {
       lobbyEl.querySelectorAll('[data-del]').forEach(btn => {
         btn.onclick = e => {
           e.stopPropagation();
-          const id = btn.dataset.del, who = roster.find(c => c.id === id); if (!confirm(`${tr('Excluir este personagem deste aparelho?')} (${who?.name || ''})`)) return;
-          roster = deleteCharacterFromRoster(roster, id);
-          saveAccountRoster(roster);
+          const id = btn.dataset.del, who = roster.find(c => c.id === id); if (!confirm(`${tr('Excluir este personagem da sua lista?')} (${who?.name || ''})`)) return;
+          roster = deleteCharacterFromRoster(roster, id); if (who) bury(id, 'sv_' + who.heroClass);
+          saveAccountRoster(roster); share();
           if (selectedId === id) selectedId = roster[0]?.id || null;
           render();
         };
@@ -399,8 +412,8 @@ export function openMmoLobby(startStep = 'login') {
         if (!sel) return;
         const order = HERO_CLASSES.map(c => c.id);
         const nextCls = order[(order.indexOf(sel.heroClass) + 1) % order.length];
-        roster = updateCharacterInRoster(roster, sel.id, { heroClass: nextCls });
-        saveAccountRoster(roster);
+        roster = updateCharacterInRoster(roster, sel.id, { heroClass: nextCls }).map(c => c.id === sel.id ? { ...c, blank: undefined, auto: undefined, id: c.auto ? 'ch_' + Date.now().toString(36) : c.id } : c); if (sel.auto) selectedId = roster.find(c => c.name === sel.name && c.heroClass === nextCls && !c.auto)?.id || selectedId;
+        saveAccountRoster(roster); share();
         render();
       };
       const goIn = isOnline => {
@@ -484,8 +497,8 @@ export function openMmoLobby(startStep = 'login') {
         toast('⚠️ Salão cheio', 'Exclua um personagem para liberar um slot.');
         return;
       }
-      roster = res.roster;
-      saveAccountRoster(roster);
+      roster = res.roster.filter(c => !c.blank); // o herói de enfeite sai assim que existe um de verdade
+      saveAccountRoster(roster); share();
       selectedId = rec.id;
       step = 'roster';
       render();

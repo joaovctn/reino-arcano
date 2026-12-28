@@ -3986,7 +3986,7 @@ export const EN2 = {
   'Você está na conta': 'You are signed in as',
   'Personagens': 'Characters',
   'Sair desta conta': 'Sign out of this account',
-  'Excluir este personagem deste aparelho?': 'Delete this character from this device?',
+  'Excluir este personagem da sua lista?': 'Remove this character from your list?',
   'Arsenal: trocar o tipo de arma': 'Arsenal: switch weapon type',
   // v111
   '🏰 Cidade de Valdória (Zona Segura)': '🏰 City of Valdoria (Safe Zone)',
@@ -4054,4 +4054,9 @@ export const EN2 = {
   // v113
   '🪖 Mostrar elmo': '🪖 Show helm',
   '🪖 Esconder elmo': '🪖 Hide helm',
+  // v114
+  'Buscando seus personagens no servidor…': 'Fetching your characters from the server…',
+  'Não consegui falar com o servidor. Seus personagens estão salvos lá.': 'Could not reach the server. Your characters are safe there.',
+  'Tentar de novo': 'Try again',
+  'Você está sem conta: estes personagens só existem neste aparelho.': 'You are playing without an account: these characters exist only on this device.',
 };

@@ -48,14 +48,14 @@ function loadSlot(id, seedFn) {
 // de quem é o progresso que está nas gavetas deste aparelho agora. Depois de "sair", continua sendo o da conta que saiu, até outra entrar.
 const holder = () => account.last || account.profile || 'jogador_nv1';
 // outra pessoa entrou: guarda a gaveta de quem estava e abre a dela. Visitante que cria conta leva o que já jogou. Devolve true se trocou.
-function handOver(to) {
+function handOver(to, force = false) {
   const from = holder(); account.last = null; if (from === to) return false; let has = false; try { has = !!localStorage.getItem(slotKey(to)); } catch { /* ignora */ }
-  if (!from.startsWith('cloud:') && !has) return false;
+  if (!from.startsWith('cloud:') && !has && !force) return false;
   try { localStorage.setItem(slotKey(from), JSON.stringify(localData())); for (const k of [META_KEY, SYNC_KEY, 'reino-retrato']) localStorage.removeItem(k); } catch { /* ignora */ } loadSlot(to, freshPlayerMeta); saveLock.on = true; return true;
 }
-async function call(path, method = 'GET', body) {
+async function call(path, method = 'GET', body, token = account.token) {
   if (!API_URL) throw new Error('A API ainda não está configurada (API_URL em config.js)');
-  const r = await fetch(`${API_URL}${path}`, { method, headers: { 'Content-Type': 'application/json', ...(account.token ? { Authorization: `Bearer ${account.token}` } : {}) }, body: body && JSON.stringify(body) });
+  const r = await fetch(`${API_URL}${path}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
   if (r.status === 401 && account.token && path !== '/api/auth/login') { logout(); throw new Error('Sessão expirada, entre de novo'); }
   const data = r.status === 204 ? null : await r.json().catch(() => null);
   if (!r.ok) throw new Error(data?.error || data?.title || `Erro ${r.status}`);
@@ -64,9 +64,12 @@ async function call(path, method = 'GET', body) {
 export const healthApi = () => call('/api/admin/health');
 export async function login(user, pass, register = false) {
   const d = await call(register ? '/api/auth/register' : '/api/auth/login', 'POST', { username: user, password: pass });
-  const to = 'cloud:' + String(d.username || '').toLowerCase(), swapped = handOver(to);
+  const to = 'cloud:' + String(d.username || '').toLowerCase(); let cloud = null, known = holder() === to; try { known ||= !!localStorage.getItem(slotKey(to)); } catch { /* ignora */ }
+  // primeira vez desta conta neste aparelho: o progresso que vale é o da nuvem. O do visitante fica guardado na gaveta dele
+  if (!register && !known) cloud = await cloudInfo(d.token).catch(() => null);
+  const swapped = handOver(to, !!cloud);
   account.user = d.username; account.token = d.token; account.admin = !!d.admin; account.profile = to;
-  keep(); return { ...d, swapped }; // swapped: o progresso na memória é de outra conta; quem chamou precisa recarregar a página
+  keep(); if (cloud) applyCloud(cloud); return { ...d, swapped }; // swapped: o progresso na memória é de outra conta; quem chamou precisa recarregar a página
 }
 export function logout() {
   const from = holder(); saveCurrentSlot(); account.last = from;
@@ -76,6 +79,9 @@ export function logout() {
 /** Jogar sem conta. Devolve true se é preciso recarregar a página. */
 export function playAsGuest() { if (account.token) logout(); const swapped = handOver('jogador_nv1'); account.profile = 'jogador_nv1'; keep(); return swapped; }
 export const heroesApi = () => call('/api/world/heroes');
+export const rosterApi = doc => call('/api/world/roster', 'POST', doc);
+/** Jogou em outro aparelho e aqui nada mudou: traz o progresso de lá. Devolve true se a página precisa recarregar. */
+export async function pullCloud(still = () => true) { if (!account.token) return false; try { const { action, cloud } = await checkCloud(); if (action !== 'cloud' || !still()) return false; applyCloud(cloud); saveLock.on = true; return true; } catch { return false; } }
 /** Recarrega a página e volta direto na tela pedida ('roster' ou 'login'). */
 export function reopen(step) { saveLock.on = true; try { sessionStorage.setItem('reino-abrir', step); } catch { /* ignora */ } location.reload(); }
 export function reopenStep() { try { const s = sessionStorage.getItem('reino-abrir'); sessionStorage.removeItem('reino-abrir'); return s; } catch { return null; } }
@@ -123,8 +129,8 @@ export function localSaveInfo() {
   if (meta.v && meta.hash !== h) { meta.updatedAt = Date.now(); meta.hash = h; writeJSON(META_KEY, meta); }
   return { updatedAt: meta.v ? (meta.updatedAt || 0) : 0, legacy: !meta.v, hash: h, data };
 }
-const cloudInfo = async () => {
-  const d = await call('/api/save'); if (!d) return null;
+const cloudInfo = async token => {
+  const d = await call('/api/save', 'GET', undefined, token); if (!d) return null;
   const serverAt = d.updatedAt || '';
   const stamped = readStamped(d.json);
   if (stamped) return { updatedAt: stamped.updatedAt, serverAt, legacy: false, data: stamped.data };

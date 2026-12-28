@@ -18,5 +18,5 @@ test('ferramentas de ADM saíram; trocar de personagem e de conta estão na paus
 });
 test('trocar de conta não mistura progresso', async () => {
   const mem = new Map(); globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
-  const src = read('src/meta/account.js'); assert.match(src, /handOver\(to\)/); assert.match(src, /if \(account\.last\) return;/); assert.match(read('src/core/store.js'), /if \(saveLock\.on\) return false/); delete globalThis.localStorage;
+  const src = read('src/meta/account.js'); assert.match(src, /handOver\(to/); assert.match(src, /if \(account\.last\) return;/); assert.match(read('src/core/store.js'), /if \(saveLock\.on\) return false/); delete globalThis.localStorage;
 });

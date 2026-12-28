@@ -236,7 +236,14 @@ app.MapPut("/api/save", async (SaveInput input, ClaimsPrincipal user, ScoresDb d
 app.MapGet("/api/world/heroes", async (ClaimsPrincipal user, ScoresDb db) =>
 {
     var id = UserId(user);
-    return Results.Ok(await db.Characters.AsNoTracking().Where(c => c.AccountId == id && c.Cls != CharacterSaver.VaultKey).Select(c => new { cls = c.Cls, level = c.Level, gold = c.Gold }).ToListAsync());
+    return Results.Ok(await db.Characters.AsNoTracking().Where(c => c.AccountId == id && c.Cls != CharacterSaver.VaultKey && c.Cls != Roster.Key).Select(c => new { cls = c.Cls, level = c.Level, gold = c.Gold }).ToListAsync());
+}).RequireAuthorization().RequireRateLimiting("save");
+// a lista de personagens da conta: o aparelho manda a dele, o servidor junta com a que tem e devolve a que vale
+app.MapPost("/api/world/roster", async (RosterDoc? sent, ClaimsPrincipal user, ScoresDb db) =>
+{
+    var id = UserId(user); var row = await db.Characters.FindAsync(id, Roster.Key); var old = row?.Json; var doc = Roster.Merge(Roster.Parse(old), sent, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()); var json = System.Text.Json.JsonSerializer.Serialize(doc);
+    if (json != old) { if (row is null) db.Characters.Add(row = new CharacterRow { AccountId = id, Cls = Roster.Key }); row.Json = json; row.UpdatedAt = DateTime.UtcNow; await db.SaveChangesAsync(); }
+    return Results.Ok(doc);
 }).RequireAuthorization().RequireRateLimiting("save");
 
 app.MapPost("/api/events", async (EventInput[] batch, ScoresDb db) =>

@@ -31,7 +31,8 @@ export function createCharacterRecord({ name, heroClass = 'mage', level = 1, rea
     realm: String(realm || 'Vale de Valdória').slice(0, 32),
     gold: Math.max(0, Math.floor(Number(gold) || 0)),
     title: String(title || '').slice(0, 36),
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    at: Date.now() // última mudança: é o que decide entre dois aparelhos
   };
 }
 
@@ -59,6 +60,7 @@ export function updateCharacterInRoster(roster, charId, patch = {}) {
     if (typeof patch.gold === 'number' && patch.gold >= 0) next.gold = Math.floor(patch.gold);
     if (typeof patch.realm === 'string') next.realm = patch.realm.slice(0, 32);
     if (typeof patch.title === 'string') next.title = patch.title.slice(0, 36);
+    if (next.name !== c.name || next.heroClass !== c.heroClass || next.title !== c.title) next.at = Date.now();
     return next;
   });
 }
@@ -76,5 +78,23 @@ export function defaultRosterForAccount(accountId = 'jogador_nv1', { isAdmin = f
     gold,
     title: isAdmin ? '<Lenda do Reino Arcano>' : '<Aventureiro de Valdória>'
   });
-  return c ? [c] : [];
+  return c ? [{ ...c, blank: true }] : []; // blank: ninguém criou, é só para a tela não nascer vazia
 }
+
+// ---------- a mesma lista em todos os aparelhos ----------
+// O servidor guarda as plaquinhas (nome, classe, título) e tem, à parte, o herói de verdade de cada classe.
+const CLS_OK = c => heroClassById(c).id === c;
+/** O que o aparelho manda: só o que alguém criou. */
+export const rosterToSend = (list, gone = {}) => ({ list: (list || []).filter(c => !c.blank && !c.auto).map(c => ({ id: c.id, name: c.name, cls: c.heroClass, title: c.title || '', at: c.at || c.createdAt || 1 })), gone });
+// lista feita antes da v114 não tem a marca "blank": reconhece o herói automático pelo que ele é
+const looksBlank = (c, accountId) => c.blank || !c.at && (c.level || 1) <= 1 && c.name.toLowerCase() === (defaultRosterForAccount(accountId)[0]?.name || '').toLowerCase();
+/** Junta: plaquinhas do servidor + heróis que existem lá e ainda não têm plaquinha. heroes: [{ cls, level }] */
+export function mergeRoster(local, doc, heroes, accountId) {
+  const lv = Object.fromEntries((heroes || []).map(h => [h.cls, h.level])), old = new Map((local || []).map(c => [c.id, c])), gone = doc?.gone || {}, out = [];
+  for (const c of doc?.list || []) if (CLS_OK(c.cls)) { const o = old.get(c.id); out.push({ realm: 'Vale de Valdória', gold: 0, createdAt: c.at, ...o, id: c.id, name: sanitizeHeroName(c.name), heroClass: c.cls, title: c.title || '', at: c.at, level: Math.max(lv[c.cls] || 1, o?.level || 1), blank: undefined, auto: undefined }); }
+  for (const h of heroes || []) if (CLS_OK(h.cls) && !gone['sv_' + h.cls] && !out.some(c => c.heroClass === h.cls)) out.push({ ...defaultRosterForAccount(accountId, { heroClass: h.cls, level: h.level })[0], blank: undefined, auto: true, id: 'sv_' + h.cls });
+  out.sort((a, b) => (lv[b.heroClass] || 0) - (lv[a.heroClass] || 0) || (a.createdAt || 0) - (b.createdAt || 0)); // quem tem herói de verdade primeiro, do mais forte ao mais fraco
+  return out.length ? out.slice(0, MAX_CHARACTERS) : (local || []).filter(c => looksBlank(c, accountId)).slice(0, 1);
+}
+/** O automático de antes da v114 vira "blank" assim que a conta mostra ter coisa melhor. */
+export const markBlank = (list, heroes, accountId) => (list || []).map(c => looksBlank(c, accountId) && !(heroes || []).some(h => h.cls === c.heroClass) ? { ...c, blank: true } : c);
