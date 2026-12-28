@@ -56,7 +56,7 @@ public partial class Zone
         foreach (var id in r.Heroes.Keys) if (Players.TryGetValue(id, out var p))
         {
             var g = (70 + p.C.Level * 16) * (r.Kind == "ladrao" ? 2 : 1); p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .10)); var n = 2 + rng.Next(3); AddMat(p.C, "essencia", n); p.Say("gather", "done", "essencia", n);
-            if (rng.NextDouble() < .35) { var pool = PreyPool(p.C.Level); GiveItem(p, pool[rng.Next(pool.Length)]); } Deed(p, "evento"); ClanScore(p, 3); SendMe(p); Checkpoint?.Invoke(p);
+            if (rng.NextDouble() < .35) { var pool = PreyPool(p.C.Level); Loot(p, pool[rng.Next(pool.Length)]); } Deed(p, "evento"); ClanScore(p, 3); SendMe(p); Checkpoint?.Invoke(p);
         }
     }
     private void RiftHit(Player p, Mob m, double dmg) { if (rift is { } r && m.Inst == 0 && m.Camp.Id is "fenda" or "ladrao" && r.Kind != "estrela") r.Heroes[p.Id] = r.Heroes.GetValueOrDefault(p.Id) + dmg; }

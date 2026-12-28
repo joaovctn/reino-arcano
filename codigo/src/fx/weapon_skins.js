@@ -12,6 +12,13 @@ export const WEAPON_SKIN = {
   arma_artesao:     { mat: 'plate', haft: 'wood', blade: 'cleaver', edge: 'step', guard: 'gear', grow: 'rivet', head: 'gear', glow: '#ffb45a' },
   lamina_mestre:    { mat: 'plate', haft: 'wood', blade: 'moon', edge: 'wave', guard: 'gem', grow: 'line', hang: 'ribbon', head: 'gem', glow: '#ff9a3a' },
   furia_ferreiro:   { mat: 'rock', haft: 'wood', blade: 'cleaver', edge: 'saw', guard: 'gear', grow: 'lava', hang: 'chain', head: 'lava', glow: '#ff8a3a' },
+  arma_tempestade:  { mat: 'plate', haft: 'dark', blade: 'zig', guard: 'wing', grow: 'shard', halo: 'bolt', head: 'bolt', glow: '#9fd0ff' },
+  arma_ceu_partido: { mat: 'rock', haft: 'plate', blade: 'broken', edge: 'chip', guard: 'gem', grow: 'rune', halo: 'ring', head: 'gem', glow: '#7fe0d0' },
+  arma_alturas:     { mat: 'bone', haft: 'shell', blade: 'fang', edge: 'saw', guard: 'wing', grow: 'thorn', hang: 'feather', head: 'fang', glow: '#ffb35a', bone: '#d8a878' },
+  arma_cinzas:      { mat: 'dark', haft: 'rock', blade: 'flame', edge: 'chip', guard: 'sun', grow: 'lava', head: 'lava', glow: '#ff5a2a' },
+  arma_ultimo_ceu:  { mat: 'plate', haft: 'dark', blade: 'hollow', guard: 'star', grow: 'stars', halo: 'eclipse', head: 'moon', glow: '#b48aff' },
+  arma_meianoite:   { mat: 'dark', haft: 'dark', blade: 'moon', edge: '', guard: 'moon', grow: 'stars', head: 'moon', glow: '#7f9cff' },
+  arma_fome_lua:    { mat: 'dark', haft: 'flesh', blade: 'moon', edge: 'saw', guard: 'mouth', grow: 'thorn', halo: 'eclipse', head: 'mouth', glow: '#ff5a7a' },
   arma_runica:      { mat: 'plate', haft: 'dark', blade: 'leaf', guard: 'gem', grow: 'rune', head: 'gem', glow: '#6fb4ff' },
   lamina_malakor:   { mat: 'dark', haft: 'bone', blade: 'flame', edge: 'wave', guard: 'skull', grow: 'rune', head: 'skull', glow: '#b45aff' },
   martelo_vulkar:   { mat: 'rock', haft: 'rock', blade: 'slab', edge: 'chip', guard: 'rock', grow: 'lava', head: 'lava', glow: '#ff7a1a' },
@@ -78,6 +85,8 @@ function motif(k, name, x, y, z, s, S) {
   else if (name === 'lava') { const r = o.rnd(9); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; F(i % 2 ? 'rock' : 'rock2', o.cone(.026, .13 + r() * .06, 5), Math.sin(a) * .050, .02, Math.cos(a) * .050, Math.cos(a) * .35, 0, -Math.sin(a) * .35); } F('glow', o.oct(.050), 0, .03, 0, 0, 0, 0, [1, 1.35, 1]); }
   else if (name === 'comet') { F('ice', o.oct(.060), 0, .04, 0, .4, .6); F('glow', o.ball(.034), 0, .04, 0); for (let i = 0; i < 9; i++) { const u = i / 8, a = u * 7; F(i % 2 ? 'glow' : 'ice', o.oct(.016 * (1 - u * .6)), -Math.sin(a) * (.07 + u * .03), .02 - u * .17, Math.cos(a) * (.07 + u * .03)); } }
 }
+/** A mesma figura, fora da arma (joelheira, tornozelo, peito). ry: para onde ela olha. */
+export function emblem(k, name, x, y, z, s, ry = 0) { const q = new Kit3(k.mats), m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z); motif(q, name, 0, 0, 0, s, {}); for (const [n, l] of Object.entries(q.g)) for (const g of l) (k.g[n] ||= []).push(g.applyMatrix4(m)); }
 // ---------- o que cresce, pende e gira ----------
 function adorn(k, type, S) {
   const A = ANCHOR[type]; if (!A) return; const o = orna, s = A.s || .85, z = A.z || 0, both = f => { f(1); if (A.two) f(-1); };

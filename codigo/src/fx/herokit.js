@@ -40,6 +40,6 @@ export async function equip(rig, load, eq = {}, heavy = false) {
   else if (rig.style === 'grimoire_orb') { const [a, b] = await Promise.all([get('weapon_orb'), get('weapon_grimoire')]); if (rig.token !== token) return; if (a) rig.addItem('orb', 'R', a, { glb: 1, scale: .62 }); if (b) rig.addItem('book', 'L', b, { glb: 1 }); }
   else { const o = await get('weapon_staff'); if (o && rig.token === token) rig.addItem('staff', 'R', o, { glb: 1, off: [0, -.02, 0], scale: .98 }); }
   if (rig.style === 'athame' && !has) { const b = await get('weapon_grimoire'); if (b && rig.token === token) rig.addItem('book', 'L', b, { glb: 1 }); }
-  if (rig.token === token) rig.dress({ armor: eq.armor, gloves: eq.gloves, cloak: eq.cloak, noHelm: eq.noHelm });
+  if (rig.token === token) rig.dress({ armor: eq.armor, gloves: eq.gloves, cloak: eq.cloak, legs: eq.legs, boots: eq.boots, noHelm: eq.noHelm });
   return rig.sz ? [rig.sz.x, rig.sz.y, rig.sz.z].map(n => +n.toFixed(2)) : null;
 }

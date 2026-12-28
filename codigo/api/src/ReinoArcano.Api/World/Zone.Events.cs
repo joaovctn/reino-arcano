@@ -62,7 +62,7 @@ public partial class Zone
         foreach (var p in Players.Values.Where(p => p.Inst == r.Inst).ToArray())
         {
             var deep = r.Kind != "cripta"; var gold = (120 + p.C.Level * 30) * (r.Kind == "carcaca" ? 30 : r.Kind == "trono" ? 14 : r.Kind == "raiz" ? 12 : r.Kind == "catedral" ? 10 : deep ? 8 : 5) / 5; if (deep) AddMat(p.C, "pedra", 2); var pool = r.Kind == "carcaca" ? Data.CarcassLoot : r.Kind == "trono" ? Data.ThroneLoot : r.Kind == "raiz" ? Data.RootLoot : r.Kind == "catedral" ? Data.CathedralLoot : deep ? Data.FurnaceLoot : Data.CryptLoot; Deed(p, "run_" + r.Kind); if (r.Hero) HeroReward(p, r, gold, pool); p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * (r.Hero ? .33 : .22))); ClanScore(p, 5); Advance(p, "run:" + r.Kind); if (r.Kind == "trono" && rng.NextDouble() < .15) GiveItem(p, Data.LegendOfKing[p.C.Cls]); if (r.Kind == "carcaca" && rng.NextDouble() < .08) GiveItem(p, Data.LegendOfSky[p.C.Cls]);
-            if (rng.NextDouble() < .45) GiveItem(p, pool[rng.Next(pool.Length)]); else if (r.Kind is "raiz" or "trono" or "carcaca") { AddMat(p.C, "essencia", 6); p.Say("gather", "done", "essencia", 6); } else GiveItem(p, rng.Next(2) == 0 ? "manoplas" : "arma_runica");
+            if (rng.NextDouble() < .45) Loot(p, pool[rng.Next(pool.Length)]); else if (r.Kind is "raiz" or "trono" or "carcaca") { AddMat(p.C, "essencia", 6); p.Say("gather", "done", "essencia", 6); } else Loot(p, rng.Next(2) == 0 ? "manoplas" : "arma_runica");
             p.Say("crypt", "win", Math.Round(r.T)); SendMe(p); Checkpoint?.Invoke(p);
         }
     }

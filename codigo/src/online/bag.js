@@ -23,7 +23,7 @@ import { beam, shockRing } from '../fx/spellfx.js';
 import { openArsenal } from '../ui/arsenal.js';
 // @imports-end
 // Aqui só se mostra e se pede: quem confere dono, preço, espaço e cadeado é o servidor.
-const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), SLOTS = ['Weapon', 'Armor', 'Gloves', 'Cloak'];
+const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), SLOTS = ['Weapon', 'Armor', 'Gloves', 'Cloak', 'Legs', 'Boots'];
 let pick = '', kind = '', shopTab = 'buy', shopKind = '', shot = null;
 export const sellGold = (i, plus = 0) => Math.floor(Math.floor(i.price / 2) * (1 + plus * .15)); // a mesma conta do servidor
 const rows = () => [...Object.values(online.me.eq), ...online.me.bag], near = () => online.me.inst === 0 && Math.hypot(player.x, player.z) <= 26;

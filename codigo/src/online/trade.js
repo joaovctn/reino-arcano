@@ -32,7 +32,7 @@ export function openMarket() {
   openPanel('🏷️ Mercado', b => {
     const me = online.me, tabs = mkEl('div', 'on-tabs'); for (const [k, t] of [['venda', '🏷️ À venda'], ['leilao', '🔨 Leilões'], ['vender', '💰 Vender'], ['meus', '📦 Meus']]) tabs.append(mkBtn(t, () => { tab = k; redrawPanel(); }, tab === k ? 'on' : '')); b.append(tabs, txt('on-sum', `🪙 ${me.gold} · O reino fica com ${online.city?.[0] === 'a' ? 2 : 5}% de cada venda.`));
     if (tab === 'vender') { sellTab(b, me); return; }
-    if (tab !== 'meus') { const f = mkEl('div', 'on-pots'); for (const [k, t] of [['', 'Tudo'], ['Weapon', '⚔️'], ['Armor', '🛡️'], ['Gloves', '🧤'], ['Cloak', '🧥']]) f.append(mkBtn(t, () => { slot = k; redrawPanel(); }, slot === k ? 'on-main' : '')); b.append(f); }
+    if (tab !== 'meus') { const f = mkEl('div', 'on-pots'); for (const [k, t] of [['', 'Tudo'], ['Weapon', '⚔️'], ['Armor', '🛡️'], ['Gloves', '🧤'], ['Cloak', '🧥'], ['Legs', '👖'], ['Boots', '🥾']]) f.append(mkBtn(t, () => { slot = k; redrawPanel(); }, slot === k ? 'on-main' : '')); b.append(f); }
     const list = rows.filter(r => item(r[2]) && (tab === 'meus' ? r[5] || r[10] : (tab === 'leilao') === (r[8] >= 0) && (!slot || item(r[2]).slot === slot))); if (tab === 'leilao') list.sort((x, y) => x[8] - y[8]);
     if (!list.length) b.append(txt('on-empty', tab === 'leilao' ? 'Nenhum leilão aberto. Abra o primeiro em 💰 Vender.' : tab === 'meus' ? 'Você não tem anúncios nem lances.' : 'Nenhum anúncio ainda. Seja o primeiro.'));
     for (const [id, who, it, plus, price, own, enc, by, end, bid, mine, bidder, buy, next] of list) {

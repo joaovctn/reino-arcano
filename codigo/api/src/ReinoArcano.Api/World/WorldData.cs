@@ -3,7 +3,7 @@ namespace ReinoArcano.Api.World;
 // Os números do mundo online. Só o servidor decide com eles; o jogo recebe uma cópia para desenhar a interface.
 // Mudou aqui, mudou para todos na hora do deploy — ninguém precisa atualizar o jogo.
 
-public enum Slot { Weapon, Armor, Gloves, Cloak }
+public enum Slot { Weapon, Armor, Gloves, Cloak, Legs, Boots }
 
 /// <param name="Mult">dano de UM acerto, em relação ao ataque do personagem</param>
 /// <param name="Ticks">quantas vezes o mesmo alvo pode ser atingido por um único lançamento</param>
@@ -98,7 +98,7 @@ public static partial class Data
     [
         new("hp", "2 Poções de Vida", "🧪", new() { ["erva"] = 3 }, 0) { Job = "alquimista" }, new("mp", "2 Poções de Mana", "💧", new() { ["erva"] = 2, ["madeira"] = 1 }, 0) { Job = "alquimista" },
         new("pedra", "Pedra de Forja", "🔶", new() { ["ferro"] = 6, ["madeira"] = 3 }, 40) { Job = "ferreiro", Pts = 2 }, new("manto_folhas", "", "", new() { ["erva"] = 12, ["madeira"] = 6 }, 80, "manto_folhas") { Job = "joalheiro", Pts = 4 },
-        new("arma_artesao", "", "", new() { ["ferro"] = 14, ["madeira"] = 8 }, 180, "arma_artesao") { Job = "ferreiro", Pts = 6 }, new("couraca_artesao", "", "", new() { ["ferro"] = 18, ["madeira"] = 6, ["erva"] = 4 }, 220, "couraca_artesao") { Job = "ferreiro", Pts = 7 }, .. JobRecipes,
+        new("arma_artesao", "", "", new() { ["ferro"] = 14, ["madeira"] = 8 }, 180, "arma_artesao") { Job = "ferreiro", Pts = 6 }, new("couraca_artesao", "", "", new() { ["ferro"] = 18, ["madeira"] = 6, ["erva"] = 4 }, 220, "couraca_artesao") { Job = "ferreiro", Pts = 7 }, .. JobRecipes, .. LegRecipes,
     ];
     // colunas da Cripta (as mesmas de src/online/crypt.js)
     public static readonly (double X, double Z)[] CryptColumns = Enumerable.Range(0, 9).SelectMany(i => new[] { (CryptX - 31, CryptZ - 6 + i * 14), (CryptX + 3, CryptZ - 6 + i * 14.0) }).ToArray();
@@ -138,7 +138,7 @@ public static partial class Data
         new("martelo_vulkar", "Fúria de Vulkar", "🌋", Slot.Weapon, 4, 4, 12, 32, 0, 30, 2000, "#ff7a2a", "#3a2420", "#e5b94c", "flame3", "O terceiro golpe básico incendeia"),
         new("couraca_ignea", "Couraça Ígnea", "🔥", Slot.Armor, 4, 4, 12, 4, 38, 105, 1900, "#3a2018", "#6b3420", "#ff9a3a", "thorns", "Devolve 30% do golpe recebido"),
         new("manto_brasa", "Manto de Brasa", "♨️", Slot.Cloak, 4, 4, 12, 10, 16, 80, 1800, "#4a1710", "#4a1710", "#ff9a3a", "swift", "Recupera fôlego 40% mais rápido"),
-    }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(SkyLegendItems).Concat(CarcassItems).Concat(NightItems).Concat(RuinItems).Concat(JobItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).ToDictionary(i => i.Id);
+    }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(SkyLegendItems).Concat(CarcassItems).Concat(NightItems).Concat(RuinItems).Concat(JobItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).Concat(LegItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
     public static readonly (string Mob, string Item, double P)[] Drops =

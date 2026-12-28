@@ -28,7 +28,7 @@ import { bountyLine, openTracker, shownRow, starOn } from './tracker.js';
 import { openChat, sayTo } from './chat.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
-export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' };
+export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa', Legs: 'Calça', Boots: 'Botas' };
 let root = null, panel = null, statusEl = null, logT = 0, chatOpen = false;
 export const mkEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
 export const mkBtn = (txt, fn, cls = '') => { const b = mkEl('button', cls, txt); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };

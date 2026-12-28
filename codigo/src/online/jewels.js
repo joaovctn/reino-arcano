@@ -7,11 +7,11 @@ import { toast } from '../meta/achievements.js';
 import { sound } from '../core/audio.js';
 import { itemPic } from './item_art.js';
 // @imports-end
-const GRADE = ['', 'I', 'II', 'III'], SLOTS = { Weapon: '⚔️ Arma', Armor: '🛡️ Armadura', Gloves: '🧤 Luvas', Cloak: '🧥 Manto' };
+const GRADE = ['', 'I', 'II', 'III'], SLOTS = { Weapon: '⚔️ Arma', Armor: '🛡️ Armadura', Gloves: '🧤 Luvas', Cloak: '🧥 Manto', Legs: '👖 Calça', Boots: '🥾 Botas' };
 const act = (what, ...a) => online.act('Act', what, a), def = g => online.cat.gems?.find(x => x.id === String(g).split(':')[0]), grade = g => +String(g).split(':')[1] || 1;
 export const gemName = g => { const d = def(g); return d ? `${d.icon} ${tr(d.name)} ${GRADE[grade(g)]}` : ''; };
 export const gemText = g => { const d = def(g); return d ? `+${Math.round(d.v[grade(g) - 1] * 1000) / 10}% ${tr(d.text)}` : ''; };
-export const fits = i => i.rar >= 2;
+export const fits = i => i.rar >= 2 && i.slot !== 'Legs' && i.slot !== 'Boots'; // a mesma regra do servidor
 // linha pequena embaixo do item: a gema que está nele, ou o encaixe vazio
 export function gemTag(row) { const i = online.cat.items[row[1]], g = row[4]; if (!fits(i)) return ''; const s = mkEl('small', g ? 'on-gem' : 'on-gem off', g ? `${gemName(g)} · ${gemText(g)}` : '◇ encaixe vazio'); if (g) s.style.color = def(g)?.color; return s; }
 let pick = null;
@@ -40,6 +40,6 @@ export function openLooks() {
     }
   });
 }
-const slotKey = s => { const i = Object.values(online.cat.items).find(x => x.slot === s); return i ? s : ['Weapon', 'Armor', 'Gloves', 'Cloak'].indexOf(s); };
+const slotKey = s => { const i = Object.values(online.cat.items).find(x => x.slot === s); return i ? s : ['Weapon', 'Armor', 'Gloves', 'Cloak', 'Legs', 'Boots'].indexOf(s); };
 // lista de [id, reforço] que o corpo mostra
 export const lookOf = me => Object.entries(me.eq).map(([slot, e]) => [me.look?.[slot] || e[1], e[2]]).concat(me.look?.Helm ? [['-elmo', 0]] : []);

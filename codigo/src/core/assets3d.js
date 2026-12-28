@@ -366,7 +366,7 @@ export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
   if (!rig || rig.inst !== inst) { rig?.dispose(); rig = avatarGroup.__armRig = new ArmRig(avatarGroup, inst, style); }
   rig.style = style;
   // só remonta se algo visível mudou (a função é chamada a cada clique no inventário)
-  const sig = JSON.stringify([style, ...['staff', 'armor', 'gloves', 'cloak'].map(k => { const i = eq?.[k]; return i ? [i.id, i.tier, i.rar, i.plus, i.color, i.plate, i.trim] : 0; }), !!eq?.noHelm]);
+  const sig = JSON.stringify([style, ...['staff', 'armor', 'gloves', 'cloak', 'legs', 'boots'].map(k => { const i = eq?.[k]; return i ? [i.id, i.tier, i.rar, i.plus, i.color, i.plate, i.trim] : 0; }), !!eq?.noHelm]);
   if (rig.sig === sig) return;
   rig.sig = sig;
   equip(rig, async id => (await loadGlbAsset(id))?.template.clone(true), eq, avatarGroup.__glbAssetId === 'royal_guard');

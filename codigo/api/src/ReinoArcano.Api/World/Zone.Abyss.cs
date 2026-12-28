@@ -33,7 +33,7 @@ public partial class Zone
         {
             if (p.C.Abyss < r.Floor) p.C.Abyss = r.Floor; AbyssScore(p, r); var g = 30 + p.C.Level * 5 + r.Floor * 6; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .03));
             if (r.Floor % 2 == 0) { AddMat(p.C, "essencia", 1); p.Say("gather", "done", "essencia", 1); }
-            if (r.Floor % 5 == 0) { var pool = PreyPool(p.C.Level); var id = pool[rng.Next(pool.Length)]; GiveItem(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); }
+            if (r.Floor % 5 == 0) { var pool = PreyPool(p.C.Level); var id = pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); }
             if (r.Floor % 2 == 0) { p.Offer = Data.Blessings.OrderBy(_ => rng.Next()).Take(3).Select(b => b.Id).ToArray(); p.Say("abyss", "bless", p.Offer); }
             if (!p.Dead) { Heal(p, p.C.MaxHp * .25); p.Mp = 100; } p.Say("abyss", "clear", r.Floor); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
         }

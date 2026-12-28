@@ -254,9 +254,9 @@ public partial class Zone
             GiveXp(p, (int)Math.Round(m.S.Xp * lvK * (big ? 9 : prey ? 6 : 1) * k * WeekXp(p) * AbyssK(p) * HallK(p))); if (SetV(p, "killheal") is > 0 and var kh) Heal(p, p.C.MaxHp * kh); FacKill(p, m, big);
             if (big)
             {
-                p.C.Bosses++; ClanScore(p, 10); RankUp(p); if (Data.BossDrop.TryGetValue(m.Camp.Id, out var bd) && rng.NextDouble() < .5) GiveItem(p, bd); p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 2);
+                p.C.Bosses++; ClanScore(p, 10); RankUp(p); if (Data.BossDrop.TryGetValue(m.Camp.Id, out var bd) && rng.NextDouble() < .5) Loot(p, bd); p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 2);
             }
-            else { foreach (var (mob, item, chance) in Data.Drops) if (mob == m.S.Id && rng.NextDouble() < chance) { GiveItem(p, item); break; } if (rng.NextDouble() < .10) p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 1); }
+            else { foreach (var (mob, item, chance) in Data.Drops) if (mob == m.S.Id && rng.NextDouble() < chance) { Loot(p, item); break; } if (rng.NextDouble() < .10) p.C.HpPots = Math.Min(Data.MaxPotions, p.C.HpPots + 1); }
             NightReward(p, m); GrudgeReward(p, m); Progress(p, m); SendMe(p); if (big) Report(p, "boss", m.Camp.BossName!); if (prey) PreyReward(p, m);
         }
         if (big && winners.Count > 0) HallFeat(m, winners);

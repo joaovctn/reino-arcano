@@ -4059,4 +4059,7 @@ export const EN2 = {
   'Não consegui falar com o servidor. Seus personagens estão salvos lá.': 'Could not reach the server. Your characters are safe there.',
   'Tentar de novo': 'Try again',
   'Você está sem conta: estes personagens só existem neste aparelho.': 'You are playing without an account: these characters exist only on this device.',
+  // v115
+  'Calça': 'Pants',
+  '👖 Calça': '👖 Pants',
 };

@@ -2,11 +2,12 @@
 // @imports-begin
 import * as THREE from 'three';
 import { windU } from '../core/materials.js';
+import { LEG_FAM, legFam } from './leg_art.js';
 // @imports-end
 // COMO FUNCIONA: na pose de fábrica (braços abertos) os quatro corpos têm as juntas no mesmo lugar. O shader leva cada ponto para esse
 // "manequim" (x = esquerda, y = cima, z = frente, quadril no zero, cabeça em .62) e decide: aqui é peito, canela, elmo ou manga? Depois pinta
 // o material da peça com relevo. Como a tinta está no corpo, a armadura dobra junto com ele e serve em qualquer classe.
-export const GEAR_PAT = { leather: 0, steel: 1, patch: 2, bone: 3, lava: 4, wet: 5, fur: 6, stone: 7, scute: 8, filigree: 9, crowns: 10, flesh: 11, ice: 12, bandage: 13, bark: 14, wax: 15, scales: 16 };
+export const GEAR_PAT = { leather: 0, steel: 1, patch: 2, bone: 3, lava: 4, wet: 5, fur: 6, stone: 7, scute: 8, filigree: 9, crowns: 10, flesh: 11, ice: 12, bandage: 13, bark: 14, wax: 15, scales: 16, storm: 17, runestone: 18, ember: 19, stars: 20, night: 21 };
 export const GEAR_GLSL = `
   float oh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float on(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -33,6 +34,11 @@ export const GEAR_GLSL = `
     else if (K == 13) { float y = q.y * 21. + sin(q.x * 9.) * .9, f = fract(y); o.h = smoothstep(0., .2, f) * (1. - f * .4) * .007 + on(vec3(q * 260., 1.)) * .0010; o.c = A * (.55 + .7 * on(vec3(floor(y), q.x * 6., 2.))) * (.4 + .6 * smoothstep(0., .14, f)); o.c = mix(o.c, B * .45, smoothstep(.5, .8, n) * .7); o.r = .93; }
     else if (K == 14) { float s = q.x * 52. + sin(q.y * 21.) * 1.7 + on(p * 22.) * 3., f = sin(s); o.h = f * .008 + g * .002; o.c = A * (.45 + .45 * n + .3 * f); o.c = mix(o.c, B, smoothstep(.55, .8, on(p * 12.)) * .5); o.r = .9; float k = 1. - smoothstep(.0, .13, ovo(q * 6.).x); o.e = C * k * .9; }
     else if (K == 15) { float d = on(vec3(q.x * 26., q.y * 3.5, 1.)); o.h = d * .012; o.c = mix(A, B, d) * (.85 + .25 * n); o.r = .28 + .15 * n; o.e = C * .07 * (.4 + d); }
+    else if (K == 17) { float y = q.y * 11., f = fract(y); o.h = f * (1.-smoothstep(.88, 1., f)) * .011 + g * .0006; o.c = A * (.42 + .45 * n) * (.45 + .55 * smoothstep(0., .1, f)); o.m = .92; o.r = .28 + .2 * n; float l = ol(on(vec3(q * vec2(15., 8.), 2.)) - .5, .030); o.e = C * l * (.35 + 2.2 * step(.72, oh(vec3(floor(t * 4.), floor(y * .5), 1.))) * exp(-fract(t * 4.) * 2.)); }
+    else if (K == 18) { vec2 r = q * vec2(6., 7.5); r.x += step(1., mod(r.y, 2.)) * .5; vec2 c = floor(r), f = fract(r); float id = oh(vec3(c, 6.)), l = min(min(f.x, 1. - f.x) * 1.2, min(f.y, 1. - f.y)); o.h = smoothstep(0., .12, l) * (.012 + id * .010) + n * .003; o.c = A * (.45 + .5 * n + .2 * id) * (.35 + .65 * smoothstep(0., .10, l)); o.r = .85; vec2 s = f - .5; float ru = (ol(s.x + (id - .5) * .2, .07) * step(abs(s.y), .26) + ol(s.y - s.x * (id * 2. - 1.) - .08, .08) * step(abs(s.x), .20)) * step(.52, id); o.e = C * min(1., ru) * (.9 + .6 * sin(t * 1.5 + id * 20.)); }
+    else if (K == 19) { vec3 v = ovo(q * 9. + n * .3); float e = v.y - v.x; o.h = smoothstep(0., .14, e) * .016 + v.z * .006; o.c = mix(B, A, v.z) * (.45 + .6 * n); o.m = .25; o.r = .7 + .2 * g; float hot = 1. - smoothstep(.0, .09, e); o.e = C * hot * (.5 + 1.4 * smoothstep(.4, .8, on(vec3(q * 6., t * .5)))) + C * step(.985, oh(vec3(floor(q * 90.), floor(t * 3.)))) * 1.5; }
+    else if (K == 20) { float y = q.y * 8., f = fract(y); o.h = f * (1.-smoothstep(.9, 1., f)) * .009; o.c = B * (.7 + .9 * n); o.m = .75; o.r = .24 + .15 * n; float nb = on(vec3(q * 11., t * .08)); o.e = mix(vec3(.05, .02, .14), C * .45, nb) * nb * nb * .9; vec2 k = q * 34., c = floor(k), d = fract(k) - .5; float id = oh(vec3(c, 4.)); o.e += (C * .4 + .6) * (1. - smoothstep(.04, .20, length(d))) * step(.80, id) * (.9 + .9 * sin(t * 2. + id * 60.)); o.c = mix(o.c, A * .8, 1. - smoothstep(.02, .10, f)); }
+    else if (K == 21) { o.h = on(vec3(q * 150., 1.)) * .0012; vec2 r = q * 8.5; r.x += step(1., mod(r.y, 2.)) * .5; vec2 d = fract(r) - .5; float mo = (1. - smoothstep(.22, .26, length(d))) * smoothstep(.18, .22, length(d - vec2(.10, .05))); o.c = mix(A, B, .35 + .3 * n) * (.7 + .5 * n); o.r = .7; o.c = mix(o.c, C, mo * .8); o.m = mo * .7; o.r = mix(o.r, .3, mo); o.e = C * mo * (.30 + .25 * sin(t * 1.3 + floor(r.y))); o.h += mo * .003; }
     else { vec2 r = q * vec2(17., 13.); r.x += step(1., mod(r.y, 2.)) * .5; vec2 f = fract(r) - vec2(.5, 0.); float d = length(vec2(f.x, f.y * .8)); o.h = (1. - f.y) * smoothstep(0., .15, f.y) * .009 * (1.-smoothstep(.35, .75, abs(f.x) * 1.4)); o.c = mix(A, B, oh(vec3(floor(r), 3.)) * .6) * (.45 + .6 * (1. - smoothstep(.30, .62, d)) + .2 * n); o.r = .30 + .25 * n; o.m = .35; }
     return o;
   }`;
@@ -50,11 +56,18 @@ export const BODY_CUT = {
   fac_bastiao:       { pat: 'stone', hem: -.12, wave: [-.045, 9], neck: .52, arm: .6, shin: 'stone', cloth: .7, fat: .016 },
   casco_lodo:        { pat: 'scute', hem: -.13, wave: [.05, 8], neck: .51, arm: .7, shin: 'scute', cloth: .75, fat: .016 },
   couraca_real:      { pat: 'filigree', hem: -.07, wave: [.05, 7], neck: .51, arm: .7, shin: 'filigree', cloth: .85, fat: .012 },
+  couraca_tempestade: { pat: 'storm', hem: -.10, wave: [.05, 9], neck: .52, arm: .75, shin: 'storm', head: 'steel', cloth: .8, fat: .012 },
+  couraca_ceu_partido: { pat: 'runestone', hem: -.12, wave: [-.05, 7], neck: .52, arm: .85, shin: 'runestone', cloth: .75, fat: .018 },
+  couraca_alturas:   { pat: 'scales', hem: -.16, wave: [.07, 8], neck: .53, arm: .9, shin: 'scales', cloth: .8, fat: .013 },
+  couraca_cinzas:    { pat: 'ember', hem: -.13, wave: [.06, 12], neck: .52, arm: .8, shin: 'ember', cloth: .85, fat: .013 },
+  couraca_ultimo_ceu: { pat: 'stars', hem: -.15, wave: [.06, 7], neck: .52, arm: .9, shin: 'stars', cloth: .85, fat: .012 },
+  couraca_meianoite: { pat: 'night', hem: -.30, wave: [.05, 6], neck: .53, arm: .9, shin: 'leather', cloth: .85, fat: .008 },
+  couraca_fome_lua:  { pat: 'night', hem: -.08, wave: [.08, 11], neck: .51, arm: .55, shin: 'scales', head: 'scales', cloth: .85, fat: .013 },
   couraca_mestre:    { pat: 'scales', hem: -.14, wave: [.045, 10], neck: .52, arm: .75, shin: 'steel', head: 'steel', cloth: .8, fat: .013 },
   couraca_coroas:    { pat: 'crowns', hem: -.16, wave: [-.05, 13], neck: .51, arm: .7, shin: 'crowns', head: 'leather', cloth: .85, fat: .012 },
   couraca_ysgarth:   { pat: 'flesh', hem: -.06, wave: [.07, 6], neck: .51, arm: .8, shin: 'flesh', head: 'scales', dye: 1, cloth: .85, fat: .014 }
 };
-export const GLOVE_PAT = { manoplas: 'steel', garras_cripta: 'bone', luvas_basalto: 'lava', leg_geada: 'ice', leg_coveiro: 'bandage', fac_luvas_cinza: 'leather', fac_garras: 'fur', dedos_raiz: 'bark', manopla_real: 'filigree', luvas_cera: 'wax', garras_devorador: 'scales', luvas_ysgarth: 'flesh', luvas_filigrana: 'filigree' };
+export const GLOVE_PAT = { manoplas: 'steel', garras_cripta: 'bone', luvas_basalto: 'lava', leg_geada: 'ice', leg_coveiro: 'bandage', fac_luvas_cinza: 'leather', fac_garras: 'fur', dedos_raiz: 'bark', manopla_real: 'filigree', luvas_cera: 'wax', garras_devorador: 'scales', luvas_ysgarth: 'flesh', luvas_filigrana: 'filigree', luvas_tempestade: 'storm', luvas_ceu_partido: 'runestone', luvas_alturas: 'scales', luvas_cinzas: 'ember', luvas_ultimo_ceu: 'stars', luvas_meianoite: 'night', luvas_fome_lua: 'flesh' };
 // fora do online as peças não têm nome, só degrau: cada degrau empresta a forma de uma das peças acima
 const OLD = ['gibao_couro', 'couraca_aco', 'couraca_artesao', 'couraca_ignea', 'casco_lodo', 'couraca_real'], OLDG = ['leg_coveiro', 'manoplas', 'manoplas', 'luvas_basalto', 'garras_devorador', 'manopla_real'], OLDC = ['fac_capuz', 'fac_manto_vigilia', 'veu_cripta', 'manto_brasa', 'manto_folhas', 'manto_real'];
 export const armorId = a => !a ? '' : BODY_CUT[a.id] ? a.id : OLD[Math.min(5, a.tier || 0)];
@@ -62,11 +75,12 @@ export const gloveId = g => !g ? '' : GLOVE_PAT[g.id] ? g.id : OLDG[Math.min(5, 
 export const cloakId = c => !c ? '' : CAPE_CUT[c.id] ? c.id : OLDC[Math.min(5, c.tier || 0)];
 
 const col = c => new THREE.Color(c || '#888888');
-function program(ak, gk) {
-  const c = BODY_CUT[ak], f = x => Number(x).toFixed(4), P = n => GEAR_PAT[n]; return `
-  uniform vec3 oA, oB, oC, oGA, oGB, oGC; uniform vec4 oX, oY, oK; uniform float oSk; uniform float oHelm, oT, oDim; varying vec3 vO; varying float vHd; float oH = 0.; vec3 oE = vec3(0.);
+function program(ak, gk, lk, bk) {
+  const L = LEG_FAM[lk], B = LEG_FAM[bk], c = BODY_CUT[ak] && { ...BODY_CUT[ak], ...(L ? { shin: '' } : {}) }, // calça de verdade toma o lugar da caneleira da armadura
+    f = x => Number(x).toFixed(4), P = n => GEAR_PAT[n]; return `
+  uniform vec3 oA, oB, oC, oGA, oGB, oGC, oLA, oLB, oLC, oFA, oFB, oFC; uniform vec4 oX, oY, oK; uniform float oSk; uniform float oHelm, oT, oDim; varying vec3 vO; varying float vHd; float oH = 0.; vec3 oE = vec3(0.);
   void outfit(inout vec3 col, inout float rou, inout float met){
-    col *= oDim; vec3 p = vO; float ax = abs(p.x), hd = step(.5, vHd), armY = step(.30, p.y), up = 1. - hd, R = length(p.xz); vec3 base = col; float lum = dot(base, vec3(.3, .59, .11)), ang = atan(p.x, p.z), tl = (ax - oX.x) / max(.01, oX.z - oX.x); bool isArm = armY > .5 && ax > oX.x;
+    col *= oDim; vec3 p = vO; float ax = abs(p.x), hd = step(.5, vHd), armY = step(.30, p.y), up = 1. - hd, R = length(p.xz); vec3 base = col; float cov = 0.; float lum = dot(base, vec3(.3, .59, .11)), ang = atan(p.x, p.z), tl = (ax - oX.x) / max(.01, oX.z - oX.x); bool isArm = armY > .5 && ax > oX.x;
     ${c ? `
     // pano que sobra do corpo: pega a cor da peça, menos a pele (mãos e rosto)
     float skin = max(step(oX.z - .02, ax) * armY, hd); col = mix(col, ${c.dye ? 'oA' : 'oB'} * (.25 + lum * 3.2), ${f(c.cloth)} * (1. - skin));
@@ -87,20 +101,25 @@ function program(ak, gk) {
       ${ak === 'casco_lodo' ? 'o.r *= .6 + .4 * on(p * 8.);' : ''}
       float rim = ${['fur', 'wet', 'bandage'].includes(c.pat) ? '0.' : '1. - smoothstep(.010, .016, d)'}; if (part == 3) rim = 1. - smoothstep(.010, .017, d);
       o.c = mix(o.c, oC * (.6 + .5 * on(p * 40.)), rim); o.m = mix(o.m, ${['bone', 'fur', 'wet', 'leather', 'flesh'].includes(c.pat) ? '.35' : '.95'}, rim); o.r = mix(o.r, .34, rim); o.h += rim * .003; o.e *= 1. - rim;
-      o.c *= 1. + .55 * o.m; col = mix(col, o.c, k); rou = mix(rou, o.r, k); met = mix(met, o.m, k); oH = o.h * k; oE = o.e * k;
+      o.c *= 1. + .55 * o.m; col = mix(col, o.c, k); rou = mix(rou, o.r, k); met = mix(met, o.m, k); oH = o.h * k; oE = o.e * k; cov = k;
     }` : ''}
+    ${L || B ? `float lt2 = clamp((p.y - oY.y) / (oY.x - oY.y), 0., 1.), th = clamp((p.y - oY.x) / -oY.x, 0., 1.), lx2 = ax - mix(mix(oK.z, oK.x, lt2), .105, th), lz2 = p.z - mix(oK.w, oK.y, lt2) * (1. - th), lr2 = length(vec2(lx2, lz2));` : ''}
+    ${L ? `if (hd < .5 && !isArm && p.y < .05) { // calça: do cinto ao tornozelo. Em quem usa saia ou túnica, veste a saia
+      vec2 q = oSk > .5 && lr2 > .10 ? vec2(ang * .17, p.y) : vec2(atan(lx2 * sign(p.x), lz2) * .085, p.y); OM o = opat(${P(L.pat)}, q, p, oLA, oLB, oLC, oT); float k = 1. - cov, sm = ol(abs(ang) - 1.5708, .05) * (1. - smoothstep(.0, .02, abs(lz2))) ; o.c *= 1. + .5 * o.m; col = mix(col, o.c, k); rou = mix(rou, o.r, k); met = mix(met, o.m, k); oH = mix(o.h, oH, cov); oE = mix(o.e, oE, cov); }` : ''}
+    ${B ? `if (hd < .5 && !isArm && p.y < oY.x + .05) { float d = min(mix(oY.x, oY.y, max(${f(B.top)}, oSk * .54)) ${B.cuff === 'plate' ? '+ .05 * (1. - smoothstep(0., .07, abs(lx2))) * step(0., lz2)' : ''} - p.y, .105 + .16 * (1. - smoothstep(oY.y - .02, oY.y + .10, p.y)) * step(-.06, p.z) - lr2); if (d > 0.) { float k = smoothstep(0., max(fwidth(d), 1e-4) * 1.5, d), ft = 1. - smoothstep(oY.y - .01, oY.y + .03, p.y); vec2 q = mix(vec2(atan(lx2 * sign(p.x), lz2) * .075, p.y), vec2(p.x * .8, p.z * .8), step(.5, ft)); OM o = opat(${P(B.boot)}, q, p, oFA, oFB, oFC, oT);
+      float rim = 1. - smoothstep(.012, .019, mix(oY.x, oY.y, max(${f(B.top)}, oSk * .54)) - p.y); o.c = mix(o.c, oFC * .8, rim); o.m = mix(o.m, .8, rim); o.r = mix(o.r, .36, rim); o.h += rim * .004; o.c *= (1. + .5 * o.m) * mix(1., .72, ft); col = mix(col, o.c, k); rou = mix(rou, o.r, k); met = mix(met, o.m, k); oH = mix(oH, o.h, k); oE = mix(oE, o.e, k); } }` : ''}
     ${gk ? `if (isArm && ax > oX.y + .035 && hd < .5) { float d = ax - oX.y - .035 - .02 * abs(sin(atan(p.y - .43, p.z) * 3.)); if (d > 0.) { float k = smoothstep(0., max(fwidth(d), 1e-4) * 1.5, d); vec2 q = vec2(atan(p.y - .43, p.z) * .055, ax * 1.25); OM o = opat(${P(GLOVE_PAT[gk])}, q, p, oGA, oGB, oGC, oT); float rim = 1. - smoothstep(.011, .018, d); o.c = mix(o.c, oGC * .8, rim); o.m = mix(o.m, .85, rim); o.r = mix(o.r, .36, rim); o.h += rim * .005; o.e *= 1. - rim;
       ${gk === 'leg_geada' || gk === 'luvas_cera' ? 'o.e += oGC * smoothstep(oX.z, oX.w, ax) * .5;' : ''} col = mix(col, o.c, k); rou = mix(rou, o.r, k); met = mix(met, o.m, k); oH = o.h * k; oE = o.e * k; } }` : ''}
   }`;
 }
 /** Veste o corpo. rig: fx/armrig.js (sabe onde estão as juntas) */
-export function paintBody(rig, inst, armor, gloves, helm = true) {
-  const ak = armorId(armor), gk = gloveId(gloves), key = `${ak}|${gk}`; inst.traverse(o => {
+export function paintBody(rig, inst, armor, gloves, helm = true, legs = null, boots = null) {
+  const ak = armorId(armor), gk = gloveId(gloves), lk = legFam(legs), fk = legFam(boots), key = `${ak}|${gk}|${lk}|${fk}`; inst.traverse(o => {
     if (!o.isSkinnedMesh || Array.isArray(o.material)) return; const F = o.__fit ||= { base: o.material }, L = rig.marks; if (!L) return;
-    if (!ak && !gk) { if (o.material !== F.base) { o.material.dispose(); o.material = F.base; F.key = ''; } return; }
+    if (!ak && !gk && !lk && !fk) { if (o.material !== F.base) { o.material.dispose(); o.material = F.base; F.key = ''; } return; }
     if (F.key !== key) {
       if (o.material !== F.base) o.material.dispose(); const b = F.base, m = b.clone(), old = b.onBeforeCompile, bk = b.customProgramCacheKey?.() || ''; F.key = key;
-      const u = F.u = { oM: { value: L.M }, oInv: { value: L.inv }, oHi: { value: L.head }, oA: { value: col() }, oB: { value: col() }, oC: { value: col() }, oGA: { value: col() }, oGB: { value: col() }, oGC: { value: col() }, oX: { value: L.X }, oY: { value: L.Y }, oK: { value: L.K }, oSk: { value: L.skirt }, oHelm: { value: 1 }, oDim: { value: rig.dim || 1 }, oT: windU, oFat: { value: BODY_CUT[ak]?.fat || 0 } };
+      const u = F.u = { oM: { value: L.M }, oInv: { value: L.inv }, oHi: { value: L.head }, oA: { value: col() }, oB: { value: col() }, oC: { value: col() }, oGA: { value: col() }, oGB: { value: col() }, oGC: { value: col() }, oLA: { value: col() }, oLB: { value: col() }, oLC: { value: col() }, oFA: { value: col() }, oFB: { value: col() }, oFC: { value: col() }, oX: { value: L.X }, oY: { value: L.Y }, oK: { value: L.K }, oSk: { value: L.skirt }, oHelm: { value: 1 }, oDim: { value: rig.dim || 1 }, oT: windU, oFat: { value: BODY_CUT[ak]?.fat || 0 } };
       m.onBeforeCompile = (sh, r) => {
         old?.call(b, sh, r); Object.assign(sh.uniforms, u);
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 oM; uniform float oInv, oHi, oFat; varying vec3 vO; varying float vHd;')
@@ -112,14 +131,14 @@ export function paintBody(rig, inst, armor, gloves, helm = true) {
               vHd = 0.;
             #endif
             transformed += normalize(normal) * oInv * oFat * smoothstep(-.02, .06, vO.y) * (1.-smoothstep(.50, .56, vO.y)) * (1.-smoothstep(.22, .34, abs(vO.x))) * (1. - vHd);`);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GEAR_GLSL + program(ak, gk))
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + GEAR_GLSL + program(ak, gk, lk, fk))
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\noutfit(diffuseColor.rgb, roughnessFactor, metalnessFactor);')
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = oBump(normal, -vViewPosition, oH);')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += oE;');
       };
       m.customProgramCacheKey = () => bk + 'veste:' + key; o.material = m;
     }
-    const u = F.u, a = armor || {}, g = gloves || {}; u.oA.value.set(a.plate || a.color || '#888'); u.oB.value.set(a.color || '#555'); u.oC.value.set(a.trim || '#a8894f'); u.oGA.value.set(g.plate || g.color || '#888'); u.oGB.value.set(g.color || '#555'); u.oGC.value.set(g.trim || '#a8894f'); u.oHelm.value = helm && ak ? 1 : 0;
+    const u = F.u, a = armor || {}, g = gloves || {}; u.oA.value.set(a.plate || a.color || '#888'); u.oB.value.set(a.color || '#555'); u.oC.value.set(a.trim || '#a8894f'); u.oGA.value.set(g.plate || g.color || '#888'); u.oGB.value.set(g.color || '#555'); u.oGC.value.set(g.trim || '#a8894f'); for (const [n, i] of [['oL', legs || {}], ['oF', boots || {}]]) { u[n + 'A'].value.set(i.plate || i.color || '#888'); u[n + 'B'].value.set(i.color || '#555'); u[n + 'C'].value.set(i.trim || '#a8894f'); } u.oHelm.value = helm && ak ? 1 : 0;
   });
 }
 
@@ -130,7 +149,9 @@ export const CAPE_CUT = {
   fac_capuz: { k: 4, len: .72, wide: .95, edge: 1 }, veu_cripta: { k: 5, len: 1.12, wide: 1.0, edge: 7 }, manto_brasa: { k: 6, len: 1.06, wide: 1.05, edge: 1 }, veu_afogado: { k: 7, len: 1.10, wide: 1.0, edge: 7 },
   fac_sudario: { k: 8, len: 1.10, wide: 1.0, edge: 1 }, manto_nevasca: { k: 9, len: 1.02, wide: 1.1, edge: 5 }, leg_tempestade: { k: 10, len: 1.12, wide: 1.12, edge: 1 }, veu_brejo: { k: 11, len: 1.0, wide: 1.0, edge: 7 },
   manto_real: { k: 12, len: 1.18, wide: 1.15, edge: 0 }, manto_vazio: { k: 13, len: 1.12, wide: 1.12, edge: 6 }, manto_vento: { k: 14, len: 1.12, wide: 1.15, edge: 3 }, manto_ysgarth: { k: 15, len: 1.06, wide: 1.3, edge: 4 },
-  manto_joias: { k: 16, len: 1.14, wide: 1.1, edge: 3 }
+  manto_joias: { k: 16, len: 1.14, wide: 1.1, edge: 3 },
+  manto_tempestade: { k: 17, len: 1.10, wide: 1.10, edge: 1 }, manto_ceu_partido: { k: 18, len: 1.04, wide: 1.05, edge: 6 }, manto_alturas: { k: 19, len: 1.08, wide: 1.30, edge: 4 }, manto_cinzas: { k: 20, len: 1.12, wide: 1.08, edge: 7 },
+  manto_ultimo_ceu: { k: 21, len: 1.20, wide: 1.18, edge: 3 }, manto_meianoite: { k: 22, len: 1.12, wide: 1.05, edge: 0 }, manto_fome_lua: { k: 23, len: 1.08, wide: 1.12, edge: 6 }
 };
 const CAPE_ART = [
   'vec2 q = vec2(v.x * .9, -v.y); OM o = opat(6, q, vec3(q, 1.), A, A * 1.5, C, oT); c = o.c * 1.25; h = o.h; r = .95;',
@@ -149,7 +170,14 @@ const CAPE_ART = [
   'vec2 s = v - vec2(.5, .48); float rr = length(s), a = atan(s.x, s.y) + 1.6 / (rr + .12) + oT * .15, sw = on(vec3(cos(a) * 3., sin(a) * 3., rr * 9.)); c = vec3(.004, .002, .010); e = mix(vec3(.16, .03, .32), C * vec3(1., .25, .2), (1.-smoothstep(.0, .35, rr))) * sw * sw * (1.-smoothstep(.1, .75, rr)) * 1.5; float st = step(.987, oh(vec3(floor(v * vec2(70., 80.)), 1.))); e += vec3(.9, .8, 1.) * st * (.5 + .5 * sin(oT * 3. + v.x * 50.)); r = 1.; if (v.y > .90) { c = vec3(.72, .66, .55); e *= 0.; r = .5; }',
   'float s = on(vec3(v.x * 26. + sin(v.y * 6. - oT * .8) * 1.2, v.y * 2.2 - oT * .35, 1.)); vec2 g = v * vec2(10., 6.); g.x += step(1., mod(g.y, 2.)) * .5; vec2 f = fract(g) - vec2(.5, 0.); float fe = 1. - smoothstep(.25, .5, abs(f.x)), vn = ol(f.x, .03); c = mix(A * .5, A * 1.35, s) * (.55 + .5 * (1. - f.y) * fe) * (1. - vn * .3); h = (1. - f.y) * fe * .008; e = C * smoothstep(.66, .85, s) * .45; al = .80 + .2 * fe; r = .7;',
   'vec2 s = vec2((v.x - .5) * 1.1, v.y + .10); float a = atan(s.x, s.y), rb = abs(fract(a * 3.6 + .5) - .5) / 3.6 * length(s) * 2., bn = 1. - smoothstep(.010, .022, rb); float ve = ol(on(vec3(v * 13., 1.)) - .5, .035); c = mix(A * (.55 + .5 * n), B * .8, ve * .6); c = mix(c, C * (.65 + .5 * n), bn); h = bn * .014; e = vec3(1., .16, .10) * (1. - bn) * (.05 + ve * .16) * (.7 + .3 * sin(oT * 2.)); r = mix(.38, .55, bn);',
-  'c = A * (.7 + .7 * n); vec2 g = v * vec2(6., 7.); g.x += step(1., mod(g.y, 2.)) * .5; vec2 f = fract(g) - .5; float id = oh(vec3(floor(g), 2.)), d = abs(f.x) * 1.2 + abs(f.y), ge = 1. - smoothstep(.15, .17, d), st = ol(d - .20, .05), nt = ol(abs(f.x) * 1.2 + abs(f.y) - .5, .03); vec3 jw = id < .34 ? vec3(.75, .05, .10) : id < .67 ? vec3(.06, .55, .28) : vec3(.10, .28, .85); float fa = .55 + .75 * step(0., f.x * f.y) + .5 * step(f.y, -abs(f.x)); c = mix(c, C, max(st, nt * .7)); m = max(st, nt * .7) * .8; c = mix(c, jw * fa, ge); e = jw * ge * (.25 + .5 * pow(max(0., sin(oT * 1.7 + id * 40.)), 8.)); h = ge * (.16 - d) * .06 + st * .004; r = mix(mix(.9, .35, st), .08, ge); float bd = step(.92, abs(v.x - .5) * 2.); c = mix(c, C, bd); m = max(m, bd * .8);'
+  'c = A * (.7 + .7 * n); vec2 g = v * vec2(6., 7.); g.x += step(1., mod(g.y, 2.)) * .5; vec2 f = fract(g) - .5; float id = oh(vec3(floor(g), 2.)), d = abs(f.x) * 1.2 + abs(f.y), ge = 1. - smoothstep(.15, .17, d), st = ol(d - .20, .05), nt = ol(abs(f.x) * 1.2 + abs(f.y) - .5, .03); vec3 jw = id < .34 ? vec3(.75, .05, .10) : id < .67 ? vec3(.06, .55, .28) : vec3(.10, .28, .85); float fa = .55 + .75 * step(0., f.x * f.y) + .5 * step(f.y, -abs(f.x)); c = mix(c, C, max(st, nt * .7)); m = max(st, nt * .7) * .8; c = mix(c, jw * fa, ge); e = jw * ge * (.25 + .5 * pow(max(0., sin(oT * 1.7 + id * 40.)), 8.)); h = ge * (.16 - d) * .06 + st * .004; r = mix(mix(.9, .35, st), .08, ge); float bd = step(.92, abs(v.x - .5) * 2.); c = mix(c, C, bd); m = max(m, bd * .8);',
+  'OM o = opat(6, vec2(v.x * .9, -v.y * .9), vec3(v, 1.), B * .5, B, C, oT); float cl = on(vec3(v * 4. + vec2(oT * .08, 0.), 1.)); c = mix(o.c, A * (.5 + cl), smoothstep(.20, .42, v.y)); h = o.h * (1. - smoothstep(.2, .4, v.y)); float x = v.x + (on(vec3(v.y * 11., floor(oT * 2.5), 3.)) - .5) * .30, fl = step(.5, oh(vec3(floor(oT * 2.5), 7., 1.))) * exp(-fract(oT * 2.5) * 2.5); e = C * ol(x - .5, .014) * fl * 3. + C * step(.93, abs(v.x - .5) * 2.) * .12; r = .85;',
+  'OM o = opat(18, vec2(v.x, v.y) * .95, vec3(v, 1.), B, A, C, oT); c = o.c * .9; h = o.h * .6; e = o.e * 1.1; float ho = on(vec3(v * 7., 9.)); if (v.y > .55 && ho > .72) al = 0.; r = .95;',
+  'vec2 s = vec2((v.x - .5) * 1.1, v.y + .10); float a = atan(s.x, s.y), rb = abs(fract(a * 3.2 + .5) - .5) / 3.2 * length(s) * 2., bn = 1. - smoothstep(.009, .020, rb); OM o = opat(16, vec2(v.x, -v.y) * 1.2, vec3(v, 1.), A * 2.2, B * .6, C, oT); c = mix(mix(A * 1.6, B * .55, on(vec3(v * 6., 1.))), o.c, .55); c = mix(c, B * .8, bn); h = bn * .012 + o.h * .3; e = C * (1. - bn) * .03; r = .5;',
+  'float b = on(vec3(v * 7., 2.)) * .6 + on(vec3(v * 19., 3.)) * .4, bu = b * .8 + v.y * .55; c = mix(B * (.35 + .5 * n), vec3(.02, .018, .02), smoothstep(.5, .85, bu)); float gr = ol(sin(v.x * 40. + b * 5.) * .5, .3); c *= 1. - gr * .3; e = C * ol(bu - .88, .05) * 1.9 + C * step(.988, oh(vec3(floor(v * vec2(60., 70.) + vec2(0., oT * 6.)), 1.))) * 2.; if (bu > .93) al = 0.; h = b * .006; r = .95;',
+  'float nb = on(vec3(v * 5., oT * .06)) * .6 + on(vec3(v * 13., 4.)) * .4; c = A * (.5 + nb); e = mix(vec3(.04, .02, .14), C * .55, nb) * nb * nb; vec2 k = v * vec2(30., 34.), d = fract(k) - .5; float id = oh(vec3(floor(k), 2.)); e += vec3(.95, .92, 1.) * (1. - smoothstep(.03, .16, length(d))) * step(.86, id) * (.8 + .8 * sin(oT * 2. + id * 50.)); vec2 s = v - vec2(.5, .40); float rr = length(s * vec2(1., 1.05)); e += C * ol(rr - .20, .016) * 1.8; float ry = abs(fract(atan(s.x, s.y) * 16. / 6.2832) - .5) * 2.; e += C * step(.21, rr) * step(rr, .27) * smoothstep(.75, .95, ry) * .9; if (rr < .19) { c = vec3(.003); e *= .05; } float bd = step(.94, abs(v.x - .5) * 2.); c = mix(c, B, bd); m = bd * .8; r = .5;',
+  'c = mix(A * .55, B * 1.2, v.y) * (.7 + .6 * n); vec2 s = v - vec2(.5, .34); float mo = (1. - smoothstep(.165, .175, length(s))) * smoothstep(.145, .155, length(s - vec2(.065, -.03))); c = mix(c, C, mo); e = C * mo * .7; vec2 k = v * vec2(17., 19.), d = fract(k) - .5; float id = oh(vec3(floor(k), 5.)); e += C * (1. - smoothstep(.05, .14, length(d))) * step(.90, id) * (.6 + .5 * sin(oT * 1.5 + id * 40.)); float bd = step(.955, v.y); c = mix(c, C * .8, bd); r = .85;',
+  'float ve = ol(on(vec3(v * 10., 1.)) - .5, .04); c = mix(A * .22 + B, C * .18, ve) * (.7 + .6 * n); vec2 s = (v - vec2(.5, .40)) * vec2(1., 1.); float rr = length(s), a = atan(s.x, s.y), te = .20 - .055 * (1. - abs(fract(a * 14. / 6.2832) - .5) * 2.); float ri = ol(rr - .225, .035); c = mix(c, vec3(.55, .48, .60), step(te, rr) * step(rr, .205)); c = mix(c, C * .5, ri); if (rr < te) { c = vec3(.01, .0, .008); e = C * (1. - smoothstep(.0, .10, rr)) * (1.1 + .5 * sin(oT * 2.)); } e += C * ve * .10; r = .7;'
 ];
 const EDGE = ['0.', '.10 * on(vec3(v.x * 17., 1., 2.)) + .05 * on(vec3(v.x * 60., 3., 2.))', '.055 * abs(sin(v.x * 28.3))', '.07 * (1. - abs(sin(v.x * 15.7)))', '.17 * (1. - pow(abs(fract(v.x * 4.) - .5) * 2., 1.6)) * .75', '.11 * abs(fract(v.x * 13.) * 2. - 1.)', '.085 * abs(fract(v.x * 11.) * 2. - 1.)', '.30 * step(.42, on(vec3(floor(v.x * 9.), 1., 2.))) * on(vec3(floor(v.x * 9.), 5., 2.)) + .05 * on(vec3(v.x * 50., 1., 2.))'];
 export function capeMat(cloak) {

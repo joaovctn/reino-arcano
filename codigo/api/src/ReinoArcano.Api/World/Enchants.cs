@@ -8,12 +8,12 @@ public static class Enchants
     public static readonly Dictionary<string, EnchantDef> All = new EnchantDef[]
     {
         new("forca", "Força", "⚔️", [Slot.Weapon, Slot.Gloves], [.03, .05, .08], "de ataque"),
-        new("vigor", "Vigor", "❤️", [Slot.Armor, Slot.Cloak], [.04, .06, .09], "de vida"),
-        new("muralha", "Muralha", "🛡️", [Slot.Armor, Slot.Cloak, Slot.Gloves], [.06, .10, .15], "de defesa"),
+        new("vigor", "Vigor", "❤️", [Slot.Armor, Slot.Cloak, Slot.Legs, Slot.Boots], [.04, .06, .09], "de vida"),
+        new("muralha", "Muralha", "🛡️", [Slot.Armor, Slot.Cloak, Slot.Gloves, Slot.Legs, Slot.Boots], [.06, .10, .15], "de defesa"),
         new("precisao", "Precisão", "🎯", [Slot.Weapon, Slot.Gloves], [.02, .03, .05], "de crítico"),
         new("sede", "Sede", "🩸", [Slot.Weapon], [.01, .02, .03], "do dano vira vida"),
         new("agilidade", "Agilidade", "💨", [Slot.Gloves, Slot.Cloak], [.02, .04, .06], "menos recarga"),
-        new("cacador", "Caçador", "🪙", [Slot.Weapon, Slot.Armor, Slot.Gloves, Slot.Cloak], [.05, .08, .12], "de ouro de monstros"),
+        new("cacador", "Caçador", "🪙", [Slot.Weapon, Slot.Armor, Slot.Gloves, Slot.Cloak, Slot.Legs, Slot.Boots], [.05, .08, .12], "de ouro de monstros"),
     }.ToDictionary(e => e.Id);
     public static readonly double[] Odds = [.60, .30, .10]; // grau 1, 2 e 3
     public static int Room(Item i) => i.Rar >= 4 ? 3 : i.Rar >= 2 ? 2 : 1;

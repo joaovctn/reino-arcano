@@ -15,7 +15,7 @@ public static class Gems
         new("ametista", "Ametista", "🟣", "#b05cff", [.12, .20, .32], "de dano nas reações"),
     }.ToDictionary(g => g.Id);
     public const int Need = 3, BuyPrice = 600; public static readonly int[] JoinGold = [0, 150, 500]; public const int PullGold = 80;
-    public static bool Fits(Item i) => i.Rar >= 2;
+    public static bool Fits(Item i) => i.Rar >= 2 && i.Slot is not (Slot.Legs or Slot.Boots);
     public static (GemDef D, int G)? Parse(string? s) { var p = s?.Split(':'); return p is { Length: 2 } && All.TryGetValue(p[0], out var d) && int.TryParse(p[1], out var g) && g is >= 1 and <= 3 ? (d, g) : null; }
     public static double Sum(IEnumerable<BagItem> worn, string id) { double t = 0; foreach (var b in worn) if (b.Gem is not null && Parse(b.Gem) is { } x && x.D.Id == id) t += x.D.V[x.G - 1]; return t; }
     public static string Roll(Random rng, double better) => $"{All.Keys.ElementAt(rng.Next(All.Count))}:{(rng.NextDouble() < better * .25 ? 3 : rng.NextDouble() < better ? 2 : 1)}";

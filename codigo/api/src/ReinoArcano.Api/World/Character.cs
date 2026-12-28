@@ -16,7 +16,7 @@ public class Character
     public int HpPots { get; set; } = 3;
     public int MpPots { get; set; } = 2;
     public List<BagItem> Bag { get; set; } = [];
-    public Dictionary<string, BagItem> Eq { get; set; } = [];   // Weapon, Armor, Gloves, Cloak
+    public Dictionary<string, BagItem> Eq { get; set; } = [];   // Weapon, Armor, Gloves, Cloak, Legs, Boots
     public int Quest { get; set; }          // índice na lista de missões
     public int QuestN { get; set; } = -1;   // -1 = ainda não aceita
     public double X { get; set; } = Data.SpawnX;

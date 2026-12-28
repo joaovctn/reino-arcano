@@ -15,7 +15,7 @@ public partial class Zone
     {
         p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p.C, "essencia", 5); AddMat(p.C, "pedra", 1); Deed(p, "heroi"); Deed(p, "hero_" + r.Kind); Advance(p, "run:heroica");
         if (p.C.HeroDay != Day) { p.C.HeroDay = Day; p.C.HeroDone = []; } if (p.C.HeroDone.Contains(r.Kind)) return; p.C.HeroDone.Add(r.Kind);
-        var id = rng.NextDouble() < .06 ? Data.LegendOfBoss[p.C.Cls] : pool[rng.Next(pool.Length)]; GiveItem(p, id, [Enchants.Roll(Data.Items[id], [], rng)]);
+        var id = rng.NextDouble() < .06 ? Data.LegendOfBoss[p.C.Cls] : pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]);
     }
 
     // ---------- Catedral ----------

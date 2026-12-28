@@ -38,7 +38,7 @@ public partial class Zone
     {
         p.C.Hunts++; Trial(p, "hunt"); ClanScore(p, 4); var n = 4 + rng.Next(3); AddMat(p.C, "essencia", n); p.Say("gather", "done", "essencia", n);
         string[] pool = m.Lv >= 36 ? Data.SkyLoot(m.Lv) : m.Lv >= 17 ? ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"] : m.Lv >= 11 && rng.NextDouble() < .35 ? Data.CryptLoot : m.Lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : m.Lv >= 5 ? ["manoplas", "arma_ferro", "gibao_couro"] : ["arma_ferro", "gibao_couro", "manto_lobo"];
-        var id = m.Lv >= 17 && rng.NextDouble() < .10 ? Data.LegendOfBoss[p.C.Cls] : pool[rng.Next(pool.Length)]; GiveItem(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); // presa sempre deixa um item já encantado
+        var id = m.Lv >= 17 && rng.NextDouble() < .10 ? Data.LegendOfBoss[p.C.Cls] : pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); // presa sempre deixa um item já encantado
         Report(p, "boss", m.Title!);
     }
     private void PreyFell(Mob m)

@@ -3,7 +3,7 @@
 import { armById } from '../meta/arms_calc.js';
 import { ARM_CELLS, GEAR_CELLS, SHEET_AT, SHEET_COLS } from './item_sheet.js';
 // @imports-end
-export const SLOT_NAME = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa' }, RARITY_NAME = ['Comum', 'Comum', 'Incomum', 'Raro', 'Épico', 'Lendário'];
+export const SLOT_NAME = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa', Legs: 'Calça', Boots: 'Botas' }, RARITY_NAME = ['Comum', 'Comum', 'Incomum', 'Raro', 'Épico', 'Lendário'];
 const HEX = /^#[0-9a-f]{3,8}$/i, hex = (c, d) => HEX.test(c || '') ? c : d;
 const SHAPE = {
   warrior: '<g transform="rotate(45 32 32)"><path d="M28 8 32 2l4 6v32h-8z" fill="url(#P)" stroke="#0009"/><path d="M32 4v36" stroke="#fff7" stroke-width="1.2"/><rect x="20" y="40" width="24" height="5" rx="2.5" fill="url(#T)" stroke="#0009"/><rect x="29.5" y="45" width="5" height="11" rx="1.5" fill="url(#C)" stroke="#0009"/><circle cx="32" cy="58.5" r="3.8" fill="url(#T)" stroke="#0009"/></g>',
@@ -14,6 +14,8 @@ const SHAPE = {
   Cloak: '<path d="M24 8q8 6 16 0 6 5 8 18l6 30q-6 5-11 1-5 5-11 1-6 4-11-1-5 4-11-1l6-30Q18 13 24 8z" fill="url(#C)" stroke="#0009" stroke-width="1.4"/><path d="M27 18q-4 20-7 38m17-38q4 20 7 38M32 20v38" stroke="#0005" stroke-width="2" fill="none"/><path d="M22 9q10 9 20 0l4 7q-14 11-28 0z" fill="url(#P)" stroke="#0008"/><circle cx="32" cy="18" r="3.8" fill="url(#T)" stroke="#0009"/><path d="M12 55q5 4 9 1 5 4 11 1 6 3 11-1 5 3 9-1" stroke="url(#T)" stroke-width="2.4" fill="none"/>'
 };
 SHAPE.dark_mage = SHAPE.mage;
+SHAPE.Legs = '<path d="M17 7h30l3 24-4 26H35l-3-28-3 28H18l-4-26z" fill="url(#C)" stroke="#0009" stroke-width="1.4"/><path d="M16 22q6 4 13 1l-1 14q-7 3-13-1zM48 22q-6 4-13 1l1 14q7 3 13-1z" fill="url(#P)" stroke="#0008"/><path d="M16.6 7h30.8l.8 6H15.8z" fill="url(#T)" stroke="#0009"/><circle cx="32" cy="10" r="2.6" fill="url(#P)" stroke="#0009"/>';
+SHAPE.Boots = '<path d="M20 6h18l1 30q12 3 17 11v9H20q-3-10-1-20z" fill="url(#C)" stroke="#0009" stroke-width="1.4"/><path d="M19 5h20l.4 9H18.6z" fill="url(#T)" stroke="#0009"/><path d="M22 18h15l.6 15q-8 4-16 0z" fill="url(#P)" stroke="#0008"/><path d="M42 40q11 2 14 8v4H44z" fill="url(#P)" stroke="#0008"/><path d="M19 55h38v4H19z" fill="#0b0b10"/>';
 let seq = 0;
 /** SVG da peça, pronto para innerHTML: só entram cores conferidas, nunca texto vindo de fora. */
 export function itemSvg(i, cls = 'warrior') {
