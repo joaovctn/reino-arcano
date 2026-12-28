@@ -236,7 +236,7 @@ app.MapPut("/api/save", async (SaveInput input, ClaimsPrincipal user, ScoresDb d
 app.MapGet("/api/world/heroes", async (ClaimsPrincipal user, ScoresDb db) =>
 {
     var id = UserId(user);
-    return Results.Ok(await db.Characters.AsNoTracking().Where(c => c.AccountId == id).Select(c => new { cls = c.Cls, level = c.Level, gold = c.Gold }).ToListAsync());
+    return Results.Ok(await db.Characters.AsNoTracking().Where(c => c.AccountId == id && c.Cls != CharacterSaver.VaultKey).Select(c => new { cls = c.Cls, level = c.Level, gold = c.Gold }).ToListAsync());
 }).RequireAuthorization().RequireRateLimiting("save");
 
 app.MapPost("/api/events", async (EventInput[] batch, ScoresDb db) =>

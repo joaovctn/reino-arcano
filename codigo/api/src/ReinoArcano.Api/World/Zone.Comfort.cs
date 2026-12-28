@@ -25,7 +25,7 @@ public partial class Zone
     public void Back(Player p)
     {
         if (!Players.ContainsKey(p.Id)) { Join(p); return; }
-        p.AwayAt = -1; p.InvulnT = 3; p.Budget = MoveCap; p.Ev.Clear(); p.FxSent = null; p.MeterSeen = 0; p.KnownP.Clear(); p.KnownM.Clear(); p.Ver++; SendMe(p); TellCity(p); if (p.Dead) p.Say("dead", "");
+        p.AwayAt = -1; if (MatchOf(p) is null) p.InvulnT = 3; p.Budget = MoveCap; p.Ev.Clear(); p.FxSent = null; p.MeterSeen = 0; p.KnownP.Clear(); p.KnownM.Clear(); p.Ver++; SendMe(p); TellCity(p); if (p.Dead) p.Say("dead", "");
         foreach (var o in p.Party?.Members ?? []) if (o != p) o.Say("sys", $"📶 {p.Name} voltou.");
     }
     public bool AwayOver(Player p) => p.AwayAt >= 0 && Now - p.AwayAt > (MatchOf(p) is null ? AwayMax : AwayDuel);

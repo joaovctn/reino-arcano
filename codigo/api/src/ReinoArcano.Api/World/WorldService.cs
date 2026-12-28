@@ -94,14 +94,14 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
             if (byAccount.TryGetValue(account, out var old) && byConn.TryGetValue(old, out var os))
             {
                 await hub.Clients.Client(old).SendAsync("kicked");
-                if (os.P.C.Cls == cls && byConn.TryRemove(old, out _)) { kept = os.P; byAccount.TryRemove(account, out _); } else await LeaveAsync(old);
+                if (os.P.C.Cls == cls && byConn.TryRemove(old, out _)) { kept = os.P; byAccount.TryRemove(account, out _); } else await LeaveCoreAsync(old);
                 os.Ctx.Abort();
             }
             else if (away.TryRemove(account, out var gone)) { if (gone.C.Cls == cls) kept = gone; else await RunAsync(() => { zone.Leave(gone.Id); saver.Queue([gone], zone.Docs); }); }
             if (kept is not null)
             {
                 byConn[ctx.ConnectionId] = new Session(kept, ctx); byAccount[account] = ctx.ConnectionId;
-                await RunAsync(() => zone.Back(kept)); if (ctx.ConnectionAborted.IsCancellationRequested) { await DropAsync(ctx.ConnectionId); return null; }
+                await RunAsync(() => zone.Back(kept)); if (ctx.ConnectionAborted.IsCancellationRequested) { await DropCoreAsync(ctx.ConnectionId); return null; }
                 return new { id = kept.Id, x = kept.X, z = kept.Z, cat = Zone.Catalog(), back = 1 };
             }
             if (byConn.Count >= Data.MaxPlayers) return new { error = "O reino está cheio. Tente de novo em instantes." };
@@ -109,12 +109,18 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
             if (ctx.ConnectionAborted.IsCancellationRequested) return null;
             byConn[ctx.ConnectionId] = s; byAccount[account] = ctx.ConnectionId;
             if (!await RunAsync(() => zone.Join(p))) { byConn.TryRemove(ctx.ConnectionId, out _); byAccount.TryRemove(account, out _); return new { error = "Servidor ocupado." }; }
-            if (ctx.ConnectionAborted.IsCancellationRequested) { await LeaveAsync(ctx.ConnectionId); return null; }
+            if (ctx.ConnectionAborted.IsCancellationRequested) { await LeaveCoreAsync(ctx.ConnectionId); return null; }
             return new { id = p.Id, x = p.X, z = p.Z, cat = Zone.Catalog() };
         }
         finally { gate.Release(); }
     }
     public async Task LeaveAsync(string conn)
+    {
+        if (!byConn.TryGetValue(conn, out var peek)) return;
+        var gate = gates.GetOrAdd(peek.P.Account, _ => new SemaphoreSlim(1, 1)); await gate.WaitAsync();
+        try { await LeaveCoreAsync(conn); } finally { gate.Release(); }
+    }
+    private async Task LeaveCoreAsync(string conn)
     {
         if (!byConn.TryRemove(conn, out var s)) return;
         await RunAsync(() => { zone.Leave(s.P.Id); saver.Queue([s.P], zone.Docs); });
@@ -122,6 +128,12 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     }
     // a conexão caiu sem a pessoa sair: guarda o lugar dela no mundo
     public async Task DropAsync(string conn)
+    {
+        if (!byConn.TryGetValue(conn, out var peek)) return;
+        var gate = gates.GetOrAdd(peek.P.Account, _ => new SemaphoreSlim(1, 1)); await gate.WaitAsync();
+        try { await DropCoreAsync(conn); } finally { gate.Release(); }
+    }
+    private async Task DropCoreAsync(string conn)
     {
         if (!byConn.TryRemove(conn, out var s)) return; byAccount.TryRemove(new KeyValuePair<int, string>(s.P.Account, conn));
         away[s.P.Account] = s.P; await RunAsync(() => { zone.Vanish(s.P); saver.Queue([s.P], zone.Docs); });

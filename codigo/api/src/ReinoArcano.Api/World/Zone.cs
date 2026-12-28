@@ -367,7 +367,7 @@ public partial class Zone
         Now += dt;
         foreach (var p in Players.Values)
         {
-            if (p.AwayAt >= 0) { HoldStill(p); p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 80 : MoveCap, p.Budget + (p.Mounted ? MountRate / 2 * Data.MountOf(p.C).Speed : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
+            if (p.AwayAt >= 0) { HoldStill(p); if (MatchOf(p) is null) p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 80 : MoveCap, p.Budget + (p.Mounted ? MountRate / 2 * Data.MountOf(p.C).Speed : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
             TickTraining(p); if (p.Dead) continue; Scout(p); if (p.LanceUntil >= Now) TickLance(p);
             p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8) && !Rule(p.Inst, "jejum") && !Rule(p.Inst, "sangria")) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);

@@ -28,7 +28,7 @@ function histBox(id) {
   const bars = mkEl('div', 'on-bars'); for (const [, p, plus] of l) { const b = mkEl('i'); b.style.height = `${Math.max(8, p / s.max * 100)}%`; b.title = `${p}${plus ? ` (+${plus})` : ''}`; bars.append(b); } d.append(bars, mkEl('small', '', `${s.n} vendas · de ${s.min} a ${s.max} · média ${s.avg} 🪙`)); return d;
 }
 export function openMarket() {
-  if (!online.me) return; act('market', 'list'); const tick = setInterval(() => { if (tab === 'leilao') { for (const e of document.querySelectorAll('[data-end]')) e.textContent = `⏳ ${timeLeft(+e.dataset.end - (performance.now() - got) / 1000)}`; } }, 1000), again = setInterval(() => act('market', 'list'), 8000);
+  if (!online.me) return; act('market', 'list'); const tick = setInterval(() => { if (tab === 'leilao') { for (const e of document.querySelectorAll('[data-end]')) e.textContent = `⏳ ${timeLeft(+e.dataset.end - (performance.now() - got) / 1000)}`; } }, 1000), again = setInterval(() => { if (online.on) act('market', 'list'); }, 8000);
   openPanel('🏷️ Mercado', b => {
     const me = online.me, tabs = mkEl('div', 'on-tabs'); for (const [k, t] of [['venda', '🏷️ À venda'], ['leilao', '🔨 Leilões'], ['vender', '💰 Vender'], ['meus', '📦 Meus']]) tabs.append(mkBtn(t, () => { tab = k; redrawPanel(); }, tab === k ? 'on' : '')); b.append(tabs, txt('on-sum', `🪙 ${me.gold} · O reino fica com ${online.city?.[0] === 'a' ? 2 : 5}% de cada venda.`));
     if (tab === 'vender') { sellTab(b, me); return; }

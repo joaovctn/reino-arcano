@@ -103,18 +103,18 @@ public partial class Zone
         switch (what)
         {
             case "give":
-                if (n < 1 || !p.Safe && p.HomeIn != -c.Id) return; if (a == "gold") { n = Math.Min(n, p.C.Gold); if (n < 1) return; p.C.Gold -= n; c.Fund += n; c.Gave[p.Account] = c.Gave.GetValueOrDefault(p.Account) + n; }
+                if (n < 1 || p.Dead || p.Trade is not null || !p.Safe && p.HomeIn != -c.Id) return; if (a == "gold") { n = Math.Min(n, p.C.Gold); if (n < 1) return; p.C.Gold -= n; c.Fund += n; c.Gave[p.Account] = c.Gave.GetValueOrDefault(p.Account) + n; }
                 else if (a is "ferro" or "madeira" or "essencia") { n = Math.Min(n, p.C.Mats.GetValueOrDefault(a)); if (n < 1) return; p.C.Mats[a] -= (int)n; c.Mats[a] = c.Mats.GetValueOrDefault(a) + (int)n; c.Gave[p.Account] = c.Gave.GetValueOrDefault(p.Account) + n * (a == "essencia" ? 150 : 25); } else return;
                 p.Say("hall", "gave", a, n); Settle(p); break;
             case "build":
                 if (c.Owner != p.Account || c.HallLv >= Data.Halls.Length) return; var t = Data.Halls[c.HallLv]; if (c.Fund < t.Gold || c.Mats.GetValueOrDefault("ferro") < t.Ferro || c.Mats.GetValueOrDefault("madeira") < t.Madeira || c.Mats.GetValueOrDefault("essencia") < t.Essencia) { p.Say("msg", "O cofre do clã ainda não tem o bastante."); return; }
                 c.Fund -= t.Gold; c.Mats["ferro"] = c.Mats.GetValueOrDefault("ferro") - t.Ferro; c.Mats["madeira"] = c.Mats.GetValueOrDefault("madeira") - t.Madeira; c.Mats["essencia"] = c.Mats.GetValueOrDefault("essencia") - t.Essencia; c.HallLv++; c.Hall.Tier = Math.Min(2, c.HallLv); c.Hall.Name = c.Name;
-                foreach (var o in Players.Values) if (ClanOf(o.Account) == c) { o.Say("hall", "built", c.HallLv, c.Name); SendMe(o); } Settle(p); break;
+                foreach (var o in Players.Values) if (ClanOf(o.Account) == c) { o.Say("hall", "built", c.HallLv, c.Name); SendMe(o); } Redraw(-c.Id); Settle(p); break;
             case "enter":
                 if (c.HallLv < 1) { p.Say("msg", "O clã ainda não ergueu a sede."); return; } if (p.Dead || p.Trade is not null || p.Inst != 0 && p.HomeIn == 0 || p.HomeIn == -c.Id) return; if (p.Inst == 0 && !p.Safe) { p.Say("msg", "A porta fica na praça de Valdória."); return; }
                 c.Hall.Name = c.Name; if (!homes.TryGetValue(-c.Id, out var inst)) homes[-c.Id] = inst = ++instSeq; var tier = Data.HomeTiers[c.Hall.Tier]; Mount(p, false); if (p.HomeIn != 0) GoOut(p); p.Inst = inst; p.HomeIn = -c.Id; p.X = p.LX = ArenaX; p.Z = p.LZ = ArenaZ + tier.D * .3; p.Yaw = 0; p.Budget = MoveCap; p.InvulnT = 3; p.Ver++; p.Say("fix", Math.Round(p.X, 2), Math.Round(p.Z, 2), 0.0); p.Say("hall", "in", c.HallLv, c.Name); SendMe(p); break;
             case "prize":
-                if (c.HallLv < 1 || c.Hunt < Data.HallGoal(c.Members.Count) || !c.Paid.Add(p.Account)) return; var g = (int)Math.Round((400 + p.C.Level * 70) * (1 + c.HallLv * .2)); p.C.Gold += g; p.Say("gold", g, 0); AddMat(p.C, "essencia", 6 + c.HallLv * 2); p.Say("hall", "prize", c.HallLv, c.Name); Settle(p); break;
+                if (p.Dead || c.HallLv < 1 || c.Hunt < Data.HallGoal(c.Members.Count) || !c.Paid.Add(p.Account)) return; var g = (int)Math.Round((400 + p.C.Level * 70) * (1 + c.HallLv * .2)); p.C.Gold += g; p.Say("gold", g, 0); AddMat(p.C, "essencia", 6 + c.HallLv * 2); p.Say("hall", "prize", c.HallLv, c.Name); Settle(p); break;
         }
         ClanInfo(p);
     }
