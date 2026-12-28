@@ -15,6 +15,7 @@ import { stumps } from './swamp.js';
 import { buildCarcass, leaveCarcass, tickCarcass } from './carcass.js';
 import { buildVale, tickValeScene } from './vale.js';
 import { buildHome, leaveHome, tickHomeRoom } from './home.js';
+import { dropMood, tickMood } from '../world/dungeon_mood.js';
 // @imports-end
 // O servidor decide quem está na cripta (me.inst); aqui é só cenário e a parede que segura o herói.
 const HALF_W = 30, HALF_L = 62, RING = 21; let hall = null, gate = null, pulse = 0; const torches = [];
@@ -47,7 +48,7 @@ function buildHall(place) {
     const pane = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Vector3(...(sea ? [.25, 1.5, 1.7] : [.8, 1, 1.9])) } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform vec3 c; varying vec2 u; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } void main(){ vec2 p = vec2(abs(u.x - .5) * 2., u.y); if (p.y > .72 + .28 * sqrt(max(0., 1. - p.x * p.x))) discard; vec2 g = vec2(u.x * 4., u.y * 11.); vec2 f = fract(g); float lead = step(.07, f.x) * step(.05, f.y) * step(.05, .97 - p.x); float k = h(floor(g)); vec3 col = c * (.35 + .9 * k); if (k > .8) col = vec3(1.2, .4, .2); gl_FragColor = vec4(col * lead * (.5 + u.y * .8), 1.); }' }), ray = new THREE.MeshBasicMaterial({ color: new THREE.Color(...(sea ? [.05, .22, .25] : [.11, .13, .25])), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
     for (let z = -HALF_L + 13; z < HALF_L - 6; z += 14) for (const s of [-1, 1]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 10), pane); o.position.set(cx + s * (HALF_W + .9), base + 9.4, cz + z); o.rotation.y = -s * Math.PI / 2; shell.add(o); const r = new THREE.PlaneGeometry(3, 1), rp = r.attributes.position; for (let i = 0; i < 4; i++) { const up = rp.getY(i) > 0, e = rp.getX(i); rp.setXYZ(i, cx + s * (up ? HALF_W : 13), up ? base + 14 : base + .5, cz + z + e * (up ? 1 : 1.9)); } const b = new THREE.Mesh(r, ray); b.frustumCulled = false; b.renderOrder = 3; shell.add(b); } }
   const cols = [], wall = []; for (let z = -HALF_L + 6; z <= HALF_L - 4; z += 14) for (const s of [-1, 1]) { cols.push([cx + s * 17, cz + z]); wall.push([cx + s * (HALF_W - .6), cz + z]); }
-  const put = (geo, list, y) => { const im = new THREE.InstancedMesh(geo, M.stone, list.length), m = new THREE.Matrix4(); list.forEach(([x, z], i) => im.setMatrixAt(i, m.makeTranslation(x, groundY(x, z) + y, z))); im.frustumCulled = false; g.add(im); };
+  const put = (geo, list, y) => { const im = new THREE.InstancedMesh(geo, M.stone, list.length), m = new THREE.Matrix4(); list.forEach(([x, z], i) => im.setMatrixAt(i, m.makeTranslation(x, groundY(x, z) + y, z))); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; g.add(im); };
   put(new THREE.CylinderGeometry(1.05, 1.25, 13, 10), cols, 6); put(new THREE.BoxGeometry(3.4, 1, 3.4), cols, .4); put(new THREE.BoxGeometry(3, .9, 3), cols, 11.6); put(new THREE.BoxGeometry(2, 14, 5), wall, 6);
   // sarcófagos entre as colunas dão a escala do lugar
   put(new THREE.BoxGeometry(2.2, 1.1, 4.4), wall.filter((_, i) => i % 3 === 1).map(([x, z]) => [x + (x > cx ? -4 : 4), z + 7]), .5);
@@ -84,7 +85,7 @@ function buildHall(place) {
 }
 const shared = new Set(Object.values(M)); // materiais do jogo inteiro: descartar um deles fazia o mundo engasgar na saída da masmorra
 const homeLook = () => { const h = online.me?.house; return h ? `${h.tier}|${h.theme}|${h.trophies.join()}` : ''; }; // cresceu, mudou de cor ou ganhou troféu: monta de novo
-function dropHall() { if (!hall) return; if (hall.userData.place === 'carcaca') leaveCarcass(); else if (hall.userData.place === 'casa') leaveHome(); scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && !shared.has(o.material)) o.material.dispose?.(); }); hall = gate = null; }
+function dropHall() { if (!hall) return; dropMood(); if (hall.userData.place === 'carcaca') leaveCarcass(); else if (hall.userData.place === 'casa') leaveHome(); scene.remove(hall); hall.traverse(o => { if (!o.isMesh) return; o.geometry?.dispose?.(); if (o.material && !shared.has(o.material)) o.material.dispose?.(); }); hall = gate = null; }
 // grade da Fornalha: a mesma linha que o servidor não deixa passar
 function showGate(z) {
   if (!z) { if (gate) { hall.remove(gate); gate.geometry.dispose(); gate.material.dispose(); gate = null; } return; }
@@ -102,7 +103,8 @@ function candles(r, dt) {
 export function tickCrypt(dt = 0) {
   const place = online.on && online.me?.inst ? online.me.place || 'cripta' : ''; if (hall && (hall.userData.place !== place || place === 'casa' && hall.userData.look !== homeLook())) dropHall(); if (!place) return;
   if (!hall) { hall = buildHall(place); hall.userData.place = place; } const { cx, cz } = hall.userData, [fog, dens, flame] = LOOK[place] || LOOK.cripta, r = online.run; scene.fog.color.set(fog); scene.fog.density = dens;
-  { const l = LIGHT[place]; if (l) { sun.color.set(l[0]); sun.intensity = l[1]; ambient.color.set(l[2]); ambient.groundColor.set(l[3]); ambient.intensity = l[4]; } }
+  { const l = LIGHT[place]; if (l) { sun.color.set(l[0]); sun.intensity = l[1]; ambient.color.set(l[2]); ambient.groundColor.set(l[3]); ambient.intensity = l[4] * 1.3; } }
+  tickMood(dt, place, cx, cz, torches, HALF_W, HALF_L);
   if (place === 'vale') tickValeScene(dt, cx, cz); else if (place === 'casa') tickHomeRoom(dt, cx, cz);
   else if (place === 'arena') { const q = Math.hypot(player.x - cx, player.z - cz); if (q > RING) { player.x = cx + (player.x - cx) / q * RING; player.z = cz + (player.z - cz) / q * RING; } if (online.arena?.s === 0) player.rooted = .15; }
   else {

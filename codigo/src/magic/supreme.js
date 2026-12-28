@@ -13,6 +13,7 @@ import { beam, embers, shockRing, spike } from '../fx/spellfx.js';
 import { triggerFovPunch } from '../fx/cinema34.js';
 import { groundY } from '../world/buildings.js';
 import { impact } from '../fx/impact.js';
+import { aether } from '../fx/aether.js';
 // @imports-end
 // Cada uma tem um CORPO de verdade no mundo (espada, constelação, ceifador, rochas), não só partículas. Somem sozinhas e nada fica na memória.
 const actors = []; export const addActor = (o, d, f, end) => { scene.add(o); actors.push({ o, d, t: 0, f, end }); f(0, 0); return o; }, add = addActor;
@@ -20,7 +21,7 @@ export function updateSupreme(dt) { for (let i = actors.length - 1; i >= 0; i--)
 export function clearSupreme() { for (const a of actors) a.t = a.d; updateSupreme(0); }
 const ease = u => u * u * (3 - 2 * u), near = p => distXZ(p, player) < 55, shake = (p, k) => { if (near(p)) S.shake = Math.max(S.shake, k); };
 export const litM = (color, emissive, k, o = {}) => new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity: k, metalness: .85, roughness: .32, transparent: true, ...o });
-export const glowM = c => new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+export const glowM = c => aether(new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), transparent: true, side: THREE.DoubleSide, fog: false }), { scale: .7, soft: .6 });
 // fantasma: escuro por dentro, claro na borda. Serve ao ceifador
 export const ghost = c => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color(...c) }, k: { value: 0 }, t: { value: 0 } }, transparent: true, side: THREE.DoubleSide,
   vertexShader: 'varying vec3 n, v; varying vec3 q; void main(){ q = position; vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',

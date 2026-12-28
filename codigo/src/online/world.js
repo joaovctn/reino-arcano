@@ -93,6 +93,7 @@ import { starGoal } from './tracker.js';
 import { dropRegions, onPlace, onRegionDone, tickRegions } from './regions.js';
 import { moonlit, tickMoon } from '../fx/night_rim.js';
 import { onChat, phrase } from './chat.js';
+import { dressBody, tickBossWear } from '../enemies/mob_looks.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -368,7 +369,7 @@ export function updateOnline(dt) {
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
-  tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) moonlit(e.g); } tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
+  tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }
 export const onlineOthers = () => others;
 export const dropLink = () => hub?.connection?.transport?.webSocket?.close?.() ?? hub?.connection?.transport?._webSocket?.close?.(); // só para o teste: derruba a conexão como a internet derrubaria

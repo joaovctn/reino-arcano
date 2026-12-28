@@ -45,6 +45,7 @@ import { SUP2 } from './supreme2.js';
 import { strikeShow } from './weapon_show.js';
 import { held } from './hold_cast.js';
 import { rideSwing, riding } from '../online/field.js';
+import { aether } from '../fx/aether.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -159,7 +160,7 @@ function ensureCastCircle() {
   if (castCircleMesh) return castCircleMesh;
   const m = new THREE.Mesh(
     new THREE.RingGeometry(0.9, 1.25, 32).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#c084fc', transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })
+    aether(new THREE.MeshBasicMaterial({ color: '#c084fc', transparent: true, opacity: 0.78, side: THREE.DoubleSide }), { soft: 0 })
   );
   m.visible = false;
   scene.add(m);

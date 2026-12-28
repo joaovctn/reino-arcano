@@ -49,7 +49,7 @@ export function drape(group, lift = .1) {
   for (const m of group.children) { const p = m.geometry.attributes.position; m.frustumCulled = false; for (let i = 0; i < p.count; i++) { const lx = p.getX(i) * s, lz = p.getZ(i) * s, wx = x + lx * c + lz * n, wz = z - lx * n + lz * c; p.setY(i, (groundY(wx, wz) + lift - y) / s); } p.needsUpdate = true; }
 }
 export const reticle = new THREE.Group();
-for (const [a, b] of [[.965, 1], [.2, .225]]) reticle.add(new THREE.Mesh(new THREE.RingGeometry(a, b, 64).rotateX(-Math.PI / 2),
+for (const [a, b] of [[.982, 1], [.2, .208]]) reticle.add(new THREE.Mesh(new THREE.RingGeometry(a, b, 64).rotateX(-Math.PI / 2),
   new THREE.MeshBasicMaterial({ color: new THREE.Color(3, .4, .1), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
 reticle.renderOrder = 4; reticle.visible = false; scene.add(reticle);
 // anel no alvo: marca o inimigo que a mira assistida vai pegar (vertical, de frente para

@@ -8,6 +8,8 @@ import { DESERT, F_BUILD, F_BURN, F_FIELD, F_ROAD, F_WATER, GF, GN, HALF } from 
 import { REGIONS } from './regions.js';
 import { player } from '../state.js';
 import { windU } from '../core/materials.js';
+import { magicU } from '../fx/magiclight.js';
+import { seaU } from './season_look.js';
 // @imports-end
 // A grama antiga era montada pela CPU: tufos espalhados, recalculados a cada 25 m andados.
 // Aqui a CPU não faz nada por quadro: existe UMA malha com milhares de cópias (instâncias) de um
@@ -55,7 +57,7 @@ function clumpGeo(blades, seg) {
 const VERT = /* glsl */`
   uniform sampler2D hTex, fTex; uniform vec2 center; uniform float S, R, N, time, G, HALF, STEP, GN, GF, inner;
   uniform vec4 feet[FEET]; uniform vec3 reg[3]; uniform vec2 fwd; uniform vec4 wave; // wave: centro xz, raio, força
-  varying float vT, vTint, vField, vLight, vBack; varying vec3 vRegion; uniform vec3 sunD;
+  uniform vec4 magP; varying float vMag; varying float vT, vTint, vField, vLight, vBack; varying vec3 vRegion; uniform vec3 sunD;
   #include <common>
   #include <fog_pars_vertex>
   float hsh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -104,12 +106,13 @@ const VERT = /* glsl */`
     for (int k = 0; k < 3; k++) { float rd = distance(w, reg[k].xy); vRegion[k] = 1.0 - smoothstep(reg[k].z * .65, reg[k].z, rd); }
     vLight = .5 + .5 * sin(w.x * .035 + sin(w.y * .028) * 1.5); // #6 manchas naturais de cor nos prados
     vBack = pow(max(dot(normalize(wp - cameraPosition), sunD), 0.0), 3.0); // sol atrás da folha: ela acende por dentro
+    { float md = 1.0 - min(1.0, distance(wp, magP.xyz) / magP.w); vMag = md * md; } // luz do feitiço
     vec4 mvPosition = viewMatrix * vec4(wp, 1.0);
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
   }`;
 const FRAG = /* glsl */`
-  uniform vec3 sunCol, skyCol; uniform float sunK;
+  uniform vec3 sunCol, skyCol, magC; uniform float sunK, seaS; uniform vec3 seaG; varying float vMag;
   varying float vT, vTint, vField, vLight, vBack; varying vec3 vRegion;
   #include <common>
   #include <fog_pars_fragment>
@@ -117,10 +120,12 @@ const FRAG = /* glsl */`
     vec3 base = mix(vec3(.050, .068, .026), vec3(.066, .080, .032), vTint); // a raiz tem a cor do chão: preta, cada tufo virava um espeto recortado
     vec3 tip = mix(vec3(.108, .142, .054), vec3(.185, .186, .084), mix(vTint, vLight, .6)); // v59.8: verde seco, de campo frio — combina com o tom sombrio do reino
     vec3 c = mix(base, tip, pow(vT, 1.25));
+    c *= seaG; c = mix(c, vec3(.62, .68, .72), seaS * vT * (.25 + .5 * vLight)); // estação da semana
     c = mix(c, vec3(.78, .84, .88), vRegion.x * .8);                    // neve
     c = mix(c, vec3(.20, .24, .10), vRegion.y * .7);                    // pântano
     c = mix(c, c * vec3(.82, 1.02, .78), vRegion.z * .6);               // floresta antiga: verde mais fundo
     vec3 light = skyCol * .5 + sunCol * sunK * (.3 + .58 * vT);         // a ponta pega mais sol que a base
+    light += magC * vMag * (.5 + 1.1 * vT);
     light += sunCol * sunK * vBack * vT * vec3(1.05, 1.0, .45); light *= .82 + .36 * vLight; // clareiras e manchas mais fundas no campo
     gl_FragColor = vec4(c * light, 1.0);
     #include <tonemapping_fragment>
@@ -149,7 +154,7 @@ export function initGrassGPU() {
       }]),
       defines: { FEET }, vertexShader: VERT, fragmentShader: FRAG, fog: true, side: THREE.DoubleSide
     });
-    mat.uniforms.time = windU; // mesmo relógio de vento das árvores
+    mat.uniforms.magP = magicU.p; mat.uniforms.magC = magicU.c; mat.uniforms.seaG = seaU.grass; mat.uniforms.seaS = seaU.snow; mat.uniforms.time = windU; // mesmo relógio de vento das árvores
     // UniformsUtils.merge CLONA texturas e vetores: sem isto o material guardava uma CÓPIA de hTex/fTex,
     // e o refreshGrassGPU() (que marca needsUpdate no original) nunca chegava à GPU — a grama ficava na
     // altura antiga em cima das crateras e não sumia no chão queimado. Mesma coisa com a onda (wave).

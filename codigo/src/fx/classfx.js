@@ -8,6 +8,8 @@ import { buildArrow } from './armrig.js';
 import { glow } from './particles.js';
 import { V } from '../core/util.js';
 import { rand, rv } from '../core/math.js';
+import { RICH, RICH_END } from './aether.js';
+import { magicPulse } from './magiclight.js';
 // @imports-end
 // REGRAS DESTE ARQUIVO:
 //  • tudo é "piscina" (pool): as malhas são criadas uma vez e reaproveitadas. Criar e destruir geometria no
@@ -18,7 +20,7 @@ const NOISE = `float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+1.),f.x),f.y); }
 float fbm(vec2 p){ return ns(p)*.55+ns(p*2.1+3.7)*.3+ns(p*4.3+9.1)*.15; }`;
 const VS = 'varying vec2 vUv; varying vec3 vN, vW; void main(){ vUv=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }';
-const mk = (fs, uniforms, add = true) => new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, k: { value: 0 }, t: { value: 0 }, ...uniforms }, vertexShader: VS, fragmentShader: `uniform vec3 color; uniform float k,t; varying vec2 vUv; varying vec3 vN, vW; ${NOISE}\n${fs}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending });
+const mk = (fs, uniforms, add = true) => new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, k: { value: 0 }, t: { value: 0 }, ...uniforms }, vertexShader: VS, fragmentShader: `uniform vec3 color; uniform float k,t; varying vec2 vUv; varying vec3 vN, vW; ${NOISE}\n${add ? fs.replace(/\}\s*$/, RICH_END + ' }') : fs}`, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.NormalBlending, ...(add ? RICH : {}) });
 
 const root = new THREE.Group(); root.name = 'classfx'; let inScene = false, warm = 3, clock = 0;
 const pool = (n, make) => Array.from({ length: n }, () => { const m = make(); m.visible = false; m.frustumCulled = false; root.add(m); return { m, life: 0, max: 1 }; });
@@ -32,7 +34,7 @@ const arcs = pool(12, () => { const m = new THREE.Mesh(arcGeo, mk(`uniform float
   a*=1.-smoothstep(.55,1.,k); vec3 c=mix(color,vec3(1.,.97,.9),edge*.75); gl_FragColor=vec4(c*(edge*2.6+body*(fire>.5?1.5:.75))*a,1.); }`, { flip: { value: 0 }, fire: { value: 0 } })); return m; });
 export function crescent(pos, yaw, { r = 2.4, color = '#ffd9a0', tilt = 0, life = .28, fly = 0, flip = false, y = 1.2, fire = false, grow = .12, pitch = 0 } = {}) {
   const a = take(arcs), m = a.m; a.life = a.max = life; a.fly = fly; a.r = r; a.grow = grow; a.dir = V(-Math.sin(yaw), 0, -Math.cos(yaw)); m.position.set(pos.x, pos.y + y, pos.z); m.rotation.set(0, 0, 0); m.rotation.order = 'YXZ'; m.rotation.y = yaw + Math.PI; m.rotation.x = pitch; m.rotation.z = tilt; m.scale.setScalar(r); m.visible = true;
-  const u = m.material.uniforms; u.color.value.set(color); u.flip.value = flip ? 1 : 0; u.fire.value = fire ? 1 : 0; u.k.value = 0;
+  magicPulse(pos, color, .28, .22); const u = m.material.uniforms; u.color.value.set(color); u.flip.value = flip ? 1 : 0; u.fire.value = fire ? 1 : 0; u.k.value = 0;
 }
 
 // ---------- rastro preso à lâmina de verdade ----------
@@ -54,10 +56,10 @@ const flat = new THREE.PlaneGeometry(2, 2, 1, 1).rotateX(-Math.PI / 2);
 const DFS = `uniform int kind; uniform float fade; void main(){ vec2 p=vUv*2.-1.; float r=length(p), an=atan(p.y,p.x); if(r>1.) discard; vec3 c=color; float a=0.; vec3 dark=vec3(0.); float da=0.;
   if(kind==0){ float s=t*.5; float ring=(1. - smoothstep(.0, .02,abs(r-.94)))+(1. - smoothstep(.0, .014,abs(r-.80)))+(1. - smoothstep(.0, .012,abs(r-.46))); float seg=an*7.6394+s*3.; vec2 g=vec2(fract(seg),(r-.80)/.14); float id=floor(mod(seg,48.)); vec2 c4=floor(g*vec2(4.,5.)); float gl=step(.22,g.x)*step(g.x,.78)*step(.2,g.y)*step(g.y,.82)*step(.52,h21(vec2(id*1.7+c4.x,c4.y+id*.31)));
     float tri=0.; for(int i=0;i<2;i++){ float o=float(i)*3.14159+s; float q=3.14159*2./3.; float m=mod(an+o,q)-q*.5; tri+=(1. - smoothstep(.0, .016,abs(r*cos(m)-.40))); } tri*=step(r,.80); a=ring*.9+gl*.5+tri*.8+.07*(1. - smoothstep(.2, 1.,r)); a*=smoothstep(0.,.18,k+ .0)*step(fract(an/6.2832+.5),k*5.); }
-  if(kind==1){ float w=9.; vec2 q=p*3.2+fbm(p*4.)*.7; vec2 i0=floor(q); float d1=9.,d2=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=i0+vec2(x,y); vec2 o=g+vec2(h21(g),h21(g+7.7)); float d=length(q-o); if(d<d1){d2=d1;d1=d;} else if(d<d2) d2=d; } float cr=1.-smoothstep(.0,.11*(1.-r*.6),d2-d1); cr*=smoothstep(k*6.+.1,k*6.-.1,r)*(1.-smoothstep(.75,1.,r+fbm(p*6.)*.25)); float heat=pow(1.-k,2.2); a=cr*heat*2.4; da=cr*.85+.38*(1.-smoothstep(.1,.85,r)); dark=vec3(.02,.014,.01); }
-  if(kind==2){ float sw=an+3.2/(r+.18)-t*2.6; float f=fbm(vec2(sw*1.4,r*5.-t*1.2)); float arm=pow(.5+.5*sin(sw*3.+f*4.),2.6); a=arm*smoothstep(.12,.45,r)*(1.-smoothstep(.72,1.,r+f*.18))*1.35+(1. - smoothstep(.0, .05,abs(r-.24)))*1.4; da=1.-smoothstep(.55,1.,r+f*.2); dark=vec3(.012,.0,.022); }
+  if(kind==1){ float w=9.; vec2 q=p*3.2+fbm(p*4.)*.7; vec2 i0=floor(q); float d1=9.,d2=9.; for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ vec2 g=i0+vec2(x,y); vec2 o=g+vec2(h21(g),h21(g+7.7)); float d=length(q-o); if(d<d1){d2=d1;d1=d;} else if(d<d2) d2=d; } float cr=1.-smoothstep(.0,.11*(1.-r*.6),d2-d1); cr*=(1.-smoothstep(k*6.-.1,k*6.+.1,r))*(1.-smoothstep(.75,1.,r+fbm(p*6.)*.25)); float heat=pow(1.-k,2.2); a=cr*heat*2.4; da=cr*.85+.38*(1.-smoothstep(.1,.85,r)); dark=vec3(.02,.014,.01);  { float hot=fbm(p*7.+vec2(-t*.6,t*.4)); a*=.25+1.3*smoothstep(.32,.70,hot); }}
+  if(kind==2){ float sw=an+3.2/(r+.18)-t*2.6; float f=fbm(vec2(sw*1.4,r*5.-t*1.2)); float arm=pow(.5+.5*sin(sw*3.+f*4.),2.6); a=arm*smoothstep(.12,.45,r)*(1.-smoothstep(.72,1.,r+f*.18))*1.35+(1. - smoothstep(.0, .05,abs(r-.24)))*1.4; float claro=smoothstep(.2,.36,dot(color,vec3(.21,.72,.07))); da=(1.-smoothstep(.55,1.,r+f*.2))*mix(1.,.34*f,claro); a*=mix(1.,.55+.7*f,claro); dark=mix(vec3(.012,.0,.022),vec3(.16,.13,.10),claro); }
   if(kind==3){ float f=fbm(p*5.); float ray=pow(abs(sin(an*6.+f*2.)),14.)*(1. - smoothstep(.1, 1.,r)); float v=(1. - smoothstep(.0, .06,abs(fract(r*3.+f*.6)-.5)-.02)); a=(ray*1.2+v*.25+.22*f)*(1.-smoothstep(.7,1.,r+f*.2)); da=.35*(1.-smoothstep(.5,.95,r+f*.2)); dark=vec3(.35,.55,.7); }
-  if(kind==4){ float ring=(1. - smoothstep(.0, .016,abs(r-.95)))+(1. - smoothstep(.0, .01,abs(r-.88))); float tick=step(.93,cos(an*4.))*step(.70,r)*step(r,.88); float sweep=(1. - smoothstep(.0, .02,abs(r-fract(k*3.)*.9)))*.6; a=ring+tick*.9+sweep+.07; }
+  if(kind==4){ float ring=(1. - smoothstep(.0, .016,abs(r-.95)))+(1. - smoothstep(.0, .01,abs(r-.88))); float ta=abs(mod(an+.7854,1.5708)-.7854); float tick=(1.-smoothstep(.0,.012+.06*(r-.72)/.16,ta))*smoothstep(.70,.74,r)*(1.-smoothstep(.86,.88,r))*.8; float em=fbm(p*6.+vec2(t*.5,-t*.7)); ring*=.55+.9*em; float sweep=(1. - smoothstep(.0, .02,abs(r-fract(k*3.)*.9)))*.6; a=ring+tick*.9+sweep+.07; }
   a*=fade; da*=fade; float al=clamp(da,0.,1.); gl_FragColor=vec4(dark*al+c*a, al); }`;
 const decals = pool(9, () => { const m = new THREE.Mesh(flat, mk(DFS, { kind: { value: 0 }, fade: { value: 1 } }, false)); Object.assign(m.material, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); return m; });
 const _n = V(), _u = V(0, 1, 0);
@@ -69,7 +71,7 @@ export function decal(kind, pos, r, life, color, follow = false) {
 // ---------- redoma / explosão esférica ----------
 const sph = new THREE.SphereGeometry(1, 32, 20);
 const domes = pool(3, () => new THREE.Mesh(sph, mk(`uniform float mode,fade; void main(){ vec3 e=normalize(cameraPosition-vW); float f=pow(1.-abs(dot(normalize(vN),e)),mode>.5?2.:2.6); vec2 q=vec2(vUv.x*26.,vUv.y*13.); vec2 h=vec2(q.x+mod(floor(q.y),2.)*.5,q.y); vec2 c=abs(fract(h)-.5); float hex=smoothstep(.42,.5,max(c.x,c.y)); float n=fbm(vUv*vec2(9.,6.)+t*.7); float a=f*(.8+.5*n)+hex*.22*(.35+.65*smoothstep(.45,.75,n)); if(mode>.5) a=f*1.2+smoothstep(.45,.7,fbm(vUv*vec2(12.,8.)-t*2.))*.55; gl_FragColor=vec4(color*a*fade,1.); }`, { mode: { value: 0 }, fade: { value: 1 } })));
-export function dome(pos, r, life, color, { follow = false, burst = false } = {}) { const d = take(domes); d.life = d.max = life; d.follow = follow; d.burst = burst; d.r = r; d.m.position.set(pos.x, pos.y + (burst ? .8 : .9), pos.z); d.m.scale.setScalar(burst ? .2 : r); d.m.visible = true; const u = d.m.material.uniforms; u.color.value.set(color); if (burst && camera.position.distanceTo(pos) < r * 1.2) u.color.value.multiplyScalar(.16); /* a lente vai ficar dentro dela: cheia, pintava a tela toda */ u.mode.value = burst ? 1 : 0; return d; }
+export function dome(pos, r, life, color, { follow = false, burst = false } = {}) { const d = take(domes); d.life = d.max = life; d.follow = follow; d.burst = burst; d.r = r; d.m.position.set(pos.x, pos.y + (burst ? .8 : .9), pos.z); d.m.scale.setScalar(burst ? .2 : r); d.m.visible = true; if (burst) magicPulse(pos, color, Math.max(.5, life), 1.1); const u = d.m.material.uniforms; u.color.value.set(color); if (burst && camera.position.distanceTo(pos) < r * 1.2) u.color.value.multiplyScalar(.16); /* a lente vai ficar dentro dela: cheia, pintava a tela toda */ u.mode.value = burst ? 1 : 0; return d; }
 
 // ---------- projéteis ----------
 const streakGeo = new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2).translate(0, 0, -.5);

@@ -7,6 +7,7 @@ import { CLOUD_GLSL, cloudTime } from './cloudshadow.js';
 import { online } from '../online/state.js';
 import { inSky, skyY } from './sky_isles_calc.js';
 import { F_WATER } from './mapdata.js';
+import { seaU } from './season_look.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
@@ -111,10 +112,10 @@ export function markArea(x, z, r, flag, box) {
 // ---------- material: mistura textura de rocha nas encostas ----------
 export const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: TEX.ground, roughness: .96, side: THREE.DoubleSide });
 terrainMat.onBeforeCompile = sh => {
-  sh.uniforms.rockMap = { value: TEX.rock }; sh.uniforms.snowK = snowU; sh.uniforms.uCloudT = cloudTime; sh.uniforms.uWet = wetU; sh.uniforms.uRain = rainU; // sombras das nuvens (item 24): o tempo avança em updateTerrain; neve caindo cobre o chão aos poucos
+  sh.uniforms.rockMap = { value: TEX.rock }; sh.uniforms.snowK = snowU; sh.uniforms.uCloudT = cloudTime; sh.uniforms.uWet = wetU; sh.uniforms.seaS = seaU.snow; sh.uniforms.seaG = seaU.grass; sh.uniforms.uRain = rainU; // sombras das nuvens (item 24): o tempo avança em updateTerrain; neve caindo cobre o chão aos poucos
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float rock; varying float vRock; varying vec3 vWP;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = rock; vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap; uniform float snowK; uniform float uCloudT; uniform float uWet, uRain; varying float vRock; varying vec3 vWP;' + CLOUD_GLSL + `
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D rockMap; uniform float snowK; uniform float uCloudT; uniform float uWet, uRain, seaS; uniform vec3 seaG; varying float vRock; varying vec3 vWP;' + CLOUD_GLSL + `
       float wh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
       float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }
       // um pingo por quadradinho: o anel cresce e some; devolve para onde a superfície inclina
@@ -143,7 +144,9 @@ terrainMat.onBeforeCompile = sh => {
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.6, .78, .55), kForest * .7);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.32, .3, .36) + vec3(.05, .02, .01), kVolc * .85);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.84, .62, .4) * (.8 + .4 * diffuseColor.g), kDesert * .9); // areia avermelhada (mantém um pouco do relevo)
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), snowCover);
+      diffuseColor.rgb *= mix(vec3(1.), seaG, flatK * (1. - kDesert) * (1. - kVolc) * .8);
+      if (seaS > .01) snowCover = max(snowCover, seaS * flatK * (1. - kDesert) * (1. - kVolc) * smoothstep(.46, .60, wn(vWP.xz * .045) * .42 + wn(vWP.xz * .21) * .34 + wn(vWP.xz * 1.1) * .24) * .74); // geada da semana de inverno, em manchas
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.86, .9, .96), vec3(.56, .61, .70), seaS), snowCover);
       // chuva: a terra escurece e a água junta no que é plano
       float wetG = uWet * (1.0 - snowCover), pud = 0.0;
       if (wetG > .01) {

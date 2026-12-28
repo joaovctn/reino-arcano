@@ -12,6 +12,7 @@ import { epicMoment } from '../ui/highlights.js';
 import { rumble } from '../ui/feedback.js';
 import { grassWave } from '../world/grassgpu.js';
 import { CIRCLE_SIZE, drawRuneLayer } from './runecircle.js';
+import { groundTilt } from './ground_tilt.js';
 // @imports-end
 // Um golpe que parece enorme tem quatro tempos:
 //   1. preparação  — a tela "segura o fôlego": cores se separam, som agudo subindo (charge)
@@ -40,9 +41,10 @@ const ease = t => 1 - Math.pow(1 - Math.min(1, t), 3);
 // pos: centro; size: diâmetro final (m); ground: deitado no chão; color: cor HDR (acima de 1 o bloom faz brilhar)
 // cor do corte escolhida no Visual do mago (meta/cosmetics.js preenche); o resto do jogo lê daqui
 export const CUTCOL = { rgb: [2.2, 1.5, .5], rune: [1.5, 1.05, .4], css: ['#f59e0b2a', '#fbbf24aa', '#fde68a'] };
+const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 export function runeBurst(pos, { size = 14, color = CUTCOL.rune, ground = false, life = 1.1, rings = 3 } = {}) {
   const g = new THREE.Group(); g.position.copy(pos);
-  if (ground) g.rotation.x = -Math.PI / 2; else g.quaternion.copy(camera.quaternion);
+  if (ground) { groundTilt(g.quaternion, pos.x, pos.z, size * .3).multiply(FLAT); } else g.quaternion.copy(camera.quaternion);
   const mats = [];
   for (let i = 0; i < rings; i++) {
     const m = new THREE.MeshBasicMaterial({ map: i % 2 ? runeInner : runeOuter, color: new THREE.Color(...color).multiplyScalar(1 - i * .18), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: !!ground, side: THREE.DoubleSide, toneMapped: false });
@@ -56,7 +58,8 @@ export function runeBurst(pos, { size = 14, color = CUTCOL.rune, ground = false,
 // O shader de correção de cor (engine.js) troca cada pixel por uma de duas cores conforme o brilho.
 export function inkFrame(dur = .1, a = '#2b1259', b = '#ffe6b0') {
   if (settings.calm) return; // modo calmo: sem clarões
-  impact.inkT = Math.max(impact.inkT, dur); impact.inkA = a; impact.inkB = b;
+  impact.inkT = Math.max(impact.inkT, Math.min(dur, .05)); // um piscar: em celular lento, mais que isso parecia tela preta
+  impact.inkA = a; impact.inkB = b;
   grade.uniforms.inkA?.value.set(a); grade.uniforms.inkB?.value.set(b);
 }
 

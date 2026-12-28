@@ -12,6 +12,7 @@ import { glow, smk } from './particles.js';
 import { rand, rv } from '../core/math.js';
 import { prune } from '../core/util.js';
 import { meta } from '../meta/talents.js';
+import { aether } from './aether.js';
 // @imports-end
 // #2 Lente gravitacional da Singularidade (curva a imagem ao redor do buraco negro)
 // #6 Círculo rúnico brilhante girando na mira no chão
@@ -40,9 +41,9 @@ export function setGravityLens(worldPos, radius = 0.18, strength = 0.9) {
 
 // ---------- #6 Círculo Rúnico Girando na Mira ----------
 const aimRune = new THREE.Group();
-const runeOuterMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 1), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const runeOuterMat = aether(new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2, 1), transparent: true, opacity: 0.8, side: THREE.DoubleSide }), { soft: 0, scale: 3 }); // era uma faixa creme lisa em volta da mira
 const runeInnerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3, 1.5), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-const rOut = new THREE.Mesh(new THREE.RingGeometry(0.88, 1.0, 48).rotateX(-Math.PI / 2), runeOuterMat);
+const rOut = new THREE.Mesh(new THREE.RingGeometry(0.955, 1.0, 72).rotateX(-Math.PI / 2), runeOuterMat);
 const rIn = new THREE.Mesh(new THREE.RingGeometry(0.54, 0.62, 6).rotateX(-Math.PI / 2), runeInnerMat);
 aimRune.add(rOut, rIn);
 aimRune.visible = false;
@@ -72,7 +73,7 @@ export function spawnSlashFissure(marks) {
   if (len < 1.5) return;
   const mx = (first.x + last.x) * 0.5, mz = (first.z + last.z) * 0.5;
   const my = groundY(mx, mz) + 0.14;
-  const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 2.2, 5.5), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const mat = aether(new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 2.2, 5.5), transparent: true, opacity: 0.95, side: THREE.DoubleSide }), { soft: 0 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.55, len), mat);
   mesh.rotation.x = -Math.PI / 2;
   mesh.rotation.z = -Math.atan2(dx, dz);

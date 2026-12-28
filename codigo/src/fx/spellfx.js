@@ -10,6 +10,9 @@ import { V, prune } from '../core/util.js';
 import { glow } from './particles.js';
 import { player, stats } from '../state.js';
 import { groundY } from '../world/buildings.js';
+import { AE_NOISE, rich } from './aether.js';
+import { magicPulse } from './magiclight.js';
+import { groundTilt } from './ground_tilt.js';
 // @imports-end
 // implosão, círculo de runas, gelo no chão e "pancada na lente".
 // Pancada na lente = o campo de visão abre por um instante (parece um impacto na câmera)
@@ -22,31 +25,32 @@ const additive = c => new THREE.MeshBasicMaterial({ color: c, transparent: true,
 const ringGeo = new THREE.RingGeometry(.55, 1, 96, 1).rotateX(-Math.PI / 2);
 // Onda de choque: fio fino e claro na borda, poeira de luz rasgada atrás dele. Antes era um aro liso de cor
 // chapada — com o brilho (bloom) virava uma faixa creme atravessando a tela. Vale para TODAS as magias.
-const ringMat = new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, k: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+const ringMat = rich(new THREE.ShaderMaterial({ uniforms: { color: { value: new THREE.Color() }, k: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `uniform vec3 color; uniform float k; varying vec2 vP;
     float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
     void main(){ float r = length(vP), a = atan(vP.y, vP.x), n = ns(vec2(a * 7., r * 6. - k * 5.)) * .6 + ns(vec2(a * 19., r * 13.)) * .4;
       float edge = smoothstep(.945, .985, r) * (1. - smoothstep(.988, 1., r)), wake = smoothstep(.55, .98, r) * smoothstep(.35, .8, n + r * .2);
-      gl_FragColor = vec4(color * (edge * .75 + wake * .30) * (1. - k) * (1. - k * .4), 1.); }` });
+      gl_FragColor = vec4(color * (edge * .8 + wake * wake * .30 * smoothstep(.70, .97, r)) * (1. - k) * (1. - k * .4), 1.); }` }));
 // anel no chão que cresce (ou encolhe, se r1 < r0) e apaga
 export function shockRing(p, color, r0, r1, life, y = .5) {
-  const m = new THREE.Mesh(ringGeo, ringMat.clone()); m.material.uniforms.color.value.setRGB(...color); m.position.set(p.x, p.y + y, p.z); scene.add(m);
+  const m = new THREE.Mesh(ringGeo, ringMat.clone()); m.material.uniforms.color.value.setRGB(...color); m.position.set(p.x, p.y + y, p.z); if (p.y - groundY(p.x, p.z) < 2.5) groundTilt(m.quaternion, p.x, p.z, Math.max(r0, r1) * .5); scene.add(m); magicPulse(p, color, Math.max(.35, life), Math.min(1.1, .25 + r1 * .06));
   live.push({ m, life, max: life, kind: 'ring', r0, r1 });
 }
 // coluna de luz: cilindro aberto com brilho que some para cima
-const beamMat = new THREE.ShaderMaterial({
+const beamMat = rich(new THREE.ShaderMaterial({
   uniforms: { color: { value: new THREE.Color() }, opacity: { value: 1 }, time: { value: 0 } },
-  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform vec3 color; uniform float opacity; uniform float time; varying vec2 vUv;
-    void main(){ float a = pow(1.0 - vUv.y, 1.6) * (.75 + .25 * sin(vUv.x * 50.0 + vUv.y * 20.0 - time * 14.0)); gl_FragColor = vec4(color * a * opacity, 1.0); }`,
-  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
-});
+  vertexShader: 'varying vec2 vUv; varying vec3 vB, vBn; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vB = w.xyz; vBn = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: `uniform vec3 color; uniform float opacity; uniform float time; varying vec2 vUv; varying vec3 vB, vBn;${AE_NOISE}
+    void main(){ float f = pow(abs(dot(normalize(vBn), normalize(cameraPosition - vB))), 1.5), n = aef(vec3(vB.xz * 1.6, vB.y * .55 - time * 7.)), st = smoothstep(.38, .72, n); // fios de luz subindo, mais claros no miolo
+      float a = pow(1.0 - vUv.y, 1.4) * smoothstep(0., .04, vUv.y + .02) * f * (.25 + 1.15 * st); gl_FragColor = vec4(mix(color, vec3(max(color.r, max(color.g, color.b))), st * f * .35) * a * opacity, 1.0); }`,
+  transparent: true, depthWrite: false, side: THREE.DoubleSide
+}));
 const beamGeo = new THREE.CylinderGeometry(1, 1, 1, 32, 1, true).translate(0, .5, 0);
 export function beam(p, color, h, r, life) {
   const mat = beamMat.clone(); mat.uniforms.color.value.setRGB(...color);
-  const m = new THREE.Mesh(beamGeo, mat); m.position.copy(p); m.scale.set(r, h, r); scene.add(m);
+  const m = new THREE.Mesh(beamGeo, mat); m.position.copy(p); m.scale.set(r, h, r); scene.add(m); magicPulse(p, color, Math.max(.4, life), .9);
   live.push({ m, life, max: life, kind: 'beam', r });
 }
 // espinhos de pedra que furam o chão e voltam

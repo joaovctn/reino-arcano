@@ -79,6 +79,7 @@ import { supremeFx } from './supreme.js';
 import { keepIn } from '../ui/hud_calc.js';
 import { inSky } from '../world/sky_isles_calc.js';
 import { SKY_LEGENDS, legendShow } from './legend_show.js';
+import { AE_NOISE, aether } from '../fx/aether.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -159,7 +160,7 @@ function explodeCore(p) {
   smoke(p.clone().add(V(0, 4, 0)), nova ? 60 : 16, 9, 5, 3.4, .09); dust(p, nova ? 40 : 18, 16, 4);
   throwDebris({ kind: 'building', pos: p.clone().setY(groundY(p.x, p.z)), height: 3, mats: [M.stone, M.rock] }, camera.position, 1, 12); // destroços no impacto
   const ring = new THREE.Mesh(new THREE.RingGeometry(.9, 1, 64).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(.9, .34, .08), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    aether(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, .8, .2), transparent: true, side: THREE.DoubleSide }), { soft: 0, scale: 4 }));
   ring.position.copy(p).add(V(0, .5, 0)); scene.add(ring);
   waves.push({ ring, center: p.clone(), r: 1, prev: -100, max: nova ? 140 : 45, speed: nova ? 110 : 70, dome: null, hits: false });
   const dm = domainBlastMul(); // v35.1: dentro da Expansão de Domínio, explosões ficam 1,6× mais destrutivas!
@@ -625,10 +626,12 @@ export function castSpikes() {
 export const tornadoMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, opacity: { value: 0 }, tint: { value: new THREE.Color(.78, .86, .82) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float time; uniform float opacity; uniform vec3 tint; varying vec2 vUv;
-    void main() { float s = sin(vUv.x * 31.4 + vUv.y * 14.0 - time * 9.0) * .5 + .5; float n = sin(vUv.x * 80.0 - time * 5.0 + vUv.y * 40.0) * .5 + .5;
-      float a = (s * .6 + n * .25) * smoothstep(0., .15, vUv.y) * (1. - vUv.y * .4) * opacity;
-      float rim = .55 + .45 * abs(vUv.x * 2. - 1.); gl_FragColor = vec4(mix(tint * .36, tint, s * .8) * (.75 + .5 * n), min(.92, a * 1.25 * rim));
+  fragmentShader: `uniform float time; uniform float opacity; uniform vec3 tint; varying vec2 vUv;${AE_NOISE}
+    void main() { float y = vUv.y, an = vUv.x * 6.2832 + y * 5.5 - time * (4.6 - y * 2.2); vec3 q = vec3(cos(an), sin(an), 0.) * 2.1; q.z = y * 4. - time * 1.3;
+      float n = aef(q), fio = aef(vec3(q.xy * 2.2, q.z * 1.5 + 4.)); float faixa = smoothstep(.30, .78, n * .75 + fio * .38);
+      float a = faixa * smoothstep(0., .05, y) * (1. - smoothstep(.62, 1., y + (n - .5) * .5)) * opacity;
+      vec3 poeira = mix(vec3(.34, .24, .15), tint, smoothstep(.0, .34, y)); vec3 c = mix(poeira * .30, poeira * 1.05, smoothstep(.34, .80, fio * .6 + n * .5)); c += tint * pow(fio, 5.) * 1.6;
+      gl_FragColor = vec4(c, min(.88, a * 1.15));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
@@ -1200,10 +1203,12 @@ export const tides = [];
 const tideMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, opacity: { value: 1 } },
   vertexShader: 'varying vec2 vUv; uniform float time; void main(){ vUv = uv; vec3 p = position; p.y += sin(p.x * .5 + time * 4.0) * .4 * uv.y; p.z += uv.y * uv.y * 2.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }',
-  fragmentShader: `uniform float time; uniform float opacity; varying vec2 vUv;
-    void main(){ float foam = smoothstep(.75, 1.0, vUv.y) + .25 * sin(vUv.x * 60.0 + time * 6.0) * smoothstep(.5, 1.0, vUv.y);
-      vec3 col = mix(vec3(.05, .25, .45), vec3(.9, .97, 1.0), clamp(foam, 0., 1.));
-      gl_FragColor = vec4(col, (.55 + foam * .4) * opacity * smoothstep(0., .08, vUv.x) * (1. - smoothstep(.92, 1., vUv.x)));
+  fragmentShader: `uniform float time; uniform float opacity; varying vec2 vUv;${AE_NOISE}
+    void main(){ vec3 q = vec3(vUv.x * 9., vUv.y * 5. - time * 1.6, time * .5); float n = aef(q), f2 = aef(q * vec3(2.6, 1.2, 1.) + 7.); float topo = .86 + (aef(vec3(vUv.x * 7., time * 1.2, 2.)) - .5) * .34;
+      float crista = smoothstep(topo - .30, topo - .04, vUv.y + (f2 - .5) * .22), fio = smoothstep(.56, .70, f2) * smoothstep(.10, .8, vUv.y); // espuma da crista e filetes que sobem
+      vec3 col = mix(vec3(.015, .09, .16), vec3(.05, .34, .46), smoothstep(.0, .75, vUv.y) * (.5 + n)); col = mix(col, vec3(.82, .92, .95), clamp(crista * .9 + fio * .55, 0., 1.));
+      float base = smoothstep(0., .10, vUv.y + (n - .5) * .12), lado = smoothstep(0., .16, vUv.x + (n - .5) * .12) * (1. - smoothstep(.84, 1., vUv.x + (n - .5) * .12));
+      gl_FragColor = vec4(col, (.62 + .3 * crista) * opacity * lado * base * (1. - smoothstep(topo - .02, topo + .05, vUv.y)));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,

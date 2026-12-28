@@ -14,9 +14,10 @@ import { beam, shockRing } from '../fx/spellfx.js';
 import { decal } from '../fx/classfx.js';
 import { sound } from '../core/audio.js';
 import { banner } from '../ui/hud.js';
+import { aether } from '../fx/aether.js';
 // @imports-end
 export const SPEC_COLOR = { guardiao: '#d9b25a', berserker: '#e0442c', atirador: '#7fd0a0', sombra: '#7c8bb8', piromante: '#ff8a3a', criomante: '#7fd4ff', lich: '#a86bff', ceifador: '#c0486a' };
-const TAU = Math.PI * 2, add = (r, g, b, o = .9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), std = o => new THREE.MeshStandardMaterial(o);
+const TAU = Math.PI * 2, add = (r, g, b, o = .9) => aether(new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), transparent: true, opacity: o, side: THREE.DoubleSide }), { soft: .4 }), std = o => new THREE.MeshStandardMaterial(o);
 const join = l => mergeGeometries(l.map(g => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); return g; }));
 const at = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
 const mesh = (g, m, par) => { const o = new THREE.Mesh(g, m); par.add(o); return o; };

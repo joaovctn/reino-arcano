@@ -15,6 +15,10 @@ import { banner } from '../ui/hud.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { weather } from '../core/weather.js';
 import { day } from '../core/daynight.js';
+import { magicPulse, tickMagicLight } from './magiclight.js';
+import { aetherT } from './aether.js';
+import { classState } from '../magic/class_skills.js';
+import { updateSeasonLook } from '../world/season_look.js';
 // @imports-end
 // #11 Fitas de vento e folhas voando pelo ar (estilo Hyrule)
 // #12 Luz dinâmica das magias (ilumina chão, árvores e mago na cor do elemento)
@@ -28,15 +32,8 @@ const SPELL_COLORS = {
   earth: '#f59e0b', quake: '#f59e0b', pillar: '#fbbf24', rockfall: '#d97706',
   heal: '#4ade80', roots: '#22c55e', shield: '#38bdf8', slash: '#fde047', blink: '#e879f9'
 };
-const spellLight = new THREE.PointLight('#ffb347', 0, 22, 1.6);
-scene.add(spellLight);
-let lightT = 0, lightPeak = 0;
-
 export function flashSpellLight(kind, pos) {
-  spellLight.color.set(SPELL_COLORS[kind] || '#fde68a');
-  const p = pos || V(player.x, groundY(player.x, player.z) + 1.8, player.z);
-  spellLight.position.set(p.x, p.y + 1.2, p.z);
-  lightT = .45; lightPeak = 14;
+  magicPulse(pos || V(player.x, groundY(player.x, player.z) + .8, player.z), SPELL_COLORS[kind] || '#fde68a', .55, .8); // a luz mora em fx/magiclight.js
 }
 
 // ---------- #13 Cortar grama alta com recompensas ----------
@@ -86,11 +83,7 @@ function buildRainbow() {
 // ---------- #11 Fitas de vento e folhas + #14 Aura dinâmica ----------
 let leafT = 0, auraT = 0;
 export function updateVisual29(dt) {
-  // #12 decaimento da luz dinâmica
-  if (lightT > 0) {
-    lightT = Math.max(0, lightT - dt);
-    spellLight.intensity = lightPeak * (lightT / .45);
-  } else spellLight.intensity = 0;
+  updateSeasonLook(dt); aetherT.value = (aetherT.value + dt) % 600; tickMagicLight(S.paused ? 0 : dt, classState.projectiles); // energia das magias andando e a luz que elas soltam
 
   if (!S.playing || S.paused) return;
 

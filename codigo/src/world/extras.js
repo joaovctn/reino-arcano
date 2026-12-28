@@ -9,7 +9,7 @@ import { S, mods, player, stats } from '../state.js';
 import { fire, glow, smoke } from '../fx/particles.js';
 import { clamp, rand, rv } from '../core/math.js';
 import { earn, meta, saveMeta } from '../meta/talents.js';
-import { V, distXZ, prune } from '../core/util.js';
+import { UP, V, distXZ, prune } from '../core/util.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 import { vibrate } from '../ui/feedback.js';
@@ -28,6 +28,7 @@ import { animateRig, ball, humanoid, lathe, skinRig } from '../enemies/rig.js';
 import { mergeStatic } from '../core/merge.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
 import { residentsOn } from './residents.js';
+import { groundTilt } from '../fx/ground_tilt.js';
 // @imports-end
 // marcas no chão (queimado e brasa) e vaga-lumes e estrelas cadentes à noite.
 import { level as tLevel } from '../meta/talents.js';
@@ -221,14 +222,25 @@ function blotTex(inner, outer) {
   for (let i = 0; i < 260; i++) { const a = Math.random() * 7, d = Math.random() * 58; g.fillStyle = `rgba(0,0,0,${Math.random() * .25})`; g.fillRect(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, 3, 3); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const scorchMat = new THREE.MeshBasicMaterial({ map: blotTex('rgba(10,8,6,.85)', 'rgba(10,8,6,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
-const emberMat = new THREE.MeshBasicMaterial({ map: blotTex('rgba(255,120,30,1)', 'rgba(255,60,0,0)'), color: new THREE.Color(3, 1.2, .4), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5 });
+const scorchMat = new THREE.MeshBasicMaterial({ map: blotTex('rgba(16,12,9,.66)', 'rgba(10,8,6,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+// Brasa: rocha rachada com lava só nas frestas (células de Voronoi). Era uma mancha laranja lisa que cobria a tela por 24 segundos.
+function crackTex() {
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n), pts = [];
+  for (let i = 0; i < 74; i++) { const a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * n * .52; pts.push([n / 2 + Math.cos(a) * d, n / 2 + Math.sin(a) * d]); }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const wx = x + Math.sin(y * .11) * 3 + Math.sin(y * .31 + x * .07) * 2, wy = y + Math.sin(x * .13) * 3 + Math.sin(x * .29 + y * .05) * 2; let a = 1e9, b = 1e9; for (const p of pts) { const d = Math.hypot(wx - p[0], wy - p[1]); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    const r = Math.hypot(x - n / 2, y - n / 2) / (n / 2), fade = Math.max(0, 1 - Math.pow(r / .96, 2.6)), w = b - a, v = Math.max(0, 1 - w / (3.4 * (1.15 - r * .7))) * fade, halo = Math.max(0, 1 - w / 11) * .13 * fade, k = (y * n + x) * 4;
+    im.data[k] = Math.min(255, 255 * (v + halo)); im.data[k + 1] = Math.min(255, 120 * v * v + 34 * halo); im.data[k + 2] = 26 * v * v; im.data[k + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const emberMat = new THREE.MeshBasicMaterial({ map: crackTex(), color: new THREE.Color(2.6, 1.7, 1.2), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5 });
 const decalGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const decals = [], MAXD = 90;
 export function mark(p, r, ember = 0) {
-  const y = Math.max(heightAt(p.x, p.z), heightAt(p.x + r * .5, p.z), heightAt(p.x - r * .5, p.z), heightAt(p.x, p.z + r * .5), heightAt(p.x, p.z - r * .5)) + .06;
+  const y = groundY(p.x, p.z) + .12, turn = new THREE.Quaternion();
   const make = (mat, life, size) => {
-    const m = new THREE.Mesh(decalGeo, mat.clone()); m.position.set(p.x, y, p.z); m.rotation.y = rand(0, 7); m.scale.set(size, 1, size); m.renderOrder = 2; scene.add(m);
+    const m = new THREE.Mesh(decalGeo, mat.clone()); m.position.set(p.x, y, p.z); groundTilt(m.quaternion, p.x, p.z, r * .6).multiply(turn.setFromAxisAngle(UP, rand(0, 7))); m.scale.set(size, 1, size); m.renderOrder = 2; scene.add(m);
     decals.push({ m, life, max: life }); if (decals.length > MAXD) { const o = decals.shift(); scene.remove(o.m); o.m.material.dispose(); }
   };
   make(scorchMat, 120, r * 2); // marca maior e mais duradoura (antes: 70)
@@ -237,7 +249,7 @@ export function mark(p, r, ember = 0) {
 function updateDecals(dt) {
   for (const d of decals) {
     d.life -= dt; const k = d.life / d.max;
-    if (d.m.material.blending === THREE.AdditiveBlending) d.m.material.opacity = Math.max(0, k) * (.7 + Math.random() * .3); // brasa tremeluz e apaga
+    if (d.m.material.blending === THREE.AdditiveBlending) { const h = Math.max(0, k); d.m.material.opacity = h * h * (.82 + .18 * Math.sin(d.life * 5.1) * Math.sin(d.life * 2.3)); } // a brasa respira e vai esfriando
     else d.m.material.opacity = Math.min(1, d.life / 10);
     if (d.life <= 0) { scene.remove(d.m); d.m.material.dispose(); }
   }

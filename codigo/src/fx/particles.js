@@ -6,6 +6,7 @@ import { scene } from '../core/engine.js';
 import { TEX } from '../core/textures.js';
 import { rand, rv } from '../core/math.js';
 import { S } from '../state.js';
+import { RICH } from './aether.js';
 // @imports-end
 // @exported
 export const PVERT = `attribute float size; attribute vec4 pcolor; varying vec4 vColor; uniform float scale; uniform float maxPx;
@@ -17,6 +18,9 @@ void main() { float a = texture2D(map, gl_PointCoord).a * vColor.a; if (a < 0.00
   gl_FragColor = vec4(vColor.rgb, a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  #ifdef SOMA
+  gl_FragColor = vec4(gl_FragColor.rgb * a, a * .34); // brilho que também tapa um pouco o fundo: não lava em branco com sol
+  #endif
 }`;
 // Orçamento de efeitos: o ajuste automático de desempenho baixa isso quando o aparelho engasga.
 // keep = fração das partículas novas que realmente nascem; maxPx = tamanho máximo na tela.
@@ -33,7 +37,7 @@ export class Particles {
     g.setAttribute('pcolor', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('size', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     this.mat = new THREE.ShaderMaterial({ uniforms: { map: { value: tex }, scale: { value: 400 }, maxPx: { value: 300 } }, vertexShader: PVERT, fragmentShader: PFRAG,
-      transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+      transparent: true, depthWrite: false, blending: THREE.NormalBlending, ...(additive ? { ...RICH, defines: { SOMA: 1 } } : {}) });
     const pts = new THREE.Points(g, this.mat); pts.frustumCulled = false; pts.renderOrder = additive ? 3 : 2; parent.add(pts);
   }
   add(x, y, z, vx, vy, vz, life, s0, s1, c0, c1, a = 1, drag = 0, grav = 0) {

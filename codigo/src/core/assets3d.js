@@ -20,6 +20,7 @@ import { online } from '../online/state.js';
 import { clipFor } from '../fx/gait_calc.js';
 import { windU } from './materials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { seaU } from '../world/season_look.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -391,9 +392,10 @@ export function syncHeroClassAvatar(assetId, eq = {}) {
 const WOOD = { Leaves_NormalTree: [[.95, 1.02, .56], .72], Leaves_Pine: [[.92, 1.16, .80], .66], Leaves_TwistedTree: [[1.75, 1.16, .52], .90], Bark_NormalTree: [[.86, .74, .62], .72], Bark_TwistedTree: [[.80, .74, .68], .72], Rocks: [[.92, .90, .86], .5] };
 // Copa de árvore: vento, miolo mais escuro que a borda, folha que acende contra o sol e recorte suave (o alphaTest seco virava bloquinhos).
 // A cor da borda e a do miolo vêm de aIn (0 = perto do tronco, 1 = ponta), calculado em crown().
-function leafShade(sh) {
+function leafShade(sh, pine) {
+  sh.uniforms.seaA = seaU.a; sh.uniforms.seaB = seaU.b; sh.uniforms.seaM = seaU.mix; sh.uniforms.seaS = seaU.snow;
   sh.uniforms.time = windU; sh.uniforms.leafSun = { value: sunDir };
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float time; attribute float aIn; varying float vIn; varying vec3 vLeafW;')
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float time; attribute float aIn; varying float vIn, vTree, vUp; varying vec3 vLeafW;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vIn = aIn;
       #ifdef USE_INSTANCING
@@ -401,13 +403,18 @@ function leafShade(sh) {
       #else
         vec2 lw = modelMatrix[3].xz;
       #endif
+      vTree = fract(sin(dot(floor(lw * .5), vec2(12.9898, 78.233))) * 43758.5453); vUp = normal.y;
       float lg = sin(time * 1.1 + lw.x * .07 + lw.y * .05) * .5 + .5;
       transformed.xz += vec2(sin(time * 1.7 + lw.x + position.y * .6), cos(time * 1.4 + lw.y + position.y * .5)) * .07 * lg * aIn;
       transformed.y += sin(time * 3.7 + position.x * 2.1 + position.z * 1.7) * .035 * aIn;`)
     .replace('#include <project_vertex>', `#include <project_vertex>
       vLeafW = normalize(mvPosition.xyz);`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIn; varying vec3 vLeafW; uniform vec3 leafSun;')
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vIn, vTree, vUp; varying vec3 vLeafW; uniform vec3 leafSun, seaA, seaB; uniform float seaM, seaS;')
     .replace('#include <alphatest_fragment>', `{ float la = clamp((diffuseColor.a - .3) / max(fwidth(diffuseColor.a), .0001) + .5, 0.0, 1.0); if (la < .5) discard; diffuseColor.a = 1.0; }`)
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      { float lum = dot(diffuseColor.rgb, vec3(.30, .59, .11)); // estação: cada árvore escolhe entre os dois tons da semana; pinheiro só pega neve
+        ${pine ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, lum * 2.1 * mix(seaA, seaB, smoothstep(.25, .75, vTree)), seaM);'}
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .85, .92), seaS * smoothstep(${pine ? '.05, .55' : '.10, .75'}, vUp) * smoothstep(.45, .8, vIn) * .85); }`)
     .replace('#include <opaque_fragment>', `outgoingLight *= mix(.42, 1.12, smoothstep(.15, .95, vIn));
       { float back = pow(max(dot(vLeafW, normalize((viewMatrix * vec4(leafSun, 0.0)).xyz)), 0.0), 3.0); outgoingLight += diffuseColor.rgb * vec3(1.25, 1.15, .45) * back * vIn * .9 * max(leafSun.y, 0.0); }
       #include <opaque_fragment>`);
@@ -435,8 +442,8 @@ function sober(m) {
   const w = WOOD[m?.name]; if (!w || m.userData.sober) return m; m.userData.sober = 1; const f = v => v.toFixed(3);
   m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n{ float g = dot(diffuseColor.rgb, vec3(.30, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, g * vec3(${w[0].map(f).join()}), ${f(w[1])}); }`); };
   const leaf = /^Leaves/.test(m.name);
-  if (leaf) { const color = m.onBeforeCompile; m.side = THREE.DoubleSide; m.vertexColors = false; /* crown() não leva as cores por vértice */ m.onBeforeCompile = sh => { color(sh); leafShade(sh); }; }
-  m.customProgramCacheKey = () => 'sobrio2_' + m.name; m.roughness = Math.max(m.roughness ?? 1, .85); m.needsUpdate = true; return m;
+  if (leaf) { const color = m.onBeforeCompile; m.side = THREE.DoubleSide; m.vertexColors = false; /* crown() não leva as cores por vértice */ m.onBeforeCompile = sh => { color(sh); leafShade(sh, m.name === 'Leaves_Pine'); }; }
+  m.customProgramCacheKey = () => 'sobrio3_' + m.name; m.roughness = Math.max(m.roughness ?? 1, .85); m.needsUpdate = true; return m;
 }
 // Leva a geometria para o tamanho final. Os .glb são compactados: a posição vem em inteiros que só vão de -1 a 1. Aplicar a matriz
 // direto neles cortava tudo em 1, e cada árvore de perto virava um cubo amassado. Por isso: primeiro número comum, depois a matriz.

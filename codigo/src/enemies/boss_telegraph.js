@@ -15,6 +15,7 @@ import { raidBossPhase } from '../world/raid_boss_calc.js';
 import { mobTelegraphProfile } from '../world/raid_systems_calc.js';
 import { triggerCounterWindow } from '../world/raid_systems.js';
 import { bossMech } from './boss_mechanics.js';
+import { dangerSkin } from '../fx/mechfx.js';
 // @imports-end
 // Antes do golpe pesado de um Chefe/Elite ou Mob tático, projeta o telegraph (círculo, cone ou linha)
 // para o jogador esquivar, rolar ou bloquear e abrir a janela de Contra-Ataque (+50% Dano)!
@@ -40,18 +41,18 @@ export function spawnBossTelegraph(x, z, radius = 6.5, dur = 1.25, dmg = 26, src
     );
     fill = new THREE.Mesh(
       new THREE.CircleGeometry(radius, 24, -angle / 2, angle).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#ea580c', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+      dangerSkin(new THREE.MeshBasicMaterial({ color: '#ea580c', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }))
     );
     g.rotation.y = yaw;
   } else if (shape === 'line') {
     outer = new THREE.Mesh(
       new THREE.PlaneGeometry(width, length).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#c084fc', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+      dangerSkin(new THREE.MeshBasicMaterial({ color: '#c084fc', transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false }))
     );
     outer.position.z = length / 2;
     fill = new THREE.Mesh(
       new THREE.PlaneGeometry(width * 0.88, length).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#a855f7', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false })
+      dangerSkin(new THREE.MeshBasicMaterial({ color: '#a855f7', transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }))
     );
     fill.position.z = length / 2;
     g.rotation.y = yaw;
@@ -62,7 +63,7 @@ export function spawnBossTelegraph(x, z, radius = 6.5, dur = 1.25, dmg = 26, src
     );
     fill = new THREE.Mesh(
       new THREE.CircleGeometry(radius, 36).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false })
+      dangerSkin(new THREE.MeshBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }))
     );
   }
   fill.scale.setScalar(0.05);

@@ -8,10 +8,22 @@ import { shockRing } from './spellfx.js';
 import { dust, sparks } from './particles.js';
 import { sound } from '../core/audio.js';
 import { S, player } from '../state.js';
+import { AE_NOISE, aetherT } from './aether.js';
 // @imports-end
 // As malhas acompanham o relevo: um anel de 30 m chapado sumiria dentro do morro.
 const zones = [];
-const mat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false });
+// Aviso de perigo: antes era tinta lisa. Agora é brasa correndo em veios pelo chão; a forma e o contorno continuam exatos, porque é por eles que se desvia.
+export function dangerSkin(m) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.aeT = aetherT; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDg;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvDg = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vDg; uniform float aeT;${AE_NOISE}`).replace('#include <opaque_fragment>', `if (opacity < .8) { // só o miolo; o contorno (mais opaco) fica firme
+        float q = aef(vec3(vDg.xz * .55, aeT * .35)), w = abs(aef(vec3(vDg.xz * 1.15 + q * 1.6, aeT * .22 + 3.)) - .5), vein = 1. - smoothstep(.0, .034, w);
+        outgoingLight = mix(outgoingLight * (.25 + .4 * q), outgoingLight * 1.7 + vec3(.25, .10, .02), vein); diffuseColor.a *= .5 + .4 * q + vein * 1.1; }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'perigo1'; return m;
+}
+const mat = (color, opacity) => dangerSkin(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, side: THREE.DoubleSide, depthWrite: false }));
 function ringGeo(cx, cz, r0, r1, seg = 56) {
   const rows = Math.max(1, Math.ceil((r1 - r0) / 3)), pos = [], idx = [], y0 = groundY(cx, cz);
   for (let i = 0; i <= rows; i++) for (let j = 0; j <= seg; j++) { const r = r0 + (r1 - r0) * i / rows, a = j / seg * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r; pos.push(x, groundY(cx + x, cz + z) - y0 + .16, z); }
