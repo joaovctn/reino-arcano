@@ -8,8 +8,9 @@ import { buildArrow } from './armrig.js';
 import { glow } from './particles.js';
 import { V } from '../core/util.js';
 import { rand, rv } from '../core/math.js';
-import { RICH, RICH_END } from './aether.js';
+import { RICH, RICH_END, aether } from './aether.js';
 import { magicPulse } from './magiclight.js';
+import { boneSkull, buildKnife } from './arsenal.js';
 // @imports-end
 // REGRAS DESTE ARQUIVO:
 //  • tudo é "piscina" (pool): as malhas são criadas uma vez e reaproveitadas. Criar e destruir geometria no
@@ -77,19 +78,25 @@ export function dome(pos, r, life, color, { follow = false, burst = false } = {}
 const streakGeo = new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2).translate(0, 0, -.5);
 const orbMat = c => { const m = mk('void main(){ vec3 e=normalize(cameraPosition-vW); float f=1.-abs(dot(normalize(vN),e)); float n=fbm(vUv*vec2(10.,7.)+vec2(t*2.,-t)); gl_FragColor=vec4(mix(vec3(.015,.0,.03),color*2.6,smoothstep(.35,.95,f+n*.35)),1.); }', {}, false); m.uniforms.color.value.set(c); return m; };
 const streakMat = c => { const m = mk('void main(){ float x=abs(vUv.x-.5)*2.; float a=pow(vUv.y,2.)*pow(1.-x,2.2); a*=.6+.7*fbm(vec2(vUv.x*5.,vUv.y*6.-t*9.)); gl_FragColor=vec4(color*a*1.5,1.); }'); m.uniforms.color.value.set(c); return m; };
-const shotPool = { arrow: [], dark: [], lance: [] };
+const shotPool = { arrow: [], dark: [], lance: [], bolt: [], knife: [], skull: [], cut: [] };
+// miolo de cada projétil de arma; a frente é +Z
+const cores = {
+  bolt: () => { const g = new THREE.Group(), a = buildArrow(); a.scale.set(1.5, 1.5, .62); a.position.z = -.3; g.add(a); return g; }, knife: () => { const g = new THREE.Group(), k = buildKnife(2); k.rotation.x = Math.PI / 2; k.position.z = -.1; g.add(k); return g; },
+  skull: () => { const g = new THREE.Group(); g.add(boneSkull('#8fe08a')); return g; },
+  cut: () => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.RingGeometry(.42, .78, 26, 1, -1.15, 2.3).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(0, 0, -.5), aether(new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, .22, .35), transparent: true, side: THREE.DoubleSide }), { soft: 0, scale: 5 })); g.add(m); return g; }
+};
 export function shotMesh(kind, color, { trail = 1.6, width = .16, size = 1 } = {}) { // empresta um projétil pronto; devolva com freeShot
   let g = shotPool[kind].pop();
   if (!g) {
     g = new THREE.Group(); g.userData.kind = kind; const sm = streakMat(color), s1 = new THREE.Mesh(streakGeo, sm), s2 = new THREE.Mesh(streakGeo, sm); s2.rotation.z = Math.PI / 2; g.userData.streaks = [s1, s2]; g.add(s1, s2);
-    if (kind === 'arrow') { const a = buildArrow(); a.position.z = -.6; g.add(a); g.userData.core = a; }
+    if (kind === 'arrow') { const a = buildArrow(); a.position.z = -.6; g.add(a); g.userData.core = a; } else if (cores[kind]) { g.add(g.userData.core = cores[kind]()); if (kind === 'cut') g.userData.core.rotation.z = Math.random() * 6.283; }
     else { const o = new THREE.Mesh(kind === 'lance' ? new THREE.ConeGeometry(.17, 1.7, 7, 6).rotateX(Math.PI / 2) : new THREE.IcosahedronGeometry(.24, 3), orbMat(color)); g.add(o); g.userData.core = o; }
     g.traverse(o => { o.frustumCulled = false; }); root.add(g);
   }
   for (const s of g.userData.streaks) { s.material.uniforms.color.value.set(color); s.scale.set(width, 1, trail); } g.userData.core.material?.uniforms?.color.value.set(color); g.userData.core.scale.setScalar(size); g.visible = true; return g;
 }
 export function freeShot(g) { if (!g?.userData.kind) return; g.visible = false; shotPool[g.userData.kind].push(g); }
-export function spinShot(g, dt) { const c = g.userData.core; if (g.userData.kind !== 'arrow') { c.rotation.z += dt * 9; c.material.uniforms.t.value = clock; } g.userData.streaks[0].material.uniforms.t.value = clock; }
+export function spinShot(g, dt) { const c = g.userData.core; const k = g.userData.kind; if (k === 'knife') c.rotation.x += dt * 24; else if (k === 'skull') c.rotation.z = Math.sin(clock * 9) * .35; else if (k === 'dark' || k === 'lance') { c.rotation.z += dt * 9; c.material.uniforms.t.value = clock; } g.userData.streaks[0].material.uniforms.t.value = clock; }
 
 // ---------- chuva de flechas (malha instanciada: 48 flechas = 2 chamadas de desenho) ----------
 const RN = 48, rain = []; let rainM = null;

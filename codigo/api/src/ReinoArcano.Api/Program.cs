@@ -232,6 +232,13 @@ app.MapPut("/api/save", async (SaveInput input, ClaimsPrincipal user, ScoresDb d
     return Results.Ok(new { updatedAt = s.UpdatedAt });
 }).RequireAuthorization().RequireRateLimiting("save");
 
+// os heróis que esta conta já tem no mundo online (um por classe): a tela de trocar de personagem mostra o nível de verdade
+app.MapGet("/api/world/heroes", async (ClaimsPrincipal user, ScoresDb db) =>
+{
+    var id = UserId(user);
+    return Results.Ok(await db.Characters.AsNoTracking().Where(c => c.AccountId == id).Select(c => new { cls = c.Cls, level = c.Level, gold = c.Gold }).ToListAsync());
+}).RequireAuthorization().RequireRateLimiting("save");
+
 app.MapPost("/api/events", async (EventInput[] batch, ScoresDb db) =>
 {
     if (batch.Length is 0 or > 50) return Results.BadRequest();

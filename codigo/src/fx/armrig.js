@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { cutting, holdWeight, liftAt, sampleStrike, strikeOf, strikeWeight } from './strikes.js';
 import { STRIKE_N } from './strikes_data.js';
-import { POLE } from './polearms.js';
+import { GRIP2, POLE } from './polearms.js';
 import { bodyGear, clothGear, metalGear } from './gearmat.js';
 // @imports-end
 // POR QUE EXISTE: os personagens .glb só têm 5 animações (parado, andar, correr, soco e morte), e a arma era
@@ -30,19 +30,45 @@ const REST = {
   sword_shield: P([-.38, 1.0, .12], [-.02, .70, .70], [.20, 1.16, .36], [-.3, 1, .1], [-.30, .05, .15]),
   axe_2h: P([-.36, 1.02, .16], [.16, .86, -.42], [.34, .93, .06], [-.25, .1, 1], [-.14, .05, 0]),
   spear: P([-.40, 1.02, .12], [.04, .94, .30], [.34, .93, .06], [-.25, .1, 1], [-.18, .03, 0]),
+  greatsword: P([-.13, 1.02, .37], [-.34, .90, .24], [-.07, .85, .32], [-.34, .90, .24], [-.30, .05, 0]),
+  hammer: P([-.33, 1.12, .24], [-.42, .60, -.68], [.34, .93, .06], [-.25, .1, 1], [-.10, .06, 0]),
+  katana: P([-.35, .95, .02], [-.10, -.22, -.97], [-.02, 1.02, .30], [-.6, .3, .7], [-.42, .06, 0]),
+  scythe: P([-.36, 1.00, .22], [.10, .97, -.16], [.33, .95, .08], [-.25, .1, 1], [-.12, .05, 0]),
+  spellblade: P([-.37, 1.02, .24], [-.16, .52, .84], [.33, 1.06, .24], [-.6, .5, .6], [-.22, .04, 0]),
+  knives: P([-.36, 1.02, .28], [.30, .30, .90], [.36, 1.02, .28], [-.30, .30, .90], [0, .10, 0]),
+  longbow: P([-.33, .95, .08], [.2, .1, 1], [.37, 1.06, .20], [-.16, .92, .36], [.10, .02, 0]),
+  crossbow: P([-.17, 1.10, .24], [.42, .26, .87], [.05, 1.18, .50], [.62, .70, -.2], [-.18, .04, 0]),
+  wand: P([-.34, 1.08, .30], [.06, .55, .83], [.34, .95, .06], [-.25, .1, 1], [-.14, .02, 0]),
+  astral: P([-.19, 1.14, .38], [-1, .10, .1], [.19, 1.14, .38], [1, .10, .1], [0, .04, 0]),
+  skullstaff: P([-.38, 1.14, .20], [-.05, 1, .12], [.34, .95, .06], [-.25, .1, 1], [0, .04, 0]),
+  athame: P([-.35, 1.02, .24], [.35, -.30, .88], [.24, 1.10, .34], [1, .1, .1], [-.12, .06, 0]),
   bow: P([-.33, .95, .08], [.2, .1, 1], [.36, 1.0, .20], [-.30, .80, .52], [.10, .02, 0]),
   grimoire_orb: P([-.33, 1.14, .32], [-1, .05, .1], [.24, 1.10, .34], [1, .1, .1], [0, .05, 0]),
   staff: P([-.37, 1.16, .20], [-.06, 1, .10], [.34, .93, .04], [-.25, .1, 1], [0, .02, 0])
 };
 // Quanto cada braço obedece à animação de corrida [direita, esquerda]. O resto fica com a pose da arma.
 // Antes era 0 para todos: as pernas corriam e as mãos ficavam congeladas na frente do corpo.
-const PUMP = { sword_1h: [.72, 1], dual_sword: [.8, .8], sword_shield: [.75, .45], axe_2h: [.4, 1], spear: [.6, 1], bow: [.95, .6], grimoire_orb: [.6, .35], staff: [.5, .95] };
+const PUMP = { sword_1h: [.72, 1], dual_sword: [.8, .8], sword_shield: [.75, .45], axe_2h: [.4, 1], spear: [.6, 1], bow: [.95, .6], grimoire_orb: [.6, .35], staff: [.5, .95],
+  greatsword: [.4, 1], hammer: [.35, 1], katana: [.45, .9], scythe: [.45, 1], spellblade: [.6, 1], knives: [.85, .85], longbow: [.95, .5], crossbow: [.12, .12], wand: [.8, 1], astral: [.15, .15], skullstaff: [.5, .95], athame: [.8, .35] };
+const DRAWS = new Set(['bow', 'longbow']), AIMS = new Set(['crossbow']);
 const RUN = { // correndo: a arma acompanha o corpo em vez de ficar apontada para a frente
   sword_1h: P([-.40, .98, .04], [-.22, .72, .55], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .10, 0]),
   dual_sword: P([-.44, .98, -.02], [-.55, .25, .60], [.44, .98, -.02], [.55, .25, .60], [0, .16, 0]),
   sword_shield: P([-.42, .98, .02], [-.24, .72, .50], [.24, 1.12, .30], [-.3, 1, .1], [-.16, .10, .15]),
   axe_2h: P([-.38, 1.06, .10], [.14, .80, -.55], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .12, 0]),
   spear: P([-.42, .96, .02], [.05, .46, .88], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .10, 0]),
+  greatsword: P([-.36, 1.08, .12], [.12, .78, -.60], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .14, 0]),
+  hammer: P([-.36, 1.10, .14], [-.04, .70, -.70], [.32, 1.02, .16], [-.25, .3, 1], [-.08, .16, 0]),
+  katana: P([-.40, .94, -.08], [-.20, -.10, -.97], [.30, 1.02, .16], [-.25, .3, 1], [-.12, .20, 0]),
+  scythe: P([-.38, 1.06, .10], [.30, .70, -.62], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .12, 0]),
+  spellblade: P([-.41, .97, .02], [-.35, .45, -.70], [.32, 1.02, .16], [-.25, .3, 1], [-.10, .14, 0]),
+  knives: P([-.42, .98, .02], [-.10, -.20, -.95], [.42, .98, .02], [.10, -.20, -.95], [0, .20, 0]),
+  longbow: P([-.30, 1.02, .12], [.2, .3, 1], [.38, 1.02, .16], [-.12, .60, .78], [.05, .10, 0]),
+  crossbow: P([-.20, 1.10, .22], [.60, .50, .55], [.10, 1.24, .42], [.62, .70, -.2], [-.12, .10, 0]),
+  wand: P([-.38, 1.02, .16], [-.05, .60, .78], [.32, 1.02, .16], [-.25, .3, 1], [-.08, .08, 0]),
+  astral: P([-.22, 1.12, .32], [-1, .10, .1], [.22, 1.12, .32], [1, .10, .1], [0, .10, 0]),
+  skullstaff: P([-.38, 1.10, .14], [-.10, 1, .42], [.32, 1.0, .10], [-.25, .3, 1], [0, .10, 0]),
+  athame: P([-.38, 1.00, .08], [.10, -.45, -.85], [.25, 1.08, .28], [1, .1, .1], [0, .14, 0]),
   bow: P([-.30, 1.02, .12], [.2, .3, 1], [.38, 1.0, .16], [-.12, .45, .85], [.05, .10, 0]),
   grimoire_orb: P([-.35, 1.12, .24], [-1, .05, .1], [.25, 1.08, .28], [1, .1, .1], [0, .10, 0]),
   staff: P([-.38, 1.10, .14], [-.10, 1, .42], [.32, 1.0, .10], [-.25, .3, 1], [0, .08, 0])
@@ -81,6 +107,10 @@ const MOVES = {
   // arco: 0 → 0,7 soltou a corda; a mão direita recua e o arco balança para a frente
   shot: [[0, { r: [-.17, 1.56, .10], rt: [.1, .9, .3], l: [.13, 1.52, .66], lt: [.06, 1, .02], s: [-.36, 0, 0], b: [-.5, .07, -.03, 1] }], [.09, { r: [-.44, 1.58, -.24], rt: [-.5, .8, .1], l: [.15, 1.55, .69], lt: [.02, .97, .22], s: [-.52, -.10, 0], b: [-.58, .05, -.10, 1] }], [.30, { r: [-.50, 1.46, -.22], rt: [-.6, .7, .3], l: [.15, 1.43, .66], lt: [.02, .82, .56], s: [-.44, .02, 0], b: [-.54, .09, -.06, 1] }], [.62, { r: [-.42, 1.16, .02], rt: [-.2, .5, .8], l: [.22, 1.22, .52], lt: [-.05, .85, .5], s: [-.25, .06, 0], b: [-.3, .06, 0, .8] }], [1, {}]],
   rain: [[0, { r: [-.10, 1.52, .14], rt: [.1, .8, -.3], l: [.16, 1.82, .48], lt: [.05, .68, -.70], s: [-.32, -.30, 0], b: [-.45, .12, -.08, 1.2] }], [.09, { r: [-.42, 1.38, -.26], rt: [-.5, .7, -.3], l: [.16, 1.88, .50], lt: [.05, .74, -.62], s: [-.48, -.40, 0], b: [-.55, .10, -.14, 1.2] }], [.4, { r: [-.46, 1.28, -.18], rt: [-.4, .8, 0], l: [.18, 1.78, .52], lt: [.05, .8, -.50], s: [-.42, -.26, 0], b: [-.5, .14, -.08, 1.2] }], [.72, { r: [-.40, 1.10, .04], rt: [-.1, .5, .8], l: [.24, 1.40, .50], lt: [0, .95, 0], s: [-.2, 0, 0], b: [-.25, .07, 0, .8] }], [1, {}]],
+  // besta: 0 → já disparou; o coice sobe a ponta, a mão esquerda volta para armar
+  xshot: [[0, { r: [-.14, 1.44, .22], rt: [.05, .02, 1], l: [.03, 1.44, .52], lt: [.75, .65, .05], s: [-.30, .04, 0], b: [-.38, .06, 0, 1] }], [.12, { r: [-.17, 1.47, .12], rt: [.05, .26, .97], l: [.02, 1.52, .42], lt: [.75, .65, .05], s: [-.38, -.10, 0], b: [-.44, .05, -.08, 1] }], [.34, { r: [-.16, 1.36, .20], rt: [.12, -.18, .98], l: [.03, 1.30, .46], lt: [.75, .65, .05], s: [-.28, .10, 0], b: [-.36, .08, -.02, 1] }], [.58, { r: [-.17, 1.24, .24], rt: [.2, -.34, .92], l: [-.05, 1.20, .28], lt: [.75, .65, .05], s: [-.22, .18, 0], b: [-.25, .08, 0, 1] }], [1, {}]],
+  // esfera astral: junta as duas mãos no peito e empurra o orbe
+  orbpush: [[0, {}], [.26, { r: [-.17, 1.26, .20], rt: [-.9, .35, .1], l: [.17, 1.26, .20], lt: [.9, .35, .1], s: [0, -.12, 0], b: [0, .08, -.07, 1] }], [.44, { r: [-.15, 1.40, .68], rt: [-.7, .7, .1], l: [.15, 1.40, .68], lt: [.7, .7, .1], s: [0, .20, 0], b: [0, .10, .08, 1] }], [.70, { r: [-.17, 1.38, .64], rt: [-.7, .7, .1], l: [.17, 1.38, .64], lt: [.7, .7, .1], s: [0, .16, 0], b: [0, .09, .06, 1] }], [1, {}]],
   // magia negra
   cast: [[0, {}], [.30, { r: [-.30, 1.40, .10], rt: [-.9, .4, .1], s: [-.42, 0, 0] }], [.50, { r: [-.10, 1.46, .66], rt: [-.8, .6, .1], s: [.32, .12, 0] }], [.75, { r: [-.10, 1.46, .66], rt: [-.8, .6, .1], s: [.3, .1, 0] }], [1, {}]],
   channel: [[0, {}], [.2, { r: [-.18, 1.48, .60], rt: [-1, .2, 0], l: [.24, 1.20, .40], lt: [1, .1, .1], s: [.15, .05, 0] }], [.7, { r: [-.24, 1.34, .42], rt: [-1, .1, 0], l: [.24, 1.22, .38], lt: [1, .1, .1], s: [0, -.08, 0] }], [1, {}]],
@@ -116,7 +146,9 @@ export function samplePose(style, st = {}) {
     for (const f of FIELDS) { const O = out[f], A = a[f] || O, B = b[f] || O, Z = z && (z[1][f] || O), Y = y && (y[1][f] || O);
       out[f] = O.map((_, n) => { const d = B[n] - A[n], m = (v0, v1) => v0 * v1 <= 0 ? 0 : Math.sign(v0) * Math.min(Math.abs(v0 + v1) / 2, 3 * Math.min(Math.abs(v0), Math.abs(v1))), s1 = d / h, ma = Z ? m((A[n] - Z[n]) / (t0 - z[0]), s1) : 0, mb = Y ? m(s1, (Y[n] - B[n]) / (y[0] - t1)) : 0;
         return (2 * q3 - 3 * q2 + 1) * A[n] + (q3 - 2 * q2 + q) * h * ma + (3 * q2 - 2 * q3) * B[n] + (q3 - q2) * h * mb; }); }
-  } else if (st.draw > 0 && style === 'bow') { // puxando a corda
+  } else if (st.draw > 0 && AIMS.has(style)) { // besta: sobe ao ombro e mira pela linha do virote
+    const a = Math.min(1, st.draw * 1.8), T = { r: [-.14, 1.44, .22], rt: [.05, .02, 1], l: [.03, 1.44, .52], lt: [.75, .65, .05], s: [-.30, .04, 0], b: [-.38, .06, 0, 1] }; for (const f of FIELDS) out[f] = out[f].map((v, n) => lerp(v, T[f][n], a));
+  } else if (st.draw > 0 && DRAWS.has(style)) { // puxando a corda
     const d = Math.min(1, st.draw), a = Math.min(1, d * 2.6), pull = Math.max(0, (d - .3) / .7);
     const T = { r: [lerp(.06, -.17, pull), 1.54, lerp(.50, .10, pull)], rt: [.1, .9, .3], l: [.13, 1.52, .66], lt: [.06, 1, .02], s: [-.36, 0, 0], b: [-.5, .04 + .05 * pull, -.05 * pull, 1] };
     for (const f of FIELDS) out[f] = out[f].map((v, n) => lerp(v, T[f][n], a));
@@ -128,7 +160,7 @@ export function samplePose(style, st = {}) {
 // ---------- modelos feitos aqui: arco recurvo, flecha, ombreiras, braçadeiras e capa ----------
 const std = (color, metalness, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, envMapIntensity: 1.1, ...extra });
 // tubo de seção achatada ao longo de uma curva (as lâminas do arco são largas no meio e finas na ponta)
-function limbGeo(pts, w0, w1, t0, t1) {
+export function limbGeo(pts, w0, w1, t0, t1) {
   const curve = new THREE.CatmullRomCurve3(pts), n = 14, pos = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const u = i / n, p = curve.getPoint(u), tan = curve.getTangent(u), nrm = new V3(1, 0, 0), bi = tan.clone().cross(nrm).normalize(), w = lerp(w0, w1, u), t = lerp(t0, t1, u);
@@ -222,7 +254,7 @@ export class ArmRig {
       if (opt.rot) turn.rotation.set(...opt.rot); if (opt.off) turn.position.set(...opt.off); this.sz = sz;
     }
     obj.userData.__glbWeapon = true; obj.scale.setScalar(opt.scale || 1); obj.traverse(o => { if (o.isMesh) o.castShadow = true; }); this.group.add(obj);
-    this.items.push({ kind, hand, obj, len: opt.len || 0, base: opt.base || .16 }); return obj;
+    this.items.push({ kind, hand, obj, len: opt.len || 0, base: opt.base || .16, out: opt.out || 0 }); return obj;
   }
   dress({ armor, gloves, cloak, heavy } = {}) { // peças vestidas por cima do modelo
     this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; }
@@ -310,7 +342,7 @@ export class ArmRig {
     if (W > .002) {
       const mixv = (a, b, k) => a.map((x, i) => lerp(x, b[i], k)), R = this.reach('Right', 0, []), Rt = norm([F[6], F[7], F[8]]); wL = W * (this.style === 'sword_shield' ? .45 : this.style === 'grimoire_orb' ? .3 : 1); let Lp = this.reach('Left', 9, []), Lt = norm([F[15], F[16], F[17]]);
       const lift = this.def ? liftAt(this.def, this.lastU) : 0; R[1] += lift; if (this.def?.two || this.style === 'dual_sword') Lp[1] += lift; if (lift) { Rt[2] -= lift * 1.6; const n = norm(Rt); for (let i = 0; i < 3; i++) Rt[i] = n[i]; }
-      this.two = lerp(this.two || 0, this.def?.two && this.style !== 'sword_shield' ? 1 : 0, 1 - Math.exp(-dt * 18)); if (this.two > .01) { Lp = mixv(Lp, R.map((x, i) => x - Rt[i] * (POLE[this.style]?.grip || .11) + (i === 0 ? .05 : 0)), this.two); Lt = norm(mixv(Lt, Rt, this.two)); } // duas mãos no mesmo cabo
+      this.two = lerp(this.two || 0, this.def?.two && this.style !== 'sword_shield' ? 1 : 0, 1 - Math.exp(-dt * 18)); if (this.two > .01) { Lp = mixv(Lp, R.map((x, i) => x - Rt[i] * (POLE[this.style]?.grip ?? GRIP2[this.style] ?? .11) + (i === 0 ? .05 : 0)), this.two); Lt = norm(mixv(Lt, Rt, this.two)); } // duas mãos no mesmo cabo
       r = mixv(c.r, R, W); l = mixv(c.l, Lp, wL); const a = norm(mixv(rt, Rt, W)), b = norm(mixv(lt, Lt, wL)); for (let i = 0; i < 3; i++) { rt[i] = a[i]; lt[i] = b[i]; } er = [F[3], F[4], F[5]]; el = [F[12], F[13], F[14]];
     }
     // correndo, a mão segue o braço da própria animação: vai e volta no compasso exato das pernas
@@ -326,8 +358,12 @@ export class ArmRig {
         const t = performance.now() / 1000; o.position.y += .17 + Math.sin(t * 2.1) * .018; o.quaternion.setFromEuler(_tmpE.set(0, t * .9, 0)); if (st.move) o.scale.setScalar(it.s0 * (1 + .35 * Math.sin(Math.PI * Math.min(1, st.u || 0)))); else o.scale.setScalar(it.s0 ||= o.scale.x);
       } else if (it.kind === 'book') { // aberto sobre a palma, virado para o rosto
         o.position.y += .055; frameQuat(v[3].set(0, .82, -.57), v[2].set(0, .57, .82), o.quaternion);
+      } else if (it.kind === 'xbow') { // +Y aponta para onde a mão mira e +Z fica para cima, senão a besta rolava com o punho
+        frameQuat(v[3].set(...rt).normalize(), v[2].set(0, 1, 0), o.quaternion); if (o.userData.bolt) o.userData.bolt.visible = !st.move;
+      } else if (it.kind === 'astral') { // flutua entre as duas palmas e os anéis giram
+        const t = performance.now() / 1000, q = v[2]; this.grip('Left', lt, q, _q); o.position.add(q).multiplyScalar(.5); o.position.y += .12 + Math.sin(t * 1.9) * .015; o.quaternion.setFromEuler(_tmpE.set(0, t * .5, 0)); o.userData.rings.forEach((r, i) => { r.rotation.z = t * (.9 + i * .5) * (i % 2 ? -1 : 1); }); const u = st.move ? Math.min(1, st.u || 0) : 0; o.scale.setScalar(u ? u < .42 ? 1 + u * .7 : u < .5 ? .05 : .05 + .95 * (u - .5) / .5 : 1);
       } else if (it.kind === 'bow') this.string(o, st);
-      else if (it.kind === 'sword' && it.hand === 'R') { this.base.set(0, it.base, 0).applyQuaternion(o.quaternion).add(o.position); this.tip.set(0, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base); this.group.localToWorld(this.tip); }
+      else if (it.kind === 'sword' && it.hand === 'R') { this.base.set(0, it.base, 0).applyQuaternion(o.quaternion).add(o.position); this.tip.set(it.out, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base); this.group.localToWorld(this.tip); }
       else if (it.kind === 'sword') { this.base2 ||= new V3(); this.tip2 ||= new V3(); this.base2.set(0, .16, 0).applyQuaternion(o.quaternion).add(o.position); this.tip2.set(0, it.len, 0).applyQuaternion(o.quaternion).add(o.position); this.group.localToWorld(this.base2); this.group.localToWorld(this.tip2); }
     }
     if (this.cape) this.flow(dt, st);

@@ -1,4 +1,7 @@
 // Estado do mundo online, sem dependências: qualquer módulo pode perguntar "estou online?" sem criar ciclo de imports.
+// @imports-begin
+import { armById } from '../meta/arms_calc.js';
+// @imports-end
 export const online = { on: false, spawning: false, dead: false, me: null, cat: null, count: 0, pid: 0, eq3d: null, hit: null, cast: null, act: null, say: null };
 // pontes usadas pelo combate: fora do mundo online não fazem nada
 export function onlineCast(id) { if (online.on) online.cast?.(id); }
@@ -16,12 +19,12 @@ export function sample(buf, t) {
 }
 // o equipamento do servidor no formato que o modelo 3D entende
 export function eqFor3d(cls, stance, ids, items) {
-  const style = cls === 'warrior' ? stance || 'sword_1h' : { mage: 'staff', archer: 'bow', dark_mage: 'grimoire_orb' }[cls] || 'staff', out = { staff: { tier: 0, plus: 0, weaponStyle: style } };
+  const style = armById(cls, stance).id, out = { staff: { tier: 0, plus: 0, weaponStyle: style } };
   for (const e of ids || []) { const [id, plus = 0] = Array.isArray(e) ? e : [e], it = items?.[id]; if (!it) continue; const g = { tier: it.tier, rar: it.rar, plus, color: it.color, plate: it.plate, trim: it.trim }; if (it.slot === 'Weapon') Object.assign(out.staff, g); else out[it.slot.toLowerCase()] = g; }
   return out;
 }
 // qual magia do servidor corresponde ao que o Mago Arcano acabou de fazer
-const MAGE = new Set(['slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots', 'heal', 'shield', 'pillar', 'spikes', 'rockfall', 'horizon', 'blink', 'cataclysm', 'singularity']);
+const MAGE = new Set(['basic_arcane', 'slash', 'meteor', 'wave', 'storm', 'quake', 'tornado', 'ice', 'roots', 'heal', 'shield', 'pillar', 'spikes', 'rockfall', 'horizon', 'blink', 'cataclysm', 'singularity']);
 const SAME = { embers: 'meteor', avalanche: 'meteor', prison: 'roots', totem: 'storm', tempest: 'storm', icewall: 'ice', blackhole: 'quake', pillars: 'pillar', phoenix: 'blink', tidal: 'wave', clap: 'wave' };
 // nível da técnica pelos usos com acerto (mesma tabela do servidor, que chega no catálogo)
 export const techRank = (uses, at) => 1 + (at || []).filter(n => (uses || 0) >= n).length;

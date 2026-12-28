@@ -1,4 +1,7 @@
 // Lógica pura e sanitização de Troca Direta e Chat de Grupo no Cooperativo (v49.0 — Onda C #10).
+// @imports-begin
+import { ARM_IDS } from '../meta/arms_calc.js';
+// @imports-end
 // Sem Three.js / DOM — 100% testável no Node.
 
 import { MMO_GEM_KEYS, MMO_SLOT_KEYS } from '../meta/gear_mmo.js';
@@ -42,7 +45,7 @@ export function sanitizeTradePayload(raw) {
     const plus = Math.max(0, Math.min(15, Math.floor(Number(it.plus) || 0)));
     const reqLv = Math.max(1, Math.min(50, Math.floor(Number(it.reqLv) || 1)));
     const power = Math.max(0.5, Math.min(40, Number(it.power) || 1));
-    const weaponStyle = ['staff', 'sword_1h', 'dual_sword', 'sword_shield', 'axe_2h', 'spear', 'bow', 'grimoire_orb'].includes(it.weaponStyle) ? it.weaponStyle : 'staff';
+    const weaponStyle = ARM_IDS.includes(it.weaponStyle) ? it.weaponStyle : 'staff';
     const sockets = Math.max(0, Math.min(3, Math.floor(Number(it.sockets) || 0)));
     const gems = Array.isArray(it.gems) ? it.gems.filter(g => MMO_GEM_KEYS.includes(g)).slice(0, sockets) : [];
     const name = sanitizeChatText(String(it.name || 'Equipamento')).slice(0, 48) || 'Equipamento';

@@ -43,6 +43,7 @@ import { buildMmoMountModel, mmoMountCoopCode } from '../world/mmo_mounts.js';
 import { onIncomingCoopChat, onIncomingCoopTrade } from './coop_social.js';
 import { generateRoomCode, isValidRoomCode } from './roomcode.js';
 import { acceptHit, acceptHurt, allowMessage } from './p2pguard.js';
+import { ARM_IDS } from '../meta/arms_calc.js';
 // @imports-end
 // O PeerJS cuida da "apresentação" (sinalização) pelo servidor público dele; depois disso os
 // dados vão direto de um aparelho para o outro, sem servidor no meio.
@@ -372,7 +373,7 @@ function handleData(d, peer) {
       cleanEq[slot] = {
         tier: Math.max(0, Math.min(5, Math.round(num(raw.tier, 0, 5) ?? 0))),
         plus: Math.max(0, Math.min(15, Math.round(num(raw.plus, 0, 15) ?? 0))),
-        weaponStyle: slot === 'staff' && ['staff', 'sword_1h', 'dual_sword', 'sword_shield', 'axe_2h', 'spear', 'bow', 'grimoire_orb'].includes(raw.weaponStyle) ? raw.weaponStyle : 'staff',
+        weaponStyle: slot === 'staff' && ARM_IDS.includes(raw.weaponStyle) ? raw.weaponStyle : 'staff',
         gems: Array.isArray(raw.gems) ? raw.gems.filter(g => ['ruby', 'sapphire', 'topaz', 'onyx', 'emerald'].includes(g)).slice(0, 3) : [],
         color: hex(raw.color) || '#242938',
         plate: hex(raw.plate) || '#373e4c',

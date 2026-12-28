@@ -1,6 +1,7 @@
 // Paperdoll 3D em tempo real (v47.0):
 // @imports-begin
 import { POLE } from '../fx/polearms.js';
+import { ARSENAL } from '../fx/arsenal.js';
 // @imports-end
 // - Túnica/armadura, luvas com runas, elmo/capuz/coroa, botas/grevas, capa (SEM ASAS!) + brasão de guilda
 // - 3 Tipos de Arma 3D no herói: Cajado Gótico | Espada Rúnica + Escudo Blindado | Grimório Flutuante + Orbe
@@ -266,6 +267,7 @@ export function applyPaperdoll3D(wizardGroup, eq = {}, look = {}) {
         }
         u.offhand.add(bowG);
       }
+    } else if (ARSENAL[wStyle]) { for (const a of ARSENAL[wStyle]) { const t = a.hand === 'L' && u.offhand ? u.offhand : u.staff, o = a.build(sTier, staff?.plate); o.position.set(0, .1, .1); t.add(o); if (t === u.staff) u.orb = o; } u.orbRing = null;
     } else if (POLE[wStyle]) { u.staff.add(u.orb = POLE[wStyle].build(sTier, staff?.plate)); u.orb.position.set(0, .1, .1); u.orbRing = null;
     } else if (wStyle === 'sword_1h' || wStyle === 'dual_sword' || wStyle === 'sword_shield') {
       // 🗡️ ESPADA NA MÃO DIREITA (fraca no tier 0, rúnica em tiers maiores)

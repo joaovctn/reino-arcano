@@ -79,7 +79,7 @@
 </div>
 <div id="menu" class="overlay">
   <div class="mhero">
-    <button id="accbadge" class="alt chip" title="Trocar conta (ADM / Jogador / Nuvem)">⚔️ Jogador</button>
+    <button id="accbadge" class="alt chip" title="Trocar de conta">⚔️ Jogador</button>
     <h1 id="title">Reino Arcano</h1>
     <p class="mtag">MMORPG 3D de Fantasia Sombria — comece no Nível 1 em Valdória, domine magias, equipe armaduras e explore o reino.</p>
     <p id="result" class="small"></p>
@@ -105,7 +105,9 @@
       <button id="coopbtn" class="alt">👥 Grupo / Coop</button>
     </div></section>
     <section class="msec"><h3>🧙 Personagem</h3><div class="mgrid">
-      <button id="lobbybtn" class="alt">🏰 Salão de Heróis (Login)</button>
+      <button id="lobbybtn" class="alt">👥 Trocar personagem</button>
+      <button id="swapaccm" class="alt">🚪 Trocar de conta</button>
+      <button id="arsenalbtn" class="alt">⚔️ Arsenal</button>
       <button id="classbtn" class="alt">🎭 Trocar Classe 3D</button>
       <button id="wizbtn" class="alt">🧙 Aparência e Classe</button>
       <button id="talents" class="alt">🌳 Atributos</button>
@@ -138,7 +140,7 @@
     <button id="sound" class="alt chip"></button>
     <button id="daycycle" class="alt chip"></button>
     <button id="setbtn" class="alt chip">⚙️ Configurações</button>
-    <button id="accbtn" class="alt chip">👤 Contas (ADM / Jogador)</button>
+    <button id="accbtn" class="alt chip">👤 Conta e nuvem</button>
     <button id="introbtn" class="alt chip">🎬 Abertura</button>
   </div>
   <p class="small mkeys only-touch">Esquerda: andar · direita: girar câmera · toque nas magias para lançar</p>
@@ -165,6 +167,7 @@
 <div id="pause" class="overlay" hidden>
   <h2>Pausado</h2>
   <div class="row"><button id="resume">Continuar</button><button id="quit" class="alt">Sair para o menu</button></div>
+  <div class="row"><button id="swapchar" class="alt">👥 Trocar personagem</button><button id="swapacc" class="alt">🚪 Trocar de conta</button></div>
   <div class="row"><button id="handcambtn" class="cam-disabled">✋ Jogar com câmera</button><button id="tpbtn" class="alt">📷 Terceira pessoa</button><button id="cambtn" class="alt cam-disabled"></button><button id="vibbtn" class="alt"></button><button id="recal" class="alt cam-disabled">🎓 Recalibrar gestos</button><button id="trainbtn2" class="alt cam-disabled">✋ Treino de gestos</button><button id="bestbtn2" class="alt">📖 Bestiário</button><button id="mygbtn2" class="alt cam-disabled">🖐️ Meus gestos</button><button id="forgebtn2" class="alt">⚗️ Forja</button><button id="wandbtn2" class="alt cam-disabled">📱 Varinha</button><button id="bookbtn2" class="alt">📗 Livro</button></div>
   <div class="row"><button id="arbtn" class="alt cam-disabled">🪞 Realidade aumentada</button><button id="hudeditbtn" class="alt">🎛️ Ajustar botões</button><button id="spellbarbtn" class="alt">🪄 Arrumar magias</button><button id="photopause" class="alt">📸 Modo foto</button></div>
 </div>
@@ -261,19 +264,8 @@
   <button data-close class="alt">Voltar</button>
 </div>
 <div id="accov" class="overlay" hidden>
-  <h2>👤 Contas do Reino</h2>
+  <h2>👤 Sua conta</h2>
   <p id="accactive" class="gold"></p>
-  <div class="mmo-card" style="width:min(460px,92vw);margin-bottom:8px">
-    <h3 class="mmo-sec" style="margin-top:0">⚡ Troca Rápida (Saves Separados)</h3>
-    <p class="small" style="margin-bottom:8px">Alterne entre a conta de Administrador (com Painel GM) e a conta de Jogador Comum (começando no Nível 1).</p>
-    <div class="row">
-      <button id="accadm" class="alt">🛡️ Conta ADM (GM)</button>
-      <button id="accplayer" class="alt">⚔️ Jogador Comum (Nv 1)</button>
-    </div>
-    <div class="row" style="margin-top:6px">
-      <button id="accresetpl" class="alt" style="font-size:12px;padding:6px 12px">🔄 Resetar Jogador p/ Nv 1</button>
-    </div>
-  </div>
   <h3 class="mmo-sec">☁️ Conta na Nuvem (PC e Celular)</h3>
   <p class="small">Salve progresso, nível, itens e conquistas na sua conta online.</p>
   <div id="accform" class="settings">

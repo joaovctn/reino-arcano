@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { buildWizard } from '../net/coop.js';
 import { applyPaperdoll3D } from '../world/paperdoll3d.js';
-import { account, isAdmin, login } from '../meta/account.js';
+import { account, heroesApi, isAdmin, login, logout, playAsGuest, reopen, syncAccountBadge } from '../meta/account.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { lvl } from '../meta/progress.js';
 import { gearLook, refreshLiveStats } from '../meta/gear.js';
@@ -13,6 +13,7 @@ import { refreshClassSkillBar, selectHeroClass } from '../magic/class_skills.js'
 import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRosterForAccount, deleteCharacterFromRoster, isValidHeroName, sanitizeHeroName, updateCharacterInRoster } from '../meta/roster_calc.js';
 import { toast } from '../meta/achievements.js';
 import { startOnline } from '../online/world.js';
+import { tr } from './i18n.js';
 // @imports-end
 // Fluxo: 1) Login & Senha da Conta -> 2) Salão dos Heróis 3D (até 4 slots) -> 3) Forja de Herói (Criar + Classe).
 
@@ -52,7 +53,6 @@ export function loadAccountRoster(accId = activeAccountId()) {
   try { list = JSON.parse(localStorage.getItem(ROSTER_PREFIX + accId) || 'null'); } catch { list = null; }
   if (!Array.isArray(list) || !list.length) {
     list = defaultRosterForAccount(accId, {
-      isAdmin: isAdmin(),
       heroClass: meta.heroClass || 'mage',
       level: lvl.level || 1,
       gold: meta.gold || 0
@@ -189,6 +189,10 @@ export function setLobbyEnterWorldHandler(fn) {
   enterWorldCb = fn;
 }
 
+let leaveCb = null;
+export function setLeaveHandler(fn) { leaveCb = fn; }
+/** 'roster' = trocar de personagem · 'login' = trocar de conta. Sai do mundo antes. */
+export const leaveTo = step => leaveCb ? leaveCb(step) : openMmoLobby(step);
 export function closeMmoLobby() {
   if (lobbyEl) lobbyEl.hidden = true;
   stopStage3D();
@@ -217,6 +221,8 @@ export function openMmoLobby(startStep = 'login') {
   let createClass = 'warrior';
   let loginErr = '';
   let loginBusy = false;
+  let heroes = null, heroesBusy = false; // { classe: nível } no mundo online
+  const onLv = cls => heroes?.[cls] ? `<span style="font-size:11px;color:#7dd3fc">🌐 ${tr('Nível')} ${heroes[cls]}</span>` : '';
 
   const ensureSelected = () => {
     roster = loadAccountRoster();
@@ -229,7 +235,7 @@ export function openMmoLobby(startStep = 'login') {
 
     // ---------- PASSO 1: PORTAL DE LOGIN & SENHA (Lineage II × MU Online) ----------
     if (step === 'login') {
-      const savedUser = account.user || '';
+      const savedUser = '';
       const savedList = readSavedUsers();
       const savedChips = savedList.length
         ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid #c89b3c33">
@@ -243,6 +249,7 @@ export function openMmoLobby(startStep = 'login') {
         <div style="font-size:11px;letter-spacing:3px;color:#c89b3c;text-transform:uppercase;margin-bottom:4px">Portal dos Cinco Reinos</div>
         <h1 style="margin:0 0 4px;font-size:28px;background:linear-gradient(180deg,#fff3c4,#c89b3c);-webkit-background-clip:text;-webkit-text-fill-color:transparent">⚔️ Reino Arcano</h1>
         <p class="small" style="margin:0 0 14px;opacity:.85">Entre com sua conta online para acessar o <b>Salão dos Heróis</b></p>
+        ${account.token ? `<div style="display:grid;gap:6px;margin-bottom:12px;padding:10px;border-radius:10px;background:#0c1626cc;border:1px solid #7dd3fc55"><div style="font-size:13px">☁️ ${tr('Você está na conta')} <b translate="no">${escHtml(account.user)}</b></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" id="lbstay" style="padding:9px;margin:0">👥 ${tr('Personagens')}</button><button type="button" id="lbout" class="alt" style="padding:9px;margin:0">🚪 ${tr('Sair desta conta')}</button></div></div>` : ''}
         <form id="lbform" style="display:grid;gap:10px;text-align:left">
           <label style="font-size:12px;color:#e2d5b5">Usuário da Conta (3–16 letras, números ou _)
             <input id="lbuser" type="text" autocomplete="username" maxlength="16" value="${escHtml(savedUser)}" placeholder="Ex.: joaovctn" style="width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border-radius:10px;border:1px solid #c89b3c66;background:#070912;color:#fff;font-size:14px">
@@ -268,11 +275,11 @@ export function openMmoLobby(startStep = 'login') {
         if (p.length < 8 || p.length > 128) { loginErr = 'A senha deve ter entre 8 e 128 caracteres.'; render(); return; }
         loginBusy = true; loginErr = ''; render();
         try {
-          await Promise.race([
+          const r = await Promise.race([
             login(u, p, isRegister),
             new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 45000))
           ]);
-          rememberUsername(u);
+          rememberUsername(u); if (r.swapped) { reopen('roster'); return; }
           loginBusy = false; step = 'roster'; render(); return;
         } catch (err) {
           // v59.7 segurança: NUNCA faz fallback silencioso criando conta local em erro 401/409/400!
@@ -287,14 +294,11 @@ export function openMmoLobby(startStep = 'login') {
         }
       };
 
+      const stay = lobbyEl.querySelector('#lbstay'), out = lobbyEl.querySelector('#lbout'); if (stay) stay.onclick = () => { step = 'roster'; render(); }; if (out) out.onclick = () => { logout(); heroes = null; loginErr = ''; render(); lobbyEl.querySelector('#lbuser').value = ''; syncAccountBadge(); };
       lobbyEl.querySelector('#lbform').onsubmit = e => { e.preventDefault(); doAuth(false); };
       lobbyEl.querySelector('#lbreg').onclick = () => doAuth(true);
       lobbyEl.querySelector('#lboffline').onclick = () => {
-        account.user = null;
-        account.token = null;
-        account.admin = false;
-        account.profile = 'jogador_nv1';
-        try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch {}
+        if (playAsGuest()) { reopen('roster'); return; }
         step = 'roster';
         render();
       };
@@ -311,7 +315,7 @@ export function openMmoLobby(startStep = 'login') {
     if (step === 'roster') {
       const sel = roster.find(c => c.id === selectedId) || roster[0];
       const cls = heroClassById(sel?.heroClass || 'mage');
-      const accLabel = account.user ? `☁️ ${account.user}` : isAdmin() ? '🛡️ ADM' : '⚔️ Jogador';
+      const accLabel = account.user ? `☁️ ${account.user}` : `⚔️ ${tr('Sem conta')}`;
 
       lobbyEl.innerHTML = `<div style="width:min(900px,96vw);margin:auto;background:linear-gradient(170deg,#121426f5,#080a14fa);border:2px solid #c89b3caa;border-radius:16px;padding:16px;box-shadow:0 0 48px #000d;color:#f3e8d2">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #c89b3c44;padding-bottom:10px;margin-bottom:12px">
@@ -321,7 +325,7 @@ export function openMmoLobby(startStep = 'login') {
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#1e293b;border:1px solid #c89b3c66">${escHtml(accLabel)}</span>
-            <button id="lbchgacc" class="alt" style="font-size:12px;padding:5px 10px">🚪 Trocar Conta</button>
+            <button id="lbchgacc" class="alt" style="font-size:12px;padding:5px 10px">🚪 Trocar de conta</button>
             <button id="lbopenmenu" class="alt" style="font-size:12px;padding:5px 10px">☰ Menu</button>
           </div>
         </div>
@@ -333,7 +337,7 @@ export function openMmoLobby(startStep = 'login') {
             ${sel ? `<div style="margin-top:6px">
               <div style="font-size:11px;color:#fde68a">${escHtml(sel.title || '<Aventureiro de Valdória>')}</div>
               <div style="font-size:20px;font-weight:800;color:#fff">${escHtml(sel.name)}</div>
-              <div style="font-size:13px;color:${cls.accent};font-weight:700">${cls.icon} ${cls.name} · Nv ${sel.level}</div>
+              <div style="font-size:13px;color:${cls.accent};font-weight:700">${cls.icon} ${cls.name} · ${onLv(sel.heroClass) || `Nv ${sel.level}`}</div>
               <div style="font-size:11px;opacity:.8;margin-top:2px">📍 ${escHtml(sel.realm)} · Recurso: <b style="color:${cls.resourceColor}">${cls.resourceName}</b></div>
             </div>` : '<p class="small">Crie seu primeiro herói para entrar no Reino!</p>'}
           </div>
@@ -352,7 +356,7 @@ export function openMmoLobby(startStep = 'login') {
                 <div style="display:flex;align-items:center;gap:10px;text-align:left">
                   <span style="font-size:24px">${cCls.icon}</span>
                   <div>
-                    <div style="font-weight:700;font-size:14px;color:#fff">${escHtml(ch.name)} <span style="font-size:11px;color:#fde68a">Nv ${ch.level}</span></div>
+                    <div style="font-weight:700;font-size:14px;color:#fff">${escHtml(ch.name)} ${onLv(ch.heroClass) || `<span style="font-size:11px;color:#fde68a">Nv ${ch.level}</span>`}</div>
                     <div style="font-size:11px;color:${cCls.accent}">${cCls.name} · ${escHtml(ch.realm)}</div>
                   </div>
                 </div>
@@ -370,7 +374,8 @@ export function openMmoLobby(startStep = 'login') {
         </div>
       </div>`;
 
-      lobbyEl.querySelector('#lbchgacc').onclick = () => { step = 'login'; render(); };
+      lobbyEl.querySelector('#lbchgacc').onclick = () => { step = 'login'; loginErr = ''; render(); };
+      if (account.token && !heroes && !heroesBusy) { heroesBusy = true; heroesApi().then(r => { heroes = Object.fromEntries((r || []).map(h => [h.cls, h.level])); if (step === 'roster' && !lobbyEl.hidden) render(); }).catch(() => { heroes = {}; }).finally(() => { heroesBusy = false; }); } // o nível de verdade vem do servidor
       lobbyEl.querySelector('#lbopenmenu').onclick = () => closeMmoLobby();
       lobbyEl.querySelectorAll('[data-pick]').forEach(el => {
         el.onclick = () => { selectedId = el.dataset.pick; render(); };
@@ -378,7 +383,7 @@ export function openMmoLobby(startStep = 'login') {
       lobbyEl.querySelectorAll('[data-del]').forEach(btn => {
         btn.onclick = e => {
           e.stopPropagation();
-          const id = btn.dataset.del;
+          const id = btn.dataset.del, who = roster.find(c => c.id === id); if (!confirm(`${tr('Excluir este personagem deste aparelho?')} (${who?.name || ''})`)) return;
           roster = deleteCharacterFromRoster(roster, id);
           saveAccountRoster(roster);
           if (selectedId === id) selectedId = roster[0]?.id || null;
@@ -439,9 +444,9 @@ export function openMmoLobby(startStep = 'login') {
           <div style="font-size:12px;color:#fde68a;font-weight:700">Escolha sua Classe:</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             ${HERO_CLASSES.map(c => {
-              const active = c.id === createClass;
+              const active = c.id === createClass, had = heroes?.[c.id];
               return `<button type="button" data-newcls="${c.id}" style="text-align:left;padding:9px;border-radius:10px;border:2px solid ${active ? c.resourceColor : '#334155'};background:${active ? 'linear-gradient(150deg,#1e1b38,#0f172a)' : '#0f172acc'};color:#fff;cursor:pointer">
-                <div style="font-weight:700;font-size:14px">${c.icon} ${c.name}</div>
+                <div style="font-weight:700;font-size:14px">${c.icon} ${c.name}${had ? ` <span style="font-size:10px;color:#7dd3fc">🌐 ${tr('Nível')} ${had}</span>` : ''}</div>
                 <div style="font-size:10px;color:${c.accent}">${c.resourceName} · ${c.role}</div>
               </button>`;
             }).join('')}
@@ -470,8 +475,8 @@ export function openMmoLobby(startStep = 'login') {
       const rec = createCharacterRecord({
         name: nm,
         heroClass: createClass,
-        level: isAdmin() ? 44 : 1,
-        title: isAdmin() ? '<Lenda do Reino Arcano>' : '<Aventureiro de Valdória>'
+        level: 1,
+        title: '<Aventureiro de Valdória>'
       });
       const res = addCharacterToRoster(roster, rec);
       if (!res.ok) {

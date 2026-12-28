@@ -6,6 +6,7 @@ import { SAVE_VERSION, decideSync, readStamped, stampSave } from './saveconflict
 import { tr } from '../ui/i18n.js';
 import { TEST_PROFILES, freshAdminMeta, freshPlayerMeta, isAdminAccount, mmoRuntime } from './mmo_core.js';
 import { mergeVaults, vaultKeyForAccount } from './endgame_calc.js';
+import { saveLock } from '../core/store.js';
 // @imports-end
 // O token fica no localStorage e vai no cabeçalho "Authorization: Bearer ..." de cada pedido.
 // RISCO LATENTE (review 2026-12-07): token em localStorage é legível por qualquer XSS futuro.
@@ -23,12 +24,11 @@ syncRt();
 const keep = () => { syncRt(); try { localStorage.setItem('reino-conta', JSON.stringify(account)); } catch { /* ignora */ } };
 export const isAdmin = () => !!(account.token && isAdminAccount(account));
 export function activeAccountLabel() {
-  if (account.token && account.user) return (account.admin ? '🛡️ ADM · ' : '☁️ ') + account.user;
-  const p = TEST_PROFILES[account.profile];
-  return p && p.role !== 'adm' ? `${p.badge} · ${p.name}` : '⚔️ Jogador';
+  return account.token && account.user ? '☁️ ' + account.user : '⚔️ ' + tr('Sem conta');
 }
 const slotKey = id => 'reino-slot-' + String(id || 'default').replace(/[^a-z0-9_:-]/gi, '_');
 function saveCurrentSlot() {
+  if (account.last) return; // saiu da conta: a gaveta aberta ainda é dela, não do visitante
   try { localStorage.setItem(slotKey(account.profile), JSON.stringify(localData())); } catch { /* ignora */ }
 }
 function loadSlot(id, seedFn) {
@@ -45,19 +45,13 @@ function loadSlot(id, seedFn) {
     try { localStorage.setItem('reino-meta', JSON.stringify(seedFn())); } catch { /* ignora */ }
   }
 }
-export function switchProfileAccount(profileId, { reset = false } = {}) {
-  const p = TEST_PROFILES[profileId];
-  // v59.7 segurança: perfil ADM local desativado em build público
-  if (!p || p.role === 'adm') return;
-  saveCurrentSlot();
-  account.user = null;
-  account.token = null;
-  account.admin = false;
-  account.profile = p.id;
-  keep();
-  if (reset) { try { localStorage.removeItem(slotKey(p.id)); } catch { /* ignora */ } }
-  loadSlot(p.id, freshPlayerMeta);
-  location.reload();
+// de quem é o progresso que está nas gavetas deste aparelho agora. Depois de "sair", continua sendo o da conta que saiu, até outra entrar.
+const holder = () => account.last || account.profile || 'jogador_nv1';
+// outra pessoa entrou: guarda a gaveta de quem estava e abre a dela. Visitante que cria conta leva o que já jogou. Devolve true se trocou.
+function handOver(to) {
+  const from = holder(); account.last = null; if (from === to) return false; let has = false; try { has = !!localStorage.getItem(slotKey(to)); } catch { /* ignora */ }
+  if (!from.startsWith('cloud:') && !has) return false;
+  try { localStorage.setItem(slotKey(from), JSON.stringify(localData())); for (const k of [META_KEY, SYNC_KEY, 'reino-retrato']) localStorage.removeItem(k); } catch { /* ignora */ } loadSlot(to, freshPlayerMeta); saveLock.on = true; return true;
 }
 async function call(path, method = 'GET', body) {
   if (!API_URL) throw new Error('A API ainda não está configurada (API_URL em config.js)');
@@ -70,15 +64,21 @@ async function call(path, method = 'GET', body) {
 export const healthApi = () => call('/api/admin/health');
 export async function login(user, pass, register = false) {
   const d = await call(register ? '/api/auth/register' : '/api/auth/login', 'POST', { username: user, password: pass });
-  saveCurrentSlot();
-  account.user = d.username; account.token = d.token; account.admin = !!d.admin; account.profile = 'cloud:' + String(d.username || '').toLowerCase();
-  keep(); return d;
+  const to = 'cloud:' + String(d.username || '').toLowerCase(), swapped = handOver(to);
+  account.user = d.username; account.token = d.token; account.admin = !!d.admin; account.profile = to;
+  keep(); return { ...d, swapped }; // swapped: o progresso na memória é de outra conta; quem chamou precisa recarregar a página
 }
 export function logout() {
-  saveCurrentSlot();
+  const from = holder(); saveCurrentSlot(); account.last = from;
   account.user = account.token = null; account.admin = false; account.profile = 'jogador_nv1';
   keep();
 }
+/** Jogar sem conta. Devolve true se é preciso recarregar a página. */
+export function playAsGuest() { if (account.token) logout(); const swapped = handOver('jogador_nv1'); account.profile = 'jogador_nv1'; keep(); return swapped; }
+export const heroesApi = () => call('/api/world/heroes');
+/** Recarrega a página e volta direto na tela pedida ('roster' ou 'login'). */
+export function reopen(step) { saveLock.on = true; try { sessionStorage.setItem('reino-abrir', step); } catch { /* ignora */ } location.reload(); }
+export function reopenStep() { try { const s = sessionStorage.getItem('reino-abrir'); sessionStorage.removeItem('reino-abrir'); return s; } catch { return null; } }
 // ---------- conflito nuvem × local (item 3) ----------
 // O save na nuvem carrega um carimbo { v, updatedAt } junto com os dados. O carimbo local
 // fica em 'reino-save-meta': sempre que o conteúdo local muda (hash diferente), a atualização
@@ -175,25 +175,18 @@ export function syncAccountBadge() {
 export function renderAccount() {
   const on = !!account.token;
   $('acclogged').hidden = !on; $('accform').hidden = on;
-  if (on) $('accuser').textContent = account.user + (account.admin ? ' (🛡️ ADM)' : '');
+  if (on) $('accuser').textContent = account.user;
   const act = $('accactive');
-  if (act) act.textContent = `Perfil ativo agora: ${activeAccountLabel()}`;
-  const bAdm = $('accadm'), bPl = $('accplayer');
-  if (bAdm) bAdm.className = account.profile === 'adm_joao' && !on ? '' : 'alt';
-  if (bPl) bPl.className = account.profile === 'jogador_nv1' && !on ? '' : 'alt';
+  if (act) act.textContent = activeAccountLabel();
   syncAccountBadge();
   $('accmsg').textContent = API_URL ? '' : '⚠️ A API ainda não foi publicada. Veja o guia (DEPLOY.md) e coloque a URL em config.js.';
 }
 export function initAccountUi() {
   const msg = t => { $('accmsg').textContent = t; };
-  const go = async reg => { try { msg('...'); await login($('accname').value.trim(), $('accpass').value, reg); $('accpass').value = ''; renderAccount(); msg(reg ? 'Conta criada!' : 'Bem-vindo!'); } catch (e) { msg('❌ ' + e.message); } };
+  const go = async reg => { try { msg('...'); const r = await login($('accname').value.trim(), $('accpass').value, reg); $('accpass').value = ''; if (r.swapped) { reopen('roster'); return; } renderAccount(); msg(reg ? 'Conta criada!' : 'Bem-vindo!'); } catch (e) { msg('❌ ' + e.message); } };
   $('acclogin').onclick = () => go(false);
   $('accreg').onclick = () => go(true);
   $('acclogout').onclick = () => { logout(); renderAccount(); };
-  if ($('accadm')) $('accadm').onclick = () => switchProfileAccount('adm_joao');
-  if ($('accplayer')) $('accplayer').onclick = () => switchProfileAccount('jogador_nv1');
-  if ($('accresetpl')) $('accresetpl').onclick = () => { if (confirm('Resetar a conta de Jogador Comum para o Nível 1 do zero?')) switchProfileAccount('jogador_nv1', { reset: true }); };
-  if ($('accbadge')) $('accbadge').onclick = () => { renderAccount(); $('accov').hidden = false; };
   // conflito: mostra as datas e deixa o jogador escolher — nunca sobrescreve em silêncio
   let pendingCloud = null;
   const showConflict = (local, cloud) => {

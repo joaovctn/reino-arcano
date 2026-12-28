@@ -18,7 +18,6 @@ import { triggerRewind } from '../magic/rewind33.js';
 import { openSupremesModal, togglePhotoMode35 } from '../world/grand35.js';
 import { openEpic36Modal } from '../world/epic36.js';
 import { isAdmin } from '../meta/account.js';
-import { toggleGmPanel } from '../meta/gm.js';
 import { renderGear } from '../meta/gear.js';
 import { renderEvolutions } from '../meta/progress.js';
 import { openMageMasterModal, openQuestCaptainModal } from '../meta/rpg_state.js';
@@ -44,6 +43,8 @@ import { openSecrets } from '../world/secrets.js';
 import { openSkills } from '../online/skill_board.js';
 import { openMarket } from '../online/trade.js';
 import { openOnlineBag } from '../online/bag.js';
+import { openArsenal } from './arsenal.js';
+import { leaveTo } from './mmo_lobby.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -59,7 +60,6 @@ const highOrAdm = () => isAdmin() || (meta.lvl?.level || 1) >= 15;
 
 // Barra principal: no máximo 6 botões compactos (nunca estoura a tela no celular!)
 const CORE_BTNS = [
-  { id: 'gm', icon: '🛡️', key: 'F8', show: () => isAdmin(), go: () => toggleGmPanel() },
   { id: 'gear', icon: '🎒', key: 'B', show: () => true, go: () => { if (online.on) { openOnlineBag(); return; } renderGear(); const o = document.getElementById('gearov'); if (o) o.hidden = false; } },
   { id: 'books', icon: '📚', key: 'G', show: () => true, go: () => online.on ? openSkills() : curClass() ? openTree() : openMageMasterModal() }, // técnicas: árvore da classe, livraria do mago ou painel online
   { id: 'realms', icon: '🌀', key: 'T', show: () => true, go: () => openWorldMapModal() },
@@ -69,6 +69,8 @@ const CORE_BTNS = [
 
 // Gaveta expansível ✨: poderes especiais, mapa grande, grimório, estábulo, castelo de sangue e forja
 const EXTRA_BTNS = [
+  { id: 'arsenal', icon: '⚔️', key: 'O', show: () => true, go: () => openArsenal() },
+  { id: 'swapchar', icon: '👥', key: '', show: () => true, go: () => leaveTo('roster') },
   { id: 'classselect', icon: '🎭', key: 'J', show: () => true, go: () => openClassSelectModal() },
   { id: 'subclass', icon: '⚡', key: 'N', show: () => true, go: () => openSubclassModal() },
   { id: 'gems', icon: '💎', key: 'E', show: () => true, go: () => online.on ? openOnlineForge() : openGemsModal() },
@@ -113,7 +115,6 @@ function build() {
   moreEl = document.createElement('div'); moreEl.id = 'quickmore'; moreEl.hidden = true;
   const st = document.createElement('style'); st.textContent = `#quickbar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:30;display:flex;flex-direction:row;gap:5px;overflow:visible}
 #quickbar button,#quickmore button{width:40px;height:40px;border-radius:8px;border:1px solid #c89b3c88;background:linear-gradient(180deg,#1a1d28ee,#0c0d14f2);color:#f3e8d2;font-size:18px;position:relative;padding:0;touch-action:manipulation;box-shadow:0 2px 10px #000a;flex:0 0 auto}
-#quickbar button[data-q="gm"]{border-color:#f59e0b;background:linear-gradient(180deg,#451a03ee,#1c0a00f2)}
 #quickbar button.pts{border-color:#facc15}#quickbar button.pts::after{content:attr(data-n);position:absolute;right:-4px;top:-5px;min-width:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:#facc15;color:#1c1204;font:800 10px/15px system-ui}
 #quickbar button[data-q="more"].open{border-color:#facc15;box-shadow:0 0 12px #facc1566}
 #quickbar button small,#quickmore button small{position:absolute;right:2px;bottom:0;font:700 9px system-ui;color:#c89b3c}#quickbar button.ready,#quickmore button.ready{background:linear-gradient(160deg,#b45309,#78350f);box-shadow:0 0 14px #f59e0b;animation:qpulse 1s ease-in-out infinite}

@@ -61,7 +61,7 @@ describe('v42.0 Fase 1 — Integração: Sem Câmera, Sem Modo Livre, Visual Adu
     assert.ok(html.includes('id="playmmo"'), 'botão principal MMORPG deve existir');
     assert.ok(!html.includes('id="free"'), 'botão Modo Livre deve ter sido removido');
     assert.ok(html.includes('id="handcambtn" class="cam-disabled"'), 'botão de câmera deve estar oculto');
-    assert.ok(html.includes('id="accadm"') && html.includes('id="accplayer"'), 'troca ADM/Jogador deve existir em #accov');
+    assert.ok(!/accadm|accplayer|ADM/.test(html), 'as ferramentas de ADM saíram do jogo na v110');
     assert.match(main, /if \(CAMERA_DISABLED\) \{ S\.noCamera = true; return; \}/);
   });
 

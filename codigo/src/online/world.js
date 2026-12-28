@@ -94,6 +94,8 @@ import { dropRegions, onPlace, onRegionDone, tickRegions } from './regions.js';
 import { moonlit, tickMoon } from '../fx/night_rim.js';
 import { onChat, phrase } from './chat.js';
 import { dressBody, tickBossWear } from '../enemies/mob_looks.js';
+import { armById, armsOf } from '../meta/arms_calc.js';
+import { armSpin, remoteArm } from '../magic/arm_combat.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -312,7 +314,8 @@ const MOVE = { shadow_lance: ['lance', .6], heavy_cleave: ['swing1', .46], heroi
 function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento + efeito principal + som
   if (!o) return; const step = o.step = ((o.step ?? -1) + 1) % 3, dual = o.eq.staff.weaponStyle === 'dual_sword', p = o.g.position.clone(), f = V(-Math.sin(yaw), 0, -Math.cos(yaw)), up = V(0, 1.5, 0);
   if (o.cls === 'warrior' && !MOVE[id] && step === 0) o.run = (o.run || 0) + 1; const alt = !dual && step < 2 && o.run % 2 === 0;
-  const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [castGesture(id, step), .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; const ws = o.eq.staff.weaponStyle; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : o.cls === 'warrior' && id === 'basic_sword' && (ws === 'axe_2h' && m === 'swing3' || ws === 'spear' && m === 'swing2') ? 1 : 0 }; o.face = yaw;
+  const A = armById(o.cls, o.eq.staff.weaponStyle), own = id.startsWith('basic_') && o.cls !== 'warrior' && A !== armsOf(o.cls)[0]; if (own) { const r = remoteArm(o, A, step, p, f, yaw, distXZ(p, player) < 60); o.move = { name: r.move, t: 0, d: r.d, spin: 0 }; o.face = yaw; return; }
+  const [m, d0] = MOVE[id] || (o.cls === 'warrior' ? [dual ? 'dual' + step : 'swing' + (alt ? 3 + step : step), .66] : o.cls === 'archer' ? ['shot', .45] : o.cls === 'mage' ? [castGesture(id, step), .55] : [step % 2 ? 'cast1' : 'cast', .5]), d = strikeTime(m, o.eq.staff.weaponStyle)?.dur || d0; const ws = o.eq.staff.weaponStyle; o.move = { name: m, t: 0, d, spin: m === 'spin' ? 2 : o.cls === 'warrior' && id === 'basic_sword' && armSpin(ws, m) ? 1 : 0 }; o.face = yaw;
   if (distXZ(p, player) > 60) return; if (path?.includes('l')) legendShow(id, AIMED.has(id) ? aimedSpot(p, f, mobs.values()) : p, f); const near = distXZ(p, player) < 45; if (near) remoteForm(id, path, p, f, mobs.values()); if (isSupreme(id)) return;
   if (o.cls === 'warrior' && id === 'basic_sword') { const T = strikeTime(m, ws); later(T?.hit || .2, () => strikeShow(ws, step, alt, p, yaw)); sound.weaponSwing(ws, step, step === 2); }
   else if (o.cls === 'warrior') { crescent(p, yaw, { r: id === 'whirlwind' ? 4 : id === 'basic_sword' ? 2.1 : 3, color: id === 'war_flame_blade' ? '#ff5a1f' : '#ffc48a', tilt: [.6, -.1, 1.5][step], life: .3, fire: id === 'war_flame_blade' }); sound.swordSwing(step, id !== 'basic_sword'); if (id === 'seismic_slam') later(.33, () => { const c = p.clone().addScaledVector(f, 3.2); decal('crack', c, 9, 4, '#ff6a1a'); sound.groundSlam(c); }); if (id === 'shield_wall') decal('rune', p, 2.6, 4, '#c98f35'); }

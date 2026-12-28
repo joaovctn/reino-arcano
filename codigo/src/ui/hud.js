@@ -68,7 +68,7 @@ import { renderAttributesBlock } from '../meta/rpg_state.js';
 import { getActiveRealm } from '../world/realms_mmo.js';
 import { getKarmaStatus } from '../world/royal_guards.js';
 import { getActiveHeroClass } from '../magic/class_skills.js';
-import { openMmoLobby } from './mmo_lobby.js';
+import { leaveTo, openMmoLobby } from './mmo_lobby.js';
 import { openClassSelectModal } from './class_select.js';
 import { lockedTarget } from './target.js';
 import { online } from '../online/state.js';
@@ -94,6 +94,7 @@ import { cued, drawDanger } from './danger.js';
 import { tickCalmHud } from './calm_hud.js';
 import { cartSpot } from '../online/field.js';
 import { drawMenuHero } from './menu_hero.js';
+import { openArsenal } from './arsenal.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -143,7 +144,8 @@ export function initMenus(actions) {
   $('survival').onclick = () => actions.survival();
   $('gearbtn').onclick = () => { renderGear(); $('gearov').hidden = false; };
   $('wizbtn').onclick = () => openWizard(); // classe e visual (meta/wizard.js)
-  if ($('lobbybtn')) $('lobbybtn').onclick = () => openMmoLobby('roster');
+  for (const [id, step] of [['lobbybtn', 'roster'], ['swapchar', 'roster'], ['swapacc', 'login'], ['swapaccm', 'login']]) if ($(id)) $(id).onclick = () => leaveTo(step);
+  if ($('arsenalbtn')) $('arsenalbtn').onclick = () => openArsenal(); if ($('accbadge')) $('accbadge').onclick = () => leaveTo('login');
   if ($('classbtn')) $('classbtn').onclick = () => openClassSelectModal();
   $('questbtn').onclick = () => { renderQuests(); $('questov').hidden = false; };
   $('book').onclick = () => $('grimoire').hidden = false;

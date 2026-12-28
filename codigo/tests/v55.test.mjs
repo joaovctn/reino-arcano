@@ -20,10 +20,10 @@ test('v55.0 Classes autenticas: fada desativada, arco inicial, 3 posturas do Gue
   assert.equal(bowStart.tier, 0);
   assert.equal(bowStart.plus, 0);
   assert.equal(bowStart.weaponStyle, 'bow');
-  assert.equal(WARRIOR_STANCES.length, 5);
+  assert.equal(WARRIOR_STANCES.length, 8);
   assert.equal(nextWarriorStance('sword_1h').id, 'dual_sword');
   assert.equal(nextWarriorStance('dual_sword').id, 'sword_shield');
-  assert.equal(nextWarriorStance('spear').id, 'sword_1h');
+  assert.equal(nextWarriorStance('katana').id, 'sword_1h');
 
   // 3. Todos os icones de skills (20 base + compraveis) sao unicos entre classes (zero repeticao!)
   const seen = new Map();

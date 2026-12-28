@@ -7,7 +7,10 @@ export const WARRIOR_STANCES = [
   { id: 'dual_sword',   icon: '⚔️', label: '2 Espadas',        dmgMul: 1.15, armorMul: 1.05, cdMul: 0.82 },
   { id: 'sword_shield', icon: '🛡️', label: 'Espada + Escudo',  dmgMul: 0.94, armorMul: 0.82, cdMul: 1.0  },
   { id: 'axe_2h',       icon: '🪓', label: 'Machado de 2 mãos', dmgMul: 1.1, armorMul: 1.03, cdMul: 1.28, hit: 1.3, reach: .6, cone: -.15 },
-  { id: 'spear',        icon: '🔱', label: 'Lança',            dmgMul: 1.05, armorMul: 1.0, cdMul: 1.04, hit: 1.02, reach: 2, cone: .72 }
+  { id: 'spear',        icon: '🔱', label: 'Lança',            dmgMul: 1.05, armorMul: 1.0, cdMul: 1.04, hit: 1.02, reach: 2, cone: .72 },
+  { id: 'greatsword',   lv: 5, icon: '🗡️', label: 'Montante',        dmgMul: 1.06, armorMul: 1.02, cdMul: 1.18, hit: 1.22, reach: 1.1, cone: -.05 },
+  { id: 'hammer',       lv: 12, icon: '🔨', label: 'Martelo de guerra', dmgMul: 1.08, armorMul: .97, cdMul: 1.45, hit: 1.5, reach: .3, cone: 0 },
+  { id: 'katana',       lv: 20, icon: '🌸', label: 'Lâmina curva',     dmgMul: 1.1, armorMul: 1.06, cdMul: .8, hit: .96, reach: .5, cone: .55 }
 ];
 
 export const HERO_CLASSES = [
@@ -24,7 +27,7 @@ export const HERO_CLASSES = [
     passive: '+15% Dano Mágico · +20% Regeneração de Mana',
     desc: 'Domina Fogo, Gelo, Raio e o Corte Arcano com cajado rúnico e feitiços de destruição em massa.',
     bonuses: { dmgMul: 1.15, hpMul: 1.0, armorMul: 1.0, speedMul: 1.0, critBonus: 0.05, manaRegenMul: 1.2, lifeSteal: 0 },
-    basicAttack: { id: 'basic_arcane', name: 'Raio de Cajado', icon: '🪄', cd: 450, desc: 'Disparo arcano básico.' },
+    basicAttack: { id: 'basic_arcane', name: 'Raio de Cajado', icon: '🪄', cd: 550, desc: 'Disparo arcano básico.' },
     skills: [
       // as magias de verdade da barra do mago (o texto daqui aparece na escolha de classe; antes citava magias que não existem)
       { id: 'storm', name: 'Tempestade', icon: '⚡', cd: 300, cost: 5, key: '5', desc: 'Segure: raios caem onde você mira e saltam entre inimigos.' },

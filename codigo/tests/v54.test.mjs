@@ -42,7 +42,7 @@ test('v54.0 Salao dos Herois: login automatico na entrada, botoes no menu inicia
   assert.match(lobby, /lobbystage3d/);
   const main = read('../src/main.js');
   assert.match(main, /setLobbyEnterWorldHandler/);
-  assert.match(main, /openMmoLobby\('login'\)/);
+  assert.match(main, /openMmoLobby\(reopenStep\(\) \|\| \(account\.token \? 'roster' : 'login'\)\)/);
   const html = read('../src/index.html');
   assert.match(html, /id="lobbybtn"/);
   assert.match(html, /id="classbtn"/);

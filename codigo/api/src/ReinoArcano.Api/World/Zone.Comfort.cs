@@ -61,7 +61,7 @@ public partial class Zone
             // os pontos foram pagos quando o conjunto foi salvo; se já não cabem (renasceu), fica com os de agora
             var was = c.Tal; c.Tal = new(k.Tal); if (Data.CleanTalents(c) is var ok && ok.Values.Sum() == k.Tal.Values.Sum() && ok.Count > 0) c.Tal = ok; else c.Tal = was;
             if (k.Spec != "" && c.Level >= Data.SpecLv && Data.Specs.Any(x => x.Id == k.Spec && x.Cls == c.Cls)) c.Spec = k.Spec;
-            if (c.Cls == "warrior" && Data.Arms.ContainsKey(k.Stance)) c.Stance = k.Stance; if (c.Level >= Data.PetLv && (k.Pet == "" || Data.PetOf(k.Pet) is not null)) c.Pet = k.Pet;
+            if (Data.CanArm(c, k.Stance)) c.Stance = k.Stance; if (c.Level >= Data.PetLv && (k.Pet == "" || Data.PetOf(k.Pet) is not null)) c.Pet = k.Pet;
             Remember(c); p.Hp = Math.Min(p.Hp, c.MaxHp); p.Ver++; p.Say("kit", k.Name, lost);
         }
         else return;
@@ -74,7 +74,7 @@ public partial class Zone
         if (!Players.TryGetValue(id, out var o) || o == p || o.Brain is not null || Now < p.LookAt) return; p.LookAt = Now + .4; var c = o.C; var clan = ClanOf(o.Account);
         p.Say("insp", new
         {
-            id = o.Id, name = o.Name, cls = c.Cls, lv = c.Level, born = c.Reborn, title = TitleOf(c), spec = c.Spec, clan = clan is null ? "" : $"[{clan.Tag}] {clan.Name}", stance = c.Stance, pet = c.Pet,
+            id = o.Id, name = o.Name, cls = c.Cls, lv = c.Level, born = c.Reborn, title = TitleOf(c), spec = c.Spec, clan = clan is null ? "" : $"[{clan.Tag}] {clan.Name}", stance = Data.ArmId(c), pet = c.Pet,
             atk = Math.Round(c.Atk), def = Math.Round(c.Armor), hp = c.MaxHp, eq = c.Eq.ToDictionary(e => e.Key, e => new object[] { "", e.Value.Id, e.Value.Plus, e.Value.Enc ?? [], e.Value.Gem ?? "", e.Value.By ?? "" }),
             ach = c.Ach.Count, achs = Data.Achs.Length, bosses = c.Bosses, kills = c.Kills, abyss = c.Abyss, elo = c.Elo, won = c.ArenaW, lost = c.ArenaL, hunts = c.Hunts, last = c.Ach.TakeLast(3).ToArray(), prof = c.Prof
         });

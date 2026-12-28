@@ -31,6 +31,40 @@ export const STRIKES = {
   'spear:swing3': { clip: 'stab2', dur: .72, hit: .24, hit2: .44, step: 6, two: 1, map: [[0, 5], [.14, 9.2], [.24, 12.6], [.33, 10.2], [.44, 13.4], [.54, 15], [1, 48]] },
   'spear:swing4': { clip: 'stab2', dur: .72, hit: .24, hit2: .44, step: 6, two: 1, map: [[0, 5], [.14, 9.2], [.24, 12.6], [.33, 10.2], [.44, 13.4], [.54, 15], [1, 48]] },
   'spear:charge': { clip: 'stab2', dur: .72, hit: .47, two: 1, map: [[0, 1], [.2, 7], [.4, 9.8], [.49, 12.6], [.6, 14], [1, 48]] },
+  // montante: cortes de corpo inteiro que puxam o quadril; a volta aproveita o peso
+  'greatsword:swing0': { clip: 'slice2', dur: .84, hit: .3, step: 6, two: 1, lift: .10, map: [[0, 1], [.2, 9], [.3, 12], [.4, 15], [1, 33]] },
+  'greatsword:swing1': { clip: 'chop2', dur: .86, hit: .3, step: 5, two: 1, lift: .16, map: [[0, 5], [.2, 18], [.3, 24.6], [.37, 26.6], [.62, 31], [1, 49]] },
+  'greatsword:swing2': { clip: 'slice2', dur: 1, hit: .33, step: 7, two: 1, map: [[0, 2], [.22, 9.4], [.33, 12], [.64, 14], [1, 33]] },
+  'greatsword:swing3': { clip: 'slice2', dur: .84, hit: .3, step: 5, two: 1, map: [[0, 20], [.2, 15.5], [.3, 12], [.4, 9], [1, 1]] },
+  'greatsword:swing4': { clip: 'stab2', dur: .8, hit: .29, step: 8, two: 1, map: [[0, 2], [.19, 9], [.29, 12.6], [.44, 14.6], [1, 48]] },
+  // martelo: tudo desce de cima, com a pausa de quem levanta peso
+  'hammer:swing0': { clip: 'chop2', dur: 1, hit: .36, step: 5, two: 1, lift: .26, map: [[0, 3], [.27, 17.4], [.36, 24.8], [.41, 26.8], [.7, 30], [1, 49]] },
+  'hammer:swing1': { clip: 'slice2', dur: .98, hit: .34, step: 5, two: 1, map: [[0, 21], [.25, 16], [.34, 12], [.44, 9], [1, 1]] },
+  'hammer:swing2': { clip: 'chop2', dur: 1.2, hit: .39, step: 8, two: 1, lift: .42, map: [[0, 1], [.31, 16.6], [.39, 25], [.44, 27], [.74, 30], [1, 49]] },
+  'hammer:swing3': { clip: 'chop2', dur: .96, hit: .34, step: 6, two: 1, lift: .20, map: [[0, 6], [.25, 18], [.34, 24.8], [.4, 26.8], [.68, 30.6], [1, 49]] },
+  'hammer:swing4': { clip: 'slice2', dur: .98, hit: .34, step: 4, two: 1, map: [[0, 1], [.25, 9], [.34, 12], [.62, 14], [1, 33]] },
+  // lâmina curva: preparo curtíssimo, corte num piscar e pose segurada no fim
+  'katana:swing0': { clip: 'horizontal', dur: .52, hit: .2, step: 7, map: [[0, 13], [.12, 11], [.2, 8], [.27, 5.4], [.6, 3.6], [1, 1]] },
+  'katana:swing1': { clip: 'diagonal', dur: .52, hit: .2, step: 5, two: 1, map: [[0, 7], [.12, 9.8], [.2, 12.6], [.27, 15.2], [.6, 18], [1, 30]] },
+  'katana:swing2': { clip: 'slice2', dur: .74, hit: .34, step: 10, two: 1, map: [[0, 7], [.27, 9.2], [.34, 12], [.41, 15], [.72, 18], [1, 33]] },
+  'katana:swing3': { clip: 'diagonal', dur: .52, hit: .2, step: 6, map: [[0, 16], [.12, 14.6], [.2, 12.4], [.27, 9.8], [.6, 8], [1, 1]] },
+  'katana:swing4': { clip: 'stab', dur: .54, hit: .2, step: 8, map: [[0, 6], [.12, 9.4], [.2, 12.4], [.3, 14], [1, 48]] },
+  // foice: meia-lua larga, volta, e a ceifa de cima para dentro
+  'scythe:swing0': { clip: 'slice2', dur: .82, hit: .3, step: 4, two: 1, map: [[0, 1], [.2, 9.2], [.3, 12], [.42, 15], [1, 33]] },
+  'scythe:swing1': { clip: 'slice2', dur: .8, hit: .3, step: 4, two: 1, map: [[0, 21], [.2, 15.6], [.3, 12], [.42, 9], [1, 1]] },
+  'scythe:swing2': { clip: 'chop2', dur: .98, hit: .32, step: 6, two: 1, lift: .26, map: [[0, 3], [.22, 17.4], [.32, 24.8], [.38, 26.8], [.66, 31], [1, 49]] },
+  // lâmina arcana: esgrima leve, uma mão
+  'spellblade:swing0': { clip: 'diagonal', dur: .58, hit: .24, step: 5, map: [[0, 4], [.15, 9.6], [.24, 12.6], [.33, 15], [1, 30]] },
+  'spellblade:swing1': { clip: 'horizontal', dur: .56, hit: .24, step: 5, map: [[0, 14], [.15, 11], [.24, 8], [.33, 5.5], [1, 1]] },
+  'spellblade:swing2': { clip: 'stab', dur: .62, hit: .25, step: 8, map: [[0, 3], [.16, 9.4], [.25, 12.4], [.36, 14], [1, 48]] },
+  // adagas de arremesso: direita, esquerda cruzada e as duas juntas
+  knife0: { clip: 'throw', dur: .4, hit: .3, map: [[0, 12], [.2, 17], [.3, 21.4], [.44, 25], [1, 41]] },
+  knife1: { clip: 'horizontal', dur: .38, hit: .28, map: [[0, 13], [.17, 11], [.28, 8], [.4, 5.4], [1, 1]] },
+  knife2: { clip: 'dstab', dur: .46, hit: .3, map: [[0, 5], [.2, 9.6], [.3, 12], [.4, 14], [1, 48]] },
+  // varinha e adaga ritual: estalo de punho
+  flick0: { clip: 'diagonal', dur: .36, hit: .26, map: [[0, 8], [.15, 10], [.26, 12.6], [.38, 14.6], [1, 30]] },
+  flick1: { clip: 'horizontal', dur: .36, hit: .26, map: [[0, 12], [.15, 10.6], [.26, 8], [.38, 6], [1, 1]] },
+  flick2: { clip: 'stab', dur: .4, hit: .28, map: [[0, 7], [.17, 9.6], [.28, 12.4], [.4, 14], [1, 48]] },
   charge: { clip: 'stab', dur: .72, hit: .47, map: [[0, 1], [.2, 7], [.4, 9.6], [.49, 12.6], [.6, 14], [1, 48]] },
   slam: { clip: 'chop2', dur: .95, hit: .35, two: 1, lift: .34, map: [[0, 1], [.24, 17], [.35, 25], [.42, 27], [.7, 31], [1, 49]] },
   'sword_shield:guard': { clip: 'block', dur: .8, hit: .2, map: [[0, 1], [.25, 9], [.8, 14], [1, 20]] },

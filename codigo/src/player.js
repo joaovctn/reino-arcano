@@ -48,7 +48,6 @@ import { openSupremesModal, togglePhotoMode35 } from './world/grand35.js';
 import { duelPlayerDown } from './world/duel.js';
 import { isBeamClashActive, openEpic36Modal, tapBeamClash } from './world/epic36.js';
 import { isSymphonyInvincible, openEpic37Modal } from './world/epic37.js';
-import { gmState, toggleGmPanel } from './meta/gm.js';
 import { inSafeZone } from './meta/mmo_core.js';
 import { applyPaperdoll3D } from './world/paperdoll3d.js';
 import { onGearLook } from './meta/gear.js';
@@ -81,6 +80,9 @@ import { roomReach } from './online/home.js';
 import { isWater } from './world/terrain.js';
 import { floorOf } from './core/soundscape.js';
 import { holdDown, holdDrop, holdSlow, holdUp } from './magic/hold_cast.js';
+import { basicReady } from './magic/arm_combat.js';
+import { isAdmin } from './meta/account.js';
+import { openHealth } from './meta/health_panel.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -129,7 +131,7 @@ addEventListener('keydown', e => {
     const open = ['gmov', 'mmonpcov', 'realmov', 'bigmap', 'bookov', 'forge', 'mygest', 'trainer', 'bestiary', 'wandov', 'diffpick', 'learnCard', 'potionov', 'houseov'].map(id => document.getElementById(id)).find(el => el && !el.hidden && el.style.opacity !== '0');
     if (open) { if (open.id === 'trainer') closeTrainer(); else open.hidden = true; return; }
   }
-  if (e.code === 'F8') { toggleGmPanel(); return; }
+  if (e.code === 'F8' && isAdmin()) { openHealth(); return; }
   if (e.code === 'Escape' && S.playing && performance.now() - lockLostAt > 400) togglePause(); // o Esc que soltou o mouse já pausou
   if (e.code === 'Tab' && !cursorFree && canReleaseCursor({ playing: S.playing, paused: S.paused, locked: locked() })) {
     e.preventDefault(); cursorFree = true; look = null; document.exitPointerLock(); // Tab é reservada (keybinds.js) e nunca é tecla de magia; solta o cursor SEM pausar (Q-101)
@@ -232,7 +234,7 @@ world.onpointerdown = e => {
     // (30 m à frente); o traço vai desse ponto até a mira atual. Girar = riscar o mundo.
     if (e.button === 2) { lockNearest(); return; } // direito: trava no inimigo mais perto da mira
     if (e.button === 0) {
-      if (getActiveHeroClass().id !== 'mage') { castBasicClassAttack(); return; }
+      if (basicReady()) { castBasicClassAttack(); return; }
       const d = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); vc = { w0: camera.position.clone().addScaledVector(d, 30) }; strokeDown(center(), performance.now(), 'mouse');
     }
     return;
@@ -244,7 +246,7 @@ world.onpointerdown = e => {
   if (e.pointerType === 'mouse' && e.button === 2) { lockNearest(); return; }
   if (e.pointerType === 'mouse') {
     if (e.button === 0) {
-      if (getActiveHeroClass().id !== 'mage') { castBasicClassAttack(); return; }
+      if (basicReady()) { castBasicClassAttack(); return; }
       strokeDown({ x: e.clientX, y: e.clientY }, performance.now(), 'mouse');
     }
     return;
@@ -494,7 +496,7 @@ export function updatePlayer(dt) {
   if (S.playing) {
     const safe = inSafeZone(player.x, player.z, dungeon.on);
     if (safe && stats.hp < stats.maxHp) stats.hp = Math.min(stats.maxHp, stats.hp + 12 * dt);
-    stats.mp = gmState.infMana ? 100 : Math.min(100, stats.mp + (safe ? 20 : 9) * mods.manaRegen * dt);
+    stats.mp = Math.min(100, stats.mp + (safe ? 20 : 9) * mods.manaRegen * dt);
   }
 }
 
@@ -502,7 +504,6 @@ export function damagePlayer(n, src, how = '') {
   if (online.on) return; // no mundo online a vida é do servidor
   noteHitter(src); // para saber quem te derrotou (meta/nemesis.js)
   if (!(S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story' || S.dungeon || S.duel || S.mode === 'duel') || !S.playing) return;
-  if (gmState.god) return;
   if (S.mode === 'mmorpg' && inSafeZone(player.x, player.z, dungeon.on)) return; // Zona Segura de Valdória protege contra dano
   if (isSymphonyInvincible()) return;
   if (parrySolo(n, src, how)) return; // aparou no tempo certo (magic/parry.js)

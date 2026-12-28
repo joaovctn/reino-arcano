@@ -17,7 +17,9 @@ export function loadJSON(key, fallback, fix = x => x) {
   return fallback;
 }
 const lastGood = {};
+export const saveLock = { on: false }; // trocando de conta: a memória ainda é da conta velha e não pode gravar por cima da nova
 export function saveJSON(key, value) {
+  if (saveLock.on) return false;
   try {
     const txt = JSON.stringify(value);
     if (txt.length > 900_000) { console.warn(`[save] ${key} grande demais (${txt.length})`); return false; }

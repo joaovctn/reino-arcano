@@ -57,6 +57,7 @@ public static partial class Data
         new("dk_reaper", "dark_mage", 3.2, 32, 45, 0, 24, 14, 2, 2.4, Leech: .15), new("dk_gate", "dark_mage", 2.0, 48, 55, 0, 38, 16, 5, 4.8, Slow: 3),
         // mago arcano: os mesmos feitiços do jogo, com o dano decidido aqui
         new("slash", "mage", 1.7, .6, 6, 0, 60, 6), new("meteor", "mage", 2.8, 2.6, 26, 0, 90, 12, 1, 4), new("wave", "mage", 1.6, 1.8, 16, 0, 32, 14, 1, 2),
+        new("basic_arcane", "mage", 1.0, .55, 0, 7, 40, 1, 1, 2),
         new("storm", "mage", .55, .30, 3, 0, 90, 4, 1, 1), new("quake", "mage", 2.0, 5, 24, 0, 45, 14, 2, 4, Stun: 1), new("tornado", "mage", .45, 6, 24, 0, 70, 10, 6, 7),
         new("ice", "mage", .35, .30, 2, 0, 40, 8, 2, 1.2, Slow: 2), new("roots", "mage", .8, 6, 18, 0, 60, 10, 2, 5, Stun: 2.5), new("arcane", "mage", 1.0, .9, 8, 0, 70, 10, 3, 5),
         // a escola de Terra, o Horizonte e o Teleporte contavam todos como "arcane": agora cada um tem dano, recarga e evolução próprios

@@ -46,6 +46,9 @@ import { strikeShow } from './weapon_show.js';
 import { held } from './hold_cast.js';
 import { rideSwing, riding } from '../online/field.js';
 import { aether } from '../fx/aether.js';
+import { armDur, armFire, armHit, armMove, armShot, armSound, armSpin, basicReady, heroArm, meleeArm, pickArm } from './arm_combat.js';
+import { armOpen, armsOf } from '../meta/arms_calc.js';
+import { openArsenal } from '../ui/arsenal.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -80,7 +83,7 @@ export function getActiveHeroClass() {
 }
 
 export function getWarriorStance() {
-  return warriorStanceById(meta.warriorStance || 'sword_1h');
+  const a = heroArm(); return getActiveHeroClass().id === 'warrior' ? a : warriorStanceById('sword_1h');
 }
 
 // ---------- quanto vale um golpe ----------
@@ -107,7 +110,7 @@ export function isShieldWallActive() {
 
 export function classDamageTakenMul() {
   const cls = getActiveHeroClass();
-  const stanceMul = cls.id === 'warrior' ? getWarriorStance().armorMul : 1.0;
+  const stanceMul = heroArm().armorMul;
   return (classState.shieldWallT > 0 ? 0.40 : 1.0) * stanceMul * pasNow().taken;
 }
 
@@ -188,7 +191,7 @@ function findNearestAliveEnemy(maxDist = 38) {
   return best;
 }
 
-function facePoint(x, z) {
+export function facePoint(x, z) {
   const dx = x - player.x, dz = z - player.z;
   if (dx * dx + dz * dz > 0.01) {
     player.yaw = Math.atan2(-dx, -dz);
@@ -202,10 +205,10 @@ export function playMove(name, dur = .42, spin = 0) {
   player.attackNonce = (player.attackNonce || 0) + 1;
 }
 // toca um golpe de corpo inteiro (fx/strikes.js) e devolve quando a lâmina acerta, em segundos
-const heroStyle = () => getActiveHeroClass().id === 'warrior' ? getWarriorStance().id : '';
+const heroStyle = () => heroArm().id;
 function playStrike(name, mul = 1, spin = 0) { const t = strikeTime(name, heroStyle(), mul); playMove(name, t.dur, spin); return t; }
 // passo à frente: só quando há alguém na direção do golpe e um pouco longe; colado no inimigo o pé fica no lugar
-function lunge(speed, near = null) {
+export function lunge(speed, near = null) {
   if (!speed || player.rooted > 0 || (player.jump || 0) > .1) return; const f = flatForward(); let gap = Infinity;
   for (const e of near ? [near] : enemies) { if (!e?.alive || e.cloak) continue; const dx = e.pos.x - player.x, dz = e.pos.z - player.z, d = Math.hypot(dx, dz) || .01; if (d < 6 && (dx * f.x + dz * f.z) / d > .6) gap = Math.min(gap, d - (e.radius || .9)); }
   if (gap > 1.1 && gap < 4.5) { const k = speed * Math.min(1, gap / 2.4); player.mx += f.x * k; player.mz += f.z * k; }
@@ -215,20 +218,10 @@ const weaponMove = step => (getWarriorStance().id === 'dual_sword' ? 'dual' : 's
 const bowPos = () => { const f = flatForward(); return V(player.x + f.x * .75, groundY(player.x, player.z) + 1.52 + (player.jump || 0), player.z + f.z * .75); };
 const orbPos = () => { const f = flatForward(); return V(player.x + f.x * .8, groundY(player.x, player.z) + 1.5 + (player.jump || 0), player.z + f.z * .8); };
 
+// passa para o próximo tipo de arma já aberto no seu nível (tecla e testes); pela tela, quem escolhe é o Arsenal (ui/arsenal.js)
 export function cycleWarriorStance() {
-  if (getActiveHeroClass().id !== 'warrior') return null;
-  const next = nextWarriorStance(meta.warriorStance || 'sword_1h');
-  meta.warriorStance = next.id;
-  meta.eq = meta.eq || {};
-  if (meta.eq.staff) meta.eq.staff.weaponStyle = next.id;
-  else meta.eq.staff = starterWeaponForClass('warrior', next.id);
-  saveMeta();
-  gearLook?.();
-  refreshLiveStats?.();
-  refreshClassSkillBar();
-  sound.pickup?.(); if (online.on) online.act('Stance', next.id);
-  banner(`${next.icon} Postura do Guerreiro: ${next.label}`, 2.0);
-  return next;
+  const cls = getActiveHeroClass().id, lv = online.on ? online.me?.lv || 1 : lvl.level || 1, open = armsOf(cls).filter(a => armOpen(cls, a.id, lv)), next = open[(open.findIndex(a => a.id === heroArm().id) + 1) % open.length];
+  return pickArm(next.id) ? next : null;
 }
 
 export function clearClassEntities() {
@@ -278,7 +271,7 @@ const stunFor = (e, t) => { if (t > 0 && !e.online) e.stun = Math.max(e.stun || 
 
 const WIDE_SKILLS = new Set(['whirlwind', 'seismic_slam', 'arrow_rain', 'abyss_pit', 'shadow_nova', 'dk_abyss_chains', 'war_war_cry', 'raise_dead', 'dk_necro_pact', 'war_judgment', 'arc_hunt', 'dk_reaper', 'war_titan', 'arc_dragon', 'dk_gate']);
 // baseDmg: força do golpe em relação a 1 (as frações vêm de cada técnica: 3 flechas de 0,55, 2 giros de 0,5…)
-function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false, echoed = false) {
+export function dealClassDmg(e, skillId, k = 1, knock = 5, kind = 'blade', shotColor = null, heavy = false, echoed = false) {
   if (!e || !e.alive) return 0;
   const cls = getActiveHeroClass(), v = techNow(skillId), basic = skillId.startsWith('basic_');
   let dmg = hitPower() * k * classSkillMul(skillId) * (VS_MONSTER[cls.id] || 1) * v.dmgMul * (cls.id === 'warrior' ? getWarriorStance().dmgMul : 1);
@@ -323,10 +316,10 @@ function groundAim(range = 24) {
   p.y = groundY(p.x, p.z); return p;
 }
 
-function spawnClassProjectile({ pos, dir, speed, color, size = 1, width = .16, trail = 1.8, life = 2, pierce = false, skillId, baseDmg, kind = 'blade', curse = false, target = null, arrowVisual = false, lance = false, wake = null, ghost = false, hug = true, strong = false }) {
-  const obj = shotMesh(arrowVisual ? 'arrow' : lance ? 'lance' : 'dark', color, { trail, width, size });
+export function spawnClassProjectile({ pos, dir, speed, color, size = 1, width = .16, trail = 1.8, life = 2, pierce = false, skillId, baseDmg, kind = 'blade', curse = false, target = null, arrowVisual = false, lance = false, wake = null, ghost = false, hug = true, strong = false, shape = '', arm = '', splash = 0 }) {
+  const obj = shotMesh(shape || (arrowVisual ? 'arrow' : lance ? 'lance' : 'dark'), color, { trail, width, size });
   obj.position.copy(pos); obj.lookAt(pos.clone().add(dir));
-  classState.projectiles.push({ mesh: obj, pos: pos.clone(), dir: dir.clone().normalize(), speed, life, pierce, hitIds: new Set(), skillId, baseDmg, kind, curse, color, target, wake, ghost, strong, arrow: arrowVisual, hug: hug && !ghost && Math.abs(dir.y) < .3 });
+  classState.projectiles.push({ mesh: obj, pos: pos.clone(), dir: dir.clone().normalize(), speed, life, pierce, hitIds: new Set(), skillId, baseDmg, kind, curse, color, target, wake, ghost, strong, arm, splash, arrow: arrowVisual || shape === 'arrow' || shape === 'bolt' || shape === 'knife', hug: hug && !ghost && Math.abs(dir.y) < .3 });
 }
 
 // flecha ou esfera só para os olhos (golpe de outro jogador no mundo online)
@@ -369,7 +362,7 @@ function executeWarriorSwing(target) {
 
   const step = classState.comboStep;
   classState.comboStep = (step + 1) % 3; if (step === 0) classState.comboRun = (classState.comboRun || 0) + 1; const alt = step < 2 && classState.comboRun % 2 === 0 && getWarriorStance().id !== 'dual_sword'; // uma volta sim, outra não
-  const heavy = step === 2, T = playStrike(alt ? 'swing' + (3 + step) : weaponMove(step), fb.speedMul, alt && step === 0 && getWarriorStance().id === 'axe_2h' || heavy && getWarriorStance().id === 'spear' ? 1 : 0); lunge(T.step, target);
+  const heavy = step === 2, T = playStrike(alt ? 'swing' + (3 + step) : weaponMove(step), fb.speedMul, armSpin(getWarriorStance().id, alt ? 'swing' + (3 + step) : weaponMove(step))); lunge(T.step, target);
   classState.trailColor = fb.auraTier > 0 ? fb.auraColor : '#ffd9a8';
   sound.weaponSwing?.(getWarriorStance().id, step, heavy); onlineCast('basic_sword');
   const W = getWarriorStance(), reach = (prof.range + (W.reach || 0)) * fb.rangeMul;
@@ -381,14 +374,14 @@ function executeWarriorSwing(target) {
     for (const e of enemies) {
       if (!e.alive || distXZ(e.pos, at) > reach + (e.radius || 0.9)) continue;
       const toE = e.pos.clone().sub(at); toE.y = 0;
-      if (e !== target && toE.lengthSq() > 0.01 && toE.normalize().dot(f) < (heavy && W.id === 'spear' ? -1 : W.cone ?? .18)) continue;
+      if (e !== target && toE.lengthSq() > 0.01 && toE.normalize().dot(f) < (heavy && (W.id === 'spear' || W.id === 'greatsword') ? -1 : W.cone ?? .18)) continue;
       dealClassDmg(e, 'basic_sword', baseDmg, heavy ? 7 : 3, 'blade', fb.auraTier > 0 ? fb.auraColor : '#ffd08a', heavy);
       hits++;
     }
     if (hits > 0) {
       sound.weaponHit?.(W.id, heavy);
       stats.mp = Math.min(stats.maxMp || 100, stats.mp + hits * 8);
-      S.hitStop = Math.max(S.hitStop || 0, (heavy ? .085 : .05) * (W.id === 'axe_2h' ? 1.5 : 1)); player.kick = { t: 0, side: alt || step === 1 ? 1 : -1, k: heavy ? 1.7 : 1 }; // a lâmina prende um instante no corpo e a câmera acompanha o lado do corte
+      S.hitStop = Math.max(S.hitStop || 0, (heavy ? .085 : .05) * (W.id === 'axe_2h' || W.id === 'greatsword' ? 1.5 : W.id === 'hammer' ? 1.9 : 1)); player.kick = { t: 0, side: alt || step === 1 ? 1 : -1, k: heavy ? 1.7 : 1 }; // a lâmina prende um instante no corpo e a câmera acompanha o lado do corte
       if (heavy) S.shake = Math.max(S.shake, 0.22);
     } else if (heavy) dust(at.clone().addScaledVector(f, 1.8), 4, .8, 1.6);
   });
@@ -400,25 +393,28 @@ function executeWarriorSwing(target) {
 function startL2BasicCast(cls, target) {
   const prof = l2ProfileForClass(cls.id);
   const fb = forgeWeaponBonuses(meta.eq?.staff?.plus || 0);
-  const baseDmg = cls.id === 'archer' ? .72 : .95; // a esfera sombria demora mais para sair: cada uma pesa mais
+  const A = heroArm(), own = armShot(A.id), draws = A.way === 'bow' || A.way === 'xbow'; if (A.way === 'swing') return meleeArm(cls, A, target);
+  const baseDmg = (cls.id === 'archer' ? .72 : .95) * A.hit; // a esfera sombria demora mais para sair: cada uma pesa mais
   if (target?.alive) facePoint(target.pos.x, target.pos.z);
-  const haste = (online.on ? 1 : fb.speedMul) * (classState.gustT > 0 ? .7 : 1), castDur = Math.max(.08, prof.castTime * haste), now = performance.now(); // online quem dita o ritmo é o servidor
-  classState.basicN = now - (classState.basicAt || 0) > 2600 ? 1 : (classState.basicN || 0) % 3 + 1; classState.basicAt = now; classState.cooldowns[cls.basicAttack.id] = now + Math.round(cls.basicAttack.cd * haste); // a recarga conta do aperto, não da soltura: antes o preparo somava e o tiro saía 30% mais lento
-  if (cls.id === 'archer') {
+  const haste = (online.on ? 1 : fb.speedMul) * (classState.gustT > 0 ? .7 : 1), castDur = Math.max(.08, (cls.id === 'mage' ? .14 : prof.castTime) * haste * (draws ? A.cdMul : own ? .8 : 1)), now = performance.now(); // online quem dita o ritmo é o servidor
+  classState.basicN = now - (classState.basicAt || 0) > 2600 ? 1 : (classState.basicN || 0) % 3 + 1; classState.basicAt = now; classState.cooldowns[cls.basicAttack.id] = now + Math.round(cls.basicAttack.cd * A.cdMul * haste); // a recarga conta do aperto, não da soltura: antes o preparo somava e o tiro saía 30% mais lento
+  if (draws) {
     player.attackAnimT = 0; sound.bowDraw?.();
+  } else if (own) {
+    const n = classState.basicN - 1; playMove(armMove(A.id, n), armDur(A.id, n)); player.castT = 0;
   } else {
     classState.castN = (classState.castN || 0) + 1; playMove(classState.castN % 2 ? 'cast' : 'cast1', castDur * 2); player.castT = castDur + 0.12;
   }
   classState.cast = {
-    strong: classState.basicN === 3, // o terceiro de cada série é o forte
+    arm: A.id, strong: classState.basicN === 3 && cls.id !== 'mage', // o terceiro de cada série é o forte
     color: fb.auraTier > 0 ? fb.auraColor : prof.shotColor,
     t: 0,
     dur: castDur,
     target: target?.alive ? target : null,
     skillId: cls.basicAttack.id,
     baseDmg,
-    kind: cls.id === 'archer' ? 'blade' : 'shadow',
-    isBow: cls.id === 'archer'
+    kind: cls.id === 'archer' ? 'blade' : cls.id === 'mage' ? 'arcane' : 'shadow',
+    isBow: draws, quiet: !!own // quiet: sem o círculo no chão, senão a cada golpe rápido ele piscava
   };
   return true;
 }
@@ -431,13 +427,16 @@ function finishL2BasicCast(c) {
 
   const gy = groundY(player.x, player.z);
   const origin = V(player.x, gy + 1.48, player.z);
-  const locked = c.target?.alive ? c.target : null, target = locked || softTarget(32, c.isBow ? AIM_CONE : .86);
+  const locked = c.target?.alive ? c.target : null, target = locked || softTarget(c.arm === 'knives' ? 20 : c.arm === 'longbow' ? 40 : 32, cls.id === 'archer' ? AIM_CONE : .86);
   let dir = flatForward();
   if (target) {
     if (locked) facePoint(target.pos.x, target.pos.z);
     dir = target.pos.clone().add(V(0, (target.height || 1.8) * 0.55, 0)).sub(origin).normalize();
   }
-  if (c.isBow) {
+  if (armShot(c.arm)) {
+    if (c.isBow) playMove(armMove(c.arm, 0), armDur(c.arm, 0)); armSound(c.arm, undefined, c.strong); const from = c.isBow || cls.id === 'archer' ? bowPos() : orbPos(); if (c.arm === 'astral' || c.arm === 'skullstaff') implode(from, armShot(c.arm).hit, 7, .8, .12, .14);
+    armFire(c.arm, from, dir, { strong: c.strong, target, skillId: c.skillId, baseDmg: c.baseDmg, kind: c.kind, mine: true, tint: fb.auraTier > 0 ? fb.auraColor : '' }); stats.mp = Math.min(stats.maxMp || 100, stats.mp + 6);
+  } else if (c.isBow) {
     sound.bowRelease?.(); playMove('shot', .42);
     spawnClassProjectile({
       pos: bowPos(), dir, speed: 74, color: c.strong ? '#ffd45a' : fb.auraTier > 0 ? fb.auraColor : '#d8d2b0', trail: c.strong ? 4.6 : 2.2, size: c.strong ? 1.35 : 1, width: c.strong ? .36 : .18, wake: c.strong ? [2.8, 1.9, .6] : null, strong: c.strong,
@@ -462,7 +461,7 @@ export function castBasicClassAttack() {
   if (!S.playing || S.paused || online.dead || player.soar) return false;
   const cls = getActiveHeroClass();
   if (riding()) return rideSwing();
-  if (cls.id === 'mage') return false;
+  if (!basicReady()) return false; // cajado: o básico é a tempestade de segurar
   const now = performance.now(), left = (classState.cooldowns[cls.basicAttack.id] || 0) - now, lock = classUsesTargetLock(cls.id);
   if (!lock) tgt.e = null;
   if (left > 0 || classState.cast) { if (left < 380) classState.queue = { id: '', until: now + 480 }; refreshClassSkillBar(); return true; }
@@ -766,7 +765,7 @@ export function refreshClassSkillBar() {
   const atk = cls.basicAttack;
   const atkRem = atk ? Math.max(0, ((classState.cooldowns[atk.id] || 0) - now) / 1000) : 0;
   const slots = ensureClassSlots(cls.id);
-  const stance = cls.id === 'warrior' ? getWarriorStance() : null;
+  const stance = heroArm();
 
   const usesLock = classUsesTargetLock(cls.id);
 
@@ -776,7 +775,7 @@ export function refreshClassSkillBar() {
     <span style="font-size:8px;color:#fca5a5;margin-top:-2px">ALVO</span>
   </button>` : '';
 
-  const stanceBtn = stance ? `<button data-cstance="1" title="Trocar postura de arma: 1 Espada / 2 Espadas / Espada+Escudo" style="border:1.5px solid #e5b94c;background:linear-gradient(160deg,#272014,#0f0d0a)">
+  const stanceBtn = stance ? `<button data-cstance="1" title="Arsenal: trocar o tipo de arma" style="border:1.5px solid #e5b94c;background:linear-gradient(160deg,#272014,#0f0d0a)">
     <span>${stance.icon}</span>
     <span style="font-size:8px;color:#fde68a;margin-top:-2px">ARMA</span>
   </button>` : '';
@@ -816,7 +815,7 @@ export function refreshClassSkillBar() {
   // 2) Cluster Ergonômico no Polegar Direito: Botão GRANDE de Ataque + 5 Skills em Arco
   const autoCls = `l2-atk${pressed('atk') ? ' press' : ''}`;
   const bigAtk = atk ? `<button id="l2atkbtn" class="${autoCls}" data-cbasic="1" title="${atk.name}: ${atk.desc}">
-    <span class="l2-ico">${atk.icon}</span>
+    <span class="l2-ico">${stance.icon}</span>
     <span class="l2-lab">ATK</span>
     ${atkRem > 0.05 ? `<span class="l2-cd">${atkRem.toFixed(1)}</span>` : ''}
   </button>` : '';
@@ -836,7 +835,7 @@ export function refreshClassSkillBar() {
   const tBtn = el.querySelector('[data-ctgt]');
   if (tBtn) tBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleTarget(); refreshClassSkillBar(); });
   const stBtn = el.querySelector('[data-cstance]');
-  if (stBtn) stBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cycleWarriorStance(); });
+  if (stBtn) stBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openArsenal(); });
   const dgBtn = el.querySelector('[data-cdodge]');
   if (dgBtn) dgBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); triggerDodgeRoll(); });
   el.querySelector('[data-cparry]')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); parryPress(); });
@@ -898,7 +897,7 @@ export function updateClassSkills(dt) {
     const c = classState.cast;
     c.t += dt;
     cb.hidden = true; // o tiro comum sai na hora: barra piscando a cada flecha só atrapalhava
-    if (!c.isBow) {
+    if (!c.isBow && !c.quiet) {
       cc.visible = true;
       cc.material.color.set(c.color);
       cc.position.set(player.x, groundY(player.x, player.z) + 0.12, player.z);
@@ -939,7 +938,7 @@ export function updateClassSkills(dt) {
           pr.hitIds.add(e);
           sound[pr.arrow ? 'arrowHit' : 'shadowHit']?.(e.pos);
           dealClassDmg(e, pr.skillId, pr.baseDmg * (pr.strong && !online.on ? STRONG : 1), pr.pierce ? 9 : pr.strong ? 8 : 4, pr.kind, pr.color, pr.strong);
-          if (pr.skillId.startsWith('basic_')) { basicHit(cls.id, pr.pos, pr.strong); if (pr.strong && !pr.arrow) for (const o of enemies) if (o !== e && o.alive && distXZ(o.pos, e.pos) < 4.5) dealClassDmg(o, pr.skillId, pr.baseDmg * (online.on ? 1 : STRONG * .6), 4, pr.kind, pr.color); } // a terceira esfera estoura em quem está colado
+          if (pr.skillId.startsWith('basic_')) { if (pr.arm) armHit(pr.arm, pr.pos, pr.strong); else basicHit(cls.id, pr.pos, pr.strong); if (pr.strong && !pr.arrow || pr.splash) for (const o of enemies) if (o !== e && o.alive && distXZ(o.pos, e.pos) < 4.5) dealClassDmg(o, pr.skillId, pr.baseDmg * (online.on ? 1 : (pr.strong ? STRONG : 1) * .6), 4, pr.kind, pr.color); } // a terceira esfera estoura em quem está colado
           if (pr.curse) {
             const venom = pr.skillId === 'arc_poison_arrow', v = techNow(pr.skillId);
             decal('vortex', e.pos, (e.radius || 1) + 1.3, 1.3, venom ? '#4f7f1a' : '#7a2fd0');
@@ -1031,7 +1030,7 @@ export function selectHeroClass(classId, onAfterSelect = null) {
   if (cls.id === 'warrior' && !meta.warriorStance) meta.warriorStance = 'sword_1h';
   ensureClassSlots(cls.id);
   meta.eq = meta.eq || {};
-  const desiredStyle = cls.id === 'warrior' ? getWarriorStance().id : cls.weaponStyle;
+  const desiredStyle = heroArm().id;
   if (!meta.eq.staff || String(meta.eq.staff.id || '').startsWith('starter_')) {
     meta.eq.staff = starterWeaponForClass(cls.id, meta.warriorStance || 'sword_1h');
   } else {

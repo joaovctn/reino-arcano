@@ -48,7 +48,7 @@ describe('v59.7 Pente Fino de Segurança (Cliente + Contrato Backend)', () => {
     const acc = readFileSync(new URL('../src/meta/account.js', import.meta.url), 'utf8');
     assert.equal(acc.includes('data.__vault = JSON.stringify(readVault())'), true); // uma chave só, a da conta (v59.8)
     assert.equal(acc.includes('expectedUpdatedAt'), true);
-    assert.equal(acc.includes("if (!p || p.role === 'adm') return;"), true);
+    assert.equal(/switchProfileAccount|accadm/.test(acc), false);
     assert.equal(acc.includes('if (!account.token)'), true);
   });
 

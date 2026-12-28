@@ -20,6 +20,7 @@ import { decal, later } from '../fx/classfx.js';
 import { V } from '../core/util.js';
 import { groundY } from '../world/buildings.js';
 import { beam, shockRing } from '../fx/spellfx.js';
+import { openArsenal } from '../ui/arsenal.js';
 // @imports-end
 // Aqui só se mostra e se pede: quem confere dono, preço, espaço e cadeado é o servidor.
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), SLOTS = ['Weapon', 'Armor', 'Gloves', 'Cloak'];
@@ -47,7 +48,7 @@ export function openOnlineBag() {
   openPanel('🎒 Mochila', b => {
     const me = online.me, cat = online.cat, all = rows(); b.parentElement.classList.add('on-bagbox'); let sel = all.find(r => r[0] === pick); const wrap = mkEl('div', 'it-wrap'), left = mkEl('div', 'it-left'), right = mkEl('div', 'it-right');
     const doll = mkEl('div', 'it-doll'); if (shot) doll.append(shot); for (const s of SLOTS) { const r = me.eq[s], cell = r ? tile(r, r[0] === pick, () => choose(r[0])) : mkEl('div', 'it none', ''); if (!r) cell.append(mkEl('small', '', SLOT_NAME[s])); cell.classList.add('s-' + s); doll.append(cell); } left.append(doll);
-    left.append(mkEl('p', 'on-sum it-stats', `⚔️ ${me.atk}  🛡️ ${me.def}  ❤️ ${me.hpMax}  🪙 ${me.gold}`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 ×${me.pots[1]}`, () => online.act('Potion', 'mp')), mkBtn('💎 Gemas', openGems), mkBtn('👗 Aparência', openLooks), mkBtn('🎽 Conjuntos', openKits), mkBtn(`📚 Coleção ${me.ward.length}/${Object.keys(cat.items).length}`, openAlbum)); left.append(pots); elixirRow(left);
+    left.append(mkEl('p', 'on-sum it-stats', `⚔️ ${me.atk}  🛡️ ${me.def}  ❤️ ${me.hpMax}  🪙 ${me.gold}`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 ×${me.pots[1]}`, () => online.act('Potion', 'mp')), mkBtn('⚔️ Arsenal', openArsenal), mkBtn('💎 Gemas', openGems), mkBtn('👗 Aparência', openLooks), mkBtn('🎽 Conjuntos', openKits), mkBtn(`📚 Coleção ${me.ward.length}/${Object.keys(cat.items).length}`, openAlbum)); left.append(pots); elixirRow(left);
     right.append(filters(kind, k => { kind = k; })); const list = sortBag(me.bag, cat).filter(r => !kind || cat.items[r[1]].slot === kind), grid = mkEl('div', 'it-grid'); if (!sel) bagTools(right); for (const r of list) grid.append(tile(r, r[0] === pick, () => choose(r[0]))); if (!kind) for (let n = me.bag.length; n < cat.bag; n++) grid.append(mkEl('div', 'it void')); right.append(grid);
     if (!me.bag.length) right.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.')); if (sel) right.prepend(sheet(sel)); else right.append(mkEl('p', 'on-empty', `${me.bag.length} de ${cat.bag} espaços · toque numa peça para ver o que ela muda`)); const ses = sessionLine(); if (ses) left.append(mkEl('p', 'on-empty', ses)); const sets = mkEl('div'); drawSets(sets); wrap.append(left, right); b.append(wrap, sets);
   });

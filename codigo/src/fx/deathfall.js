@@ -17,7 +17,7 @@ export const FALLS = {
 export function fallKind(cls, stance, boss) {
   if (boss) return 'giant';
   if (cls === 'archer') return 'pierce'; if (cls === 'mage') return 'blast'; if (cls === 'dark_mage') return 'wither';
-  return stance === 'axe_2h' || stance === 'sword_shield' ? 'heavy' : stance === 'spear' ? 'pierce' : 'slash';
+  return stance === 'axe_2h' || stance === 'sword_shield' || stance === 'greatsword' || stance === 'hammer' ? 'heavy' : stance === 'spear' ? 'pierce' : 'slash';
 }
 // hit: { x, z, cls, stance, crit, side } de quem deu o último golpe
 export function startFall(e, hit) {
