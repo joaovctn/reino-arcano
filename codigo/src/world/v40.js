@@ -195,7 +195,7 @@ function startEchoReplay() {
   echo.state = 'play'; echo.t = 0; echo.castT = 0.8;
   disposeObj(echo.ghost);
   const w = buildWizard();
-  w.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.62; m.material.emissive?.set('#22d3ee'); } });
+  w.traverse(m => { if (m.material) { const one = q => { const c = q.clone(); c.transparent = true; c.opacity = 0.62; c.emissive?.set('#22d3ee'); return c; }; m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material); } });
   scene.add(w); echo.ghost = w;
   sound.perk?.();
   banner('👻 ECO DO PASSADO LIBERADO! Lutando junto com seu eu gravado!', 2.6);

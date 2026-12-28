@@ -192,7 +192,7 @@ export function openBook() {
   el.style.cssText = 'position:fixed;inset:4vh 50% auto auto;transform:translateX(50%);z-index:79;width:min(600px,95vw);max-height:90vh;overflow:auto;padding:16px 18px;border-radius:16px;background:rgba(10,24,18,.96);border:1px solid #4ade80;color:#fff;font:14px/1.45 system-ui';
   for (const e of BOOK) if (e.open && !have(e.id)) meta.book.push(e.id);
   const n = BOOK.filter(e => have(e.id)).length, chs = [...new Set(BOOK.map(e => e.ch))];
-  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">📗 Livro do Aprendiz</b><span>${n} de ${BOOK.length}</span></div><div style="opacity:.75;margin:2px 0 8px">As páginas se abrem enquanto você joga. Cada descoberta dá 3 💎.</div>` +
+  el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;padding-right:48px"><b style="font-size:20px">📗 Livro do Aprendiz</b><span>${n} de ${BOOK.length}</span></div><div style="opacity:.75;margin:2px 0 8px">As páginas se abrem enquanto você joga. Cada descoberta dá 3 💎.</div>` +
     chs.map(ch => `<h3 style="margin:12px 0 4px;color:#86efac;font-size:14px;text-transform:uppercase;letter-spacing:.06em">${ch}</h3>` + BOOK.filter(e => e.ch === ch).map(e => have(e.id)
       ? `<details style="border-top:1px solid #ffffff18;padding:6px 0"><summary style="cursor:pointer"><b>${titleOf(e)}</b></summary><div style="opacity:.9;margin-top:4px">${textOf(e)}</div></details>`
       : `<div style="border-top:1px solid #ffffff18;padding:6px 0;opacity:.5">🔒 <b>${e.spell || e.rune ? titleOf(e) : '???'}</b> — <i>${e.hint || ''}</i></div>`).join('')).join('') + // magias mostram o nome (não são segredo); o resto fica ???

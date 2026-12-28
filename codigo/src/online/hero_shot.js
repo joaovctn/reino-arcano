@@ -17,14 +17,15 @@ export function heroShot(canvas) {
   try {
     hero.visible = true; hero.traverse(o => { if (o === hero.__contactShadow) return; marked.push([o, o.layers.mask]); o.layers.enable(LAYER); }); scene.traverse(o => { if (o.isLight) { marked.push([o, o.layers.mask]); o.layers.enable(LAYER); } });
     hero.updateWorldMatrix(true, true); const p = hero.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(0, 0, 1).applyQuaternion(hero.getWorldQuaternion(new THREE.Quaternion())), side = new THREE.Vector3(dir.z, 0, -dir.x);
-    cam.position.copy(p).addScaledVector(dir, 4.7 * FACE).addScaledVector(side, 1.5); cam.position.y += 1.35; cam.lookAt(p.x, p.y + 1.02, p.z); cam.updateMatrixWorld();
+    cam.position.copy(p).addScaledVector(dir, 5.15 * FACE).addScaledVector(side, 1.6); cam.position.y += 1.3; cam.lookAt(p.x, p.y + .88, p.z); cam.updateMatrixWorld();
     scene.background = null; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false; renderer.setRenderTarget(rt); renderer.setClearAlpha(0); renderer.clear(); renderer.render(scene, cam);
     quad.material.uniforms.t.value = rt.texture; canvas.width = W; canvas.height = H; const g = canvas.getContext('2d', { willReadFrequently: true }), pr = renderer.getPixelRatio(), size = renderer.getSize(new THREE.Vector2()), dom = renderer.domElement, vh = Math.min(H, dom.height), vw = Math.round(vh * W / H); let k = 1; // em celular deitado a tela pode ser mais baixa que a foto
     for (let pass = 0; pass < 2; pass++) { // de noite a luz é pouca: a 1ª passada mede, a 2ª acerta a exposição
       quad.material.uniforms.k.value = k; renderer.setRenderTarget(null); renderer.setViewport(0, 0, vw / pr, vh / pr); renderer.render(quadScene, quadCam); g.drawImage(dom, 0, dom.height - vh, vw, vh, 0, 0, W, H);
       if (!pass) { const d = g.getImageData(W * .36, H * .2, W * .28, H * .5).data; let s = 0; for (let i = 0; i < d.length; i += 16) s += d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; const m = s / (d.length / 16) / 255; k = Math.min(6, Math.max(.5, (.25 / Math.max(.03, m)) ** 1.9)); }
     }
-    renderer.setViewport(0, 0, size.x, size.y); return true;
+    g.globalCompositeOperation = 'destination-in'; for (const [x, y] of [[W, 0], [0, H]]) { const s = g.createLinearGradient(0, 0, x, y), e = x ? .26 : .08; s.addColorStop(0, '#0000'); s.addColorStop(e, '#000'); s.addColorStop(1 - e, '#000'); s.addColorStop(1, '#0000'); g.fillStyle = s; g.fillRect(0, 0, W, H); } // as beiradas somem no cartão
+    g.globalCompositeOperation = 'source-over'; renderer.setViewport(0, 0, size.x, size.y); return true;
   } catch (e) { console.warn('[retrato]', e); return false; } finally { for (const [o, m] of marked) o.layers.mask = m; hero.visible = show; scene.fog = fog; scene.background = bg; renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = need; renderer.setClearAlpha(clear); renderer.setRenderTarget(target); }
 }
 const FACE = 1; // o modelo olha para +Z

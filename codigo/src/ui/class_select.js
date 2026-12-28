@@ -12,6 +12,7 @@ import { unlockedHeroTitles } from '../meta/titles_calc.js';
 import { lvl } from '../meta/progress.js';
 import { isAdmin } from '../meta/account.js';
 import { syncActiveHeroToRoster } from './mmo_lobby.js';
+import { armById } from '../meta/arms_calc.js';
 // @imports-end
 // Prévia 3D giratória do herói com 4 classes: Mago Arcano, Guerreiro, Arqueiro e Mago das Trevas.
 
@@ -78,7 +79,7 @@ function startClassPreview(canvas, cls) {
     const lv = lvl.level || 1;
     const tier = lv >= 20 ? 3 : lv >= 10 ? 2 : lv >= 5 ? 1 : 0;
     const plus = lv >= 15 ? Math.min(12, Math.floor(lv / 3)) : 0;
-    const wStyle = cls.id === 'warrior' ? (meta.warriorStance || 'sword_1h') : cls.weaponStyle;
+    const wStyle = armById(cls.id, cls.id === 'warrior' ? meta.warriorStance : meta.arms?.[cls.id]).id;
     const mockEq = {
       ...(meta.eq || {}),
       staff: { ...(meta.eq?.staff || {}), weaponStyle: wStyle, tier, plus, color: cls.resourceColor, trim: '#e5b94c' }

@@ -157,6 +157,7 @@ export function starterWeaponForClass(classId, warriorStance = 'sword_1h') {
   const ws = cls.id === 'warrior' ? warriorStanceById(warriorStance).id : cls.weaponStyle;
   return {
     id: 'starter_' + cls.id,
+    slot: 'staff', v: 1,
     name: cls.starterWeaponName,
     tier: 0,
     rar: 0,

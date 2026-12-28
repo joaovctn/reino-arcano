@@ -14,6 +14,7 @@ import { MAX_CHARACTERS, addCharacterToRoster, createCharacterRecord, defaultRos
 import { toast } from '../meta/achievements.js';
 import { startOnline } from '../online/world.js';
 import { tr } from './i18n.js';
+import { armById } from '../meta/arms_calc.js';
 // @imports-end
 // Fluxo: 1) Login & Senha da Conta -> 2) Salão dos Heróis 3D (até 4 slots) -> 3) Forja de Herói (Criar + Classe).
 
@@ -147,7 +148,7 @@ function startStage3D(canvas, heroClassId, level = 1) {
       ...(meta.eq || {}),
       staff: {
         ...(meta.eq?.staff || {}),
-        weaponStyle: cls.weaponStyle,
+        weaponStyle: armById(cls.id, cls.id === 'warrior' ? meta.warriorStance : meta.arms?.[cls.id]).id,
         tier,
         plus,
         color: cls.resourceColor,

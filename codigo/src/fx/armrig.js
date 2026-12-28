@@ -249,7 +249,7 @@ export class ArmRig {
   clear(list) { for (const o of list) { (o.obj || o).parent?.remove(o.obj || o); (o.obj || o).traverse(m => { if (m.isMesh && m.userData.__own) { m.geometry.dispose(); } }); } list.length = 0; }
   // modelo .glb da arma → eixo longo em +Y, com o cabo na origem
   addItem(kind, hand, tpl, opt = {}) {
-    let obj = tpl; if (opt.glb) {
+    if (this.dead) return null; let obj = tpl; if (opt.glb) {
       const box = new THREE.Box3().setFromObject(tpl), c = box.getCenter(new V3()), sz = box.getSize(new V3()); tpl.position.sub(c); obj = new THREE.Group(); const turn = new THREE.Group(); turn.add(tpl); obj.add(turn);
       if (opt.rot) turn.rotation.set(...opt.rot); if (opt.off) turn.position.set(...opt.off); this.sz = sz;
     }
@@ -257,11 +257,11 @@ export class ArmRig {
     this.items.push({ kind, hand, obj, len: opt.len || 0, base: opt.base || .16, out: opt.out || 0 }); return obj;
   }
   dress({ armor, gloves, cloak, heavy } = {}) { // peças vestidas por cima do modelo
-    this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; }
+    if (this.dead) return; this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; }
     const rar = it => it.rar ?? Math.min(5, it.tier || 0), plate = it => metalGear(std(it.plate || it.color || '#373e4c', Math.min(.95, .7 + (it.tier || 0) * .05), Math.max(.24, .46 - (it.tier || 0) * .05)), rar(it), (it.tier || 0) * 13), trim = it => std(it.trim || '#a8894f', .9, .32); if (this.inst && !heavy) bodyGear(this.inst, armor);
     if (armor && ((armor.tier || 0) >= 1 && (!heavy || armor.tier >= 3))) { const p = plate(armor), t = trim(armor); for (const [S, s] of [['Left', 1], ['Right', -1]]) this.bindTo(S + 'Arm', buildPauldron(armor.tier, p, t, s), new V3(s * .03, heavy ? .035 : .012, 0)); }
     if (gloves && !heavy) { const p = plate(gloves), t = trim(gloves); for (const [S, s] of [['Left', 1], ['Right', -1]]) this.bindTo(S + 'ForeArm', buildBracer(gloves.tier || 0, p, t, s), new V3(s * .15, 0, 0)); }
-    if (cloak) { this.cape = buildCape(cloak.color || '#1b1f2e', cloak.tier || 0); clothGear(this.cape.material, rar(cloak), cloak.trim); this.group.add(this.cape); }
+    if (cloak) { this.cape = buildCape(cloak.color || '#1b1f2e', cloak.tier || 0); clothGear(this.cape.material, rar(cloak), cloak.trim); this.cape.visible = false; this.cape.userData.__glbWeapon = true; this.group.add(this.cape); } // só aparece depois do primeiro passo do pano
     for (const o of this.extra) o.userData.__glbWeapon = true;
   }
   swingBone(bone, from, to) { // gira o osso (no mundo) para que "from" aponte para "to"
@@ -409,7 +409,8 @@ export class ArmRig {
       const u = x / (CW - 1), w = y / (CH - 1), wide = (u - .5) * (1.02 + w * .85), out = .10 + .055 * Math.cos((u - .5) * 3) + w * (.20 + this.wind * .85) + Math.sin(t * (2.2 + this.wind * 5) - w * 3.4 + u * 2.6) * .045 * w * (1 + this.wind * 1.6) + Math.sin(u * 20) * .03 * (.25 + w);
       const sx = lerp(R.x, L.x, .5 + wide), sz = lerp(R.z, L.z, .5 + wide), top = lerp(R.y, L.y, u) + .055;
       p.setXYZ(y * CW + x, sx, top - w * (1.16 - this.wind * .34), sz - out); }
-    p.needsUpdate = true; this.cape.geometry.computeVertexNormals();
+    p.needsUpdate = true; this.cape.geometry.computeVertexNormals(); this.cape.visible = true;
   }
-  dispose() { this.clear(this.items); this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; } this.nocked = null; }
+  dispose() { this.token = null; this.dead = true; this.clear(this.items); // token nulo: uma montagem que ainda espera a arma carregar não pode vestir um corpo que já saiu
+    this.clear(this.extra); if (this.cape) { this.group.remove(this.cape); this.cape.geometry.dispose(); this.cape = null; } this.nocked = null; }
 }

@@ -44,6 +44,6 @@ export function mobLunge(g, u, big) { // só o desenho anda: posição e colisã
 
 // Monstro grande colado na lente tapa a luta: ele some só enquanto a câmera está praticamente dentro dele. A folga na volta evita piscar.
 export function lensGuard(g, cam, height) {
-  const m = g.__glbInstance; if (!m) return; const d = Math.hypot(cam.x - g.position.x, cam.z - g.position.z), r = Math.max(1.1, height * .42), in_ = cam.y < g.position.y + height * 1.1 && d < r + (m.userData.lens ? .5 : 0);
+  const m = g.__glbInstance; if (!m) return; const d = Math.hypot(cam.x - g.position.x, cam.z - g.position.z), r = Math.max(1.75, height * .42), in_ = cam.y < g.position.y + height * 1.1 && d < r + (m.userData.lens ? .5 : 0);
   if (in_ !== !!m.userData.lens) { m.userData.lens = in_; m.visible = !in_; }
 }

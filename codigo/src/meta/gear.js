@@ -28,6 +28,7 @@ export function ensureGearState() {
   meta.jewels ??= { bless: 0, soul: 0 };
   meta.gems ??= { ruby: 0, sapphire: 0, topaz: 0, onyx: 0, emerald: 0 };
   meta.gold ??= 0;
+  for (const it of [meta.eq.staff, ...meta.inv]) if (it && String(it.id).startsWith('starter_')) { it.slot ??= 'staff'; it.v ??= 1; } // arma inicial de saves antigos vinha sem força: a tela mostrava NaN
 }
 ensureGearState();
 

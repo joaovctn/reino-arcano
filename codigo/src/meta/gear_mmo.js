@@ -174,7 +174,7 @@ function describeBase(it) {
   if (it.slot === 'staff') {
     const ws = WEAPON_STYLES[it.weaponStyle] || WEAPON_STYLES.staff;
     const extra = ws.id === 'sword_shield' ? ' · 🛡️ −14% dano' : ws.id === 'grimoire_orb' ? ' · 📖 −18% mana' : '';
-    return `${lvTag}+${Math.round(p * 10 * ws.dmgMul)}% dano mágico${extra}${gTag}`;
+    return `${lvTag}+${Math.round(p * 10 * ws.dmgMul)}% dano${extra}${gTag}`;
   }
   if (it.slot === 'armor')  return `${lvTag}+${Math.round(p * 9)} vida · −${Math.min(35, Math.round(p * 4))}% dano sofrido${gTag}`;
   if (it.slot === 'gloves') return `${lvTag}+${Math.round(p * 7)}% dano arcano · +${Math.min(25, Math.round(p * 2.5))}% crítico${gTag}`;

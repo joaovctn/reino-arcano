@@ -195,10 +195,9 @@ export function castShadowClones() {
     const w = buildWizard();
     w.traverse(m => {
       if (m.material) {
-        m.material = m.material.clone();
-        m.material.transparent = true;
-        m.material.opacity = 0.58;
-        if (m.material.emissive) m.material.emissive.set('#6366f1');
+        // o corpo do mago junta várias cores numa malha só: o material pode ser uma lista
+        const one = q => { const c = q.clone(); c.transparent = true; c.opacity = 0.58; c.emissive?.set('#6366f1'); return c; };
+        m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material);
       }
     });
     const x = player.x + o.x, z = player.z + o.z;

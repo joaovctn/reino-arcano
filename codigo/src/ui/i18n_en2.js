@@ -3988,4 +3988,6 @@ export const EN2 = {
   'Sair desta conta': 'Sign out of this account',
   'Excluir este personagem deste aparelho?': 'Delete this character from this device?',
   'Arsenal: trocar o tipo de arma': 'Arsenal: switch weapon type',
+  // v111
+  '🏰 Cidade de Valdória (Zona Segura)': '🏰 City of Valdoria (Safe Zone)',
 };

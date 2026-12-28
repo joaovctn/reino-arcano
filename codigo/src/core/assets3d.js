@@ -21,6 +21,7 @@ import { clipFor } from '../fx/gait_calc.js';
 import { windU } from './materials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seaU } from '../world/season_look.js';
+import { heroArm } from '../magic/arm_combat.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -360,7 +361,7 @@ export function syncHeroGlbWeapons(avatarGroup, eq = {}) {
   const inst = avatarGroup?.__glbInstance;
   if (online.on && avatarGroup === heroRef && online.eq3d) eq = online.eq3d; // online, o herói veste o que o servidor diz
   if (!inst || !avatarGroup.__glbSockets) return;
-  const style = eq?.staff?.weaponStyle || 'staff';
+  const style = avatarGroup === heroRef && !online.on ? heroArm().id : eq?.staff?.weaponStyle || 'staff'; // fora do online, um item achado trazia o tipo dele e o herói segurava uma arma e golpeava com outra
   let rig = avatarGroup.__armRig;
   if (!rig || rig.inst !== inst) { rig?.dispose(); rig = avatarGroup.__armRig = new ArmRig(avatarGroup, inst, style); }
   rig.style = style;
