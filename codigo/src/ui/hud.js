@@ -98,6 +98,7 @@ import { openArsenal } from './arsenal.js';
 import { HOLD_K, HOLD_S, PEAK, chargeFrac, chargeLevel, maxLevel } from '../magic/charge.js';
 import { held } from '../magic/hold_cast.js';
 import { closeWindow, topWindow } from './pc_keys.js';
+import { view } from '../core/util.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -126,7 +127,7 @@ let bannerT = 0;
 let breathBtn = null, plungeBtn = null; // botões de ação (sopro montado / ataque aéreo no ar)
 let jumpBtn = null; // botão de pulo (só no celular: segurar plana com o manto)
 // a bússola ocupa só o vão livre entre a placa do herói e os botões (ou o mapa); sem vão, some
-function fitCompass() { const el = $('compass'), box = id => { const r = $(id)?.getBoundingClientRect(); return r && r.width && r.top < 46 ? r : null; }, u = box('unitframe'); if (!u) { el.style.cssText = ''; return; } let l = u.right + 8, r = innerWidth - 8; for (const id of ['quickbar', 'map']) { const b = box(id); if (b && b.left > l - 8) r = Math.min(r, b.left - 8); } const w = Math.min(420, r - l); el.style.visibility = w < 96 ? 'hidden' : ''; el.style.width = w + 'px'; el.style.left = (l + r) / 2 + 'px'; }
+function fitCompass() { const el = $('compass'), box = id => { const r = $(id)?.getBoundingClientRect(); return r && r.width && r.top < 46 ? r : null; }, u = box('unitframe'); if (!u) { el.style.cssText = ''; return; } let l = u.right + 8, r = view.w - 8; for (const id of ['quickbar', 'map']) { const b = box(id); if (b && b.left > l - 8) r = Math.min(r, b.left - 8); } const w = Math.min(420, r - l); el.style.visibility = w < 96 ? 'hidden' : ''; el.style.width = w + 'px'; el.style.left = (l + r) / 2 + 'px'; }
 let compassT = 0; // bússola (item 20): ~4 atualizações por segundo, não a cada quadro
 const nums = []; // números de dano flutuando
 
@@ -518,7 +519,7 @@ function drawMap(dt) {
 }
 
 // ---------- textos, barras e desenhos sobre a tela ----------
-export function resizeOverlay() { fx.width = innerWidth; fx.height = innerHeight; }
+export function resizeOverlay() { fx.width = view.w; fx.height = view.h; }
 let lowHpCap = false; // legenda de vida baixa: uma vez por queda (não a cada quadro)
 export function updateHud(dt, now) {
   if (bannerT > 0 && (bannerT -= dt) <= 0) { $('banner').style.opacity = 0; document.body.classList.remove('bannering'); }
@@ -672,7 +673,7 @@ function drawOverlay(dt) {
   const trail = S.stroke;
   if (trail && trail.length > 1) {
     // traço violeta/dourado que ENGROSSA com o arraste (rework do Corte) + faíscas ao longo da linha
-    const wk = strokeWidthK(Math.hypot(trail[trail.length - 1].x - trail[0].x, trail[trail.length - 1].y - trail[0].y), Math.max(innerWidth, innerHeight));
+    const wk = strokeWidthK(Math.hypot(trail[trail.length - 1].x - trail[0].x, trail[trail.length - 1].y - trail[0].y), Math.max(view.w, view.h));
     g2d.save(); g2d.shadowColor = '#a78bfa'; g2d.shadowBlur = 22;
     line(trail, 34 * wk, 'rgba(139,92,246,.35)'); // halo violeta (nossa paleta, não o dourado-branco do vídeo)
     g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 18;
@@ -717,10 +718,10 @@ function drawOverlay(dt) {
   if (spellCharge.state.id || held.id && held.t > .12) { // carregando (as quatro classes): anel no centro, um ponto por nível
     const id = spellCharge.state.id || held.id, ms = spellCharge.state.id ? performance.now() - spellCharge.state.t0 : held.t * 1000, lv = chargeLevel(ms, id), f = chargeFrac(ms, id), full = f >= 1, R = MOBILE ? 34 : 70;
     g2d.save(); g2d.lineWidth = MOBILE ? 4 : 6; g2d.strokeStyle = ['#94a3b8', '#fbbf24', '#fde047', '#ff9a3c'][lv]; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 12;
-    g2d.beginPath(); g2d.arc(innerWidth / 2, innerHeight / 2, R, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g2d.stroke();
-    for (let i = 1; i <= maxLevel(id); i++) { const a = -Math.PI / 2 + HOLD_S[i] / HOLD_S[maxLevel(id)] * Math.PI * 2; g2d.fillStyle = lv >= i ? '#fff7d6' : '#ffffff66'; g2d.beginPath(); g2d.arc(innerWidth / 2 + Math.cos(a) * R, innerHeight / 2 + Math.sin(a) * R, MOBILE ? 3 : 5, 0, 7); g2d.fill(); } // um ponto por nível: dá para ver quando soltar
+    g2d.beginPath(); g2d.arc(view.w / 2, view.h / 2, R, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g2d.stroke();
+    for (let i = 1; i <= maxLevel(id); i++) { const a = -Math.PI / 2 + HOLD_S[i] / HOLD_S[maxLevel(id)] * Math.PI * 2; g2d.fillStyle = lv >= i ? '#fff7d6' : '#ffffff66'; g2d.beginPath(); g2d.arc(view.w / 2 + Math.cos(a) * R, view.h / 2 + Math.sin(a) * R, MOBILE ? 3 : 5, 0, 7); g2d.fill(); } // um ponto por nível: dá para ver quando soltar
     g2d.restore(); g2d.fillStyle = '#fde68a'; g2d.font = 'bold 16px system-ui'; g2d.textAlign = 'center';
-    g2d.fillText(full ? id in PEAK ? `${PEAK[id][0]} SOLTE!` : '⚡ CARGA MÁXIMA!' : `×${HOLD_K[lv]}`, innerWidth / 2, innerHeight / 2 - (MOBILE ? 48 : 84));
+    g2d.fillText(full ? id in PEAK ? `${PEAK[id][0]} SOLTE!` : '⚡ CARGA MÁXIMA!' : `×${HOLD_K[lv]}`, view.w / 2, view.h / 2 - (MOBILE ? 48 : 84));
   }
   const move = touch.move;
   if (move) {
@@ -783,7 +784,7 @@ function drawOverlay(dt) {
   const heroCls = meta.heroClass || 'mage';
   if (heroCls === 'warrior' && S.playing && !S.paused) {
     // Guerreiro: apenas um ponto de mira central limpo, sem círculo no chão
-    const cx = innerWidth / 2, cy = innerHeight / 2;
+    const cx = view.w / 2, cy = view.h / 2;
     g2d.save();
     g2d.fillStyle = '#f8fafc'; g2d.strokeStyle = 'rgba(0,0,0,0.85)'; g2d.lineWidth = 2;
     g2d.beginPath(); g2d.arc(cx, cy, 3.2, 0, 7); g2d.stroke(); g2d.fill();
@@ -803,7 +804,7 @@ function drawOverlay(dt) {
         g2d.restore();
       }
     } else {
-      const cx = innerWidth / 2, cy = innerHeight / 2;
+      const cx = view.w / 2, cy = view.h / 2;
       g2d.save(); g2d.strokeStyle = '#4ade80'; g2d.lineWidth = 1.6;
       g2d.beginPath(); g2d.arc(cx, cy, 7, 0, 7); g2d.stroke();
       g2d.restore();
@@ -831,15 +832,15 @@ function drawOverlay(dt) {
   for (const e of enemies) {
     if (!e.alive || e.cloak) continue; // assassino invisível não aparece nem na seta
     const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + .4));
-    if (s.front && s.x > 0 && s.x < innerWidth && s.y > 0 && s.y < innerHeight) {
+    if (s.front && s.x > 0 && s.x < view.w && s.y > 0 && s.y < view.h) {
       if (!e.huge && e.hp < e.maxHp && (e.dummy || distXZ(e.pos, player) >= 46)) { // de perto a placa com o nome já traz a barra: eram duas, uma em cima da outra
         g2d.fillStyle = '#000a'; g2d.fillRect(s.x - 20, s.y, 40, 5); g2d.fillStyle = e.frozen > 0 ? '#7dd3fc' : '#ef4444'; g2d.fillRect(s.x - 20, s.y, 40 * Math.max(0, e.hp) / e.maxHp, 5); }
     } else {
       // fora da tela: seta na borda. Mais forte quando perto; pisca quando vai atacar você
       const dist = distXZ(e.pos, player); if (!foes.has(e) || cued(e)) continue; // o arco de perigo já mostra este
-      const a = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), rx = innerWidth * (MOBILE ? .2 : .42), ry = innerHeight * (MOBILE ? .27 : .34); // no celular fica fora dos botões · elipse: não cobre a barra de magias
+      const a = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), rx = view.w * (MOBILE ? .2 : .42), ry = view.h * (MOBILE ? .27 : .34); // no celular fica fora dos botões · elipse: não cobre a barra de magias
       const danger = dist < (e.reach || 2) + 5 || (e.role === 'ranged' && e.cdT < .7 && dist < 60) || e.breath > 0;
-      g2d.save(); g2d.translate(innerWidth / 2 + Math.sin(a) * rx, innerHeight * .46 - Math.cos(a) * ry);
+      g2d.save(); g2d.translate(view.w / 2 + Math.sin(a) * rx, view.h * .46 - Math.cos(a) * ry);
       g2d.globalAlpha = danger ? .65 + .35 * Math.sin(performance.now() / 70) : Math.max(.3, 1 - dist / 90);
       g2d.save(); g2d.rotate(a); const k = e.huge ? 1.8 : danger ? 1.3 : 1; g2d.scale(k, k);
       g2d.fillStyle = danger ? '#ff2a2a' : e.role === 'ranged' ? '#facc15' : '#ef4444';
@@ -852,9 +853,9 @@ function drawOverlay(dt) {
   for (const e of enemies) {
     if (!e.alive || e.cloak) continue;
     const d = distXZ(e.pos, player); if (d > 16 || foes.has(e) || cued(e)) continue; // a seta de cima já avisa
-    const s = toScreen(e.pos.clone().setY(e.pos.y + 1)); if (s.front && s.x > 0 && s.x < innerWidth && s.y > 0 && s.y < innerHeight) continue;
-    const ang = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), atk = e.swing > 0, R2 = Math.min(innerWidth, innerHeight) * .42;
-    g2d.save(); g2d.translate(innerWidth / 2, innerHeight / 2); g2d.rotate(ang); g2d.translate(0, -R2);
+    const s = toScreen(e.pos.clone().setY(e.pos.y + 1)); if (s.front && s.x > 0 && s.x < view.w && s.y > 0 && s.y < view.h) continue;
+    const ang = player.yaw + Math.PI - Math.atan2(e.pos.x - player.x, e.pos.z - player.z), atk = e.swing > 0, R2 = Math.min(view.w, view.h) * .42;
+    g2d.save(); g2d.translate(view.w / 2, view.h / 2); g2d.rotate(ang); g2d.translate(0, -R2);
     g2d.globalAlpha = (1 - d / 16) * .8 + .2; g2d.fillStyle = atk ? (Math.sin(performance.now() / 60) > 0 ? '#ef4444' : '#fca5a5') : '#fb923c';
     g2d.beginPath(); g2d.moveTo(0, -14); g2d.lineTo(11, 6); g2d.lineTo(-11, 6); g2d.closePath(); g2d.fill(); g2d.restore();
   }
@@ -862,8 +863,8 @@ function drawOverlay(dt) {
   drawDanger(g2d, dt); tickCalmHud();
   // direção de onde veio o último golpe
   if (stats.hurtT > 0 && S.hurtFrom !== undefined) {
-    const a = player.yaw + Math.PI - S.hurtFrom, r = Math.min(innerWidth, innerHeight) * .3;
-    g2d.save(); g2d.translate(innerWidth / 2, innerHeight / 2); g2d.rotate(a); g2d.strokeStyle = `rgba(239,68,68,${stats.hurtT})`; g2d.lineWidth = 8;
+    const a = player.yaw + Math.PI - S.hurtFrom, r = Math.min(view.w, view.h) * .3;
+    g2d.save(); g2d.translate(view.w / 2, view.h / 2); g2d.rotate(a); g2d.strokeStyle = `rgba(239,68,68,${stats.hurtT})`; g2d.lineWidth = 8;
     g2d.beginPath(); g2d.arc(0, 0, r, -Math.PI / 2 - .35, -Math.PI / 2 + .35); g2d.stroke(); g2d.restore();
   }
   g2d.textAlign = 'center'; g2d.font = 'bold 18px system-ui';
@@ -877,7 +878,7 @@ function drawOverlay(dt) {
   }
   g2d.globalAlpha = 1; g2d.font = 'bold 18px system-ui';
   for (let i = nums.length - 1; i >= 0; i--) if (nums[i].t <= 0) nums.splice(i, 1);
-  if (!MOBILE && !S.hand && S.playing) { g2d.fillStyle = '#ffffffaa'; g2d.fillRect(innerWidth / 2 - 1, innerHeight / 2 - 1, 3, 3); }
+  if (!MOBILE && !S.hand && S.playing) { g2d.fillStyle = '#ffffffaa'; g2d.fillRect(view.w / 2 - 1, view.h / 2 - 1, 3, 3); }
   void camera;
 }
 

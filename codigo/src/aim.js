@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { camera, scene } from './core/engine.js';
 import { clamp } from './core/math.js';
-import { V, distXZ } from './core/util.js';
+import { V, distXZ, view } from './core/util.js';
 import { groundY } from './world/buildings.js';
 import { heightAt } from './world/terrain.js';
 import { enemies } from './enemies/enemies.js';
@@ -21,7 +21,7 @@ import { MOBILE } from './config.js';
 export const handAim = p => gestureAimPoint(p.x, p.y, innerWidth, innerHeight, settings.gestureSens, settings.invertY);
 // @exported
 const tmpProj = V(); // toScreen reutiliza o mesmo vetor (devolve só {x, y, front}, sem guardar)
-export const toScreen = p => { const s = tmpProj.copy(p).project(camera); return { x: (s.x + 1) / 2 * innerWidth, y: (1 - s.y) / 2 * innerHeight, front: s.z < 1 && s.z > -1 }; };
+export const toScreen = p => { const s = tmpProj.copy(p).project(camera); return { x: (s.x + 1) / 2 * view.w, y: (1 - s.y) / 2 * view.h, front: s.z < 1 && s.z > -1 }; };
 const tmpAt = V(), tmpFinal = V(), tmpChest = V(), tmpUp = V(0, .3, 0); // updateAim: zero alocação por quadro
 export const ray = new THREE.Raycaster();
 const tmpNDC = new THREE.Vector2(); // rayAt reutiliza o NDC (o clone do raio fica: slash() segura dois raios ao mesmo tempo)

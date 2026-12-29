@@ -16,6 +16,7 @@ import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
 import { battle } from '../enemies/battle.js';
 import { poiseBar } from '../online/poise.js';
 import { mageHands } from '../magic/spells.js';
+import { view } from '../core/util.js';
 // @imports-end
 //
 // COMO TRAVAR (exclusivo do Arqueiro)
@@ -47,7 +48,7 @@ function candidates() {
     if (!alive(e) || e.cloak) continue;
     const s = toScreen(e.pos.clone().setY(e.pos.y + (e.height || 2) * .5));
     if (!s.front || e.pos.distanceTo(camera.position) > RANGE) continue;
-    out.push({ e, d: Math.hypot(s.x - innerWidth / 2, s.y - innerHeight / 2) });
+    out.push({ e, d: Math.hypot(s.x - view.w / 2, s.y - view.h / 2) });
   }
   return out.sort((a, b) => a.d - b.d).map(o => o.e);
 }

@@ -1,7 +1,7 @@
 // Motor Universal de Assets 3D (.glb / .gltf) com Draco, Meshopt, SkeletonUtils, AnimationMixer,
 // @imports-begin
 import * as THREE from 'three';
-import { scene, sunDir } from './engine.js';
+import { camera, scene, sunDir } from './engine.js';
 import { ANISO } from './textures.js';
 import { applyBiomePbrMood, applyExternalBiomeTextures } from './pbr_biomes.js';
 import { S, player } from '../state.js';
@@ -526,14 +526,22 @@ export async function initAssets3D() {
   return assetsState.manifest;
 }
 
+const _look = new THREE.Vector3(); let mixTick = 0, mixSlot = 0; const shown = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+export const mixStats = () => { let n = 0; for (const c of activeMixers) if (!c.acc) n++; return [n, activeMixers.size]; }; // quantos esqueletos foram recalculados neste quadro, de quantos
 const mixHooks = []; // roda entre a animação dos bichos e a pose do herói: é onde o cavaleiro é posto na sela
 export function afterMixers(f) { mixHooks.push(f); }
 export function updateAssets3D(dt) {
   if (!(dt > 0)) return;
   if (activeMixers.size) {
+    camera.getWorldDirection(_look); const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z; mixTick++;
     for (const ctrl of activeMixers) {
       if (!ctrl.root.parent) { activeMixers.delete(ctrl); continue; }
-      ctrl.mixer.update(dt);
+      // animar esqueleto é a conta mais cara do quadro. Perto e à vista: todo quadro. Longe: quadro sim, quadro não. Fora da visão ou escondido: 1 a cada 4.
+      // O tempo que passou é acumulado e entregue inteiro, então o passo do boneco continua certo; só a pose é recalculada menos vezes.
+      const e = ctrl.root.matrixWorld.elements, dx = e[12] - cx, dy = e[13] - cy, dz = e[14] - cz, d2 = dx * dx + dy * dy + dz * dz; ctrl.acc = Math.min(.5, (ctrl.acc || 0) + dt);
+      const every = d2 < 196 ? 1 : !shown(ctrl.root) || dx * _look.x + dy * _look.y + dz * _look.z < .34 * Math.sqrt(d2) ? 4 : d2 > 8100 ? 3 : d2 > 2025 ? 2 : 1;
+      if (every > 1 && (mixTick + (ctrl.slot ??= mixSlot++)) % every) continue;
+      ctrl.mixer.update(ctrl.acc); ctrl.acc = 0;
     }
   }
   for (const f of mixHooks) f(dt);

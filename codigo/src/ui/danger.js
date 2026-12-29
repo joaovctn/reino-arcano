@@ -1,6 +1,6 @@
 // Aviso de ataque que vem de fora da tela: um arco na borda, do lado de onde vem, que enche até a hora do golpe.
 // @imports-begin
-import { V, distXZ } from '../core/util.js';
+import { V, distXZ, view } from '../core/util.js';
 import { player } from '../state.js';
 import { MOBILE } from '../config.js';
 import { sound } from '../core/audio.js';
@@ -9,7 +9,7 @@ import { toScreen } from '../aim.js';
 // @imports-end
 export const cues = [];
 const LOOK = { swing: ['⚔️', '#ff4d3d'], shot: ['🏹', '#ffb02e'], area: ['💥', '#ff6a2a'] };
-export const onScreen = p => { const s = toScreen(p); return s.front && s.x > 24 && s.x < innerWidth - 24 && s.y > 12 && s.y < innerHeight - 12; };
+export const onScreen = p => { const s = toScreen(p); return s.front && s.x > 24 && s.x < view.w - 24 && s.y > 12 && s.y < view.h - 12; };
 // ângulo na tela (0 = em frente, positivo = à direita) do que está em x,z, visto por quem olha para yaw
 export const bearing = (x, z, me) => { const a = me.yaw + Math.PI - Math.atan2(x - me.x, z - me.z); return Math.atan2(Math.sin(a), Math.cos(a)); };
 // kind: swing (corpo a corpo) · shot (tiro) · area (golpe no chão). src: { x, z } que pode se mexer
@@ -25,7 +25,7 @@ export const cued = e => cues.some(c => c.key === e);
 export function drawDanger(g, dt) {
   for (let i = cues.length - 1; i >= 0; i--) {
     const c = cues[i]; c.t += dt; if (c.t > c.dur + .12) { cues.splice(i, 1); continue; }
-    const a = bearing(c.src.x, c.src.z, player), k = Math.min(1, c.t / c.dur), rx = innerWidth * (MOBILE ? .235 : .40), ry = innerHeight * (MOBILE ? .33 : .37), cx = innerWidth / 2, cy = innerHeight * .47, [ico, col] = LOOK[c.kind], w = .30;
+    const a = bearing(c.src.x, c.src.z, player), k = Math.min(1, c.t / c.dur), rx = view.w * (MOBILE ? .235 : .40), ry = view.h * (MOBILE ? .33 : .37), cx = view.w / 2, cy = view.h * .47, [ico, col] = LOOK[c.kind], w = .30;
     g.save(); g.lineCap = 'round'; g.globalAlpha = Math.min(1, c.t * 12) * (c.t > c.dur ? .4 : 1);
     const arc = (from, to, lw, st) => { g.beginPath(); for (let q = 0; q <= 10; q++) { const b = a + from + (to - from) * q / 10; g[q ? 'lineTo' : 'moveTo'](cx + Math.sin(b) * rx, cy - Math.cos(b) * ry); } g.lineWidth = lw; g.strokeStyle = st; g.stroke(); };
     arc(-w, w, 11, '#000a'); arc(-w, w, 5, '#ffffff30'); arc(-w * k, w * k, 6, col);
