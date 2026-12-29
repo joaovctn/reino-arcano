@@ -748,4 +748,4 @@ body.desktop #pctip:not([hidden]){display:block;position:fixed;left:14px;bottom:
 #pause .gmhead h2{margin:0 auto 0 0;font-size:24px}#pause .gmhead button{padding:10px 18px;font-size:15px}
 #pause .msec{box-sizing:border-box}#pause .msec.wide{grid-column:1/-1;width:min(920px,100%)}#pause .msec>p{margin:0 0 8px}
 #pause .mgrid button{min-height:42px}#pause [hidden]{display:none!important}
-body:has(#pause:not([hidden])) :is(#oncard,#toast,#bookcard){visibility:hidden}body:has(#pause:not([hidden])) #banner{top:auto;bottom:10px}
+body:has(#pause:not([hidden])) :is(#oncard,#onregion,#toast,#bookcard,#banner){visibility:hidden}
