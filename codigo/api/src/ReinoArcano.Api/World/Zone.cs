@@ -139,7 +139,7 @@ public partial class Zone
         if (Data.Supreme.Contains(s.Id) && MatchOf(p) is not null) { p.Say("no", s.Id, "arena"); return; } // o X1 foi nivelado sem as supremas
         var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); s = Legendary(Mastered(Evolved(s, path), ms), LegendFor(p, s.Id)); if (p.Mounted) Mount(p, false);
         if (Now < p.Ready.GetValueOrDefault(s.Id) - .12) { p.Say("no", s.Id, "cd"); return; } // 0,12 s de folga para a oscilação da internet
-        var held = HoldLevel(p, s.Id); if (held > 0) s = s with { Mult = s.Mult * Data.HoldMul[held], Cost = Math.Min(100, s.Cost * Data.HoldCost[held]) };
+        var held = HoldLevel(p, s.Id); while (held > 0 && p.Mp < Math.Min(100, s.Cost * Data.HoldCost[held]) - .5) held--; /* sem mana para o nível: sai no que der, em vez de não sair */ if (held > 0) s = s with { Mult = s.Mult * Data.HoldMul[held], Cost = Math.Min(100, s.Cost * Data.HoldCost[held]) };
         if (p.Mp < s.Cost - .5) { p.Say("no", s.Id, "mp"); return; }
         if (s.Id.StartsWith("basic_")) s = Data.Armed(p.C, s);
         if (s.Id == "basic_arrow" && Active(p, "eagle") && MasterOf(p, "eagle_eye") is not null) s = s with { Targets = 6 }; // Tiro Certeiro

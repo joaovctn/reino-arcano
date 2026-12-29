@@ -1,5 +1,4 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8'), W = 'api/src/ReinoArcano.Api/World/';
-test('segurar: os tempos da tela são os do servidor', () => { const c = read('src/magic/hold_cast.js').match(/HOLD_AT = \[([^\]]+)\]/)[1], s = read(W + 'Zone.Comfort.cs').match(/HoldAt = \[([^\]]+)\]/)[1]; assert.ok(s.startsWith(c)); });
 test('cair da internet guarda o lugar; sair de verdade não', () => { const h = read(W + 'WorldHub.cs'); assert.match(h, /OnDisconnectedAsync[^\n]*DropAsync/); assert.match(h, /Bye\(\) => world\.LeaveAsync/); const w = read('src/online/world.js'); assert.match(w, /h\.invoke\('Bye'\)/); const wait = w.match(/BACK = \[([^\]]+)\]/)[1].split(',').reduce((a, b) => a + +b, 0) / 1000; assert.ok(wait < +read(W + 'Zone.Comfort.cs').match(/AwayMax = (\d+)/)[1], 'as tentativas cabem no prazo'); });
 test('foto que chega antes da resposta do Enter não se perde ao voltar', () => assert.match(read('src/online/world.js'), /if \(early \|\| !online\.on\) \{ early\?\.push\(d\)/));

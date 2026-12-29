@@ -95,7 +95,8 @@ import { tickCalmHud } from './calm_hud.js';
 import { cartSpot } from '../online/field.js';
 import { drawMenuHero } from './menu_hero.js';
 import { openArsenal } from './arsenal.js';
-import { HOLD_K, HOLD_S, chargeFrac, maxLevel } from '../magic/charge.js';
+import { HOLD_K, HOLD_S, PEAK, chargeFrac, chargeLevel, maxLevel } from '../magic/charge.js';
+import { held } from '../magic/hold_cast.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -711,13 +712,13 @@ function drawOverlay(dt) {
     if ((S.lastSlash.t -= dt) <= 0) S.lastSlash = null;
   }
   if (S.fistTime > 0 && S.hand) { const p = S.hand.pts[9]; g2d.lineWidth = 5; g2d.strokeStyle = '#fb923c'; g2d.beginPath(); g2d.arc(p.x, p.y, 60, -Math.PI / 2, -Math.PI / 2 + Math.min(1, S.fistTime / .7) * Math.PI * 2); g2d.stroke(); }
-  if (spellCharge.state.id) { // magia carregando: anel dourado no centro + texto
-    const { id, t0 } = spellCharge.state, held = performance.now() - t0, lv = spellCharge.level(performance.now()), f = chargeFrac(held, id), full = f >= 1, R = MOBILE ? 34 : 70;
+  if (spellCharge.state.id || held.id && held.t > .12) { // carregando (as quatro classes): anel no centro, um ponto por nível
+    const id = spellCharge.state.id || held.id, ms = spellCharge.state.id ? performance.now() - spellCharge.state.t0 : held.t * 1000, lv = chargeLevel(ms, id), f = chargeFrac(ms, id), full = f >= 1, R = MOBILE ? 34 : 70;
     g2d.save(); g2d.lineWidth = MOBILE ? 4 : 6; g2d.strokeStyle = ['#94a3b8', '#fbbf24', '#fde047', '#ff9a3c'][lv]; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 12;
     g2d.beginPath(); g2d.arc(innerWidth / 2, innerHeight / 2, R, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g2d.stroke();
     for (let i = 1; i <= maxLevel(id); i++) { const a = -Math.PI / 2 + HOLD_S[i] / HOLD_S[maxLevel(id)] * Math.PI * 2; g2d.fillStyle = lv >= i ? '#fff7d6' : '#ffffff66'; g2d.beginPath(); g2d.arc(innerWidth / 2 + Math.cos(a) * R, innerHeight / 2 + Math.sin(a) * R, MOBILE ? 3 : 5, 0, 7); g2d.fill(); } // um ponto por nível: dá para ver quando soltar
     g2d.restore(); g2d.fillStyle = '#fde68a'; g2d.font = 'bold 16px system-ui'; g2d.textAlign = 'center';
-    g2d.fillText(full ? id === 'meteor' ? '🌠 SOLTE!' : '⚡ CARGA MÁXIMA!' : `×${HOLD_K[lv]}`, innerWidth / 2, innerHeight / 2 - (MOBILE ? 48 : 84));
+    g2d.fillText(full ? id in PEAK ? `${PEAK[id][0]} SOLTE!` : '⚡ CARGA MÁXIMA!' : `×${HOLD_K[lv]}`, innerWidth / 2, innerHeight / 2 - (MOBILE ? 48 : 84));
   }
   const move = touch.move;
   if (move) {

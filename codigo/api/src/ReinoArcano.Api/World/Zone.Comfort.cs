@@ -6,9 +6,11 @@ public class Kit { public string Name { get; set; } = ""; public Dictionary<stri
 public static partial class Data
 {
     public const int KitMax = 4;
-    public static readonly double[] HoldAt = [.45, 1.1, 2.4], HoldMul = [1, 1.4, 1.9, 2.6], HoldCost = [1, 1.2, 1.4, 1.75]; // segurar o botão (os mesmos números de magic/charge.js e hold_cast.js); o último nível é só do Meteoro: o Asteroide das Estrelas
-    // vale segurar: golpe que machuca, com recarga que se sente, fora a suprema e o que já fica ligado sozinho
-    public static bool CanHold(Skill s) => s.Mult > 0 && s.Cd >= 1.4 && (s.Ticks <= 3 || s.Id == "tornado") && !Retired.Contains(s.Id) && !Supreme.Contains(s.Id) && !s.Id.StartsWith("basic_");
+    public static readonly double[] HoldAt = [.45, 1.1, 2.4], HoldMul = [1, 1.4, 1.9, 2.6], HoldCost = [1, 1.2, 1.4, 1.75]; // segurar o botão (os mesmos números de magic/charge.js e hold_cast.js); o último nível é só de HoldPeak
+    // vale segurar: o golpe que fica mais forte carregado (a mesma lista de magic/charge.js). Fuga, escudo, grito e invocação saem no toque.
+    private static readonly HashSet<string> HoldSet = ["meteor", "wave", "quake", "tornado", "roots", "heavy_cleave", "heroic_charge", "whirlwind", "seismic_slam", "war_flame_blade", "rapid_shot", "piercing_arrow", "arrow_rain", "arc_poison_arrow", "shadow_lance", "soul_drain", "abyss_pit", "shadow_nova", "dk_abyss_chains"];
+    public static readonly HashSet<string> HoldPeak = ["meteor", "seismic_slam", "piercing_arrow", "shadow_nova"]; // uma por classe: o quarto nível (Asteroide, Ruptura do Mundo, Flecha do Sol, Eclipse)
+    public static bool CanHold(Skill s) => HoldSet.Contains(s.Id);
     public static readonly string[] Holds = Skills.Values.Where(CanHold).Select(s => s.Id).ToArray();
 }
 
@@ -35,7 +37,7 @@ public partial class Zone
     private void HoldAct(Player p, string id) { p.HoldSk = !p.Dead && MatchOf(p) is null && Data.Skills.TryGetValue(id, out var s) && s.Cls == p.C.Cls && Data.CanHold(s) ? id : ""; p.HoldAt = Now; }
     private int HoldLevel(Player p, string id)
     {
-        var t = Now - p.HoldAt + .1; var lv = p.HoldSk != id || t > 12 ? 0 : id == "meteor" && t >= Data.HoldAt[2] ? 3 : t >= Data.HoldAt[1] ? 2 : t >= Data.HoldAt[0] ? 1 : 0; p.HoldSk = ""; return lv; // 0,1 s de folga: a rede atrasa mais um aviso do que o outro
+        var t = Now - p.HoldAt + .1; var lv = p.HoldSk != id || t > 12 ? 0 : Data.HoldPeak.Contains(id) && t >= Data.HoldAt[2] ? 3 : t >= Data.HoldAt[1] ? 2 : t >= Data.HoldAt[0] ? 1 : 0; p.HoldSk = ""; return lv; // 0,1 s de folga: a rede atrasa mais um aviso do que o outro
     }
 
     // ---------- conjuntos salvos ----------

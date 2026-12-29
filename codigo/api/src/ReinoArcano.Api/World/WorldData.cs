@@ -46,7 +46,7 @@ public static partial class Data
         // arqueiro
         new("basic_arrow", "archer", .95, .55, 0, 6, 44, 1, 1, 2), new("rapid_shot", "archer", .80, .9, 6, 0, 44, 3, 3, 2),
         new("piercing_arrow", "archer", 2.25, 3.8, 18, 0, 60, 12, 1, 2), new("arrow_rain", "archer", .87, 6.5, 28, 0, 50, 12, 3, 2),
-        new("evasive_leap", "archer", 1.35, 5.5, 16, 0, 30, 10, Slow: 3), new("eagle_eye", "archer", 0, 12, 22, 0, 0, 0, Buff: "eagle", BuffT: 7),
+        new("evasive_leap", "archer", 1.35, 5.5, 16, 0, 30, 10, 1, 4.8, Slow: 3), new("eagle_eye", "archer", 0, 12, 22, 0, 0, 0, Buff: "eagle", BuffT: 7),
         new("arc_poison_arrow", "archer", 2.1, 4.2, 14, 0, 44, 1, 1, 2, Slow: 3), new("arc_wind_step", "archer", .87, 7, 0, 2, 44, 5, 2, 2),
         new("arc_hunt", "archer", 1.15, 32, 40, 0, 52, 12, 6, 4.5), new("arc_dragon", "archer", 2.5, 48, 55, 0, 56, 14, 4, 4.6),
         // mago das trevas

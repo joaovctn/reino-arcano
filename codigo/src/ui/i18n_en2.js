@@ -4232,4 +4232,13 @@ export const EN2 = {
   '🌠 SOLTE!': '🌠 RELEASE!',
   '⚡ CARGA MÁXIMA!': '⚡ FULL CHARGE!',
   'Demora a cair, mas é o maior golpe em área. Segure 2,4 s: vira o Asteroide das Estrelas.': 'Slow to fall, but the biggest area hit. Hold for 2.4 s: it becomes the Star Asteroid.',
+  // v124 classes
+  'Crava a lâmina no chão e lança onda sísmica devastadora. Segure 2,4 s: Ruptura do Mundo.': 'Drives the blade into the ground and sends out a devastating seismic wave. Hold for 2.4 s: World Rupture.',
+  'Flecha energética que atravessa todos em linha reta. Segure 2,4 s: Flecha do Sol.': 'Energy arrow that pierces everyone in a straight line. Hold for 2.4 s: Sun Arrow.',
+  'Explosão de trevas que aplica lentidão e dano massivo. Segure 2,4 s: Eclipse.': 'Explosion of darkness that slows and deals massive damage. Hold for 2.4 s: Eclipse.',
+  'Ruptura do Mundo!': 'World Rupture!',
+  'Flecha do Sol!': 'Sun Arrow!',
+  '🌋 SOLTE!': '🌋 RELEASE!',
+  '☀️ SOLTE!': '☀️ RELEASE!',
+  '🌑 SOLTE!': '🌑 RELEASE!',
 };

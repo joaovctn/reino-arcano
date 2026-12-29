@@ -49,7 +49,7 @@ import { lastSlash, noteElement } from './combat2.js';
 import { areaHit } from '../world/dungeon2.js';
 import { SUPERNOVA_CARVE_DEPTH, SUPERNOVA_CARVE_R, SUPERNOVA_MARK_R, SUPERNOVA_RADIUS, SUPERNOVA_TOPPLE_RADIUS } from './supernova.js';
 import { debrisForCut, impactFlash } from './cutline.js';
-import { CHARGEABLE, HOLD_K, chargeFrac, createCharge, maxLevel } from './charge.js';
+import { CHARGEABLE, HOLD_K, PEAK, affordable, chargeFrac, createCharge, maxLevel } from './charge.js';
 import { HEAL_AMOUNT, healAfter, healFor, inHealRange } from './heal.js';
 import { coopHooks } from './coophooks.js';
 import { classCost } from '../meta/wizard.js';
@@ -506,7 +506,7 @@ export function beginCharge(id) {
 }
 export function releaseCharge(id, pt) {
   if (spellCharge.state.id !== id) return false;
-  const { k, lv } = spellCharge.release(performance.now());
+  const lv = affordable(spellCharge.release(performance.now()).lv, online.on ? costOf(id) : 0, stats.mp), k = HOLD_K[lv];
   chargeStop(); mageHold.t = 0;
   chargeCtx.k = k; chargeCtx.lv = lv;
   if (lv && ready(id) && stats.mp >= costOf(id)) burstOut(Math.min(2, lv));
@@ -523,7 +523,7 @@ function tickCharge(now) {
   const { id, t0 } = spellCharge.state, held = now - t0, lv = spellCharge.level(now), max = maxLevel(id);
   if (!S.playing || S.paused || online.dead || player.rollT > 0) { cancelCharge(); return; }
   chargeSet(chargeFrac(held, id) * 2); mageHold.t = held / 1000; chargeAura(lv, lv > chargeTold);
-  if (lv > chargeTold) { chargeTold = lv; if (lv === max) spellPop(id === 'meteor' ? '🌠' : '⚡', id === 'meteor' ? 'Asteroide das Estrelas!' : 'Carga máxima!'); }
+  if (lv > chargeTold) { chargeTold = lv; if (lv === max) spellPop(...(PEAK[id] || ['⚡', 'Carga máxima!'])); }
   if (id === 'meteor' && lv > 1) impact.darkT = Math.max(impact.darkT, .3); // o céu já responde
   if (held > 9000) releaseCharge(id); // o servidor esquece a carga depois de 12 s
 }

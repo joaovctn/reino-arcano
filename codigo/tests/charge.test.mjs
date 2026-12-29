@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CHARGEABLE, HOLD_K, HOLD_S, chargeFrac, chargeK, chargeLevel, createCharge } from '../src/magic/charge.js';
+import { CHARGEABLE, CLASS_CHARGE, HOLD_COST, HOLD_K, HOLD_S, chargeFrac, chargeK, chargeLevel, createCharge, PEAK } from '../src/magic/charge.js';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8'), W = 'api/src/ReinoArcano.Api/World/';
 
 test('níveis da carga: só o Meteoro tem o quarto (Asteroide das Estrelas)', () => {
@@ -17,6 +17,7 @@ test('createCharge: um por vez, soltar devolve nível e força, cancelar não la
 });
 test('a tela promete a mesma força que o servidor entrega', () => {
   const s = read(W + 'Zone.Comfort.cs'), nums = n => s.match(new RegExp(n + ' = \\[([^\\]]+)\\]'))[1].split(',').map(Number);
-  assert.deepEqual(HOLD_S.slice(1), nums('HoldAt')); assert.deepEqual(HOLD_K, nums('HoldMul')); assert.match(s, /id == "meteor" && t >= Data\.HoldAt\[2\] \? 3/); assert.match(s, /s\.Ticks <= 3 \|\| s\.Id == "tornado"/);
+  assert.deepEqual(HOLD_S.slice(1), nums('HoldAt')); assert.deepEqual(HOLD_K, nums('HoldMul')); assert.deepEqual(HOLD_COST, nums('HoldCost'));
+  const set = n => [...s.match(new RegExp(n + ' = \\[([^\\]]+)\\]'))[1].matchAll(/"(\w+)"/g)].map(m => m[1]); assert.deepEqual(set('HoldSet'), [...CHARGEABLE, ...CLASS_CHARGE]); assert.deepEqual(set('HoldPeak').sort(), Object.keys(PEAK).sort());
   assert.deepEqual(CHARGEABLE, ['meteor', 'wave', 'quake', 'tornado', 'roots']);
 });

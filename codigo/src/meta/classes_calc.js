@@ -57,7 +57,7 @@ export const HERO_CLASSES = [
       { id: 'heroic_charge', name: 'Investida Heroica', icon: '🦬', cd: 4500, cost: 15, key: '2', desc: 'Avança 14 m esmagando e atordoando inimigos no caminho.' },
       { id: 'whirlwind', name: 'Redemoinho de Aço', icon: '🌪️', cd: 5500, cost: 25, key: '3', desc: 'Gira a lâmina em 360° cortando tudo em volta.' },
       { id: 'shield_wall', name: 'Muralha do Escudo', icon: '🛡️', cd: 9000, cost: 20, key: '4', desc: 'Reduz 60% do dano por 5 s e chama os inimigos em volta para você.' },
-      { id: 'seismic_slam', name: 'Terremoto da Espada', icon: '🌋', cd: 8000, cost: 35, key: '5', desc: 'Crava a lâmina no chão e lança onda sísmica devastadora.' }
+      { id: 'seismic_slam', name: 'Terremoto da Espada', icon: '🌋', cd: 8000, cost: 35, key: '5', desc: 'Crava a lâmina no chão e lança onda sísmica devastadora. Segure 2,4 s: Ruptura do Mundo.' }
     ],
     buyableSkills: [
       { id: 'war_flame_blade', name: 'Lâmina Flamejante', icon: '🔥', price: 180, cd: 5000, cost: 20, desc: 'Explode à frente e deixa os inimigos em chamas.' },
@@ -82,7 +82,7 @@ export const HERO_CLASSES = [
     basicAttack: { id: 'basic_arrow', name: 'Lançar Flecha', icon: '🏹', cd: 550, desc: 'Dispara uma flecha na direção da mira e gera Foco. A terceira de cada série é a mais forte.' },
     skills: [
       { id: 'rapid_shot', name: 'Disparo Rápido', icon: '🎯', cd: 900, cost: 6, key: '1', desc: 'Rajada de 3 flechas rápidas com alto crítico.' },
-      { id: 'piercing_arrow', name: 'Flecha Perfurante', icon: '🌠', cd: 3800, cost: 18, key: '2', desc: 'Flecha energética que atravessa todos em linha reta.' },
+      { id: 'piercing_arrow', name: 'Flecha Perfurante', icon: '🌠', cd: 3800, cost: 18, key: '2', desc: 'Flecha energética que atravessa todos em linha reta. Segure 2,4 s: Flecha do Sol.' },
       { id: 'arrow_rain', name: 'Chuva de Flechas', icon: '🌧️', cd: 6500, cost: 28, key: '3', desc: 'Faz chover flechas numa grande área marcada.' },
       { id: 'evasive_leap', name: 'Salto com Armadilha', icon: '🪤', cd: 5500, cost: 16, key: '4', desc: 'Salta para trás e deixa no chão uma armadilha que congela quem pisar.' },
       { id: 'eagle_eye', name: 'Olho de Águia', icon: '🦅', cd: 12000, cost: 22, key: '5', desc: '+45% Crítico e +25% Velocidade por 7 s.' }
@@ -113,7 +113,7 @@ export const HERO_CLASSES = [
       { id: 'soul_drain', name: 'Dreno de Alma', icon: '🦇', cd: 3800, cost: 18, key: '2', desc: 'Rouba energia vital dos inimigos à frente e cura você.' },
       { id: 'raise_dead', name: 'Erguer Mortos', icon: '💀', cd: 10000, cost: 30, key: '3', desc: 'Invoca até 3 Esqueletos aliados 3D para lutar por você.' },
       { id: 'abyss_pit', name: 'Poço do Abismo', icon: '🕳️', cd: 7500, cost: 26, key: '4', desc: 'Abre um vórtice sombrio que puxa e consome inimigos.' },
-      { id: 'shadow_nova', name: 'Nova das Trevas', icon: '👁️', cd: 8500, cost: 34, key: '5', desc: 'Explosão de trevas que aplica lentidão e dano massivo.' }
+      { id: 'shadow_nova', name: 'Nova das Trevas', icon: '👁️', cd: 8500, cost: 34, key: '5', desc: 'Explosão de trevas que aplica lentidão e dano massivo. Segure 2,4 s: Eclipse.' }
     ],
     buyableSkills: [
       { id: 'dk_abyss_chains', name: 'Correntes do Abismo', icon: '⛓️', price: 200, cd: 6500, cost: 22, desc: 'Prende e atordoa inimigos em área com correntes sombrias.' },

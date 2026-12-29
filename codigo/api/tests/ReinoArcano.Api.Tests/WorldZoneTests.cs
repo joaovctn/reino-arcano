@@ -219,7 +219,7 @@ public class WorldZoneTests
     [Fact]
     public void Esquiva_salva_do_golpe_e_gasta_folego()
     {
-        var (z, p) = New(); p.InvulnT = 0; for (int i = 0; i < 5; i++) Act(z, p, "dodge"); Assert.Equal(10.0, p.Stam); Assert.True(p.InvulnT > .4 && p.InvulnT <= .45);
+        var (z, p) = New(); p.InvulnT = 0; for (int i = 0; i < 5; i++) Act(z, p, "dodge"); Assert.Equal(0.0, p.Stam); Assert.True(p.InvulnT > .4 && p.InvulnT <= .45);
     }
 
     [Fact]

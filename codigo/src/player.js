@@ -57,7 +57,7 @@ import { bloodCastle } from './world/blood_castle.js';
 import { applyGuildCapeCrest } from './world/guild_siege.js';
 import { attachGlbToGroup, registerHeroAvatarRef, syncHeroClassAvatar, syncHeroGlbWeapons } from './core/assets3d.js';
 import { castBasicClassAttack, castClassSkill, classDamageTakenMul, classState, classTempSpeedMul, getActiveHeroClass, isShieldWallActive, openClassShopModal, shieldWallReturn } from './magic/class_skills.js';
-import { heroAvatarAssetForClass } from './meta/classes_calc.js';
+import { classSkillById, heroAvatarAssetForClass } from './meta/classes_calc.js';
 import { createContactShadow, updateContactShadowHeight } from './world/contact_shadows.js';
 import { day } from './core/daynight.js';
 import { recordRaidTank, triggerCounterWindow, triggerDodgeRoll, tryCombatRevive } from './world/raid_systems.js';
@@ -78,7 +78,7 @@ import { dropWing, leap, mayLeap, poseSoar, tickSoar } from './online/soar.js';
 import { roomReach } from './online/home.js';
 import { isWater } from './world/terrain.js';
 import { floorOf } from './core/soundscape.js';
-import { holdDown, holdDrop, holdSlow, holdUp } from './magic/hold_cast.js';
+import { holdDown, holdDrop, holdPose, holdSlow, holdUp } from './magic/hold_cast.js';
 import { basicReady } from './magic/arm_combat.js';
 import { isAdmin } from './meta/account.js';
 import { openHealth } from './meta/health_panel.js';
@@ -159,7 +159,7 @@ addEventListener('keydown', e => {
     const extraIdx = ['Digit6', 'Digit7'].indexOf(e.code);
     if (extraIdx >= 0) {
       const skId = meta.classSlots?.[curCls.id]?.[extraIdx];
-      if (skId) castClassSkill(skId);
+      if (skId) { if (!e.repeat && !holdDown(classSkillById(curCls.id, skId), e.code)) castClassSkill(skId); } // 6 e 7 também carregam
       else openClassShopModal(extraIdx);
       return;
     }
@@ -347,9 +347,11 @@ function updateAvatar(dt) {
     if (stats.hurtT > (st.hurtWas || 0) + .05 && now > (st.hurtNext || 0)) { st.hurtAt = now; st.hurtNext = now + 850; st.hurtBig = (st.hpWas ?? stats.hp) - stats.hp > stats.maxHp * .14; } st.hurtWas = stats.hurtT; st.hpWas = stats.hp; st.soft = false; // reage no máximo a cada 0,85 s: apanhar de vários não trava o corpo
     st.look = !fight && !mounted ? (st.look || 0) + (clamp(wrap(aim - g.face), -1, 1) * (Math.abs(wrap(aim - g.face)) < 2 ? .8 : 0) - (st.look || 0)) * Math.min(1, dt * 6) : 0;
     if ((player.castT || 0) > (st.castPrev || 0) + .02) { st.castMax = player.castT; st.castMove = castGesture(player.castId, player.castN || 0); } st.castPrev = player.castT || 0;
-    st.speed = sp; st.draw = c?.isBow ? Math.min(1, c.t / Math.max(.05, c.dur)) : 0; st.move = null;
+    const HP = holdPose(); if (HP) player.fightUntil = now + 900;
+    st.speed = sp; st.draw = HP?.draw ? HP.draw : c?.isBow ? Math.min(1, c.t / Math.max(.05, c.dur)) : 0; st.move = null;
     if (fell && !mounted) { st.move = 'die'; st.u = st.uRaw = Math.min(1, player.downT / .95); }
     else if (player.attackAnimT > 0) { st.move = player.attackMove; st.u = Math.pow(atkU, .86); st.uRaw = atkU; }
+    else if (HP?.move) { st.move = HP.move; st.u = st.uRaw = HP.u; } // carregando: a arma fica armada
     else if (rolling) { st.move = 'roll'; st.u = st.uRaw = ru; }
     else if (player.castT > 0 && getActiveHeroClass().id === 'mage') { st.move = st.castMove || 'staffcast'; st.u = st.uRaw = 1 - player.castT / (st.castMax || .42); }
     else if (player.soar || air && player.vy === GLIDE_FALL && player.jump > 1.4) { st.move = 'soar'; st.u = st.uRaw = .5; st.air = true; st.speed = 0; }
