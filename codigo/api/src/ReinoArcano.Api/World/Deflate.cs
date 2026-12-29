@@ -14,7 +14,7 @@ public static class DeflateExt
 {
     public static void UseDeflateSockets(this IApplicationBuilder app, string path)
     {
-        app.UseWebSockets();
+        app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
         app.Use((ctx, next) => { if (ctx.Request.Path.StartsWithSegments(path) && ctx.Features.Get<IHttpWebSocketFeature>() is { IsWebSocketRequest: true } f) ctx.Features.Set<IHttpWebSocketFeature>(new DeflateSockets(f)); return next(ctx); });
     }
 }

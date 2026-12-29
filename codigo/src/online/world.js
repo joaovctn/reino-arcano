@@ -120,27 +120,35 @@ async function connect(quiet = false) {
   try {
     await loadSignalR();
     const h = new window.signalR.HubConnectionBuilder().withUrl(API_URL + '/hubs/world', { withCredentials: false, accessTokenFactory: () => account.token || '' }).withAutomaticReconnect(BACK).configureLogging(window.signalR.LogLevel?.None ?? 6).build();
-    h.serverTimeoutInMilliseconds = 40000;
+    h.keepAliveIntervalInMilliseconds = 10000;
+    h.serverTimeoutInMilliseconds = 45000;
     h.on('s', d => { if (hub === h) snapshot(d); }); h.on('kicked', () => { if (hub !== h) return; leaving = true; endOnline('Sua sessão acabou aqui: a conta entrou em outro aparelho ou a senha mudou.'); });
     h.onreconnecting(() => { if (hub === h) lost(); });
-    h.onreconnected(() => hub === h && enter().catch(() => endOnline('Não foi possível voltar ao reino.')));
+    h.onreconnected(() => hub === h && enter(true).then(ok => { if (!ok && hub === h && !leaving) revive(); }).catch(() => { if (hub === h && !leaving) revive(); }));
     h.onclose(() => { if (hub === h && !leaving) endOnline('Você saiu do reino: a conexão caiu.'); });
-    hub = h; await h.start(); return await enter();
+    hub = h; await h.start(); return await enter(quiet);
   } catch (e) { hub = null; if (quiet) return false; setOnlineStatus(''); fail(/401|Unauthorized/.test(String(e?.message)) ? 'Sua sessão venceu. Entre de novo com sua conta.' : 'O servidor do reino não respondeu. Ele pode levar 1 minuto para acordar; tente de novo.'); return false; }
 }
 // A conexão caiu: o mundo fica congelado na tela e o seu lugar, guardado no servidor. Voltou, continua de onde estava.
 function lost() { if (!online.lost) online.lost = performance.now(); setOnlineStatus('📶 Conexão caiu. Seu lugar está guardado, voltando…'); }
 let lastSnap = 0, reviving = false;
-// O celular às vezes troca de rede (ou volta do bolso) e a conexão velha fica muda por muito tempo sem avisar. Sete segundos sem foto do mundo: abre outra
+// O celular às vezes troca de rede (ou volta do bolso) e a conexão velha fica muda por muito tempo sem avisar. Doze segundos sem foto do mundo: abre outra
 async function revive() {
   if (reviving || leaving || !hub) return; reviving = true; const old = hub; hub = null; lost(); old.stop().catch(() => { /* já caiu */ });
   try { for (const wait of BACK) { await new Promise(f => setTimeout(f, wait)); if (leaving) return; if (await connect(true)) return; } endOnline('Não foi possível voltar ao reino.'); } finally { reviving = false; }
 }
-if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => { if (!document.hidden && online.on && hub && performance.now() - lastSnap > 3000) revive(); }); addEventListener('online', () => { if (online.on && hub && performance.now() - lastSnap > 1500) revive(); }); }
-async function enter() {
-  early = []; const r = await hub.invoke('Enter', wantCls);
-  if (r?.error && /acordando/.test(r.error) && tries++ < 8) { setOnlineStatus('O reino está acordando…'); await new Promise(f => setTimeout(f, 2500)); return hub ? enter() : false; } tries = 0;
-  if (!r || r.error) { endOnline(r?.error || 'O servidor recusou a entrada.'); return false; }
+if (typeof document !== 'undefined') { document.addEventListener('visibilitychange', () => { if (!document.hidden && online.on && hub && performance.now() - lastSnap > 4500) revive(); }); addEventListener('online', () => { if (online.on && hub && performance.now() - lastSnap > 2000) revive(); }); }
+async function enter(quiet = false) {
+  early = []; let r;
+  try { r = await hub.invoke('Enter', wantCls); }
+  catch (e) { early = null; throw e; }
+  if (r?.error && /acordando|ocupado/i.test(r.error)) {
+    early = null;
+    if (quiet) return false;
+    if (tries++ < 8) { setOnlineStatus('O reino está acordando…'); await new Promise(f => setTimeout(f, 2500)); return hub ? enter(false) : false; }
+  }
+  tries = 0;
+  if (!r || r.error) { early = null; if (quiet && !/suspensa|apagada/i.test(r?.error || '')) return false; endOnline(r?.error || 'O servidor recusou a entrada.'); return false; }
   resetMobsMmo(); clearEnemies(); clearWorld();
   online.pid = r.id; online.cat = { nodes: [], mats: {}, recipes: [], cols: [], ...r.cat, /* o site sobe antes da API: por alguns minutos o cliente novo fala com o servidor antigo */ items: Object.fromEntries(r.cat.items.map(i => [i.id, i])), quests: Object.fromEntries(r.cat.quests.map(q => [q.id, q])) };
   Object.assign(player, { x: r.x, z: r.z, mx: 0, mz: 0, jump: 0, fly: 0 }); lastSent = null; online.dead = false; online.on = true; if (online.lost) { online.lost = 0; if (r.back) banner('📶 De volta ao mesmo lugar', 2.2); } else qolStart(); lastSnap = performance.now(); setOnlineStatus(''); const q = early; early = null; for (const d of q) snapshot(d); return true;
@@ -359,7 +367,7 @@ const foeShots = []; let goalT = 0, moonT = 0;
 export function updateOnline(dt) {
   tickField(dt); tickFoeShots(dt); updateGhosts(dt); tickTrain(dt); tickRaid(dt, id => (id === online.pid ? player : others.get(id)?.g.position));
   for (let i = corpses.length - 1; i >= 0; i--) { const c = corpses[i]; c.t += dt; tickFall(c, dt); if (c.t > 1.6) c.g.position.y = c.y - (c.t - 1.6) * 1.1; if (c.t > 3.2) { scene.remove(c.g); c.g.__glbAnim?.dispose?.(); corpses.splice(i, 1); } }
-  if (!online.on) return; if (hub && !online.lost && !document.hidden && performance.now() - lastSnap > 7000) revive();
+  if (!online.on) return; if (hub && !online.lost && !document.hidden && performance.now() - lastSnap > 12000) revive();
   if ((goalT -= dt) <= 0) { goalT = .5; if (!online.me?.inst) mission.marker = questSpot(); else { online.goal = { text: placeGoal() }; mission.marker = null; } drawGoal(); } // o Titã anda, o minério some e o acampamento mais perto muda: a estrela acompanha
   if (online.dead) player.rooted = .2; if (online.me?.inst && online.me.place !== 'arena') { impact.darkT = Math.max(impact.darkT, .6); const r = online.run, al = online.altar, off = al && al.until > performance.now() ? [al.x, al.z] : r?.seals?.find(x => !x[2]); mission.marker = off ? { x: off[0], z: off[1] } : null; } for (const e of mobs.values()) if (e.fx || e.frozen) showFx(e);
   if ((sendT -= dt) <= 0 && !online.dead) { sendT = .1; const m = [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(2)]; if (!lastSent || m.some((v, i) => Math.abs(v - lastSent[i]) > .02)) { lastSent = m; call('Move', ...m); } }

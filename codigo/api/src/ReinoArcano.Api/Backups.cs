@@ -18,8 +18,8 @@ public class Backups(IServiceScopeFactory scopes, ILogger<Backups> log) : Backgr
             await Task.Delay(TimeSpan.FromSeconds(40), stop); using var t = new PeriodicTimer(TimeSpan.FromHours(3)); // o servidor gratuito dorme e acorda: por isso olha ao ligar, e não numa hora marcada
             do
             {
-                try { using var s = scopes.CreateScope(); var db = s.ServiceProvider.GetRequiredService<ScoresDb>(); if (db.Database.ProviderName?.Contains("Npgsql") != true) return; db.Database.ExecuteSqlRaw(Create); db.Database.ExecuteSqlRaw(Copy); db.Database.ExecuteSqlRaw(Trim); }
-                catch (Exception e) { log.LogError(e, "Não fez a cópia do dia; tenta de novo em 3 horas"); }
+                try { using var s = scopes.CreateScope(); var db = s.ServiceProvider.GetRequiredService<ScoresDb>(); if (db.Database.ProviderName?.Contains("Npgsql") != true) return; await db.Database.ExecuteSqlRawAsync(Create, stop); await db.Database.ExecuteSqlRawAsync(Copy, stop); await db.Database.ExecuteSqlRawAsync(Trim, stop); }
+                catch (Exception e) when (e is not OperationCanceledException) { log.LogError(e, "Não fez a cópia do dia; tenta de novo em 3 horas"); }
             } while (await t.WaitForNextTickAsync(stop));
         }
         catch (OperationCanceledException) { }
