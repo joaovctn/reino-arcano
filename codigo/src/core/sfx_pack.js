@@ -2,6 +2,7 @@
 // @imports-begin
 import { SFX, bell, crackles, epic, holdVoice, nz, registerSounds, riser, route, sound, tn, voiceOk, vol } from './audio.js';
 import { clamp, rand } from './math.js';
+import { bruteCry, initSamples } from './samples.js';
 // @imports-end
 // TRÊS TÉCNICAS, uma para cada tipo de coisa:
 //  • modal():  objeto duro batido (metal, osso, pedra) = soma de tons que NÃO são múltiplos inteiros, cada um
@@ -50,7 +51,7 @@ const VOX = {
   bone: { f: 96, form: [300, 1700, 3100], rough: 17, b: 1.4 }, dragon: { f: 58, form: [300, 700, 1700], rough: 22, b: .8 }
 };
 export function cry(e, what, p, g = 1) { // what: aggro | swing | hurt | die
-  const k = creatureKind(e), z = size(e), v = vol(p) * g; if (v < .03) return; const j = rand(.92, 1.08) * z, X = VOX[k];
+  const k = creatureKind(e), z = size(e), v = vol(p) * g; if (v < .03) return; const j = rand(.92, 1.08) * z, X = VOX[k]; if (k === 'brute' && bruteCry(what, z, v)) return;
   if (X) {
     const base = { form: X.form.map(f => f * Math.pow(z, .5)), rough: X.rough, breath: X.b };
     if (what === 'aggro') voice({ ...base, f0: X.f * j, f1: X.f * j * 1.5, f2: X.f * j * .75, dur: .75 / Math.pow(z, .7), gain: .42 * v, rev: .5 });
@@ -182,9 +183,11 @@ registerSounds({
   cast: () => { bell([659, 988, 1318], .7, .06, 1); nz(.4, { type: 'bandpass', f0: 700, f1: 3400, q: 2, gain: .28, attack: .12, rev: .6 }); },
   levelUp: () => sound.win(),
   win: () => { [[262, 0], [330, .16], [392, .32], [523, .5]].forEach(([f, d]) => { for (const k of [1, 1.004, 1.5]) tn(d > .4 ? 1.6 : .5, { type: 'triangle', f0: f * k, gain: .09, attack: .02, delay: d, rev: .9 }); }); thud(65, .9, .5, .5); },
+  chargeFull: () => { tn(.3, { type: 'triangle', f0: 880, f1: 1320, gain: .14, rev: .5 }); }, // a carga chegou ao máximo
+  tap: () => {}, // botão de janela: só existe gravado (samples.js)
   dodge: () => { air(.32, 220, 1200, .4); nz(.16, { f0: 420, f1: 110, gain: .35, delay: .16 }); },
   hurt: () => { thud(140, .25, .7); nz(.12, { f0: 1300, f1: 240, gain: .5 }); voice({ f0: 175, f1: 150, f2: 105, dur: .24, form: [600, 1100, 2400], gain: .22, breath: .5, attack: .01, rev: .15 }); },
   die: p => { thud(90, .3, .4 * vol(p)); nz(.5, { f0: 700, f1: 90, gain: .4 * vol(p) }); }
 });
 // chamada pelo main.js só para garantir que este arquivo entre no pacote
-export function initSfxPack() { return true; }
+export function initSfxPack() { initSamples(); return true; }

@@ -523,7 +523,7 @@ function tickCharge(now) {
   const { id, t0 } = spellCharge.state, held = now - t0, lv = spellCharge.level(now), max = maxLevel(id);
   if (!S.playing || S.paused || online.dead || player.rollT > 0) { cancelCharge(); return; }
   chargeSet(chargeFrac(held, id) * 2); mageHold.t = held / 1000; chargeAura(lv, lv > chargeTold);
-  if (lv > chargeTold) { chargeTold = lv; if (lv === max) spellPop(...(PEAK[id] || ['⚡', 'Carga máxima!'])); }
+  if (lv > chargeTold) { chargeTold = lv; if (lv === max) sound.chargeFull(), spellPop(...(PEAK[id] || ['⚡', 'Carga máxima!'])); }
   if (id === 'meteor' && lv > 1) impact.darkT = Math.max(impact.darkT, .3); // o céu já responde
   if (held > 9000) releaseCharge(id); // o servidor esquece a carga depois de 12 s
 }
@@ -1230,7 +1230,7 @@ export function dash(dirX = 0, dirZ = 0) {
   player.pushX = f.x * 38; player.pushZ = f.z * 38; player.invuln = Math.max(player.invuln, .45);
   const p = V(player.x, groundY(player.x, player.z) + 1, player.z);
   for (let i = 0; i < 26; i++) glow.add(p.x + rv(.6), p.y + rv(.8), p.z + rv(.6), -f.x * rand(6, 14), rand(0, 2), -f.z * rand(6, 14), rand(.25, .5), .35, .05, [2.2, 2.8, 4], [.4, .6, 1.2], 1, .5, 0);
-  dust(V(p.x, p.y - 1, p.z), 6, 1.5, 2); punch(.004, .35); triggerFovPunch(5, .6); sound.blink(); vibrate(25);
+  dust(V(p.x, p.y - 1, p.z), 6, 1.5, 2); punch(.004, .35); triggerFovPunch(5, .6); sound.dodge(); vibrate(25);
 }
 
 // ======================= cristais de gelo =======================

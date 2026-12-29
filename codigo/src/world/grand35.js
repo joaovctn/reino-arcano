@@ -476,7 +476,7 @@ export function updateGrand35(dt) {
       shockRing(p, [5.5, 2.2, 0.5], 3, 85, 1.0, 0.45);
       beam(p, near0 ? [2.6, 1.7, .6] : [6, 4.5, 1.8], 240, near0 ? 6 : 14, near0 ? .8 : 1.5);
       fire(p, near0 ? 46 : 180, near0 ? 13 : 10, near0 ? 11 : 22, near0 ? 3 : 5, near0 ? 1 : 1.6); embers(p, 60, 16);
-      sound.boom?.(p); S.shake = 5; S.screenFlash = near0 ? .16 : .35;
+      sound.meteorHit(p, true); S.shake = 5; S.screenFlash = near0 ? .16 : .35;
       bigHit(p.clone().add(V(0, .3, 0)), near0 ? 1.1 : 1.9, { ground: true, size: near0 ? 40 : 58, colors: ['#1a0800', '#fff3c4'], runeColor: [4, 2.8, 1], sound: false });
     }
   }

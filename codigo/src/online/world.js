@@ -218,7 +218,7 @@ function event(ev) {
   else if (k === 'gold') { qolEvent(k, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.8, player.z), `+${a} 🪙`, '#fde047'); sound.pickup(); }
   else if (k === 'xp') { qolEvent(k, a); feedXp(a); }
   else if (k === 'loot') { qolEvent(k, a); lootFound(a); }
-  else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.win(); } }
+  else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.levelUp(); } }
   else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (ev[5] && o && distXZ(o.g.position, player) < 45) { const f = V(-Math.sin(c), 0, -Math.cos(c)), q = o.g.position.clone(); burstOut(Math.min(2, ev[5]), q, o.cls); chargeShow(b, ev[5], q, f, aimedSpot(q, f, mobs.values())); } }
   else if (k === 'fall') { const o = others.get(a); if (o && !online.vale) feed(`${o.name} caiu em combate`); }
   else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }

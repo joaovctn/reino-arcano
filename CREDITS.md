@@ -67,6 +67,9 @@ O `CREDITS.md` de lá dá, para o mesmo modelo, mais de uma origem ou licença, 
 ### Montarias (v112)
 - **Quaternius — Ultimate Animated Animals** (`CC0 1.0`, https://quaternius.com/packs/ultimateanimatedanimals.html): modelo do Cervo do Véu (`stag.glb`, recolorido) e os movimentos de andar, trotar e galopar do cavalo, do Fenrir, do urso e o andar do dragão, copiados para os esqueletos do jogo por `codigo/tools/rigmounts.mjs`. O esqueleto do cavalo e do dragão e o voo do dragão foram criados para este projeto.
 
+## Efeitos sonoros
+- `assets/sfx/pack-*.mp3`: gerados por João Victor no **ElevenLabs Sound Effects**, cortados e nivelados por `codigo/tools/sons/montar.py`. Não são distribuídos como sons avulsos. Os demais sons do jogo são calculados em `codigo/src/core/`.
+
 ## 4. Bibliotecas de Runtime
 - **Three.js** (`MIT License`), **MeshoptDecoder** (`MIT License`), **Draco** (`Apache-2.0`).
 

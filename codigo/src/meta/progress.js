@@ -58,7 +58,7 @@ export function addXp(n) {
     lvl.xp -= xpNeed(lvl.level); lvl.level++; lvl.points++; lvl.statPoints = (lvl.statPoints ?? 0) + STAT_POINTS_PER_LEVEL;
     onRpgLevelUp(); followPlan();
     const hero = curClass();
-    banner(`⭐ Nível ${lvl.level}! +1 ponto de ${hero ? 'técnica' : 'magia'} · +1 de status`, 3); sound.perk(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
+    banner(`⭐ Nível ${lvl.level}! +1 ponto de ${hero ? 'técnica' : 'magia'} · +1 de status`, 3); sound.levelUp(); vibrate([40, 40, 80]); track('level_up', null, lvl.level);
     const nova = Object.keys(UNLOCKS).find(id => UNLOCKS[id].level === lvl.level);
     toast(`⭐ Nível ${lvl.level} · +${Math.round((levelPower(lvl.level) / levelPower(lvl.level - 1) - 1) * 100)}% de dano`, hero ? treeNews(hero, lvl.level) : nova ? `${SPELL[nova].icon} ${SPELL[nova].name} disponível no Grimório!` : 'Gaste o ponto no Grimório');
   }

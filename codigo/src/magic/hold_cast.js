@@ -12,6 +12,7 @@ import { shockRing } from '../fx/spellfx.js';
 import { nz, sound, tn } from '../core/audio.js';
 import { rumble, spellPop } from '../ui/feedback.js';
 import { CLASS_CHARGE, PEAK, affordable, chargeLevel, maxLevel } from './charge.js';
+import { humStart, humStop } from '../core/samples.js';
 // @imports-end
 const COL = { warrior: ['#ffb35a', [4, 2.2, .7]], archer: ['#b9e36a', [1.8, 3.6, .8]], mage: ['#7dd3fc', [.9, 2.4, 4.4]], dark_mage: ['#b06bff', [2.2, .8, 4.2]] };
 export const held = { id: null, src: null, t: 0, lv: 0 };
@@ -21,10 +22,10 @@ export const canHold = id => online.on ? !['arena', 'vale'].includes(online.me?.
 export function holdDown(sk, src) {
   if (!canHold(sk.id) || classState.cast || online.dead || player.soar || online.locked?.(sk.id) || performance.now() < (classState.cooldowns[sk.id] || 0) || stats.mp < skillCost(sk)) return false;
   if (!online.on && lockedAt(getActiveHeroClass().id, sk.id)) return false;
-  Object.assign(held, { id: sk.id, src, t: 0, at: performance.now(), lv: 0, cost: skillCost(sk) }); if (online.on) online.act('Act', 'hold', [sk.id]); if (getActiveHeroClass().id === 'archer') sound.bowDraw?.(); return true;
+  Object.assign(held, { id: sk.id, src, t: 0, at: performance.now(), lv: 0, cost: skillCost(sk) }); if (online.on) online.act('Act', 'hold', [sk.id]); if (getActiveHeroClass().id === 'archer') sound.bowDraw?.(); humStart(); return true;
 }
-export function holdUp(src) { if (!held.id || held.src !== src) return false; const { id, cost } = held, lv = affordable(chargeLevel(performance.now() - held.at, id), cost, stats.mp); held.id = null; if (lv) burstOut(Math.min(2, lv)); castClassSkill(id, lv); return true; }
-export function holdDrop() { held.id = null; }
+export function holdUp(src) { if (!held.id || held.src !== src) return false; const { id, cost } = held, lv = affordable(chargeLevel(performance.now() - held.at, id), cost, stats.mp); held.id = null; humStop(); if (lv) burstOut(Math.min(2, lv)); castClassSkill(id, lv); return true; }
+export function holdDrop() { if (held.id) humStop(); held.id = null; }
 const colors = cls => COL[cls] || COL.mage;
 // a onda que sai junto com a técnica carregada (também para o amigo que você vê carregar)
 export function burstOut(lv, at = null, cls = getActiveHeroClass().id) {
@@ -33,7 +34,7 @@ export function burstOut(lv, at = null, cls = getActiveHeroClass().id) {
 }
 export function tickHold() { // conta no relógio, não por quadro: no celular lento a carga demorava mais na tela do que no servidor
   if (!held.id) return; if (!S.playing || S.paused || online.dead || player.rollT > 0) { holdDrop(); return; }
-  held.t = (performance.now() - held.at) / 1000; const lv = chargeLevel(held.t * 1000, held.id), up = lv > held.lv; if (up) { held.lv = lv; if (lv === maxLevel(held.id)) spellPop(...(PEAK[held.id] || ['⚡', 'Carga máxima!'])); } chargeAura(held.lv, up);
+  held.t = (performance.now() - held.at) / 1000; const lv = chargeLevel(held.t * 1000, held.id), up = lv > held.lv; if (up) { held.lv = lv; if (lv === maxLevel(held.id)) sound.chargeFull(), spellPop(...(PEAK[held.id] || ['⚡', 'Carga máxima!'])); } chargeAura(held.lv, up);
   if (held.t > 9) holdUp(held.src); // o servidor esquece a carga depois de 12 s
 }
 // a força sendo puxada para o corpo; `up` = acabou de subir de nível

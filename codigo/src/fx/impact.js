@@ -13,6 +13,7 @@ import { rumble } from '../ui/feedback.js';
 import { grassWave } from '../world/grassgpu.js';
 import { CIRCLE_SIZE, drawRuneLayer } from './runecircle.js';
 import { groundTilt } from './ground_tilt.js';
+import { humStart, humStop } from '../core/samples.js';
 // @imports-end
 // Um golpe que parece enorme tem quatro tempos:
 //   1. preparação  — a tela "segura o fôlego": cores se separam, som agudo subindo (charge)
@@ -66,7 +67,7 @@ export function inkFrame(dur = .1, a = '#2b1259', b = '#ffe6b0') {
 // ---------- som da preparação: um brilho agudo que sobe enquanto você carrega ----------
 const hum = { o: null, g: null, f: null };
 export function chargeStart() {
-  const c = SFX.ctx; if (!c || !SFX.on || hum.o) return;
+  const c = SFX.ctx; if (!c || !SFX.on || hum.o || humStart()) return;
   hum.o = c.createOscillator(); hum.g = c.createGain(); hum.f = c.createBiquadFilter();
   hum.o.type = 'sawtooth'; hum.o.frequency.value = 220; hum.f.type = 'bandpass'; hum.f.Q.value = 6; hum.f.frequency.value = 900;
   hum.g.gain.value = .0001; hum.o.connect(hum.f); hum.f.connect(hum.g); hum.g.connect(SFX.out); hum.o.start();
@@ -78,7 +79,7 @@ export function chargeSet(k) {
   hum.g.gain.setTargetAtTime(.015 + k * .06, t, .05);
 }
 export function chargeStop() {
-  impact.charge = 0; if (!hum.o) return;
+  impact.charge = 0; if (humStop() || !hum.o) return;
   const t = SFX.ctx.currentTime, o = hum.o; hum.g.gain.setTargetAtTime(.0001, t, .03); o.stop(t + .2);
   hum.o = hum.g = hum.f = null;
 }

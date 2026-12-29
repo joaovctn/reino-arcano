@@ -41,7 +41,7 @@ self.addEventListener('fetch', e => {
   }
   if (url.origin === location.origin) {
     // modelos 3D (.glb) e texturas PBR (.jpg/.webp) são pesados e imutáveis: cache primeiro para abrir rápido no 4G!
-    if (/\/assets\/.*\.(glb|gltf|jpg|jpeg|webp|png)$/i.test(url.pathname)) {
+    if (/\/assets\/.*\.(glb|gltf|jpg|jpeg|webp|png|mp3)$/i.test(url.pathname)) {
       e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
         if (res.ok) { const copy = res.clone(); caches.open(LIBS).then(c => c.put(req, copy)); }
         return res;
