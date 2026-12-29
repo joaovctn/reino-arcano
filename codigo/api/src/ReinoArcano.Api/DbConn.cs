@@ -18,6 +18,6 @@ public static class DbConn
         var pass = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : "";
         var db = u.AbsolutePath.Trim('/');
         var port = u.Port > 0 ? u.Port : 5432;
-        return $"Host={u.Host};Port={port};Database={db};Username={user};Password={pass};SSL Mode=Require";
+        return $"Host={u.Host};Port={port};Database={db};Username={user};Password={pass};SSL Mode=Require;Keepalive=30;Timeout=30;Command Timeout=30;Maximum Pool Size=20";
     }
 }

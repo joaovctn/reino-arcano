@@ -88,7 +88,9 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     {
         if (!ready) return new { error = "O reino está acordando. Tente de novo em alguns segundos." };
         if (!Data.Classes.ContainsKey(cls) || byConn.ContainsKey(ctx.ConnectionId)) return null;
-        if (zone.BanOf(account) is not null) return new { error = "Esta conta está suspensa pela administração." };
+        var banned = false;
+        if (!await RunAsync(() => banned = zone.BanOf(account) is not null)) return new { error = "Servidor ocupado." };
+        if (banned) return new { error = "Esta conta está suspensa pela administração." };
         var gate = gates.GetOrAdd(account, _ => new SemaphoreSlim(1, 1)); await gate.WaitAsync();
         try
         {
@@ -111,7 +113,10 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                 return new { id = kept.Id, x = kept.X, z = kept.Z, cat = Zone.Catalog(), back = 1 };
             }
             if (byConn.Count >= Data.MaxPlayers) return new { error = "O reino está cheio. Tente de novo em instantes." };
-            var c = Character.FromJson(await saver.LoadAsync(account, cls), cls); var p = new Player(Interlocked.Increment(ref nextId), account, name, c) { Vault = Vault.FromJson(await saver.LoadAsync(account, CharacterSaver.VaultKey)) }; var s = new Session(p, ctx);
+            string? charJson, vaultJson;
+            try { charJson = await saver.LoadAsync(account, cls); vaultJson = await saver.LoadAsync(account, CharacterSaver.VaultKey); }
+            catch (Exception e) { log.LogWarning(e, "Banco ocupado ao carregar herói {Account}", account); health.Error("entrada", e); return new { error = "O reino está acordando. Tente de novo em alguns segundos." }; }
+            var c = Character.FromJson(charJson, cls); var p = new Player(Interlocked.Increment(ref nextId), account, name, c) { Vault = Vault.FromJson(vaultJson) }; var s = new Session(p, ctx);
             if (ctx.ConnectionAborted.IsCancellationRequested) return null;
             byConn[ctx.ConnectionId] = s; byAccount[account] = ctx.ConnectionId;
             if (!await RunAsync(() => zone.Join(p))) { byConn.TryRemove(ctx.ConnectionId, out _); byAccount.TryRemove(account, out _); return new { error = "Servidor ocupado." }; }
@@ -166,7 +171,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     private async Task DropCoreAsync(string conn)
     {
         if (!byConn.TryRemove(conn, out var s)) return; byAccount.TryRemove(new KeyValuePair<int, string>(s.P.Account, conn));
-        away[s.P.Account] = s.P; await RunAsync(() => { zone.Vanish(s.P); saver.Queue([s.P], zone.Docs); });
+        away[s.P.Account] = s.P; await RunAsync(() => { zone.Vanish(s.P); saver.Queue([s.P], null); });
     }
     private void SweepAway() { foreach (var (acc, p) in away) if (zone.AwayOver(p) && away.TryRemove(new KeyValuePair<int, Player>(acc, p))) { zone.Leave(p.Id); saver.Queue([p], zone.Docs); } }
     public void Send(string conn, Cmd cmd)
@@ -184,7 +189,8 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
             try { var j = await saver.LoadAsync(0, CharacterSaver.DocKey); if (j is not null) zone.Docs = System.Text.Json.JsonSerializer.Deserialize<WorldDocs>(j) ?? new(); break; }
             catch (Exception e) { log.LogError(e, "Não leu o estado do reino; tenta de novo"); try { await Task.Delay(3000, stop); } catch (OperationCanceledException) { return; } }
         zone.Docs.Muted ??= []; zone.Docs.Reports ??= []; zone.Docs.Silenced ??= []; zone.Docs.Banned ??= [];
-        zone.Checkpoint += p => saver.Queue([p], zone.Docs); zone.Deal += ps => saver.Queue(ps, zone.Docs); ready = true;
+        // Checkpoint salva apenas o jogador; mudanças no documento global do reino usam Deal (Settle) + ciclo de 20s + shutdown.
+        zone.Checkpoint += p => saver.Queue([p], null); zone.Deal += ps => saver.Queue(ps, zone.Docs); ready = true;
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100)); var clock = Stopwatch.StartNew(); double last = 0, saveT = 0; var n = 0; int lastInv = -1, lastTitan = -1, lastCart = -1;
         try
         {
@@ -226,7 +232,8 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
     }
     private async Task SendSafeAsync(string conn, object view)
     {
-        try { await hub.Clients.Client(conn).SendAsync("s", view); }
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        try { await hub.Clients.Client(conn).SendAsync("s", view, cts.Token); }
         catch (Exception e) { log.LogDebug(e, "Falha ao enviar snapshot para {Conn}", conn); }
     }
 }

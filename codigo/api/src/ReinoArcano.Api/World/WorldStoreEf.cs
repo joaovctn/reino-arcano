@@ -21,12 +21,19 @@ public class EfCharacterStore(IServiceScopeFactory scopes) : ICharacterStore
     }
     public async Task SaveAsync(IReadOnlyList<SaveRow> rows)
     {
+        if (rows.Count == 0) return;
         using var s = scopes.CreateScope(); var db = s.ServiceProvider.GetRequiredService<ScoresDb>();
+        var accs = rows.Select(r => r.Account).Distinct().ToArray();
+        var existing = (await db.Characters.Where(c => accs.Contains(c.AccountId)).ToListAsync()).ToDictionary(c => (c.AccountId, c.Cls));
+        var now = DateTime.UtcNow;
         foreach (var r in rows)
         {
-            var row = await db.Characters.FindAsync(r.Account, r.Cls);
-            if (row is null) db.Characters.Add(row = new CharacterRow { AccountId = r.Account, Cls = r.Cls });
-            row.Json = r.Json; row.Level = r.Level; row.Gold = r.Gold; row.UpdatedAt = DateTime.UtcNow;
+            if (!existing.TryGetValue((r.Account, r.Cls), out var row))
+            {
+                row = new CharacterRow { AccountId = r.Account, Cls = r.Cls };
+                db.Characters.Add(row); existing[(r.Account, r.Cls)] = row;
+            }
+            row.Json = r.Json; row.Level = r.Level; row.Gold = r.Gold; row.UpdatedAt = now;
         }
         await db.SaveChangesAsync(); // um SaveChanges = uma transação
     }

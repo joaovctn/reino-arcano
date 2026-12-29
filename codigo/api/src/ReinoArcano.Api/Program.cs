@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.SignalR;
 using System.Security.Claims;
@@ -17,7 +18,7 @@ builder.Services.AddDbContext<ScoresDb>(o =>
     // Mesmo código, dois bancos: se a conexão for um Postgres (Neon, grátis e permanente), usa Npgsql;
     // senão, SQLite num arquivo local (bom para desenvolver). O Entity Framework esconde a diferença.
     var cs = builder.Configuration.GetConnectionString("Scores") ?? "Data Source=scores.db";
-    if (DbConn.IsPostgres(cs)) o.UseNpgsql(DbConn.ToNpgsql(cs)); else o.UseSqlite(cs);
+    if (DbConn.IsPostgres(cs)) o.UseNpgsql(DbConn.ToNpgsql(cs), npg => npg.EnableRetryOnFailure(3, TimeSpan.FromSeconds(4), null)); else o.UseSqlite(cs);
 });
 
 // Proxy reverso (Render): pega o IP real do jogador (último salto adicionado pelo Render, ForwardLimit = 1),
@@ -35,7 +36,12 @@ var origins = builder.Configuration.GetSection("AllowedOrigins").Get<string[]>()
               ?? ["https://joaovctn.github.io", "http://localhost:8080"];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origins).WithMethods("GET", "POST", "PUT", "DELETE")
     .WithHeaders("Content-Type", "Authorization", "X-Requested-With", "X-SignalR-User-Agent"))); // os 2 últimos: cabeçalhos do cliente SignalR
-builder.Services.AddSignalR();
+builder.Services.AddSignalR(o =>
+{
+    o.KeepAliveInterval = TimeSpan.FromSeconds(10);
+    o.ClientTimeoutInterval = TimeSpan.FromSeconds(45);
+    o.HandshakeTimeout = TimeSpan.FromSeconds(30);
+});
 // mundo online: laço da simulação e gravação dos personagens, cada um no seu serviço
 builder.Services.AddSingleton<ICharacterStore, EfCharacterStore>();
 builder.Services.AddSingleton<Health>();
@@ -87,6 +93,7 @@ if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
     jwtKey = "chave-jwt-so-para-desenvolvimento-local-123456";
 }
 var authService = new AuthService(jwtKey);
+var stampCache = new ConcurrentDictionary<int, (int? Stamp, long Until)>();
 builder.Services.AddSingleton(authService);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o => { o.MapInboundClaims = false; o.TokenValidationParameters = authService.ValidationParameters;
@@ -96,7 +103,20 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             OnTokenValidated = async c =>
             {
                 if (!int.TryParse(c.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value, out var id)) { c.Fail("sem conta"); return; }
-                try { var stamp = await c.HttpContext.RequestServices.GetRequiredService<ScoresDb>().Accounts.Where(a => a.Id == id).Select(a => (int?)a.Stamp).FirstOrDefaultAsync(c.HttpContext.RequestAborted); if (stamp != AuthService.StampOf(c.Principal!)) c.Fail("login vencido"); }
+                var expected = AuthService.StampOf(c.Principal!);
+                var nowMs = Environment.TickCount64;
+                if (stampCache.TryGetValue(id, out var cached) && cached.Until > nowMs)
+                {
+                    if (cached.Stamp != expected) c.Fail("login vencido");
+                    return;
+                }
+                try
+                {
+                    var stamp = await c.HttpContext.RequestServices.GetRequiredService<ScoresDb>().Accounts.Where(a => a.Id == id).Select(a => (int?)a.Stamp).FirstOrDefaultAsync(c.HttpContext.RequestAborted);
+                    if (stampCache.Count > 4096) stampCache.Clear();
+                    stampCache[id] = (stamp, nowMs + 30_000);
+                    if (stamp != expected) c.Fail("login vencido");
+                }
                 catch (Exception e) when (e is not OperationCanceledException) { c.HttpContext.RequestServices.GetRequiredService<ILogger<AuthService>>().LogWarning(e, "Banco fora do ar: não deu para conferir se o login ainda vale"); } // soluço do banco não pode deslogar todo mundo; sem banco, nada abaixo grava mesmo
             } };
     });
@@ -105,20 +125,30 @@ var admins = builder.Configuration.GetSection("Admins").Get<string[]>() ?? [];
 
 var app = builder.Build();
 
-using (var scope = app.Services.CreateScope())
+for (int attempt = 1; ; attempt++)
 {
-    var db = scope.ServiceProvider.GetRequiredService<ScoresDb>();
-    db.Database.EnsureCreated();
-    // v27: EnsureCreated só cria tabelas novas; ele NÃO adiciona colunas numa tabela que já existe.
-    // No Postgres de produção, a coluna Class entra com ALTER TABLE ... IF NOT EXISTS (roda sempre, sem erro).
-    var pg = db.Database.ProviderName?.Contains("Npgsql") == true;
-    // tabela do mundo online: o banco de produção já existia, então EnsureCreated não a cria sozinho
-    db.Database.ExecuteSqlRaw($"CREATE TABLE IF NOT EXISTS \"Characters\" (\"AccountId\" integer NOT NULL, \"Cls\" varchar(16) NOT NULL, \"Level\" integer NOT NULL, \"Gold\" bigint NOT NULL, \"Json\" text NOT NULL, \"UpdatedAt\" {(pg ? "timestamptz" : "TEXT")} NOT NULL, PRIMARY KEY (\"AccountId\", \"Cls\"))");
-    if (pg)
+    try
     {
-        db.Database.ExecuteSqlRaw("ALTER TABLE \"Scores\" ADD COLUMN IF NOT EXISTS \"Class\" text NULL");
-        db.Database.ExecuteSqlRaw("ALTER TABLE \"Accounts\" ADD COLUMN IF NOT EXISTS \"RecoveryHash\" text NULL, ADD COLUMN IF NOT EXISTS \"Stamp\" integer NOT NULL DEFAULT 0");
-        db.Database.ExecuteSqlRaw(Backups.Create);
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ScoresDb>();
+        db.Database.EnsureCreated();
+        // v27: EnsureCreated só cria tabelas novas; ele NÃO adiciona colunas numa tabela que já existe.
+        // No Postgres de produção, a coluna Class entra com ALTER TABLE ... IF NOT EXISTS (roda sempre, sem erro).
+        var pg = db.Database.ProviderName?.Contains("Npgsql") == true;
+        // tabela do mundo online: o banco de produção já existia, então EnsureCreated não a cria sozinho
+        db.Database.ExecuteSqlRaw($"CREATE TABLE IF NOT EXISTS \"Characters\" (\"AccountId\" integer NOT NULL, \"Cls\" varchar(16) NOT NULL, \"Level\" integer NOT NULL, \"Gold\" bigint NOT NULL, \"Json\" text NOT NULL, \"UpdatedAt\" {(pg ? "timestamptz" : "TEXT")} NOT NULL, PRIMARY KEY (\"AccountId\", \"Cls\"))");
+        if (pg)
+        {
+            db.Database.ExecuteSqlRaw("ALTER TABLE \"Scores\" ADD COLUMN IF NOT EXISTS \"Class\" text NULL");
+            db.Database.ExecuteSqlRaw("ALTER TABLE \"Accounts\" ADD COLUMN IF NOT EXISTS \"RecoveryHash\" text NULL, ADD COLUMN IF NOT EXISTS \"Stamp\" integer NOT NULL DEFAULT 0");
+            db.Database.ExecuteSqlRaw(Backups.Create);
+        }
+        break;
+    }
+    catch (Exception e) when (attempt < 4)
+    {
+        app.Logger.LogWarning(e, "Banco ainda acordando no boot (tentativa {Attempt}/4); aguardando 2 s...", attempt);
+        Thread.Sleep(2000);
     }
 }
 
@@ -230,7 +260,7 @@ app.MapPost("/api/auth/recover", async (RecoverInput input, ScoresDb db, AuthSer
     if (AuthService.ValidatePassword(input.NewPassword) is { } err) return Results.BadRequest(new { error = err });
     var lower = (input.Username ?? "").Trim().ToLowerInvariant(); var a = await db.Accounts.FirstOrDefaultAsync(x => x.Username.ToLower() == lower);
     if (!auth.VerifyRecovery(a, input.Code)) return Results.BadRequest(new { error = "Nome ou código de resgate não confere." });
-    a!.PasswordHash = auth.Hash(input.NewPassword!); a.Stamp++; var code = auth.Renew(a); await db.SaveChangesAsync(); await world.KickAsync(a.Id);
+    a!.PasswordHash = auth.Hash(input.NewPassword!); a.Stamp++; var code = auth.Renew(a); await db.SaveChangesAsync(); stampCache.TryRemove(a.Id, out _); await world.KickAsync(a.Id);
     var adm = AdminRules.IsAdmin(admins, a.Username); return Results.Ok(new { token = auth.CreateToken(a, isAdmin: adm), username = a.Username, admin = adm, recovery = code });
 }).RequireRateLimiting("auth");
 // as três ações abaixo pedem a senha de novo: um aparelho esquecido aberto não basta. Senha errada responde 400, e não 401, para o jogo não achar que o login venceu
@@ -243,7 +273,7 @@ app.MapPost("/api/auth/password", async (PasswordInput input, ClaimsPrincipal us
 {
     if (AuthService.ValidatePassword(input.NewPassword) is { } err) return Results.BadRequest(new { error = err });
     var a = await db.Accounts.FindAsync(UserId(user)); if (!auth.Verify(a, input.Password ?? "")) return Results.BadRequest(new { error = "Senha incorreta." });
-    a!.PasswordHash = auth.Hash(input.NewPassword!); a.Stamp++; await db.SaveChangesAsync(); await world.KickAsync(a.Id); return Results.Ok(new { token = auth.CreateToken(a, isAdmin: AdminRules.IsAdmin(admins, a.Username)) });
+    a!.PasswordHash = auth.Hash(input.NewPassword!); a.Stamp++; await db.SaveChangesAsync(); stampCache.TryRemove(a.Id, out _); await world.KickAsync(a.Id); return Results.Ok(new { token = auth.CreateToken(a, isAdmin: AdminRules.IsAdmin(admins, a.Username)) });
 }).RequireAuthorization().RequireRateLimiting("auth");
 // apagar de verdade: conta, progresso, heróis, baú e o que ela deixou no reino (anúncios, recados, clã, ranking, denúncias que fez)
 app.MapPost("/api/auth/delete", async (PasswordInput input, ClaimsPrincipal user, ScoresDb db, AuthService auth, WorldService world) =>
@@ -254,6 +284,7 @@ app.MapPost("/api/auth/delete", async (PasswordInput input, ClaimsPrincipal user
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Characters.Where(c => c.AccountId == id).ExecuteDeleteAsync(); await db.Saves.Where(s => s.AccountId == id).ExecuteDeleteAsync(); await db.Accounts.Where(x => x.Id == id).ExecuteDeleteAsync(); if (db.Database.ProviderName?.Contains("Npgsql") == true) await db.Database.ExecuteSqlRawAsync(Backups.Erase, id); await tx.CommitAsync();
     });
+    if (ok) stampCache.TryRemove(id, out _);
     return ok ? Results.Ok(new { deleted = true }) : Results.Json(new { error = "Não consegui apagar agora. Tente de novo em alguns minutos." }, statusCode: 503);
 }).RequireAuthorization().RequireRateLimiting("auth");
 
