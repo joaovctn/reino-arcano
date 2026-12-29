@@ -68,7 +68,7 @@ public partial class Zone
         if (!m.Alive || m.Boss || m.Body is not null || m.S.Id == Data.Dummy) return; double dx = m.X - p.X, dz = m.Z - p.Z, d = Math.Max(.1, Math.Sqrt(dx * dx + dz * dz)); far *= Math.Min(1, .8 / Math.Max(.4, m.S.Radius * m.Scale)); double x = m.X + dx / d * far, z = m.Z + dz / d * far;
         if (Data.InSky(m.X) && m.Inst == 0) { if (!Data.OnSky(x, z)) { if (m.Hp > m.MaxHp * .5) { m.StunT = Math.Max(m.StunT, .8); return; } Near(m.X, m.Z, 0, o => o.Say("plunge", m.Id, Math.Round(x, 1), Math.Round(z, 1), p.Id)); Strike(p, m, m.Hp + 1, 1, "queda"); return; } }
         else if (m.Inst == 0 && !Walls.Clear(m.X, m.Z, x, z)) return; if (m.Inst != 0) { x = Math.Clamp(x, Data.CryptX - 27, Data.CryptX - 1); }
-        m.X = x; m.Z = z;
+        m.X = x; m.Z = z; Pen(m); // empurrado também não atravessa a grade fechada
     }
 
     // ---------- barris e pilares ----------

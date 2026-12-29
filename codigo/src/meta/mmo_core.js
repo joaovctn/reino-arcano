@@ -44,8 +44,10 @@ export function canSubmitOnlineScore(acc, gmUsed = false) {
   return true;
 }
 
+// A ponte do Castelo Rubro fica no céu, bem em cima da praça: sem isto o herói era imortal na primeira parte dela.
+export const offWorld = { on: false };
 export function inSafeZone(x, z, dungeonOn = false) {
-  if (dungeonOn) return false;
+  if (dungeonOn || offWorld.on) return false;
   return Math.hypot((x || 0) - SAFE_ZONE.x, (z || 0) - SAFE_ZONE.z) <= SAFE_ZONE.r;
 }
 

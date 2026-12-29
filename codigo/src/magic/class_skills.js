@@ -50,6 +50,7 @@ import { armDur, armFire, armHit, armMove, armShot, armSound, armSpin, basicRead
 import { armOpen, armsOf } from '../meta/arms_calc.js';
 import { openArsenal } from '../ui/arsenal.js';
 import { MOBILE } from '../config.js';
+import { pillarStrike } from '../world/dungeon2.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -466,6 +467,7 @@ export function castBasicClassAttack() {
   const now = performance.now(), left = (classState.cooldowns[cls.basicAttack.id] || 0) - now, lock = classUsesTargetLock(cls.id);
   if (!lock) tgt.e = null;
   if (left > 0 || classState.cast) { if (left < 380) classState.queue = { id: '', until: now + 480 }; refreshClassSkillBar(); return true; }
+  later(.2, () => pillarStrike(cls.id === 'warrior' ? 5 : 18)); // pilares do enigma da masmorra (world/dungeon2.js)
   if (cls.id === 'warrior') return executeWarriorSwing(null);
   return startL2BasicCast(cls, lock && tgt.e?.alive && distXZ(player, tgt.e.pos) < 42 ? tgt.e : null);
 }
@@ -513,6 +515,7 @@ export function castClassSkill(skillIdOrIndex) {
   classState.cooldowns[skill.id] = now + skillCd(skill); onlineCast(skill.id); if (!online.on) countCast(skill.id, skill); // maestria (magic/power.js)
   if (classUsesTargetLock(cls.id) && tgt.e?.alive) facePoint(tgt.e.pos.x, tgt.e.pos.z);
 
+  later(.2, () => pillarStrike(cls.id === 'warrior' ? 5 : 18));
   const gy = groundY(player.x, player.z);
   const pos = V(player.x, gy, player.z);
   const f = flatForward();

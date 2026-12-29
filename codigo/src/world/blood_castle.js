@@ -20,6 +20,7 @@ import { V } from '../core/util.js';
 import { BLOOD_CASTLE, bloodCastleReward, clampBloodCastlePos, createBloodCastleState, insideBloodCastleBridge, stepBloodCastleState } from './blood_castle_calc.js';
 import { onlineBlocks } from '../online/state.js';
 import { levelPower } from '../meta/skill_tree.js';
+import { offWorld } from '../meta/mmo_core.js';
 // @imports-end
 // Ponte de pedra suspensa sobre abismo vulcânico, cronômetro de 3 min, ondas densas,
 // Portão de Obsidiana destrutível e Estátua de Cristal Arcano com Fonte de Loot 3D!
@@ -36,7 +37,7 @@ export const bloodCastle = {
   braziers: []
 };
 
-let hudEl = null;
+let hudEl = null; const hudTxt = ['', ''];
 
 export function bloodCastleGround(x, z) {
   return bloodCastle.on && insideBloodCastleBridge(x, z) ? BLOOD_CASTLE.y : null;
@@ -260,8 +261,13 @@ function renderHud() {
           ? '🏆 VITÓRIA! Pegue o tesouro na fonte!'
           : '💀 Tempo esgotado!';
   h.hidden = false;
-  h.innerHTML = `<span style="color:#f87171;font-weight:800">🩸 Castelo Rubro · ${mm}:${ss}</span><span>${obj}</span><button id="bcexit" class="alt" style="padding:3px 8px;font-size:11px;min-height:24px">🚪 Sair</button>`;
-  h.querySelector('#bcexit').onclick = () => leaveBloodCastle(false);
+  if (!h.firstChild) { // monta uma vez só: refeito a cada quadro, o botão sumia debaixo do dedo e o toque nunca valia
+    h.innerHTML = '<span style="color:#f87171;font-weight:800"></span><span></span><button id="bcexit" class="alt" style="padding:3px 8px;font-size:11px;min-height:24px">🚪 Sair</button>';
+    h.querySelector('#bcexit').onclick = () => leaveBloodCastle(false);
+  }
+  const title = `🩸 Castelo Rubro · ${mm}:${ss}`;
+  if (hudTxt[0] !== title) h.children[0].textContent = hudTxt[0] = title;
+  if (hudTxt[1] !== obj) h.children[1].textContent = hudTxt[1] = obj;
 }
 
 function spawnBridgeMob(z) {
@@ -294,7 +300,7 @@ export function enterBloodCastle() {
   leaveDungeon();
   bloodCastle.savedPos = { x: player.x, z: player.z };
   bloodCastle.st = createBloodCastleState(lvl.level || 10);
-  bloodCastle.on = true;
+  bloodCastle.on = true; offWorld.on = true;
   bloodCastle.rewarded = false;
   bloodCastle.spawnAcc = 0;
 
@@ -321,7 +327,7 @@ export function enterBloodCastle() {
 
 export function leaveBloodCastle(silent = false) {
   if (!bloodCastle.on) return;
-  bloodCastle.on = false;
+  bloodCastle.on = false; offWorld.on = false;
   bloodCastle.st = null;
   clearEnemies();
   clearBridge();
@@ -346,6 +352,7 @@ export function updateBloodCastle(dt, now) {
   // Mantém jogador e mobs dentro da ponte
   const gateAlive = !!(bloodCastle.gateE && bloodCastle.gateE.alive);
   clampBloodCastlePos(player, gateAlive);
+  for (const e of enemies) if (e.alive && !e.bcTarget) clampBloodCastlePos(e.pos, gateAlive); // o empurrão jogava o defensor para fora da ponte
 
   // Sincroniza HP real dos alvos 3D com a máquina de estados
   st.gateHp = bloodCastle.gateE?.alive ? bloodCastle.gateE.hp : 0;
@@ -388,6 +395,7 @@ export function updateBloodCastle(dt, now) {
   // Vitória: dispara Fonte de Loot 3D + recompensas garantidas!
   if (st.stage === 'won' && !bloodCastle.rewarded) {
     bloodCastle.rewarded = true;
+    for (const e of enemies) if (e.alive && !e.bcTarget) { e.alive = false; e.gone = true; scene.remove(e.g); } // venceu: quem sobrou some, senão matava o herói durante a festa
     const rw = bloodCastleReward(st.lv);
     meta.gold = (meta.gold || 0) + rw.gold;
     meta.jewels ??= { bless: 0, soul: 0 };

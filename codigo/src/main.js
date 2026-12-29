@@ -430,12 +430,13 @@ function updateArena(dt) {
 }
 // sai do mundo (ou do menu) e abre a troca de personagem ou de conta
 function leaveTo_(step) { if (S.playing) { if (S.paused) togglePause(); quit(); } openMmoLobby(step); }
-function quit() { stopOnline(); autoSave(); clearMutators(); stopArena(); stopDuel(); clearClassEntities(); clearBossTelegraphs(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
+function quit() { stopOnline(); autoSave(); clearMutators(); stopArena(); stopDuel(); clearClassEntities(); clearBossTelegraphs(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); leaveBloodCastle(true); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {
   const rep = fightReport('dead', ''); // antes de limpar a cena: o que derrubou você
   nemesisOnDeath(); // quem te derrotou vira (ou fica mais forte como) nêmesis (meta/nemesis.js)
   battle.on = false; stopArena(); // morrer na arena também para a arena (o alvo não ataca, mas o mundo tem perigos)
+  leaveBloodCastle(true); // e desmonta o castelo: o painel dele ficava por cima da tela de fim
   const story = S.mode === 'story', m = mission.cur; abortMission();
   stopReplay(); autoSave();
   if (S.daily) saveDaily(S.score, false);

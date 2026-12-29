@@ -10,6 +10,7 @@ public partial class Zone
     private Mob Spawn(string sp, double x, double z, int lv, int inst, double hpMul = 1, double dmgMul = 1, double scale = 1, string? boss = null, string camp = "temp")
     {
         var s = Data.MobById[sp]; var m = new Mob { Id = ++seq, S = s, Camp = new Camp(camp, x, z, 3, sp, 1, 9999, boss), Lv = lv, MaxHp = Math.Round(s.Hp * hpMul), Dmg = s.Dmg * dmgMul, Scale = scale, Temp = true, Inst = inst };
+        if (inst != 0 && runs.ContainsKey(inst)) { x = Math.Clamp(x, Data.CryptX - 41, Data.CryptX + 13); z = Math.Clamp(z, Data.CryptZ - 10, Data.CryptZ + 110); } // o ajudante chamado perto da parede nascia dentro dela
         Place(m); m.X = m.HomeX = x; m.Z = m.HomeZ = z; if (inst != 0) Harden(m); Mobs.Add(m); byId[m.Id] = m; return m;
     }
     private void Purge(Predicate<Mob> gone) { foreach (var m in Mobs.Where(m => gone(m)).ToArray()) byId.Remove(m.Id); Mobs.RemoveAll(gone); }

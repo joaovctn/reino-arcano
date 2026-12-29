@@ -20,4 +20,19 @@ public class WorldV119Tests
             }
         }
     }
+
+    // Terremoto, onda e flecha perfurante jogam o monstro para trás: ele também não pode passar pela grade nem pela parede.
+    [Fact] public void Empurrao_do_jogador_nao_atravessa_a_grade_nem_a_parede()
+    {
+        var shove = typeof(Zone).GetMethod("Shove", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        foreach (var kind in new[] { "fornalha", "catedral", "raiz", "carcaca", "desafio", "abismo" })
+        {
+            var z = new Zone(5); var c = Character.FromJson(null, "warrior"); c.Level = 80; var p = new Player(1, 1, "Ana", c); z.Join(p); p.X = 0; p.Z = 14; z.Handle(p, new ActCmd("crypt", ["enter", kind])); Assert.True(p.Inst != 0, kind); var r = z.RunOf(p)!;
+            foreach (var (dx, dz) in new[] { (0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0) }) foreach (var m in z.Mobs.Where(q => q.Inst == p.Inst && q.Alive && !q.Boss).ToArray()) for (int i = 0; i < 40; i++)
+            {
+                (p.X, p.Z) = (m.X + dx, m.Z + dz); shove.Invoke(z, [p, m, 6.0]);
+                Assert.True(m.Z < Math.Min(r.GateZ, Data.CryptZ + 111) && m.Z > Data.CryptZ - 11 && Math.Abs(m.X - (Data.CryptX - 14)) <= 27.5, $"{kind}: {m.S.Id} foi parar em {m.X:F1},{m.Z:F1}");
+            }
+        }
+    }
 }

@@ -18,6 +18,8 @@ import { rollItem } from '../meta/gear.js';
 import { player } from '../state.js';
 import { damagePlayer } from '../player.js';
 import { mission } from '../meta/missions.js';
+import { flatForward } from '../magic/spells.js';
+import { isLocked } from '../meta/grimoire.js';
 // @imports-end
 //
 // ARMADILHAS — placas no chão de algumas salas. Ciclo de 3 s: a placa brilha em vermelho (aviso),
@@ -95,7 +97,11 @@ export function areaHit(p, r, kind) {
   if (!dungeon.on || !D.pillars.length || D.solved) return;
   for (const pl of D.pillars) {
     if (pl.lit || Math.hypot(pl.x - p.x, pl.z - p.z) > r + 1.2) continue;
-    if (pl.kind !== kind) { if (kind && Math.random() < .3) popNumber(V(pl.x, FLOOR_Y + 4.8, pl.z), `precisa de ${pl.icon}`, '#e9d5ff'); continue; }
+    if (pl.kind !== kind && elemental()) { if (kind && Math.random() < .3) popNumber(V(pl.x, FLOOR_Y + 4.8, pl.z), `precisa de ${pl.icon}`, '#e9d5ff'); continue; }
+    lightPillar(pl);
+  }
+}
+function lightPillar(pl) {
     pl.lit = true; pl.rune.material.color.setRGB(...pl.col);
     shockRing(V(pl.x, FLOOR_Y + .2, pl.z), pl.col, .5, 5, .6, .2); sound.perk();
     popNumber(V(pl.x, FLOOR_Y + 5, pl.z), `${pl.icon} aceso!`, '#fde68a');
@@ -103,7 +109,14 @@ export function areaHit(p, r, kind) {
       D.solved = true; banner('✨ Enigma resolvido! Um baú apareceu no meio da sala', 3.5);
       D.chests.push(makeChest(D.puzzleChest.x, D.puzzleChest.z, false)); stat('puzzles', 1); learn('dungeon2');
     }
-  }
+}
+// só o mago tem fogo, raio e terra, e só depois de aprender Meteoro e Terremoto. Sem isso, qualquer golpe acende: ninguém fica sem o baú.
+const elemental = () => (meta.heroClass || 'mage') === 'mage' && !isLocked('meteor') && !isLocked('quake');
+export function pillarStrike(reach) {
+  if (!dungeon.on || !D.pillars.length || D.solved || (meta.heroClass || 'mage') === 'mage') return; // a magia do mago avisa por areaHit
+  const f = flatForward(); let best = null, bd = reach;
+  for (const pl of D.pillars) { if (pl.lit) continue; const dx = pl.x - player.x, dz = pl.z - player.z, d = Math.hypot(dx, dz); if (d < bd && (d < 1.6 || (dx * f.x + dz * f.z) / d > .8)) { best = pl; bd = d; } }
+  if (best) lightPillar(best);
 }
 // baú dourado do chefe (dungeon.js chama quando o chefe da sala cai)
 export function bossChest(room, toWorld) {
@@ -143,6 +156,6 @@ export function updateDungeon2(dt, now) {
   }
   // dica do enigma na linha de missão
   const pr = D.puzzleChest?.room;
-  if (pr && !D.solved && pr.state === 'clear') mission.text += ` · Enigma: acerte os pilares ${D.pillars.map(p => p.lit ? '✅' : p.icon).join(' ')} com o elemento de cada um`;
+  if (pr && !D.solved && pr.state === 'clear') mission.text += ` · Enigma: acerte os pilares ${D.pillars.map(p => p.lit ? '✅' : p.icon).join(' ')} ${elemental() ? 'com o elemento de cada um' : 'com qualquer golpe'}`;
 }
 export const dungeon2 = D;
