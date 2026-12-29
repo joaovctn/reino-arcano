@@ -1,7 +1,7 @@
 // Jogador: controles (teclado, mouse, toque), movimento, dano e mana.
 // @imports-begin
 import * as THREE from 'three';
-import { SPELL, SPELLS, beginCharge, cancelCharge, castRune, dash, pressSpell, releaseCharge, releaseSpell, selectHint, selectSpell, selected, spellCharge, strokeSweep, styleBreak } from './magic/spells.js';
+import { SPELL, SPELLS, beginCharge, cancelCharge, castRune, dash, pressSpell, releaseCharge, releaseSpell, selectHint, selectSpell, selected, spellCharge, strokeSweep, styleBreak, tapSlash, tryCast } from './magic/spells.js';
 import { D, MOBILE } from './config.js';
 import { castDragonBreath, mount, toggleMount, toggleWolf, wolf, wolfSpeed } from './world/mount.js';
 import { dungeon } from './world/dungeon.js';
@@ -41,10 +41,9 @@ import { rand } from './core/math.js';
 import { waterSplash } from './fx/physics.js';
 import { cookBuff } from './meta/meta29.js';
 import { combat29, landPlunge } from './magic/combat29.js';
-import { castBlackHole } from './magic/alts.js';
 import { aimPoint } from './aim.js';
 import { triggerRewind } from './magic/rewind33.js';
-import { openSupremesModal, togglePhotoMode35 } from './world/grand35.js';
+import { togglePhotoMode35 } from './world/grand35.js';
 import { duelPlayerDown } from './world/duel.js';
 import { isBeamClashActive, openEpic36Modal, tapBeamClash } from './world/epic36.js';
 import { isSymphonyInvincible, openEpic37Modal } from './world/epic37.js';
@@ -168,7 +167,7 @@ addEventListener('keydown', e => {
   const dn = curCls.id === 'mage' && Object.keys(DEFAULT_KEYS).find(id => spellKey(id) === e.code); // magia de mago só sai da mão do mago
   if (dn) {
     selectSpell(dn);
-    if (dn === 'slash') banner(selectHint('slash'), 2.5);
+    if (dn === 'slash') { if (inRealm()) tryCast('slash', tapSlash); else banner(selectHint('slash'), 2.5); } // no reino o botão esquerdo é o ataque: a tecla corta na hora
     else if (dn === 'horizon' || dn === 'grab') { e.preventDefault(); pressSpell(dn); }
     else if (!SPELL[dn]?.hold && dn !== 'storm') beginCharge(dn); // instantânea: segurar carrega, soltar lança
   }
@@ -179,11 +178,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') { settings.thirdPerson = settings.thirdPerson === false; saveSettings(); banner(settings.thirdPerson ? '📷 Terceira pessoa' : '📷 Primeira pessoa', 1.5); } // câmera sobre o ombro (modo sem câmera)
   if (e.code === 'KeyT') castRune('hourglass');
   if (e.code === 'KeyX') tryAwaken(); // Q já é o dash
-  if (e.code === 'KeyV') castBlackHole(aimPoint(center()), true); // Singularidade (Buraco Negro)
   if (e.code === 'KeyB') triggerRewind(); // Voltar no Tempo (Rewind)
-  if (e.code === 'KeyN') openSupremesModal(); // Poderes Supremos
-  if (e.code === 'KeyO') openEpic36Modal(); // Arsenal Épico v36
-  if (e.code === 'KeyI') openEpic37Modal(); // Poderes Cósmicos v37
   if (e.code === 'Space' && isBeamClashActive()) { e.preventDefault(); tapBeamClash(); return; }
   if (e.code === 'F9') togglePhotoMode35(); // Modo Foto Cinematográfico
   if (e.code === 'KeyK') toggleWolf(); // lobo espectral

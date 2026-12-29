@@ -14,7 +14,7 @@ import { carve, flagAt, heightAt } from '../world/terrain.js';
 import { claim, effR, near, pushOut } from '../world/things.js';
 import { cutCtx, damageEnemy, enemies, hitKind, hurtArea, killEnemy } from '../enemies/enemies.js';
 import { scare, sheep } from '../world/life.js';
-import { damagePlayer, keys, thirdPersonOn } from '../player.js';
+import { damagePlayer, keys, startRoll, thirdPersonOn } from '../player.js';
 import { groundY } from '../world/buildings.js';
 import { aimPoint, assist, drape, groundHit, handAim, rayAt, reticle, screenPick, segDist2D, toScreen } from '../aim.js';
 import { EDGE, F_WATER, WATER, waterLevelAt } from '../world/mapdata.js';
@@ -32,7 +32,7 @@ import { recCombo } from '../meta/replay.js';
 import { toast } from '../meta/achievements.js';
 import { mCast, match } from '../meta/matchstats.js';
 import { UNLOCKS, isLocked } from '../meta/grimoire.js';
-import { ALTS, altOf, castAvalanche, castBlackHole, castClone, castEmbers, castIceWall, castPhoenix, castPillars, castPrison, castTempest, castTotem, fireCombos, supernovaState } from './alts.js';
+import { ALTS, altOf, castClone, castEmbers, castIceWall, castPhoenix, castPrison, castTempest, castTotem, fireCombos, live, supernovaState } from './alts.js';
 import { CUTCOL, bigHit, chargeSet, chargeStart, chargeStop, impact, runeBurst } from '../fx/impact.js';
 import { castTimeStop, storeCut, timeStop } from './timestop.js';
 import { slashK, slashPlaneTol, slashReachR, slashStroke } from './slashcalc.js';
@@ -49,7 +49,7 @@ import { lastSlash, noteElement } from './combat2.js';
 import { areaHit } from '../world/dungeon2.js';
 import { SUPERNOVA_CARVE_DEPTH, SUPERNOVA_CARVE_R, SUPERNOVA_MARK_R, SUPERNOVA_RADIUS, SUPERNOVA_TOPPLE_RADIUS } from './supernova.js';
 import { debrisForCut, impactFlash } from './cutline.js';
-import { chargeBonus, createCharge } from './charge.js';
+import { CHARGEABLE, HOLD_K, chargeFrac, createCharge, maxLevel } from './charge.js';
 import { HEAL_AMOUNT, healAfter, healFor, inHealRange } from './heal.js';
 import { coopHooks } from './coophooks.js';
 import { classCost } from '../meta/wizard.js';
@@ -60,7 +60,7 @@ import { cutGrassAt, flashSpellLight } from '../fx/visual29.js';
 import { pulseHeatWave } from '../fx/graphics30.js';
 import { steerTornadoVel } from './rewind33calc.js';
 import { registerSmokingCrater, spawnSlashFissure, triggerFovPunch } from '../fx/cinema34.js';
-import { checkElementalFusions, domainBlastMul } from '../world/grand35.js';
+import { checkElementalFusions, domainBlastMul, launchStarAsteroid } from '../world/grand35.js';
 import { hasArcana, mirrorSpellWithClones, redirectThroughPortal } from '../world/epic36.js';
 import { checkTreasureDig } from '../world/epic37.js';
 import { pulseSpellLight, spawnWaterImpact } from '../fx/visphys38.js';
@@ -80,6 +80,7 @@ import { keepIn } from '../ui/hud_calc.js';
 import { inSky } from '../world/sky_isles_calc.js';
 import { SKY_LEGENDS, legendShow } from './legend_show.js';
 import { AE_NOISE, aether } from '../fx/aether.js';
+import { burstOut, canHold, chargeAura, mageHold } from './hold_cast.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -93,16 +94,18 @@ export const tailMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
 });
 export const meteorMat = std({ color: '#2b1a12', map: TEX.lava, emissive: new THREE.Color(3.5, 1.2, .25), emissiveMap: TEX.lava, roughness: .9 });
-export function launchMeteor(target) {
+export function launchMeteor(target, lv = 0) {
   target = redirectThroughPortal(target);
+  if (lv > 2) { launchStarAsteroid(target); return; } // carga máxima: é o Asteroide das Estrelas (world/grand35.js)
+  const big = 1 + lv * .38;
   mirrorSpellWithClones('meteor', target);
-  const rock = new THREE.Mesh(meteorGeo, meteorMat); rock.scale.setScalar(5);
+  const rock = new THREE.Mesh(meteorGeo, meteorMat); rock.scale.setScalar(5 * big);
   const start = camera.position.clone().lerp(target, .25).add(V(rv(40), 170, rv(40)));
   rock.position.copy(start); scene.add(rock);
   const core = new THREE.Mesh(meteorGeo, meteorCore); core.scale.setScalar(1.18); rock.add(core); // casca de calor em volta da pedra
   const tail = new THREE.Mesh(tailGeo, tailMat.clone()); scene.add(tail);
-  meteors.push({ rock, tail, target: target.clone(), v: target.clone().sub(start).divideScalar(1.4 * (window.__fxSlow || 1)) });
-  decal('mark', target, 15, 1.45, '#ff7a2a'); decal('rune', target, 7, 1.45, '#ff5a1a'); // o selo mostra onde vai cair
+  meteors.push({ rock, tail, lv, big, target: target.clone(), v: target.clone().sub(start).divideScalar(1.4 * (window.__fxSlow || 1)) });
+  decal('mark', target, 15 * (1 + lv * .2), 1.45, lv ? '#ffd27a' : '#ff7a2a'); decal('rune', target, 7 * big, 1.45, '#ff5a1a'); // o selo mostra onde vai cair
   holdPerfAdapt(4500);
   sound.meteor(); impact.darkT = Math.max(impact.darkT, .55); // o céu escurece enquanto ele cai
 }
@@ -113,7 +116,8 @@ export const SPELL_DMG = { storm: 6, slash: 22, meteor: 26, wave: 9, quake: 17, 
 export function withKind(k, fn) { const prev = hitKind.k; hitKind.k = k; try { return fn(); } finally { hitKind.k = prev; } }
 // lendário do mago: marca quem está na área e devolve quanto o dano cresce
 function mageLegend(id, p, r) { const l = !online.on && wornLegend(meta.eq, 'mage', id); if (!l || meta.heroClass && meta.heroClass !== 'mage') return 1; for (const e of enemies) if (e.alive && distXZ(e.pos, p) < r + (e.radius || 1)) legendFx(e, l.fx, id); if (l.fx === 'chill') { shockRing(p.clone(), [2, 4, 6], 1.2, r, .7, .4); decal('ice', p, r * .8, 3, '#9be7ff'); } return l.dmgMul || 1; }
-export const explode = p => withKind('fire', () => { // meteoro = fogo
+let blastLv = 0; // nível da carga do meteoro que está explodindo
+export const explode = (p, lv = 0) => withKind('fire', () => { // meteoro = fogo
   holdPerfAdapt(3500);
   checkTreasureDig(p);
   pulseSpellLight(p, '#ff9933', 28, 55, 0.9);
@@ -121,7 +125,7 @@ export const explode = p => withKind('fire', () => { // meteoro = fogo
   triggerVillagerReaction(p, 'panic');
   igniteOilChain(p);
   const mult = fireCombos(p); // parede de gelo perto → névoa; dentro do buraco negro → supernova (dano ×6)
-  mods.dmg *= mult; try { explodeCore(p); } finally { mods.dmg /= mult; }
+  const pow = mult * HOLD_K[lv]; mods.dmg *= pow; blastLv = lv; try { explodeCore(p); } finally { mods.dmg /= pow; blastLv = 0; }
   if (hasArcana('sol')) { // Carta O Sol: 2 explosões extras quicando
     for (let i = 0; i < 2; i++) setTimeout(() => {
       const q = p.clone().add(V(rv(12), 0, rv(12))); q.y = groundY(q.x, q.z);
@@ -134,9 +138,9 @@ function explodeCore(p) {
   // supernova (fireCombos marcou o ponto): explosão muito maior — anéis de choque
   // dourados/brancos, clarão, partículas densas, cratera e dano ×6 (o maior do jogo).
   const nova = !!supernovaState.fired && supernovaState.fired.distanceTo(p) < 1; supernovaState.fired = null;
-  const R = nova ? SUPERNOVA_RADIUS : 18, TR = nova ? SUPERNOVA_TOPPLE_RADIUS : 28;
+  const lv = blastLv, R = nova ? SUPERNOVA_RADIUS : 18 * (1 + lv * .2), TR = nova ? SUPERNOVA_TOPPLE_RADIUS : 28;
   flashLight(p.clone().add(V(0, 8, 0)), nova ? '#fff7d6' : '#ffb066', nova ? 6000 : 520, nova ? 2.2 : .8);
-  S.screenFlash = nova ? .6 : .05; if (!nova) { decal('crack', p, 15, 6, '#ff5a14'); dome(p, 15, .55, '#ff7a2a', { burst: true }); dome(p, 8, .4, '#ffd9a0', { burst: true }); } S.shake = nova ? 6 : 2.8;
+  S.screenFlash = nova ? .6 : .05; if (!nova) { decal('crack', p, 15 * (1 + lv * .2), 6, '#ff5a14'); for (let i = 0; i < lv; i++) later(.1 + i * .12, () => { shockRing(p, [5, 3.6, 1.2], 2, 40 + i * 16, .9, .4); beam(p, [5, 3.4, 1.2], 90 + i * 40, 4.5 + i * 2, .6); embers(p, 40, 10); }); /* carregado: anéis dourados e coluna de luz */ dome(p, 15 * (1 + lv * .2), .55, '#ff7a2a', { burst: true }); dome(p, 8, .4, '#ffd9a0', { burst: true }); } S.shake = nova ? 6 : 2.8;
   shockRing(p, [3.4, 1.7, .6], 2, 34, .8); beam(p, [4, 1.5, .4], 60, 3.4, .5); embers(p, nova ? 200 : 60, 8); punch(nova ? .03 : .014, nova ? 1.6 : 1.1); // brasas densas na supernova
   if (nova) { // anéis de choque dourado/branco em camadas + coluna de luz até o céu
     shockRing(p, [6, 5.5, 2.2], 3, 120, 1.1, .5); shockRing(p, [5, 4.5, 1.5], 3, 85, .8, .4); shockRing(p, [3, 2.5, 1], 2, 55, .6, .3);
@@ -191,14 +195,15 @@ export const domeMat = new THREE.ShaderMaterial({
     }`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide
 });
-export function shockwave() {
+export function shockwave(lv = 0) {
   const center = V(player.x, groundY(player.x, player.z), player.z);
   const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2), domeMat.clone());
-  shell.material.uniforms.color.value.multiplyScalar(.035); shell.position.copy(center); scene.add(shell);
+  shell.material.uniforms.color.value.multiplyScalar(.035 * (1 + lv * .8)); shell.position.copy(center); scene.add(shell);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(1, .012, 6, 128).rotateX(Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 1.1, 1.7), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   ring.position.copy(center).add(V(0, .6, 0)); scene.add(ring);
-  waves.push({ ring, dome: shell, center, r: 0, prev: -100, max: 85, speed: 60, hits: true });
+  waves.push({ ring, dome: shell, center, r: 0, prev: -100, max: 85, speed: 60, hits: true, k: HOLD_K[lv] });
+  for (let i = 0; i < lv; i++) later(.12 * (i + 1), () => { shockRing(center, i ? [2.4, 2.8, 4] : [.8, 1.8, 3], 2, 30 + i * 10, .8, .5); dome(center, 13 + i * 4, .5, i ? '#e0f2fe' : '#60c0ff', { burst: true }); for (let j = 0; j < 14; j++) { const a = j / 14 * 6.283; dust(V(center.x + Math.cos(a) * 8, center.y, center.z + Math.sin(a) * 8), 2, 2, 5); } }); // carregada: a onda sai em camadas
   applyBlast(center, 45, 24, .6); detonateBarrelsNear(center, 16); cutGrassAt(center, 12); // #1: onda de choque empurra destroços, detona barris e corta grama
   S.shake = .7; scare(center, 100); sound.shockwave();
   shockRing(center, [.25, .5, .8], 2, 34, .8, .25); decal('rune', center, 6.5, .9, '#4aa8e8'); dome(center, 12, .5, '#3f8fd0', { burst: true }); punch(.012, .8);
@@ -344,10 +349,6 @@ export const SPELLS = [
   { id: 'meteor', icon: '☄️', name: 'Meteoro', how: 'Feche o punho e segure até o anel encher.', cost: 35, cd: 2200, key: '1' },
   { id: 'wave', icon: '💥', name: 'Onda de choque', how: 'Mão aberta empurrando rápido para a câmera.', cost: 28, cd: 2200, key: '2' },
   { id: 'quake', icon: '🌋', name: 'Terremoto', how: 'Mão aberta batendo rápido para baixo. Abre uma fenda à sua frente.', cost: 35, cd: 5000, key: '3' },
-  // escola de Terra (item 29): terra já aparecia em efeitos pontuais (terremoto, raízes, golem); agora tem magias próprias
-  { id: 'pillar', icon: '🗿', name: 'Pilar de Pedra', how: 'Mão aberta varrendo rápido para cima. Um pilar de pedra irrompe onde você mira e arremessa os inimigos.', cost: 30, cd: 4000, key: '0' },
-  { id: 'rockfall', icon: '🪨', name: 'Chuva de Pedras', how: 'Indicador, médio e mindinho em pé, anelar dobrado. Pedras caem onde você mira.', cost: 35, cd: 6000, key: 'Só por gesto' },
-  { id: 'spikes', icon: '⛰️', name: 'Espinhos de Pedra', how: 'Anelar e mindinho em pé, indicador e médio dobrados. Espinhos brotam em linha à sua frente.', cost: 25, cd: 3500, key: 'Só por gesto' },
   { id: 'tornado', icon: '🌪️', name: 'Tornado', how: 'Mão aberta varrendo rápido para o lado. O tornado anda para onde você varreu.', cost: 40, cd: 6000, key: '4' },
   { id: 'storm', icon: '⚡', name: 'Tempestade', how: 'Dois dedos (✌️) e aponte. Raios caem onde você mira.', cost: 5, key: '5' },
   { id: 'ice', icon: '❄️', name: 'Nevasca', how: 'Chifrinho (🤘, indicador e mindinho). Congela quem estiver no cone.', cost: 14, key: '6 (segure)', hold: true },
@@ -464,9 +465,6 @@ export function pressSpell(id, pt) {
   if (id === 'meteor') castMeteor(assist(aimPoint(c)));
   else if (id === 'wave') castWave();
   else if (id === 'quake') castQuake();
-  else if (id === 'pillar') castPillar(assist(aimPoint(c)));
-  else if (id === 'rockfall') castRockfall(assist(aimPoint(c)));
-  else if (id === 'spikes') castSpikes();
   else if (id === 'tornado') castTornado(0);
   else if (id === 'blink') castBlink(c);
   else if (id === 'roots') castRoots(assist(aimPoint(c)));
@@ -490,39 +488,44 @@ export function tapSlash() {
 }
 export function releaseSpell(id) { forced[id] = false; }
 // ---------- magia carregada: segurar carrega, soltar lança mais forte ----------
-// Só as instantâneas carregam (meteoro, onda, terremoto, pilar, pedras, espinhos,
-// tornado, teleporte, raízes). As de segurar (nevasca, escudo, tempestade) canalizam
-// como antes, e o Corte/Telecinese são de traço — não carregam.
-export const chargeCtx = { k: 1 };
+// Só carrega o que fica mais forte carregado (magic/charge.js). O resto sai no toque: antes teleporte, cura e supremas
+// faziam a cena de carregar e saíam iguais, e no online o tornado também.
+export const chargeCtx = { k: 1, lv: 0 };
 export const spellCharge = createCharge();
-let chargeMaxTold = false;
+let chargeTold = 0;
 export function beginCharge(id) {
   if (!mageHands()) return false;
   const s = SPELL[id];
   if (!s || s.hold || id === 'storm' || id === 'horizon' || id === 'slash' || id === 'grab') return false;
   selected.id = id;
-  spellCharge.begin(id, performance.now()); chargeMaxTold = false;
+  if (!CHARGEABLE.includes(id) || online.on && !canHold(id) || online.dead) return pressSpell(id);
+  if (!ready(id) || isLocked(id) || stats.mp < costOf(id)) return pressSpell(id); // recarga, trancada ou sem mana: avisa na hora, em vez de carregar à toa
+  spellCharge.begin(id, performance.now()); chargeTold = 0;
   chargeStart(); chargeSet(0); if (online.on) online.act('Act', 'hold', [id]); // online, quem conta o tempo segurado é o servidor
   return true;
 }
 export function releaseCharge(id, pt) {
   if (spellCharge.state.id !== id) return false;
-  const { k } = spellCharge.release(performance.now());
-  chargeStop();
-  chargeCtx.k = k;
-  try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; }
+  const { k, lv } = spellCharge.release(performance.now());
+  chargeStop(); mageHold.t = 0;
+  chargeCtx.k = k; chargeCtx.lv = lv;
+  if (lv && ready(id) && stats.mp >= costOf(id)) burstOut(Math.min(2, lv));
+  try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; chargeCtx.lv = 0; }
 }
-export function cancelCharge() { if (spellCharge.state.id) { spellCharge.cancel(); chargeStop(); } }
-// Bônus da versão carregada no ponto do lançamento (só quando k > 1).
-export function applyCharge(center, baseR, baseDmg, kind) {
-  const k = chargeCtx.k;
-  if (k <= 1 || !center) return false;
-  const b = chargeBonus(k, baseDmg, baseR);
-  withKind(kind, () => hurtArea(center, b.radius, b.dmg, 10, true));
-  shockRing(center, [2.4, 1.8, .6], 2, b.radius, .6, .3);
-  embers(center, 30, 6);
-  popNumber(center.clone().add(V(0, 3, 0)), `CARREGADA ×${k.toFixed(1)}!`, '#fde047');
-  return true;
+export function cancelCharge() { if (spellCharge.state.id) { spellCharge.cancel(); chargeStop(); mageHold.t = 0; } }
+// aviso da força no ponto do lançamento. A força em si vai junto com a magia (cada uma leva a sua), não num golpe à parte
+export function chargeNote(center) {
+  if (!chargeCtx.lv || !center) return false;
+  popNumber(center.clone().add(V(0, 7, 0)), `CARREGADA ×${chargeCtx.k.toFixed(1)}!`, '#fde047'); return true;
+}
+// chamado a cada quadro enquanto segura
+function tickCharge(now) {
+  const { id, t0 } = spellCharge.state, held = now - t0, lv = spellCharge.level(now), max = maxLevel(id);
+  if (!S.playing || S.paused || online.dead || player.rollT > 0) { cancelCharge(); return; }
+  chargeSet(chargeFrac(held, id) * 2); mageHold.t = held / 1000; chargeAura(lv, lv > chargeTold);
+  if (lv > chargeTold) { chargeTold = lv; if (lv === max) spellPop(id === 'meteor' ? '🌠' : '⚡', id === 'meteor' ? 'Asteroide das Estrelas!' : 'Carga máxima!'); }
+  if (id === 'meteor' && lv > 1) impact.darkT = Math.max(impact.darkT, .3); // o céu já responde
+  if (held > 9000) releaseCharge(id); // o servidor esquece a carga depois de 12 s
 }
 export function cdFrac(id, now) { const c = onlineCd(id) || SPELL[id].cd; return c ? clamp(((cd[id] || 0) - now) / c, 0, 1) : 0; }
 export const costOf = (id, amount) => amount === undefined && srv(id) ? srv(id).cost * (online.tech?.(id)?.cost || 1) : (amount ?? SPELL[id].cost) * mods.cost * masteryCost(id) * classCost(id) * (mods.scost?.[id] || 1); // maestria e Despertar (magic/power.js)
@@ -552,22 +555,21 @@ export function castMeteor(target) {
   if (altOf('meteor') === 'embers') return castEmbers(target); // variante escolhida no Grimório
   if (!ready('meteor') || !spend('meteor')) return;
   cd.meteor = now0() + castCd('meteor');
-  notifyCast('meteor'); launchMeteor(target); shareCast('meteor', target); applyCharge(target, 18, 14, 'fire');
+  notifyCast('meteor'); launchMeteor(target, chargeCtx.lv); shareCast('meteor', target); chargeNote(target);
   dangers.push({ x: target.x, z: target.z, r: 20, t: 1.5 });
   if (mods.meteors > 1) setTimeout(() => { if (S.playing) launchMeteor(target.clone().add(V(rv(10), 0, rv(10)))); }, 350);
 }
 export function castWave() {
   if (!ready('wave') || !spend('wave')) return;
-  cd.wave = now0() + castCd('wave'); notifyCast('wave'); shareCast('wave', V(player.x, 0, player.z)); shockwave(); applyCharge(V(player.x, groundY(player.x, player.z), player.z), 25, 6, 'force');
+  cd.wave = now0() + castCd('wave'); notifyCast('wave'); shareCast('wave', V(player.x, 0, player.z)); shockwave(chargeCtx.lv); chargeNote(V(player.x, groundY(player.x, player.z), player.z));
   bigHit(V(player.x, groundY(player.x, player.z) + .2, player.z), .55, { ground: true, size: 13, ink: false, runeColor: [.4, .9, 1.6], sound: false });
   formFx('wave', V(player.x, groundY(player.x, player.z), player.z));
   if (mods.echo) setTimeout(() => { if (S.playing) shockwave(); }, 600);
 }
 export function castQuake() {
-  if (altOf('quake') === 'blackhole') return castBlackHole(assist(aimPoint(center())));
   if (!ready('quake') || !spend('quake')) return;
   cd.quake = now0() + castCd('quake'); notifyCast('quake');
-  quakes.push({ o: V(player.x, 0, player.z), dir: flatForward(), d: 6.5, hit: new Set() }); applyCharge(V(player.x, groundY(player.x, player.z), player.z).addScaledVector(flatForward(), 9), 12, 10, 'earth');
+  { const hit = new Set(), lv = chargeCtx.lv; for (const a of [[0], [-.13, .13], [-.3, 0, .3]][lv]) quakes.push({ o: V(player.x, 0, player.z), dir: flatForward().applyAxisAngle(UP, a), d: 6.5, hit, k: chargeCtx.k, big: 1 + lv * .25 }); chargeNote(V(player.x, groundY(player.x, player.z), player.z).addScaledVector(flatForward(), 9)); } // carregado: duas e depois três fendas; cada inimigo leva o golpe uma vez só
   applyBlast(V(player.x, groundY(player.x, player.z), player.z), 35, 18, .9); hitExplore29(V(player.x, 0, player.z), 'earth', 18); // #1: terremoto lança destroços e quebra veios de cristal
   { const f = flatForward(), g = V(player.x, groundY(player.x, player.z), player.z); for (let i = 0; i < 4; i++) later(i * .11, () => { const c = g.clone().addScaledVector(f, 5 + i * 8); c.y = groundY(c.x, c.z); decal('crack', c, 7 + i, 4.5, '#ff7a2a'); dust(c, 8, 3, 4); }); }
   S.shake = Math.max(S.shake, 1); sound.quake(); punch(.008, .5); formFx('quake', V(player.x, groundY(player.x, player.z), player.z), flatForward());
@@ -575,7 +577,7 @@ export function castQuake() {
 }
 // ---------- escola de Terra (item 29) ----------
 // O efeito puro (sem custo nem recarga) fica separado para as variantes do Grimório
-// reutilizarem: castPillars chama pillarAt 3 vezes, castAvalanche chama rockfallAt maior.
+// reutilizarem: a do Asteroide e as fusões do cooperativo.
 export function pillarAt(p) {
   withKind('earth', () => { // pilar = terra (entra nas reações de terra e no dano por magia)
     hurtArea(p, 4.5, spellDmg('pillar') * mods.dmg, 20, true);
@@ -585,12 +587,6 @@ export function pillarAt(p) {
   spike(p.x, p.z, 2.4, .15, 3); // o pilar fica em pé por 3 s
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; spike(p.x + Math.cos(a) * 4, p.z + Math.sin(a) * 4, rand(.6, 1), .3, 2.4); }
   shockRing(p, [2, 2.5, 3], 5, 1, .6, .3); dust(p, 8, 3, 4); sound.quake(); S.shake = Math.max(S.shake, .8);
-}
-export function castPillar(target) {
-  if (altOf('pillar') === 'pillars') return castPillars(target);
-  if (!ready('pillar') || !spend('pillar')) return;
-  cd.pillar = now0() + castCd('pillar'); notifyCast('pillar');
-  const p = target || assist(aimPoint(center())); pillarAt(p); formFx('pillar', p); shareCast('pillar', p); applyCharge(p, 8, 12, 'earth');
 }
 export function rockfallAt(p, n = 8, spread = 9) {
   for (let i = 0; i < n; i++) setTimeout(() => {
@@ -606,31 +602,10 @@ export function rockfallAt(p, n = 8, spread = 9) {
     dust(q, 4, 2, 3); sound.boom?.(q);
   }, i * 130);
 }
-export function castRockfall(target) {
-  if (altOf('rockfall') === 'avalanche') return castAvalanche(target);
-  if (!ready('rockfall') || !spend('rockfall')) return;
-  cd.rockfall = now0() + castCd('rockfall'); notifyCast('rockfall');
-  const p = target || assist(aimPoint(center())); rockfallAt(p); formFx('rockfall', p); shareCast('rockfall', p); applyCharge(p, 9, 6, 'earth');
-}
 export function castCataclysm(target, id = 'cataclysm') { // as duas supremas do Mago
   if (!ready(id) || !spend(id)) return; cd[id] = now0() + castCd(id); notifyCast(id);
-  const p = target || V(player.x, 0, player.z).addScaledVector(flatForward(), 14), f = flatForward(), form = formOf(id); p.y = groundY(p.x, p.z); const foes = () => enemies.filter(e => e.alive && distXZ(e.pos, p) < 14);
+  const p = target || V(player.x, 0, player.z).addScaledVector(flatForward(), 14), f = flatForward(), form = formOf(id); p.y = groundY(p.x, p.z); if (id === 'singularity') { live.hole.p = V(p.x, p.y + 5, p.z); live.hole.until = now0() + 3600; } const foes = () => enemies.filter(e => e.alive && distXZ(e.pos, p) < 14);
   supremeFx(id, p, f, form, { p: V(player.x, groundY(player.x, player.z), player.z), mine: true, foes, hit: () => withKind(id === 'cataclysm' ? 'fire' : 'arcane', () => { for (const e of foes()) damageEnemy(e, spellDmg(id) * mods.dmg, p, 6, true); }) }); formFx(id, p, f); shareCast(id, p);
-}
-export function castSpikes() {
-  if (!ready('spikes') || !spend('spikes')) return;
-  cd.spikes = now0() + castCd('spikes'); notifyCast('spikes');
-  const f = flatForward(), o = V(player.x, 0, player.z), hit = new Set();
-  withKind('earth', () => {
-    for (let d = 4; d <= 20; d += 2.6) {
-      const p = V(o.x + f.x * d, 0, o.z + f.z * d); p.y = groundY(p.x, p.z);
-      spike(p.x, p.z, rand(.75, 1.15), .2, 2.2); dust(p, 3, 1.5, 2); // na altura do peito: mais alto que isso escondia o inimigo
-      for (const e of enemies) if (e.alive && !hit.has(e) && distXZ(e.pos, p) < 3.5 + e.radius) { hit.add(e); damageEnemy(e, spellDmg('spikes') * mods.dmg, p, 0, true); react(e, 'earth', p); }
-    }
-  });
-  applyCharge(V(o.x + f.x * 12, groundY(o.x + f.x * 12, o.z + f.z * 12), o.z + f.z * 12), 10, 8, 'earth');
-  formFx('spikes', V(o.x, groundY(o.x, o.z), o.z), f);
-  sound.quake(); S.shake = Math.max(S.shake, .6); shareCast('spikes', o);
 }
 export const tornadoMat = new THREE.ShaderMaterial({
   uniforms: { time: { value: 0 }, opacity: { value: 0 }, tint: { value: new THREE.Color(.78, .86, .82) } },
@@ -654,9 +629,9 @@ export function castTornado(sign) {
   const f = flatForward(), r = camRight(), aim = assist(aimPoint(center())), near = aim && distXZ(aim, player) < 34 ? Math.max(4, distXZ(aim, player)) : 16;
   const pos = near === 16 ? V(player.x, 0, player.z).addScaledVector(f, 16) : V(aim.x, 0, aim.z); if (distXZ(pos, player) < 4) pos.set(player.x + f.x * 4, 0, player.z + f.z * 4); // nasce em cima do alvo. Antes era sempre 16 m à frente: passava por trás de quem estava perto
   const mesh = new THREE.Mesh(tornadoGeo, tornadoMat.clone()); scene.add(mesh);
-  tornados.push({ pos, vel: r.multiplyScalar(sign * 7).addScaledVector(f, 4), life: mods.tornado, max: mods.tornado, mesh, orbit: [], dmgT: 0 }); if (online.on && SKY_LEGENDS.has(online.legend?.('tornado')?.perk)) legendShow('tornado', V(pos.x, groundY(pos.x, pos.z), pos.z), f, true); applyCharge(V(pos.x, groundY(pos.x, pos.z), pos.z), 12, 8, 'wind');
+  tornados.push({ pos, vel: r.multiplyScalar(sign * 7).addScaledVector(f, 4), life: mods.tornado, max: mods.tornado, mesh, orbit: [], dmgT: 0, k: chargeCtx.k, lv: chargeCtx.lv }); if (online.on && SKY_LEGENDS.has(online.legend?.('tornado')?.perk)) legendShow('tornado', V(pos.x, groundY(pos.x, pos.z), pos.z), f, true); chargeNote(V(pos.x, groundY(pos.x, pos.z), pos.z));
   decal('vortex', V(pos.x, 0, pos.z), 9, Math.min(5, mods.tornado), '#7fb8a8'); for (let i = 0; i < 6; i++) later(i * .22, () => crescent(V(pos.x, groundY(pos.x, pos.z), pos.z), i * 1.9, { r: 3 + i * .6, color: '#cfe8dd', tilt: rv(.4), life: .5, y: 1 + i * 1.3, grow: .5 }));
-  { const F = formOf('tornado'); if (F.path === 'a') mesh.scale.set(1.35, 1.12, 1.35); if (F.path === 'b') mesh.material.uniforms.tint.value.setRGB(1.7, .62, .16); tornados.at(-1).form = F; }
+  { const F = formOf('tornado'); if (F.path === 'a') mesh.scale.set(1.35, 1.12, 1.35); if (F.path === 'b') mesh.material.uniforms.tint.value.setRGB(1.7, .62, .16); tornados.at(-1).form = F; if (chargeCtx.lv) { mesh.scale.multiplyScalar(1 + chargeCtx.lv * .24); if (chargeCtx.lv > 1 && F.path !== 'b') mesh.material.uniforms.tint.value.setRGB(.55, .8, 1.7); } } // carregado: maior, e no máximo vira tempestade
   sound.tornado(); runeBurst(V(pos.x, groundY(pos.x, pos.z) + .2, pos.z), { ground: true, size: 18, color: [1, 1.3, 1.1] });
 }
 export function castStorm(target, dur = .3) { if (!mageHands()) return; if (altOf('storm') === 'totem') return castTotem(target); if (storm.on <= 0) notifyCast('storm'); storm.on = Math.max(storm.on, dur); storm.center.lerp(target, storm.on > dur ? .15 : 1); }
@@ -792,18 +767,12 @@ export function updateSpells(dt, now) {
     if (S.fistTime > .7) { castMeteor(p); S.fistTime = 0; }
   }
   runQueue();
-  if (spellCharge.state.id) { // magia carregando: o som sobe e avisa ao chegar no máximo
-    if (!S.playing || S.paused) cancelCharge();
-    else { const k = spellCharge.k(now); chargeSet(k); if (k >= 2 && !chargeMaxTold) { chargeMaxTold = true; spellPop('⚡', 'Carga máxima!'); } }
-  }
+  if (spellCharge.state.id) tickCharge(now);
   if (hand?.motion === 'push') tryCast('wave', castWave);
   else if (hand?.motion === 'down') tryCast('quake', castQuake);
-  else if (hand?.motion === 'up') tryCast('pillar', () => castPillar(assist(aimPoint(handAim(hand.pts[9])))));
   else if (hand?.motion === 'left' || hand?.motion === 'right') { const d = hand.motion === 'right' ? 1 : -1; tryCast('tornado', () => castTornado(d)); }
   if (g === 'bolt') castStorm(assist(aimPoint(handAim(hand.pts[8]))), .3);
   if (g === 'three' && S.lastGesture !== 'three') { const p = handAim(hand.pts[8]); tryCast('blink', () => castBlink(p)); }
-  if (g === 'rock' && S.lastGesture !== 'rock') { const p = assist(aimPoint(handAim(hand.pts[9]))); tryCast('rockfall', () => castRockfall(p)); }
-  if (g === 'spikes' && S.lastGesture !== 'spikes') tryCast('spikes', castSpikes);
   if (g === 'shaka' && S.lastGesture !== 'shaka') { const p = assist(aimPoint(handAim(hand.pts[9]))); tryCast('roots', () => castRoots(p)); }
   updateRuneStroke(g, hand, now);
   updateTwoHands(now);
@@ -849,8 +818,8 @@ export function updateSpells(dt, now) {
     for (let i = 0; i < 4; i++) glow.add(o.rock.position.x + rv(3), o.rock.position.y + rv(3), o.rock.position.z + rv(3), rv(4), rand(2, 8), rv(4), rand(.6, 1.2), .5, .1, [5, 2, .5], [1.5, .2, 0], 1, .4, 0); // rastro de brasas
     meteorLight.position.copy(o.rock.position); meteorLight.intensity = 1500;
     reticle.visible = true; reticle.position.copy(o.target).add(V(0, .3, 0)); reticle.scale.setScalar(16 + Math.sin(now / 60) * 1.5); drape(reticle);
-    { const dir = o.v.clone().normalize(); o.tail.position.copy(o.rock.position); o.tail.quaternion.setFromUnitVectors(UP, dir.negate()); o.tail.scale.set(5.5, 45, 5.5); o.tail.material.uniforms.time.value = now / 1000; }
-    if (o.rock.position.y <= o.target.y + 2) { o.done = true; scene.remove(o.rock); scene.remove(o.tail); o.tail.material.dispose(); explode(o.target); }
+    { const dir = o.v.clone().normalize(); o.tail.position.copy(o.rock.position); o.tail.quaternion.setFromUnitVectors(UP, dir.negate()); o.tail.scale.set(5.5 * (o.big || 1), 45 * (o.big || 1), 5.5 * (o.big || 1)); o.tail.material.uniforms.time.value = now / 1000; }
+    if (o.rock.position.y <= o.target.y + 2) { o.done = true; scene.remove(o.rock); scene.remove(o.tail); o.tail.material.dispose(); explode(o.target, o.lv); }
   }
   prune(meteors, o => !o.done);
 
@@ -868,7 +837,7 @@ export function updateSpells(dt, now) {
         if (t.kind === 'tree') topple(t, w.center);
         else if (d < 55 && (t.hp -= 2) <= 0) shatter(t, w.center, 1.2); else dust(t.pos.clone().setY(t.pos.y + 1), 3, 4, 3);
       }
-      for (const e of enemies) if (e.alive && !e.held && !e.flying) { const d = distXZ(e.pos, w.center); if (d >= w.prev && d < w.r) { withKind('force', () => damageEnemy(e, SPELL_DMG.wave * mods.dmg, w.center, e.huge ? 0 : 30, true)); e.stun = Math.max(e.stun, .9); if (mods.waveChill) e.chill = Math.min(.95, (e.chill || 0) + .6); } }
+      for (const e of enemies) if (e.alive && !e.held && !e.flying) { const d = distXZ(e.pos, w.center); if (d >= w.prev && d < w.r) { withKind('force', () => damageEnemy(e, SPELL_DMG.wave * (w.k || 1) * mods.dmg, w.center, e.huge ? 0 : 30, true)); e.stun = Math.max(e.stun, .9); if (mods.waveChill) e.chill = Math.min(.95, (e.chill || 0) + .6); } }
       if (w.r > 7 && w.r < 45) for (let i = 0; i < 3; i++) { const a = rand(0, 7), x = w.center.x + Math.cos(a) * w.r, z = w.center.z + Math.sin(a) * w.r; dust(V(x, heightAt(x, z), z), 1, 1, 1.6); }
     }
     if (w.r >= w.max) { scene.remove(w.ring); w.ring.geometry.dispose(); w.ring.material.dispose(); if (w.dome) { scene.remove(w.dome); w.dome.geometry.dispose(); w.dome.material.dispose(); } }
@@ -912,12 +881,12 @@ export function updateSpells(dt, now) {
       const p = V(q.o.x + q.dir.x * q.d, 0, q.o.z + q.dir.z * q.d); p.y = heightAt(p.x, p.z);
       list.push({ x: p.x + rv(.8), z: p.z + rv(.8), r: 2.4, depth: 2.2, burn: .35 });
       if (q.d > 11 && Math.random() < .5) throwDebris({ pos: p, height: 1.2, kind: 'prop', mats: [M.rock, M.stone] }, p.clone().sub(q.dir.clone().multiplyScalar(3)).setY(p.y - 2), .7, 1); // pedra voa para LONGE de quem lançou
-      spike(p.x + rv(2.5), p.z + rv(2.5), rand(.6, 1.05) * Math.min(1, .5 + q.d / 30)); if (Math.random() < .6) spike(p.x + rv(3), p.z + rv(3), rand(.5, 1));
+      spike(p.x + rv(2.5), p.z + rv(2.5), rand(.6, 1.05) * (q.big || 1) * Math.min(1, .5 + q.d / 30)); if (Math.random() < .6) spike(p.x + rv(3), p.z + rv(3), rand(.5, 1));
       for (let i = 0; i < 5; i++) glow.add(p.x + rv(1.5), p.y + .3, p.z + rv(1.5), rv(2), rand(5, 12), rv(2), rand(.6, 1.2), .45, .1, [5, 1.5, .3], [1, .2, 0], 1, .3, 10);
       dust(p, 3, 2, 3);
       if (Math.random() < .3) areaHit(p, 5, 'earth'); // pilar de terra da masmorra (world/dungeon2.js)
       for (const e of enemies) if (e.alive && !e.held && !e.flying && !q.hit.has(e) && distXZ(e.pos, p) < 5 + e.radius) {
-        q.hit.add(e); damageEnemy(e, spellDmg('quake') * mods.dmg, p, 0, true);
+        q.hit.add(e); damageEnemy(e, spellDmg('quake') * (q.k || 1) * mods.dmg, p, 0, true);
         if (e.alive && !e.huge) { e.air = true; e.vel.set(rv(3), e.type === 'golem' ? 7 : 12, rv(3)); }
       }
       for (const t of near(p.x, p.z, 4)) if (!t.dead && distXZ(t.pos, p) - effR(t) < 3.5) { if (t.kind === 'tree') topple(t, q.o); else if ((t.hp -= 3) <= 0) shatter(t, p, 1.2); }
@@ -933,7 +902,7 @@ export function updateSpells(dt, now) {
   for (const t of tornados) {
     t.life -= dt;
     // v33.0: tornado guiado suavemente para onde você está mirando (como no vídeo)
-    const aim = aimPoint(center());
+    const aim = assist(aimPoint(center())); // com alguém na mira, fica nele. Antes ia para o chão atrás do monstro e saía de cima
     if (aim) {
       const nv = steerTornadoVel(t.pos.x, t.pos.z, t.vel.x, t.vel.z, aim.x, aim.z, 13, dt);
       t.vel.x = nv.x; t.vel.z = nv.z;
@@ -950,7 +919,7 @@ export function updateSpells(dt, now) {
     for (let i = 0; i < 6; i++) { const h = rand(0, 38), a = rand(0, 7), rr = 1.5 + h * .22; smk.add(t.pos.x + Math.cos(a) * rr, t.pos.y + h, t.pos.z + Math.sin(a) * rr, -Math.sin(a) * 14, 3, Math.cos(a) * 14, rand(1, 2), 2.5, 7, [.36, .31, .25], [.3, .27, .22], .5 * k, .5, 0); }
     for (let i = 0; i < 3; i++) { const a = now / 200 + i * 2.1, rr = rand(5, 9); dust(V(t.pos.x + Math.cos(a) * rr, t.pos.y, t.pos.z + Math.sin(a) * rr), 1, 1, 3); }
     if (mods.tornadoBolt && Math.random() < dt * 1.2) { const e = enemies.find(o => o.alive && !o.cloak && distXZ(o.pos, t.pos) < 14); if (e) strike(e.pos.clone()); } // evolução: tornado elétrico
-    if (Math.random() < dt * 1.5) { // raio dentro do funil
+    if (Math.random() < dt * (1.5 + (t.lv || 0) * 3)) { // raio dentro do funil
       const h0 = rand(8, 30), a0 = rand(0, 7), p0 = t.pos.clone().add(V(Math.cos(a0) * 3, h0, Math.sin(a0) * 3)), p1 = p0.clone().add(V(rv(6), -rand(5, 10), rv(6)));
       const mesh = new THREE.Mesh(tube(zigzag(p0, p1, 6, 2), .1), boltMat); scene.add(mesh); bolts.push({ mesh, life: .1 }); flashLight(p0, '#bcc8ff', 500, .15);
     }
@@ -958,8 +927,8 @@ export function updateSpells(dt, now) {
     for (const e of enemies) {
       if (!e.alive || e.held) continue;
       const dx = t.pos.x - e.pos.x, dz = t.pos.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
-      if (e.huge) continue;
-      if (d < 7) { e.air = true; e.vel.set(-dz / d * 10 + dx / d * 2, e.type === 'golem' ? 5 : 10, dx / d * 10 + dz / d * 2); if (t.dmgT <= 0) withKind('wind', () => damageEnemy(e, SPELL_DMG.tornado * mods.dmg, t.pos, 0, true)); }
+      if (e.huge) { if (t.dmgT <= 0 && d < 7 + e.radius) withKind('wind', () => damageEnemy(e, SPELL_DMG.tornado * (t.k || 1) * mods.dmg, t.pos, 0, true)); continue; } // chefe não sai do chão, mas o vento corta (antes ele era imune, e o tornado gastava mana à toa)
+      if (d < 7) { e.air = true; e.vel.set(-dz / d * 10 + dx / d * 2, e.type === 'golem' ? 5 : 10, dx / d * 10 + dz / d * 2); if (t.dmgT <= 0) withKind('wind', () => damageEnemy(e, SPELL_DMG.tornado * (t.k || 1) * mods.dmg, t.pos, 0, true)); }
       else if (d < 24) e.knock.addScaledVector(V(dx / d, 0, dz / d), 16 * dt);
     }
     if (t.dmgT <= 0) t.dmgT = .5;
@@ -994,7 +963,7 @@ export function updateSpells(dt, now) {
     for (const e of enemies) {
       if (!e.alive || e.frozen > 0) continue;
       const v = e.pos.clone().add(V(0, e.height / 2, 0)).sub(o), d = v.length();
-      if (d < 34 && v.normalize().dot(dir) > Math.cos(.38)) { if (e.online) continue; e.chill = (e.chill || 0) + dt * 1.7 * mods.freeze; // já desconta o frio que passa (enemies/status_calc.js)
+      if (d < 34 && v.normalize().dot(dir) > Math.cos(.38)) { if (e.online) { if ((e.frostT = (e.frostT || 0) + dt) >= .25) { e.frostT = 0; withKind('ice', () => damageEnemy(e, 1, camera.position, 0, true, true)); } continue; } /* online: o servidor decide dano e lentidão. Antes pulava o monstro aqui, e a Nevasca não fazia nada */ e.chill = (e.chill || 0) + dt * 1.7 * mods.freeze; // já desconta o frio que passa (enemies/status_calc.js)
         if ((e.frostT = (e.frostT || 0) + dt) >= .25) { e.frostT = 0; withKind('ice', () => damageEnemy(e, 1.5 * mods.dmg, camera.position, 0, true, true)); if (!e.alive) continue; } // dano de verdade, pela conta de todo mundo: antes tirava a vida "por fora" e o monstro podia ficar vivo com vida negativa
         if (e.chill >= 1) freezeEnemy(e); }
     }
@@ -1039,11 +1008,11 @@ export function spawnRoot(x, z, s, lean = 0, dir = rand(0, 7)) {
   m.scale.set(s, .01, s); scene.add(m); roots.push({ m, s, t: 0, life: rand(3.6, 4.4) });
 }
 // prende quem estiver no círculo: "stun" é o mesmo estado de atordoado que a IA já respeita
-export function rootBurst(c, r, hold) {
+export function rootBurst(c, r, hold, pow = 1) {
   for (let i = 0; i < 16; i++) { const a = rand(0, 7), d = Math.sqrt(Math.random()) * r; spawnRoot(c.x + Math.cos(a) * d, c.z + Math.sin(a) * d, rand(.6, 1.3), rand(-.3, .3)); }
   for (const e of enemies) {
     if (!e.alive || e.flying || distXZ(e.pos, c) > r + e.radius) continue;
-    e.rootT = e.huge ? hold * .35 : hold; e.stun = Math.max(e.stun, e.rootT); withKind('nature', () => damageEnemy(e, SPELL_DMG.roots * mods.dmg, c, 0));
+    e.rootT = e.huge ? hold * .35 : hold; e.stun = Math.max(e.stun, e.rootT); withKind('nature', () => damageEnemy(e, SPELL_DMG.roots * pow * mods.dmg, c, 0));
     if (mods.rootLeech) stats.hp = Math.min(stats.maxHp, stats.hp + 3); // evolução: raízes famintas
     for (let k = 0; k < 5; k++) { // raízes inclinadas para dentro, abraçando o inimigo
       const a = k / 5 * Math.PI * 2, x = e.pos.x + Math.cos(a) * e.radius * 1.1, z = e.pos.z + Math.sin(a) * e.radius * 1.1;
@@ -1058,7 +1027,7 @@ export function castRoots(target) {
   if (altOf('roots') === 'prison') return castPrison(target);
   if (!ready('roots') || !spend('roots')) return;
   cd.roots = now0() + castCd('roots'); notifyCast('roots');
-  rootBurst(target, 10 * mods.rootSize, 4 * mods.freeze); shareCast('roots', target); applyCharge(target, 10, 6, 'nature');
+  { const { k, lv } = chargeCtx, R = 10 * mods.rootSize * (1 + lv * .2); rootBurst(target, R, 4 * mods.freeze * (1 + lv * .15), k); for (let i = 0; i < lv; i++) later(.14 * (i + 1), () => { shockRing(target, [1.4, 4.4, 1.4], 1, R * (1.2 + i * .25), .7, .4); for (let j = 0; j < 12; j++) { const a = j / 12 * 6.283; spawnRoot(target.x + Math.cos(a) * R * (.8 + i * .2), target.z + Math.sin(a) * R * (.8 + i * .2), rand(1.2, 1.8), rand(-.2, .2)); } }); } shareCast('roots', target); chargeNote(target); // carregadas: um anel de espinhos por nível
   decal('rune', target, 10, 2.4, '#5fae3a'); decal('crack', target, 9, 3.5, '#3f7a22');
   formFx('roots', target); sound.roots(target); runeBurst(V(target.x, groundY(target.x, target.z) + .2, target.z), { ground: true, size: 16, color: [.5, 1.8, .4] });
   dangers.push({ x: target.x, z: target.z, r: 12, t: 1 });
@@ -1252,12 +1221,12 @@ export function updateTides(dt, now) {
 }
 
 // ======================= esquiva =======================
-// Um pulo rápido de ~9 m para onde você está andando (ou para trás se estiver parado).
+// Um pulo rápido de ~9 m para onde você está andando (parado: para a frente), com o mesmo rolamento das outras classes.
 // Fica invulnerável por um instante: serve para fugir do golpe que o inimigo avisou.
 export function dash(dirX = 0, dirZ = 0) {
   if (!S.playing || S.paused || !ready('dash')) return;
   cd.dash = now0() + 1400; player.dashAt = performance.now(); guideDodge(); if (online.on) online.act('Act', 'dodge', []); /* no online, a esquiva protege do mesmo jeito que o rolamento */ tryFlurryRush(); // para a esquiva perfeita (Flurry Rush)
-  let f = V(dirX, 0, dirZ); if (f.lengthSq() < .01) f = flatForward().negate(); f.normalize();
+  let f = V(dirX, 0, dirZ); if (f.lengthSq() < .01 && player.wish) f.set(player.wish.x, 0, player.wish.z); if (f.lengthSq() < .01) f = flatForward(); f.normalize(); startRoll(f.x, f.z); // o botão chama sem direção: antes isso virava "para trás", mesmo correndo para a frente
   player.pushX = f.x * 38; player.pushZ = f.z * 38; player.invuln = Math.max(player.invuln, .45);
   const p = V(player.x, groundY(player.x, player.z) + 1, player.z);
   for (let i = 0; i < 26; i++) glow.add(p.x + rv(.6), p.y + rv(.8), p.z + rv(.6), -f.x * rand(6, 14), rand(0, 2), -f.z * rand(6, 14), rand(.25, .5), .35, .05, [2.2, 2.8, 4], [.4, .6, 1.2], 1, .5, 0);

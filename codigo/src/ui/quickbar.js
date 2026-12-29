@@ -12,10 +12,9 @@ import { openPotions } from '../world/village2.js';
 import { togglePet } from '../meta/pet.js';
 import { lockNearest, tgt } from './target.js';
 import { toggleQuestLog } from './questlog.js';
-import { castBlackHole } from '../magic/alts.js';
 import { aimPoint } from '../aim.js';
 import { triggerRewind } from '../magic/rewind33.js';
-import { openSupremesModal, togglePhotoMode35 } from '../world/grand35.js';
+import { togglePhotoMode35 } from '../world/grand35.js';
 import { openEpic36Modal } from '../world/epic36.js';
 import { isAdmin } from '../meta/account.js';
 import { renderGear } from '../meta/gear.js';
@@ -105,10 +104,7 @@ const EXTRA_BTNS = [
   { id: 'map', icon: '🗺️', name: 'Mapa grande', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', name: 'Alvo', show: () => (meta.heroClass || 'mage') === 'archer', go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
   { id: 'awaken', icon: '🌟', name: 'Despertar', show: () => oldPower() && (highOrAdm() || awaken.meter >= 100), go: () => tryAwaken() },
-  { id: 'singularity', icon: '🕳️', name: 'Singularidade', show: () => oldPower() && highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
   { id: 'rewind', icon: '⏳', name: 'Voltar no tempo', show: () => oldPower() && highOrAdm(), go: () => triggerRewind() },
-  { id: 'supremes', icon: '⚡', name: 'Supremos', show: () => oldPower() && highOrAdm(), go: () => openSupremesModal() },
-  { id: 'epic36', icon: '🌀', name: 'Poderes épicos', show: () => oldPower() && highOrAdm(), go: () => openEpic36Modal() },
   { id: 'photo35', icon: '📸', name: 'Câmera de cinema', show: () => true, go: () => togglePhotoMode35() },
   { id: 'hourglass', icon: '⌛', name: 'Ampulheta', show: () => !online.on && learned('hourglass'), go: () => castRune('hourglass') },
   { id: 'golem', icon: '🗿', name: 'Golem', show: () => !online.on && learned('golem'), go: () => castRune('golem') },

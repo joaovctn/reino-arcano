@@ -30,9 +30,9 @@ import { applyBlast } from '../fx/physics.js';
 import { carve } from './terrain.js';
 import { claim, effR, near } from './things.js';
 import { meteors } from '../fx/destruction.js';
-import { castBlackHole } from '../magic/alts.js';
+
 import { triggerRewind } from '../magic/rewind33.js';
-import { castDomainExpansion, castStarAsteroid, castThousandBlades } from './grand35.js';
+import { castThousandBlades } from './grand35.js';
 import {
   castAvatar, castColossalThrow, castShadowClones, castTsunami, placePortal
 } from './epic36.js';
@@ -61,30 +61,6 @@ const katStubGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
 const katTreeMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.8 });
 const katStoneMat = new THREE.MeshStandardMaterial({ color: '#a8a29e', roughness: 0.9 });
 
-export function castKatamari() {
-  if (kat.on && kat.mesh) {
-    // Detona o Katamari agora!
-    const p = kat.pos.clone();
-    scene.remove(kat.mesh); kat.mesh = null; kat.on = false;
-    shockRing(p, [6, 3.8, 1.0], 2, kat.r * 3.5, 0.9, 0.45);
-    withKind('quake', () => hurtArea(p, kat.r * 3.2, (16 + kat.absorbed * 4) * mods.dmg, 36, true));
-    applyBlast(p, kat.r * 4, 45, 0.9);
-    sound.boom?.(p); S.shake = Math.max(S.shake, 2.2);
-    banner(`⚽ KATAMARI DETONADO! (${kat.absorbed} objetos absorvidos!)`, 2.4);
-    return;
-  }
-  const now = performance.now();
-  if (now - kat.cd < KATAMARI_CFG.cd) { banner('⚽ Katamari recarregando...', 1.4); return; }
-  kat.cd = now; kat.on = true; kat.r = KATAMARI_CFG.startR; kat.t = KATAMARI_CFG.dur; kat.absorbed = 0;
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion); dir.y = 0; dir.normalize();
-  kat.pos = V(player.x + dir.x * 7, groundY(player.x + dir.x * 7, player.z + dir.z * 7) + kat.r, player.z + dir.z * 7);
-  const g = new THREE.Group();
-  g.add(new THREE.Mesh(katCoreGeo, katCoreMat));
-  g.scale.setScalar(kat.r); g.position.copy(kat.pos);
-  scene.add(g); kat.mesh = g;
-  sound.wave?.();
-  banner('⚽ KATAMARI ARCANO! Role pelo mapa grudando tudo e aperte de novo pra explodir!', 2.8);
-}
 
 // ============================================================
 // #2 BOLHA DE TEMPO LOCALIZADA (EMPILHA PROJÉTEIS NO AR)
@@ -278,18 +254,11 @@ export async function toggleMicMagic() {
 // ============================================================
 // #9 BARRA PERSONALIZÁVEL UNIFICADA (DISPATCH + SELETOR)
 // ============================================================
-export function getExtraHotbarIds() {
-  if (Array.isArray(meta.extraHotbar)) return meta.extraHotbar;
-  const lv = meta.lvl?.level || 1;
-  if (isAdmin() || lv >= 15) return [...DEFAULT_EXTRA_BAR];
-  return [];
-}
+// A barra extra saiu do Mago (v123): eram mais de 40 poderes de brincadeira que nenhuma outra classe tinha.
+export function getExtraHotbarIds() { return []; }
 
 export function castExtraSpell(id) {
-  if (id === 'singularity') castBlackHole(aimPoint(center()), true);
-  else if (id === 'rewind') triggerRewind();
-  else if (id === 'domain') castDomainExpansion();
-  else if (id === 'asteroid') castStarAsteroid();
+  if (id === 'rewind') triggerRewind();
   else if (id === 'blades') castThousandBlades();
   else if (id === 'tsunami') castTsunami();
   else if (id === 'colossal') castColossalThrow();
@@ -300,7 +269,6 @@ export function castExtraSpell(id) {
   else if (id === 'grapple') castArcaneGrapple();
   else if (id === 'zerog') castZeroGravity();
   else if (id === 'mirror') castDimensionalMirror();
-  else if (id === 'katamari') castKatamari();
   else if (id === 'possess') castPossess();
   else if (id === 'pot_shrink') castChaosPotion('shrink');
   else if (id === 'pot_bounce') castChaosPotion('bounce');
@@ -433,7 +401,7 @@ export function updateChaos39(dt) {
         kat.r = katamariGrow(kat.r, 0.25); kat.absorbed++; kat.mesh.scale.setScalar(kat.r);
       }
     }
-    if (kat.t <= 0) castKatamari();
+    if (kat.t <= 0) { kat.on = false; scene.remove(kat.mesh); }
   }
 
   // #2 Bolha de Tempo Localizada (desacelera inimigos e meteoros dentro!)

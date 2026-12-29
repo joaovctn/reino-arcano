@@ -3,8 +3,8 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 const src = f => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const body = (f, n) => { const s = src(f), i = s.indexOf(`export function ${n}(`); assert.ok(i >= 0, n); return s.slice(i, i + 260); };
 test('todo poder antigo do mago passa pela mesma trava de classe', () => {
-  for (const [f, names] of [['world/epic36.js', ['castShadowClones', 'castTsunami', 'castColossalThrow', 'castAvatar', 'castFishingLine', 'openEpic36Modal']], ['world/grand35.js', ['castDomainExpansion', 'castThousandBlades', 'castStarAsteroid', 'openSupremesModal']], ['world/epic37.js', ['openEpic37Modal']], ['magic/rewind33.js', ['triggerRewind']], ['magic/power.js', ['tryAwaken']], ['magic/golem.js', ['summonGolem']], ['magic/timestop.js', ['castTimeStop']]]) for (const n of names) assert.match(body(f, n), /if \(!oldPower\(\)\) return/, n);
-  assert.match(body('magic/alts.js', 'castBlackHole'), /if \(!mageHands\(\)\) return/); assert.match(src('magic/spells.js'), /oldPower = \(\) => !online\.on && mageHands\(\)/);
+  for (const [f, names] of [['world/epic36.js', ['castShadowClones', 'castTsunami', 'castColossalThrow', 'castAvatar', 'castFishingLine', 'openEpic36Modal']], ['world/grand35.js', ['castThousandBlades']], ['world/epic37.js', ['openEpic37Modal']], ['magic/rewind33.js', ['triggerRewind']], ['magic/power.js', ['tryAwaken']], ['magic/golem.js', ['summonGolem']], ['magic/timestop.js', ['castTimeStop']]]) for (const n of names) assert.match(body(f, n), /if \(!oldPower\(\)\) return/, n);
+  assert.match(src('magic/spells.js'), /oldPower = \(\) => !online\.on && mageHands\(\)/);
 });
 test('santuário antigo só ensina o mago, e só no solo', () => { const s = src('world/ancient.js'); assert.match(s, /learned = id => oldPower\(\) &&/); assert.ok(s.indexOf('if (!mine)') < s.indexOf('.push(a.id)')); });
 test('no online: baú, santuário, acampamento e guardião do solo ficam desligados', () => {

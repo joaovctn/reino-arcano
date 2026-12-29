@@ -45,14 +45,14 @@ test('teclado: a tecla remapeada lança direto (pressSpell via carga), não só 
   assert.ok(keydown.includes('selectSpell(dn)'), 'a tecla devia deixar a magia selecionada');
   assert.ok(keydown.includes('beginCharge(dn)'), 'a tecla devia iniciar a carga (o lançamento sai no keyup)');
   assert.ok(player.includes('releaseCharge(dn, center())'), 'o keyup devia lançar com releaseCharge');
-  assert.ok(spells.includes('try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; }'), 'o releaseCharge devia lançar por pressSpell');
+  assert.ok(spells.includes('try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; chargeCtx.lv = 0; }'), 'o releaseCharge devia lançar por pressSpell');
   for (const call of ['castMeteor(', 'castWave(', 'castQuake(', 'castTornado(', 'castBlink(', 'castRoots(']) {
     assert.ok(!keydown.includes(call), `o lançamento devia passar por pressSpell, não direto: ${call}`);
   }
 });
 
-test('teclado: o Corte só é armado pela tecla (dica de arrastar), não lançado', () => {
-  assert.ok(keydown.includes("if (dn === 'slash') banner(selectHint('slash'), 2.5)"), 'a tecla do Corte devia mostrar a dica de arrastar');
+test('teclado: fora do reino o Corte é armado pela tecla (dica de arrastar)', () => {
+  assert.ok(keydown.includes("else banner(selectHint('slash'), 2.5)"), 'a tecla do Corte devia mostrar a dica de arrastar');
 });
 
 test('teclado: magias de segurar não passam por pressSpell (canalizam enquanto a tecla fica apertada)', () => {
@@ -92,6 +92,6 @@ test('spells.js: selectSpell é só seleção — não lança nada', () => {
 test('spells.js: pressSpell é o caminho de lançamento da barra e do teclado (via carga)', () => {
   assert.ok(spells.includes('export function pressSpell(id, pt)'), 'pressSpell sumiu de spells.js');
   assert.ok(player.includes('releaseCharge(dn, center())'), 'o teclado devia lançar por releaseCharge');
-  assert.ok(spells.includes('try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; }'), 'o releaseCharge devia chamar pressSpell');
+  assert.ok(spells.includes('try { return pressSpell(id, pt); } finally { chargeCtx.k = 1; chargeCtx.lv = 0; }'), 'o releaseCharge devia chamar pressSpell');
   assert.ok(hud.includes('pressSpell(s.id)'), 'a barra devia usar pressSpell');
 });

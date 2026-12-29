@@ -20,7 +20,7 @@ public class BalanceTests
         ["warrior"] = (["heroic_charge", "shield_wall", "war_war_cry", "seismic_slam", "war_flame_blade", "whirlwind", "heavy_cleave", "basic_sword"], 3, 0),
         ["archer"] = (["eagle_eye", "evasive_leap", "arc_poison_arrow", "arrow_rain", "piercing_arrow", "arc_wind_step", "rapid_shot", "basic_arrow"], 16, 11),
         ["dark_mage"] = (["dk_abyss_chains", "shadow_nova", "soul_drain", "abyss_pit", "raise_dead", "dk_necro_pact", "shadow_lance", "basic_shadow"], 12, 8),
-        ["mage"] = (["heal", "shield", "horizon", "roots", "meteor", "rockfall", "pillar", "quake", "wave", "tornado", "spikes", "slash", "ice", "storm"], 15, 10) };
+        ["mage"] = (["heal", "shield", "horizon", "roots", "meteor", "quake", "wave", "tornado", "slash", "ice", "storm"], 15, 10) };
     public static double Aim; // pontaria a mais ou a menos dos dois lados: iniciante e veterano
     static readonly HashSet<string> Trail = ["abyss_pit", "raise_dead", "dk_necro_pact", "tornado", "arrow_rain", "quake", "roots", "rockfall"]; // ficam no chão ou andam sozinhas: dá para sair de cima
     public record Result(List<string> Lines, Dictionary<string, double> Mean, Dictionary<string, double> Pair, Dictionary<string, double> By, double Secs);

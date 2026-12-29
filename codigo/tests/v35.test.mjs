@@ -45,7 +45,6 @@ test('v35.0 integração: Torre no menu, Supremos e Foto na quickbar, fusões na
   const qb = fs.readFileSync(new URL('../src/ui/quickbar.js', import.meta.url), 'utf8');
   const spells = fs.readFileSync(new URL('../src/magic/spells.js', import.meta.url), 'utf8');
   assert.match(html, /id="towerbtn"/);
-  assert.match(qb, /id: 'supremes'/);
   assert.match(qb, /id: 'photo35'/);
   assert.match(spells, /checkElementalFusions/);
 });

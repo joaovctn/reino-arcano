@@ -4226,4 +4226,10 @@ export const EN2 = {
   '🗿 Santuário Antigo: só um mago entende esta pedra': '🗿 Ancient Shrine: only a mage understands this stone',
   '⌛ Santuário Antigo: só um mago entende esta pedra': '⌛ Ancient Shrine: only a mage understands this stone',
   '🌅 Santuário Antigo: só um mago entende esta pedra': '🌅 Ancient Shrine: only a mage understands this stone',
+  // v123 mago
+  'Asteroide das Estrelas!': 'Star Asteroid!',
+  'Carga máxima!': 'Full charge!',
+  '🌠 SOLTE!': '🌠 RELEASE!',
+  '⚡ CARGA MÁXIMA!': '⚡ FULL CHARGE!',
+  'Demora a cair, mas é o maior golpe em área. Segure 2,4 s: vira o Asteroide das Estrelas.': 'Slow to fall, but the biggest area hit. Hold for 2.4 s: it becomes the Star Asteroid.',
 };

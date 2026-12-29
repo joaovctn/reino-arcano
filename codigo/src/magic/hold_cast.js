@@ -16,6 +16,7 @@ export const HOLD_AT = [.45, 1.1]; // segundos para o 2º e o 3º nível (os mes
 export const holdLevel = secs => secs >= HOLD_AT[1] ? 2 : secs >= HOLD_AT[0] ? 1 : 0;
 const COL = { warrior: ['#ffb35a', [4, 2.2, .7]], archer: ['#b9e36a', [1.8, 3.6, .8]], mage: ['#7dd3fc', [.9, 2.4, 4.4]], dark_mage: ['#b06bff', [2.2, .8, 4.2]] };
 export const held = { id: null, src: null, t: 0, lv: 0 };
+export const mageHold = { t: 0 }; // segundos que o Mago está segurando (a magia dele é de spells.js)
 export const canHold = id => online.on && !['arena', 'vale'].includes(online.me?.place) && (online.cat?.holds || []).includes(id);
 // começa a segurar; devolve false quando esta técnica não carrega (aí ela sai na hora, como sempre)
 export function holdDown(sk, src) {
@@ -32,8 +33,12 @@ export function burstOut(lv, at = null, cls = getActiveHeroClass().id) {
 }
 export function tickHold(dt) {
   if (!held.id) return; if (!S.playing || S.paused || online.dead || !online.on || player.rollT > 0) { holdDrop(); return; }
-  held.t += dt; const lv = holdLevel(held.t), [, c] = colors(getActiveHeroClass().id), gy = groundY(player.x, player.z);
-  if (lv > held.lv) { held.lv = lv; shockRing(V(player.x, gy, player.z), c, .6, 2.6 + lv, .35, .25); tn(.22, { type: 'triangle', f0: 380 + lv * 240, f1: 620 + lv * 340, gain: .16 }); rumble(.25, 35); }
-  for (let i = 0; i < 1 + held.lv; i++) { const a = Math.random() * 6.283, r = 1.5 + Math.random(); glow.add(player.x + Math.cos(a) * r, gy + .3 + Math.random() * 1.8, player.z + Math.sin(a) * r, -Math.cos(a) * r * 2.4, rv(.4), -Math.sin(a) * r * 2.4, .4, .22 + held.lv * .08, .04, c, c.map(v => v * .2), 1, 0, 0); } // a força é puxada para dentro
+  held.t += dt; const lv = holdLevel(held.t), up = lv > held.lv; if (up) held.lv = lv; chargeAura(held.lv, up);
 }
-export const holdSlow = () => held.id && held.t > .2 ? .55 : 1; // carregando, anda devagar
+// a força sendo puxada para o corpo; `up` = acabou de subir de nível
+export function chargeAura(lv, up) {
+  const [, c] = colors(getActiveHeroClass().id), gy = groundY(player.x, player.z);
+  if (up) { shockRing(V(player.x, gy, player.z), c, .6, 2.6 + lv, .35, .25); tn(.22, { type: 'triangle', f0: 380 + lv * 240, f1: 620 + lv * 340, gain: .16 }); rumble(.25, 35); }
+  for (let i = 0; i < 1 + lv; i++) { const a = Math.random() * 6.283, r = 1.5 + Math.random(); glow.add(player.x + Math.cos(a) * r, gy + .3 + Math.random() * 1.8, player.z + Math.sin(a) * r, -Math.cos(a) * r * 2.4, rv(.4), -Math.sin(a) * r * 2.4, .4, .22 + lv * .08, .04, c, c.map(v => v * .2), 1, 0, 0); } // a força é puxada para dentro
+}
+export const holdSlow = () => held.id && held.t > .2 || mageHold.t > .2 ? .55 : 1; // carregando, anda devagar

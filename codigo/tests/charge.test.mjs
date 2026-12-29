@@ -1,56 +1,22 @@
-// Magia carregada: segurar carrega, soltar lança mais forte (src/magic/charge.js).
-// Roda no Node puro, sem navegador: node --test
+// Magia carregada: segurar carrega em níveis, soltar lança mais forte (src/magic/charge.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CHARGE_MAX_K, CHARGE_MAX_MS, CHARGE_MIN_MS, chargeBonus, chargeFull, chargeK, createCharge } from '../src/magic/charge.js';
+import { readFileSync } from 'node:fs';
+import { CHARGEABLE, HOLD_K, HOLD_S, chargeFrac, chargeK, chargeLevel, createCharge } from '../src/magic/charge.js';
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8'), W = 'api/src/ReinoArcano.Api/World/';
 
-test('chargeK: toque rápido é normal (×1); rampa de 300 a 900 ms até ×2', () => {
-  assert.equal(CHARGE_MIN_MS, 300);
-  assert.equal(CHARGE_MAX_MS, 900);
-  assert.equal(CHARGE_MAX_K, 2);
-  assert.equal(chargeK(0), 1);
-  assert.equal(chargeK(299), 1);
-  assert.equal(chargeK(300), 1);
-  assert.ok(chargeK(600) > 1 && chargeK(600) < 2);
-  assert.ok(Math.abs(chargeK(600) - 1.5) < 1e-9, 'no meio da rampa é ×1,5');
-  assert.equal(chargeK(900), 2);
-  assert.equal(chargeK(5000), 2); // trava no máximo
+test('níveis da carga: só o Meteoro tem o quarto (Asteroide das Estrelas)', () => {
+  assert.deepEqual([0, 449, 450, 1099, 1100, 2399, 2400, 8000].map(ms => chargeLevel(ms, 'meteor')), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.equal(chargeLevel(8000, 'wave'), 2); assert.equal(chargeK(500, 'wave'), 1.4); assert.equal(chargeK(3000, 'meteor'), 2.6);
+  assert.equal(chargeFrac(1100, 'wave'), 1); assert.ok(chargeFrac(1100, 'meteor') < .5);
 });
-
-test('chargeFull: só a partir de 900 ms', () => {
-  assert.equal(chargeFull(899), false);
-  assert.equal(chargeFull(900), true);
-  assert.equal(chargeFull(2000), true);
+test('createCharge: um por vez, soltar devolve nível e força, cancelar não lança', () => {
+  const c = createCharge(); assert.deepEqual(c.release(1000), { id: null, lv: 0, k: 1 });
+  c.begin('meteor', 1000); assert.equal(c.level(2200), 2); assert.deepEqual(c.release(3500), { id: 'meteor', lv: 3, k: 2.6 }); assert.equal(c.active, false);
+  c.begin('meteor', 1000); c.begin('wave', 1500); assert.equal(c.state.id, 'wave'); assert.equal(c.level(1600), 0); c.cancel(); assert.equal(c.release(9000).id, null);
 });
-
-test('chargeBonus: dano extra proporcional e raio maior', () => {
-  assert.deepEqual(chargeBonus(1, 14, 18), { dmg: 0, radius: 18 });
-  assert.deepEqual(chargeBonus(2, 14, 18), { dmg: 14, radius: 36 });
-  assert.deepEqual(chargeBonus(1.5, 10, 10), { dmg: 5, radius: 15 });
-});
-
-test('createCharge: begin, k crescendo, release devolve id e k e limpa', () => {
-  const c = createCharge();
-  assert.equal(c.active, false);
-  assert.equal(c.k(1000), 1);
-  assert.deepEqual(c.release(1000), { id: null, k: 1 });
-  c.begin('meteor', 1000);
-  assert.equal(c.active, true);
-  assert.equal(c.state.id, 'meteor');
-  assert.equal(c.k(1100), 1); // 100 ms: ainda normal
-  assert.ok(Math.abs(c.k(1600) - 1.5) < 1e-9);
-  assert.equal(c.k(1900), 2);
-  assert.deepEqual(c.release(2000), { id: 'meteor', k: 2 });
-  assert.equal(c.active, false);
-  assert.equal(c.k(3000), 1);
-});
-
-test('createCharge: cancel limpa sem lançar; begin troca a magia sem lançar a anterior', () => {
-  const c = createCharge();
-  c.begin('meteor', 1000); c.cancel();
-  assert.equal(c.active, false);
-  assert.deepEqual(c.release(2000), { id: null, k: 1 });
-  c.begin('meteor', 1000); c.begin('wave', 1500);
-  assert.equal(c.state.id, 'wave');
-  assert.equal(c.k(1600), 1); // o tempo conta do segundo begin
+test('a tela promete a mesma força que o servidor entrega', () => {
+  const s = read(W + 'Zone.Comfort.cs'), nums = n => s.match(new RegExp(n + ' = \\[([^\\]]+)\\]'))[1].split(',').map(Number);
+  assert.deepEqual(HOLD_S.slice(1), nums('HoldAt')); assert.deepEqual(HOLD_K, nums('HoldMul')); assert.match(s, /id == "meteor" && t >= Data\.HoldAt\[2\] \? 3/); assert.match(s, /s\.Ticks <= 3 \|\| s\.Id == "tornado"/);
+  assert.deepEqual(CHARGEABLE, ['meteor', 'wave', 'quake', 'tornado', 'roots']);
 });

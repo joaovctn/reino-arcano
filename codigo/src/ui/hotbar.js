@@ -53,7 +53,6 @@ function render() {
   el.innerHTML = `<div style="width:min(540px,95vw);max-height:86vh;overflow:auto;background:#140e2bf2;border:1px solid #a78bfa66;border-radius:16px;padding:14px;color:#fff;font:14px system-ui">
     <b style="font-size:18px">⚙️ Montar a barra de magias</b>
     <p style="opacity:.75;margin:6px 0">◀ ▶ mudam a ordem · ➖ tira da barra · ➕ põe de volta. Escolha também seus Poderes Especiais favoritos!</p>
-    ${buildExtraBarEditorHtml()}
     <b style="display:block;margin-top:12px">Magias clássicas na barra (${on.length})</b>${on.map(id => chip(id, true)).join('')}
     <b style="display:block;margin-top:8px">Fora da barra (${off.length})</b>${off.map(id => chip(id, false)).join('') || '<p style="opacity:.6">Nenhuma.</p>'}
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="hb2" ${meta.hotbar2 ? 'checked' : ''}> Mostrar as que estão fora numa segunda barra</label>
@@ -66,7 +65,6 @@ function render() {
     if (b.dataset.a === 'down' && i < list.length - 1) [list[i + 1], list[i]] = [list[i], list[i + 1]];
     meta.hotbar = list; saveMeta(); render();
   };
-  bindExtraBarEditor(el, () => { applyHotbar(); render(); }, close);
   el.querySelector('#hb2').onchange = e => { meta.hotbar2 = e.target.checked; saveMeta(); };
   el.querySelector('#hbreset').onclick = () => { meta.hotbar = null; meta.hotbar2 = false; meta.extraHotbar = null; saveMeta(); render(); };
   el.querySelector('#hbok').onclick = close;

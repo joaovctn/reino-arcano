@@ -95,7 +95,7 @@ export function freshAdminMeta() {
     inv: [],
     eq: { staff: null, ring: null, cloak: null },
     look: { skin: '#d6a27a', hat: '#7f1d1d', robe: '#18181b', orb: '#f59e0b' },
-    lvl: { xp: 0, level: 25, points: 20, statPoints: 15, evo: [], spells: ['wave', 'shield', 'ice', 'slash', 'roots', 'blink', 'tornado', 'pillar', 'quake', 'spikes', 'meteor', 'rockfall', 'grab'], alt: {}, migrated: true },
+    lvl: { xp: 0, level: 25, points: 20, statPoints: 15, evo: [], spells: ['wave', 'shield', 'ice', 'slash', 'roots', 'blink', 'tornado', 'quake', 'meteor', 'grab'], alt: {}, migrated: true },
     hotbar: null,
     hotbar2: false,
     extraHotbar: null,

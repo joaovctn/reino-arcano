@@ -6,9 +6,9 @@ public class Kit { public string Name { get; set; } = ""; public Dictionary<stri
 public static partial class Data
 {
     public const int KitMax = 4;
-    public static readonly double[] HoldAt = [.45, 1.1], HoldMul = [1, 1.4, 1.9], HoldCost = [1, 1.2, 1.4]; // segurar o botão: 2º e 3º níveis
+    public static readonly double[] HoldAt = [.45, 1.1, 2.4], HoldMul = [1, 1.4, 1.9, 2.6], HoldCost = [1, 1.2, 1.4, 1.75]; // segurar o botão (os mesmos números de magic/charge.js e hold_cast.js); o último nível é só do Meteoro: o Asteroide das Estrelas
     // vale segurar: golpe que machuca, com recarga que se sente, fora a suprema e o que já fica ligado sozinho
-    public static bool CanHold(Skill s) => s.Mult > 0 && s.Cd >= 1.4 && s.Ticks <= 3 && !Supreme.Contains(s.Id) && !s.Id.StartsWith("basic_");
+    public static bool CanHold(Skill s) => s.Mult > 0 && s.Cd >= 1.4 && (s.Ticks <= 3 || s.Id == "tornado") && !Retired.Contains(s.Id) && !Supreme.Contains(s.Id) && !s.Id.StartsWith("basic_");
     public static readonly string[] Holds = Skills.Values.Where(CanHold).Select(s => s.Id).ToArray();
 }
 
@@ -35,7 +35,7 @@ public partial class Zone
     private void HoldAct(Player p, string id) { p.HoldSk = !p.Dead && MatchOf(p) is null && Data.Skills.TryGetValue(id, out var s) && s.Cls == p.C.Cls && Data.CanHold(s) ? id : ""; p.HoldAt = Now; }
     private int HoldLevel(Player p, string id)
     {
-        var t = Now - p.HoldAt + .1; var lv = p.HoldSk != id || t > 12 ? 0 : t >= Data.HoldAt[1] ? 2 : t >= Data.HoldAt[0] ? 1 : 0; p.HoldSk = ""; return lv; // 0,1 s de folga: a rede atrasa mais um aviso do que o outro
+        var t = Now - p.HoldAt + .1; var lv = p.HoldSk != id || t > 12 ? 0 : id == "meteor" && t >= Data.HoldAt[2] ? 3 : t >= Data.HoldAt[1] ? 2 : t >= Data.HoldAt[0] ? 1 : 0; p.HoldSk = ""; return lv; // 0,1 s de folga: a rede atrasa mais um aviso do que o outro
     }
 
     // ---------- conjuntos salvos ----------

@@ -27,10 +27,10 @@ test('v39.0 #6 Escultor, #7 Dimensão Invertida, #8 Sopro/Grito e #9 Barra Unifi
   assert.equal(classifyMicVolume(0.12), 'blow');
   assert.equal(classifyMicVolume(0.35), 'shout');
   assert.ok(EXTRA_SPELLS.length >= 25);
-  assert.equal(DEFAULT_EXTRA_BAR.length, 6);
-  let bar = toggleExtraBar([], 'katamari');
-  assert.deepEqual(bar, ['katamari']);
-  bar = toggleExtraBar(bar, 'katamari');
+  assert.equal(DEFAULT_EXTRA_BAR.length, 2);
+  let bar = toggleExtraBar([], 'rewind');
+  assert.deepEqual(bar, ['rewind']);
+  bar = toggleExtraBar(bar, 'rewind');
   assert.deepEqual(bar, []);
 });
 

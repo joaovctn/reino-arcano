@@ -46,10 +46,10 @@ export const BOOK = [
     text: '👏 Bater palmas (palmas se aproximando rápido): Explosão arcana. 🫸🫷 Empurrar com as duas: Maremoto. 🤏🤏 Duas pinças, segurar e soltar: Corte do Horizonte. ✊✊ Dois punhos por meio segundo: Parar o tempo. ✋✋ Duas mãos abertas paradas: Despertar. O canto da tela mostra "✋✋" quando a câmera pega as duas.' }),
   T({ id: 'combos', ch: 'Magias', icon: '🔗', title: 'Combos e reações de elementos', when: () => (stats2.combos || 0) + (stats2.reactions || 0) > 0,
     hint: 'Combine magias: fogo na parede de gelo, meteoro no buraco negro, gelo em inimigo molhado...',
-    text: 'Elementos reagem: inimigo molhado (chuva, maremoto) congela mais fundo e o raio pula entre molhados; fogo na Parede de gelo vira Névoa cegante; meteoro dentro do Buraco negro vira Supernova (dano ×2). Usar magias DIFERENTES em sequência sobe o multiplicador de ESTILO (mais pontos).' }),
+    text: 'Elementos reagem: inimigo molhado (chuva, maremoto) congela mais fundo e o raio pula entre molhados; fogo na Parede de gelo vira Névoa cegante; meteoro dentro da Singularidade vira Supernova (dano ×6). Usar magias DIFERENTES em sequência sobe o multiplicador de ESTILO (mais pontos).' }),
   T({ id: 'variants', ch: 'Magias', icon: '📕', title: 'Grimório e variantes', when: () => (meta.lvl?.points || 0) > 0 || (meta.lvl?.level || 1) >= 3,
     hint: 'Suba de nível jogando.',
-    text: 'Subindo de nível você ganha pontos de grimório. No Grimório (menu) cada magia tem variantes — Parede de gelo, Fênix, Totem elétrico, Buraco negro e outras — que usam o MESMO gesto da original. Conquistada, a variante vale em todos os modos; no Livre dá para testar antes.' }),
+    text: 'Subindo de nível você ganha pontos de grimório. No Grimório (menu) cada magia tem variantes — Parede de gelo, Fênix, Totem elétrico e outras — que usam o MESMO gesto da original. Conquistada, a variante vale em todos os modos; no Livre dá para testar antes.' }),
   // ---------- Poderes ----------
   T({ id: 'perfectdodge', ch: 'Poderes', icon: '⚡', title: 'Esquiva perfeita', when: () => (stats2.perfectDodges || 0) > 0,
     hint: 'Esquive (Q ou botão de esquiva) bem na hora em que um golpe vai te acertar.',

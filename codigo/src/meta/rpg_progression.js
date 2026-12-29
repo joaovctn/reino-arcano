@@ -44,11 +44,8 @@ export const SPELLBOOKS = [
   { id: 'book_roots',    spellId: 'roots',    icon: '🌿', name: 'Livro: Raízes Prisioneiras',reqLv: 4,  goldPrice: 320,  desc: 'Prende bandos de inimigos no chão' },
   { id: 'book_blink',    spellId: 'blink',    icon: '✨', name: 'Livro: Passo Astral',       reqLv: 4,  goldPrice: 350,  desc: 'Teleporta instantaneamente para o ponto mirado' },
   { id: 'book_tornado',  spellId: 'tornado',  icon: '🌪️', name: 'Livro: Ciclone Furioso',    reqLv: 5,  goldPrice: 480,  desc: 'Invoca um tornado que suga monstros no caminho' },
-  { id: 'book_pillar',   spellId: 'pillar',   icon: '🪨', name: 'Livro: Pilar de Pedra',     reqLv: 6,  goldPrice: 620,  desc: 'Ergue um pilar de rocha sob inimigos' },
   { id: 'book_quake',    spellId: 'quake',    icon: '🌋', name: 'Livro: Terremoto',          reqLv: 7,  goldPrice: 820,  desc: 'Rasga o solo em ondas sísmicas devastadoras' },
-  { id: 'book_spikes',   spellId: 'spikes',   icon: '⛰️', name: 'Livro: Espinhos da Terra',  reqLv: 8,  goldPrice: 980,  desc: 'Lança espinhos de pedra em linha reta' },
   { id: 'book_meteor',   spellId: 'meteor',   icon: '☄️', name: 'Livro: Meteoro Carmesim',   reqLv: 9,  goldPrice: 1300, desc: 'Invoca um meteoro flamejante do céu' },
-  { id: 'book_rockfall', spellId: 'rockfall', icon: '🌑', name: 'Livro: Chuva de Pedras',    reqLv: 10, goldPrice: 1650, desc: 'Chuva contínua de rochedos sobre uma área' },
   { id: 'book_grab',     spellId: 'grab',     icon: '🌀', name: 'Livro: Telecinese Arcana',  reqLv: 11, goldPrice: 1950, desc: 'Ergue e arremessa monstros com a força da mente' }
 ];
 

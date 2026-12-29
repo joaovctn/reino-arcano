@@ -270,10 +270,12 @@ public static partial class Data
     public static readonly Dictionary<string, int> OpenLv = new()
     {
         ["heroic_charge"] = 2, ["shield_wall"] = 4, ["whirlwind"] = 6, ["seismic_slam"] = 9, ["evasive_leap"] = 2, ["piercing_arrow"] = 4, ["eagle_eye"] = 6, ["arrow_rain"] = 9,
-        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["shield"] = 2, ["heal"] = 3, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9, ["blink"] = 4, ["pillar"] = 6, ["spikes"] = 8, ["rockfall"] = 10, ["horizon"] = 12, ["war_judgment"] = 20, ["arc_hunt"] = 20, ["dk_reaper"] = 20, ["cataclysm"] = 20, ["war_titan"] = 60, ["arc_dragon"] = 60, ["dk_gate"] = 60, ["singularity"] = 60,
+        ["soul_drain"] = 2, ["raise_dead"] = 4, ["abyss_pit"] = 6, ["shadow_nova"] = 9, ["wave"] = 2, ["shield"] = 2, ["heal"] = 3, ["ice"] = 3, ["slash"] = 3, ["roots"] = 4, ["tornado"] = 5, ["quake"] = 7, ["meteor"] = 9, ["blink"] = 4, ["horizon"] = 12, ["war_judgment"] = 20, ["arc_hunt"] = 20, ["dk_reaper"] = 20, ["cataclysm"] = 20, ["war_titan"] = 60, ["arc_dragon"] = 60, ["dk_gate"] = 60, ["singularity"] = 60,
     };
     // quem já usava a técnica antes desta regra continua com ela
-    public static bool Open(Character c, string id) => c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id);
+    // v123: o Mago tinha 16 técnicas contra 9 das outras classes. Os números ficam aqui para o herói antigo carregar sem erro, mas ninguém lança mais
+    public static readonly HashSet<string> Retired = ["pillar", "spikes", "rockfall"];
+    public static bool Open(Character c, string id) => !Retired.Contains(id) && (c.Level >= OpenLv.GetValueOrDefault(id, 1) || c.Uses.ContainsKey(id));
     // caem de cima ou nascem do chão: parede não protege
     public static readonly HashSet<string> FromAbove = ["meteor", "storm", "quake", "tornado", "roots", "arcane", "pillar", "rockfall", "arrow_rain", "abyss_pit", "raise_dead", "seismic_slam", "war_judgment", "arc_hunt", "cataclysm", "war_titan", "arc_dragon", "dk_gate", "singularity"];
     public const int PathSwapPrice = 250, ClanPrice = 300, MarketPerPlayer = 6, PartyMax = 8, MountLv = 4, CryptLv = 5, FurnaceLv = 9, BountiesPerDay = 6;

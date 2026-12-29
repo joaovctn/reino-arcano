@@ -19,11 +19,8 @@ export const UNLOCKS = {
   roots: { level: 4, cost: 1 },
   blink: { level: 4, cost: 1 },
   tornado: { level: 5, cost: 1 },
-  pillar: { level: 6, cost: 1 }, // escola de Terra (item 29)
   quake: { level: 7, cost: 2 },
-  spikes: { level: 8, cost: 1 }, // escola de Terra (item 29)
   meteor: { level: 9, cost: 2 },
-  rockfall: { level: 10, cost: 2 }, // escola de Terra (item 29)
   grab: { level: 11, cost: 1 },
   cataclysm: { level: 20, cost: 3 }, // suprema
   singularity: { level: 60, cost: 5 } // segunda suprema
@@ -31,6 +28,15 @@ export const UNLOCKS = {
 meta.lvl ??= { xp: 0, level: 1, points: 0, evo: [] };
 // quem já jogava antes do grimório existir não perde nada: ganha de graça o que o nível já permite
 if (!meta.lvl.spells) { meta.lvl.spells = Object.keys(UNLOCKS).filter(id => meta.lvl.level >= UNLOCKS[id].level); saveMeta(); }
+// v123: o Mago tinha quase o dobro de magias das outras classes. Quem tinha gasto pontos nas que saíram recebe tudo de volta.
+const GONE = { pillar: 1, spikes: 1, rockfall: 2, blackhole: 2, pillars: 1, avalanche: 2 };
+export function refundGone(l) {
+  let n = 0; l.spells = (l.spells || []).filter(id => { if (!(id in GONE)) return true; n += GONE[id]; return false; });
+  l.evo = (l.evo || []).filter(id => { if (!/^(pillar|spikes|rockfall)[12]$/.test(id)) return true; n++; return false; });
+  if (l.alt) for (const s of Object.keys(l.alt)) if (l.alt[s] in GONE) delete l.alt[s];
+  l.points = (l.points || 0) + n; return n;
+}
+if (refundGone(meta.lvl)) saveMeta();
 const ranked = () => S.mode === 'mmorpg' || S.mode === 'battle' || S.mode === 'story' || !!S.dungeon; // !! garante true/false
 export const owned = id => BASIC.includes(id) || meta.lvl.spells.includes(id) || !UNLOCKS[id];
 // trancada = está numa partida que conta e você ainda não conquistou

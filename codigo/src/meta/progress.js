@@ -35,9 +35,6 @@ export const EVOLUTIONS = {
   // v82: toda magia do Mago evolui (antes só sete evoluíam)
   slash: [up('slash1', 'Fio Dimensional', 'sdmg', 'slash', 1.4), up('slash2', 'Corte Final', 'scd', 'slash', .7)],
   quake: [up('quake1', 'Fenda', 'sdmg', 'quake', 1.4), up('quake2', 'Chão Partido', 'scd', 'quake', .75)],
-  pillar: [up('pillar1', 'Obelisco', 'sdmg', 'pillar', 1.4), up('pillar2', 'Colosso', 'scd', 'pillar', .75)],
-  spikes: [up('spikes1', 'Presas de Granito', 'sdmg', 'spikes', 1.4), up('spikes2', 'Empalar', 'scd', 'spikes', .7)],
-  rockfall: [up('rockfall1', 'Rocha Bruta', 'sdmg', 'rockfall', 1.35), up('rockfall2', 'Soterrar', 'scd', 'rockfall', .75)],
   horizon: [up('horizon1', 'Linha do Fim', 'sdmg', 'horizon', 1.3), up('horizon2', 'Sem Amanhã', 'scd', 'horizon', .7)],
   blink: [up('blink1', 'Passo Leve', 'scost', 'blink', .4), up('blink2', 'Dobra Rápida', 'scd', 'blink', .65)],
   cataclysm: [up('cataclysm1', 'Fim de Era', 'sdmg', 'cataclysm', 1.35), up('cataclysm2', 'Nada Sobra', 'scd', 'cataclysm', .75)],

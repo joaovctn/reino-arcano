@@ -14,7 +14,6 @@ test('v33.0 Voltar no Tempo (Rewind): curva suave 0..1 e hooks no terreno/objeto
   assert.match(terrain, /export function healTerrain/);
   assert.match(things, /export function restoreThing/);
   assert.match(qb, /id: 'rewind'/);
-  assert.match(qb, /id: 'singularity'/);
 });
 
 test('v33.0 Singularidade: gravidade radial + espiral mais forte perto do núcleo', () => {
@@ -24,11 +23,6 @@ test('v33.0 Singularidade: gravidade radial + espiral mais forte perto do núcle
   assert.ok(nearF.pull > farF.pull && farF.pull > 0);
   assert.ok(nearF.swirl > farF.swirl);
   assert.equal(outF.pull, 0);
-
-  const alts = fs.readFileSync(new URL('../src/magic/alts.js', import.meta.url), 'utf8');
-  assert.match(alts, /diskMat/);
-  assert.match(alts, /applyVortex\(h\.p/);
-  assert.match(alts, /carve\(\[\{ x: gp\.x/);
 });
 
 test('v33.0 Tornado guiado pela mira: curva velocidade em direção ao alvo', () => {

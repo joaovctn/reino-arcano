@@ -27,7 +27,7 @@ test('v44 Fase 3: Atributos manuais (INT/SAB/VIT/AGI) escalam dano, mana, vida, 
 });
 
 test('v44 Fase 3: Livros de Magia comprados com Ouro ou dropados desbloqueiam magias por nível', () => {
-  assert.ok(SPELLBOOKS.length >= 13);
+  assert.ok(SPELLBOOKS.length >= 10);
   const wave = SPELLBOOKS.find(b => b.spellId === 'wave');
   const meteor = SPELLBOOKS.find(b => b.spellId === 'meteor');
   assert.equal(canBuySpellbook(wave, { gold: 50, level: 2 }), false);

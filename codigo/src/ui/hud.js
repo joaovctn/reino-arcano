@@ -95,6 +95,7 @@ import { tickCalmHud } from './calm_hud.js';
 import { cartSpot } from '../online/field.js';
 import { drawMenuHero } from './menu_hero.js';
 import { openArsenal } from './arsenal.js';
+import { HOLD_K, HOLD_S, chargeFrac, maxLevel } from '../magic/charge.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -261,7 +262,7 @@ export function initMenus(actions) {
     (voice.supported ? `<div class="card"><b>🎤 Comandos de voz</b><span>${VOICE_HELP}</span><small>Ligue em Configurações</small></div>` : '') +
     COMBOS.map(c => `<div class="card combo"><b>${c.icon} Combo: ${c.name}</b><span>${c.how}</span></div>`).join('') +
     '<div class="card combo"><b>🌫️ Combo: Névoa cegante</b><span>Lance fogo (meteoro, brasas ou fênix) na Parede de gelo: vira névoa e os inimigos dentro erram os golpes.</span></div>' +
-    '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro do Buraco negro: explosão de 45 m com 6× de dano — o maior ataque do jogo. Só 1 vez a cada 2 minutos (o HUD mostra a recarga).</span></div>' +
+    '<div class="card combo"><b>💫 Combo: Supernova</b><span>Lance um meteoro dentro da Singularidade: explosão de 45 m com 6× de dano — o maior ataque do jogo. Só 1 vez a cada 2 minutos (o HUD mostra a recarga).</span></div>' +
     Object.keys(ALTS).map(id => { const a = ALTS[id], h = altHow(id); return `<div class="card alt"><b>${a.icon} Variante: ${a.name}</b><span>${h.gesture} — mesmo gesto de ${h.base.icon} ${h.base.name}. ${h.effect}</span><small>Ative no 📖 Grimório · teclado: ${h.key}</small></div>`; }).join('') + SPELLS.map(s => `<div class="card"><b>${s.icon} ${s.name}</b><span>${s.how}</span><small>Mana ${s.cost}${s.hold ? '/s' : ''} · teclado: ${s.id in DEFAULT_KEYS ? keyLabel(spellKey(s.id)) : s.key}</small></div>`).join('') +
     '<div class="card"><b>☝️ Andar</b><span>Só o indicador levantado anda para frente; mova a mão para os lados para virar.</span><small>teclado: WASD</small></div>';
   // barra de magias: tocar/clicar no ícone lança a magia na hora (e a deixa selecionada);
@@ -711,11 +712,12 @@ function drawOverlay(dt) {
   }
   if (S.fistTime > 0 && S.hand) { const p = S.hand.pts[9]; g2d.lineWidth = 5; g2d.strokeStyle = '#fb923c'; g2d.beginPath(); g2d.arc(p.x, p.y, 60, -Math.PI / 2, -Math.PI / 2 + Math.min(1, S.fistTime / .7) * Math.PI * 2); g2d.stroke(); }
   if (spellCharge.state.id) { // magia carregando: anel dourado no centro + texto
-    const k = spellCharge.k(performance.now());
-    g2d.save(); g2d.lineWidth = MOBILE ? 4 : 6; g2d.strokeStyle = k >= 2 ? '#fde047' : '#fbbf24'; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 12;
-    g2d.beginPath(); g2d.arc(innerWidth / 2, innerHeight / 2, MOBILE ? 34 : 70, -Math.PI / 2, -Math.PI / 2 + Math.min(1, k - 1) * Math.PI * 2); g2d.stroke(); g2d.restore();
-    g2d.fillStyle = '#fde68a'; g2d.font = 'bold 16px system-ui'; g2d.textAlign = 'center';
-    g2d.fillText(k >= 2 ? '⚡ CARGA MÁXIMA!' : 'Carregando…', innerWidth / 2, innerHeight / 2 - (MOBILE ? 48 : 84));
+    const { id, t0 } = spellCharge.state, held = performance.now() - t0, lv = spellCharge.level(performance.now()), f = chargeFrac(held, id), full = f >= 1, R = MOBILE ? 34 : 70;
+    g2d.save(); g2d.lineWidth = MOBILE ? 4 : 6; g2d.strokeStyle = ['#94a3b8', '#fbbf24', '#fde047', '#ff9a3c'][lv]; g2d.shadowColor = '#f59e0b'; g2d.shadowBlur = 12;
+    g2d.beginPath(); g2d.arc(innerWidth / 2, innerHeight / 2, R, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); g2d.stroke();
+    for (let i = 1; i <= maxLevel(id); i++) { const a = -Math.PI / 2 + HOLD_S[i] / HOLD_S[maxLevel(id)] * Math.PI * 2; g2d.fillStyle = lv >= i ? '#fff7d6' : '#ffffff66'; g2d.beginPath(); g2d.arc(innerWidth / 2 + Math.cos(a) * R, innerHeight / 2 + Math.sin(a) * R, MOBILE ? 3 : 5, 0, 7); g2d.fill(); } // um ponto por nível: dá para ver quando soltar
+    g2d.restore(); g2d.fillStyle = '#fde68a'; g2d.font = 'bold 16px system-ui'; g2d.textAlign = 'center';
+    g2d.fillText(full ? id === 'meteor' ? '🌠 SOLTE!' : '⚡ CARGA MÁXIMA!' : `×${HOLD_K[lv]}`, innerWidth / 2, innerHeight / 2 - (MOBILE ? 48 : 84));
   }
   const move = touch.move;
   if (move) {

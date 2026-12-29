@@ -90,7 +90,6 @@ export function updateRewind(dt) {
   }
   // 3) Tornados e Singularidades ativos encolhem em reverso
   for (const t of tornados) t.life = Math.min(t.life, 0.05);
-  for (const h of live.holes) { h.life = Math.min(h.life, 0.05); }
 
   // 4) Árvores tombadas levantam em marcha à ré!
   for (const f of fallers) {

@@ -134,7 +134,7 @@ public partial class Zone
 
     private void Cast(Player p, CastCmd c)
     {
-        if (p.Dead || p.StunT > 0 || Aloft(p) || MatchOf(p) is { State: not 1 } || c.Skill is null || !Data.Skills.TryGetValue(c.Skill, out var s) || s.Cls != p.C.Cls) return;
+        if (p.Dead || p.StunT > 0 || Aloft(p) || MatchOf(p) is { State: not 1 } || c.Skill is null || !Data.Skills.TryGetValue(c.Skill, out var s) || s.Cls != p.C.Cls || Data.Retired.Contains(s.Id)) return;
         if (!Data.Open(p.C, s.Id) && MatchOf(p) is null) { p.Say("no", s.Id, "lv"); return; }
         if (Data.Supreme.Contains(s.Id) && MatchOf(p) is not null) { p.Say("no", s.Id, "arena"); return; } // o X1 foi nivelado sem as supremas
         var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); s = Legendary(Mastered(Evolved(s, path), ms), LegendFor(p, s.Id)); if (p.Mounted) Mount(p, false);

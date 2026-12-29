@@ -44,7 +44,7 @@ export const masteryLvl = id => { const n = meta.mastery[id] || 0; let l = 0; wh
 export const masteryCost = id => (1 - .04 * masteryLvl(id)) * (awaken.t > 0 ? 0 : 1);
 export const masteryCd = id => (1 - .03 * masteryLvl(id)) * (mods.cdMul || 1) / (awaken.t > 0 ? 3 : 1); // cdMul: Elixir da Tormenta (meta/professions.js)
 // maestria também fortalece: +3% de dano por nível. O dano sabe o elemento, não a magia: vale a melhor magia daquele elemento
-const KIND = { fire: ['meteor'], force: ['wave'], bolt: ['storm'], earth: ['quake', 'pillar', 'spikes', 'rockfall'], ice: ['ice'], nature: ['roots'], wind: ['tornado'], blade: ['slash'] };
+const KIND = { fire: ['meteor'], force: ['wave'], bolt: ['storm'], earth: ['quake'], ice: ['ice'], nature: ['roots'], wind: ['tornado'], blade: ['slash'] };
 export const masteryDmg = kind => ((meta.heroClass || 'mage') !== 'mage' ? 1 : 1 + .03 * Math.max(0, ...(KIND[kind] || []).map(masteryLvl)));
 export function countCast(id, info = SPELL[id]) { // info: ícone e nome (as técnicas das outras classes também treinam)
   trialGoal('skill:' + id);

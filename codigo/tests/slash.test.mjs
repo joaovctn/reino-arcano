@@ -105,7 +105,7 @@ test('spells.js: telecinese continua no traço parado (não mexe no grab)', () =
 });
 
 test('player.js: tecla e rodinha selecionam o Corte com a dica certa', () => {
-  assert.ok(playerSrc.includes("if (dn === 'slash') banner(selectHint('slash'), 2.5)"), 'a tecla do Corte devia mostrar a dica de arrastar');
+  assert.ok(playerSrc.includes("if (inRealm()) tryCast('slash', tapSlash); else banner(selectHint('slash'), 2.5);"), 'a tecla do Corte devia mostrar a dica de arrastar');
   assert.ok(playerSrc.includes("selected.id === 'slash' ? selectHint('slash')"), 'a rodinha devia avisar do Corte ao selecioná-lo');
 });
 

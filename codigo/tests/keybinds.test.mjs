@@ -6,11 +6,10 @@ import { readFileSync } from 'node:fs';
 import { RESERVED_CODES } from '../src/core/keymap.js';
 import { DEFAULT_KEYS, DEFAULT_PAD, PAD_ACTIONS, keyLabel, padButton, padLabel, settings, spellKey } from '../src/core/settings.js';
 
-test('DEFAULT_KEYS cobre as 18 magias de tecla', () => {
-  assert.deepEqual(Object.keys(DEFAULT_KEYS).sort(), ['blink', 'cataclysm', 'grab', 'heal', 'horizon', 'ice', 'meteor', 'pillar', 'quake', 'rockfall', 'roots', 'shield', 'singularity', 'slash', 'spikes', 'storm', 'tornado', 'wave']);
+test('DEFAULT_KEYS cobre as 15 magias de tecla', () => {
+  assert.deepEqual(Object.keys(DEFAULT_KEYS).sort(), ['blink', 'cataclysm', 'grab', 'heal', 'horizon', 'ice', 'meteor', 'quake', 'roots', 'shield', 'singularity', 'slash', 'storm', 'tornado', 'wave']);
   assert.equal(DEFAULT_KEYS.meteor, 'Digit1');
   assert.equal(DEFAULT_KEYS.roots, 'Digit9');
-  assert.equal(DEFAULT_KEYS.pillar, 'Digit0'); // Pilar de Pedra (item 29): o 0 era a única tecla livre
   assert.equal(DEFAULT_KEYS.slash, 'KeyI'); // Corte: tecla livre, não reservada (I não está em RESERVED)
   assert.equal(DEFAULT_KEYS.heal, 'KeyO'); // Cura em área: tecla O, livre
 });

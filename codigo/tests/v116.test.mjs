@@ -11,7 +11,7 @@ test('todo mapa de teclas fora do mago é proibido para magia', () => { for (con
 test('magia de mago e poder antigo não saem com outra classe', () => {
   const p = src('player.js'), kd = p.slice(p.indexOf("addEventListener('keydown'"), p.indexOf("addEventListener('keyup'"));
   assert.ok(kd.includes("curCls.id === 'mage' && Object.keys(DEFAULT_KEYS)"));
-  const stop = kd.indexOf('if (realm) return;'); assert.ok(stop > 0); for (const old of ['castRune(', 'triggerRewind(', 'castBlackHole(', 'openEpic37Modal(', 'castForged(']) assert.ok(kd.indexOf(old) > stop, old + ' roda no reino');
+  const stop = kd.indexOf('if (realm) return;'); assert.ok(stop > 0); for (const old of ['castRune(', 'triggerRewind(', 'castForged(']) assert.ok(kd.indexOf(old) > stop, old + ' roda no reino');
 });
 test('teclas 1 a 9 seguem a ordem da barra', () => { assert.deepEqual(classKey('Digit1'), { kind: 'skill', i: 0 }); assert.deepEqual(classKey('Digit7'), { kind: 'slot', i: 1 }); assert.equal(classKey('Digit9').kind, 'supreme2'); assert.equal(classKey('KeyB'), null); });
 test('a seta aparece com a janela e volta quando ela fecha', () => {
@@ -42,5 +42,5 @@ test('v118: nenhuma marca de outro jogo aparece para o jogador', () => {
 });
 test('v118: o código de resgate não fica guardado no aparelho', () => { const a = src('meta/account.js'), p = src('ui/account_panel.js'); assert.ok(a.includes('account.code = account.user')); assert.ok(!/localStorage/.test(p)); });
 test('v118: poder do modo antigo não aparece no mundo online', () => {
-  const q = src('ui/quickbar.js'); for (const id of ['classselect', 'totem', 'bloodcastle', 'awaken', 'singularity', 'rewind', 'supremes', 'epic36', 'golem', 'f0']) assert.ok(new RegExp(`id: '${id}',[^\\n]*show: \\(\\) => (!online\\.on|oldPower\\(\\))`).test(q), id);
+  const q = src('ui/quickbar.js'); for (const id of ['classselect', 'totem', 'bloodcastle', 'awaken', 'rewind', 'golem', 'f0']) assert.ok(new RegExp(`id: '${id}',[^\\n]*show: \\(\\) => (!online\\.on|oldPower\\(\\))`).test(q), id);
 });

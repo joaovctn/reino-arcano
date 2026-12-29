@@ -56,12 +56,9 @@ export function classifyMicVolume(rms) {
 }
 
 // #9 Catálogo Unificado de Poderes Especiais para a Barra Personalizável
-export const DEFAULT_EXTRA_BAR = ['singularity', 'rewind', 'domain', 'asteroid', 'katamari', 'timebubble'];
+export const DEFAULT_EXTRA_BAR = ['rewind', 'timebubble'];
 export const EXTRA_SPELLS = [
   // Destruição & Supremos (incluindo os da barra superior!)
-  { id: 'singularity', icon: '🕳️', name: 'Singularidade', cat: '🔥 Destruição' },
-  { id: 'domain', icon: '☀️', name: 'Expansão de Domínio', cat: '🔥 Destruição' },
-  { id: 'asteroid', icon: '☄️', name: 'Asteroide Estrelas', cat: '🔥 Destruição' },
   { id: 'blades', icon: '🗡️', name: 'Mil Lâminas', cat: '🔥 Destruição' },
   { id: 'tsunami', icon: '🌊', name: 'Tsunami', cat: '🔥 Destruição' },
   { id: 'colossal', icon: '🪨', name: 'Rocha Colossal', cat: '🔥 Destruição' },
@@ -75,7 +72,6 @@ export const EXTRA_SPELLS = [
   { id: 'zerog', icon: '🪐', name: 'Gravidade Zero', cat: '🌀 Espaço & Tempo' },
   { id: 'mirror', icon: '🪞', name: 'Espelho 2×', cat: '🌀 Espaço & Tempo' },
   // Caos & Criatividade (v39!)
-  { id: 'katamari', icon: '⚽', name: 'Katamari Arcano', cat: '🎭 Caos & Criatividade' },
   { id: 'possess', icon: '🎭', name: 'Possessão', cat: '🎭 Caos & Criatividade' },
   { id: 'pot_shrink', icon: '🧪', name: 'Poção Encolher', cat: '🎭 Caos & Criatividade' },
   { id: 'pot_bounce', icon: '🏀', name: 'Poção Borracha', cat: '🎭 Caos & Criatividade' },

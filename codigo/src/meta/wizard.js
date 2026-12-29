@@ -25,8 +25,8 @@ export const CLASSES = {
   fire: { icon: '🔥', name: 'Piromante', kinds: ['fire'], spells: ['meteor', 'wave', 'horizon'], passive: '+8% de dano em todas as magias', orb: '#ff8a1f' },
   ice: { icon: '❄️', name: 'Criomante', kinds: ['ice', 'water'], spells: ['ice', 'shield', 'blink'], passive: '−12% de dano recebido', orb: '#7dd3fc' },
   storm: { icon: '⚡', name: 'Tempestuoso', kinds: ['bolt', 'wind', 'blade'], spells: ['storm', 'tornado', 'slash'], passive: '+25% de mana recuperada', orb: '#c4b5fd' },
-  nature: { icon: '🌿', name: 'Druida', kinds: ['nature', 'earth'], spells: ['roots', 'heal', 'pillar', 'rockfall', 'spikes', 'quake'], passive: 'recupera vida devagar (1 por segundo)', orb: '#4ade80' },
-  earth: { icon: '🪨', name: 'Geomante', kinds: ['earth', 'force'], spells: ['quake', 'pillar', 'rockfall', 'spikes', 'wave'], passive: '+35 de vida máxima e −10% de dano recebido', orb: '#d97706' },
+  nature: { icon: '🌿', name: 'Druida', kinds: ['nature', 'earth'], spells: ['roots', 'heal', 'quake'], passive: 'recupera vida devagar (1 por segundo)', orb: '#4ade80' },
+  earth: { icon: '🪨', name: 'Geomante', kinds: ['earth', 'force'], spells: ['quake', 'wave'], passive: '+35 de vida máxima e −10% de dano recebido', orb: '#d97706' },
 };
 export const LOOKS = {
   skin: ['#f1c7a5', '#d6a27a', '#b07a52', '#8a5a3b', '#5e3b25'],

@@ -11,7 +11,7 @@ public class WorldV82Tests
     [Fact]
     public void Terra_horizonte_e_teleporte_tem_numeros_proprios()
     {
-        foreach (var id in new[] { "pillar", "spikes", "rockfall", "horizon", "blink" }) { Assert.Equal("mage", Data.Skills[id].Cls); Assert.Equal(2, Data.Paths[id].Length); Assert.True(Data.Masters.ContainsKey(id)); Assert.True(Data.OpenLv[id] > 1); }
+        foreach (var id in new[] { "horizon", "blink" }) { Assert.Equal("mage", Data.Skills[id].Cls); Assert.Equal(2, Data.Paths[id].Length); Assert.True(Data.Masters.ContainsKey(id)); Assert.True(Data.OpenLv[id] > 1); }
         Assert.True(Data.Skills["horizon"].Mult > Data.Skills["meteor"].Mult); // 15 s de recarga têm de valer a pena
     }
 

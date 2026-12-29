@@ -22,13 +22,13 @@ import { toast } from '../meta/achievements.js';
 import { bigHit, inkFrame, runeBurst } from '../fx/impact.js';
 import { aimPoint, assist } from '../aim.js';
 import { pulseHeatWave } from '../fx/graphics30.js';
-import { applyBlast, applyVortex } from '../fx/physics.js';
+import { applyBlast } from '../fx/physics.js';
 import { claim, near } from '../world/things.js';
-import { singularityForce } from './rewind33calc.js';
 import { carve } from '../world/terrain.js';
 import { detonateBarrelsNear } from './combat29.js';
 import { registerSmokingCrater, setGravityLens, triggerFovPunch } from '../fx/cinema34.js';
 import { lensStrengthFor, orbitPoint } from '../fx/cinema34calc.js';
+import { online } from '../online/state.js';
 // @imports-end
 // Assim dá para montar um estilo de mago (gelo controla, fogo explode, raio encadeia, arcano engana)
 // sem decorar gestos novos. Os combos entre estilos estão no fim do arquivo.
@@ -40,9 +40,6 @@ export const ALTS = {
   totem: { slot: 'storm', icon: '🗿', name: 'Totem elétrico', style: 'Raio', how: 'Dois dedos: finca um totem que dá choque no inimigo mais perto por 10 s.', cost: 30, cd: 9000, level: 10, pts: 2 },
   tempest: { slot: 'tornado', icon: '🌩️', name: 'Tempestade pessoal', style: 'Raio', how: 'Varrer de lado: uma nuvem segue você por 12 s lançando raios ao redor.', cost: 40, cd: 14000, level: 11, pts: 2 },
   clone: { slot: 'shield', icon: '👥', name: 'Clone ilusório', style: 'Arcano', how: 'Joinha: um clone atrai os inimigos por 8 s.', cost: 30, cd: 12000, level: 6, pts: 1 },
-  blackhole: { slot: 'quake', icon: '🕳️', name: 'Buraco negro', style: 'Arcano', how: 'Bater para baixo: puxa todos para o centro e implode. Meteoro dentro = Supernova.', cost: 45, cd: 12000, level: 12, pts: 2 },
-  pillars: { slot: 'pillar', icon: '🗿', name: 'Três Pilares', style: 'Terra', how: 'Varrer para cima: três pilares em fila, cobrindo uma área maior.', cost: 40, cd: 6000, level: 8, pts: 1 },
-  avalanche: { slot: 'rockfall', icon: '🏔️', name: 'Avalanche', style: 'Terra', how: 'Três dedos em rocha: uma avalanche de pedras numa área bem maior.', cost: 45, cd: 8000, level: 10, pts: 2 }
 };
 meta.lvl ??= { xp: 0, level: 1, points: 0, evo: [] };
 meta.lvl.alt ??= {}; // gesto → variante escolhida
@@ -77,7 +74,7 @@ function pay(id) {
   const c = a.cost * mods.cost; if (stats.mp < c) { sound.nomana(); return false; } stats.mp -= c;
   cd[id] = now0() + a.cd; notifyCast(id); return true;
 }
-export const live = { walls: [], zones: [], totems: [], clouds: [], holes: [], fogs: [], phoenix: null };
+export const live = { walls: [], zones: [], totems: [], clouds: [], hole: { p: null, until: 0 }, fogs: [], phoenix: null };
 export const decoy = { alive: false, x: 0, z: 0, y: 0, radius: 1, hit() {} };
 
 // ---------- GELO ----------
@@ -149,33 +146,7 @@ export function castClone() {
   Object.assign(decoy, { alive: true, x: p.x, z: p.z, y: g.position.y, g, life: 8, hp: 60, hit(d) { this.hp -= d; sparks(V(this.x, this.y + 1, this.z), 6, [2, 1.2, 4], 4); if (this.hp <= 0) this.life = 0; } });
   implode(V(p.x, g.position.y + 1, p.z), [1.5, 1, 3], 30, 3); sound.clone();
 }
-const holeMat = new THREE.MeshBasicMaterial({ color: '#000000' });
-const holeRing = new THREE.MeshBasicMaterial({ color: new THREE.Color(2, .8, 4), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-const diskMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.8, 2.5, .6), side: THREE.DoubleSide, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
-const photonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6.0, 5.2, 3.5), side: THREE.DoubleSide, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false });
-export function castBlackHole(target, free = false) {
-  if (!mageHands()) return false; // poder do mago (magic/spells.js)
-  if (!free && !pay('blackhole')) return;
-  const p = target.clone().add(V(0, 5.2, 0));
-  const core = new THREE.Mesh(new THREE.SphereGeometry(2.6, 28, 18), holeMat); core.position.copy(p); scene.add(core);
-  const photon = new THREE.Mesh(new THREE.RingGeometry(2.62, 3.05, 56), photonMat); photon.position.copy(p); scene.add(photon);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(3.0, 5.8, 56), holeRing); ring.position.copy(p); scene.add(ring);
-  const disk = new THREE.Mesh(new THREE.RingGeometry(3.2, 8.6, 56).rotateX(Math.PI / 2 - .28), diskMat); disk.position.copy(p); scene.add(disk);
-  live.holes.push({ p, core, photon, ring, disk, orbit: [], life: 4.4, max: 4.4, ripT: 0 });
-  sound.blackhole(p); S.shake = 1.4; inkFrame(.06, '#05010d', '#fde68a');
-  pulseHeatWave(p, .38, 1.15); triggerFovPunch(5, .55);
-}
 // ---------- variantes da escola de Terra (item 29) ----------
-export function castPillars(target) {
-  if (!pay('pillars')) return;
-  const p = target ? target.clone() : assist(aimPoint(center())), f = flatForward(), r = V(-f.z, 0, f.x);
-  for (let i = -1; i <= 1; i++) pillarAt(p.clone().addScaledVector(r, i * 6)); // três pilares em fila
-}
-export function castAvalanche(target) {
-  if (!pay('avalanche')) return;
-  const p = target ? target.clone() : assist(aimPoint(center()));
-  rockfallAt(p, 14, 14); // quase o dobro de pedras, numa área bem maior
-}
 
 // ---------- atualização de tudo que fica no mundo ----------
 export function updateAlts(dt, now) {
@@ -236,77 +207,6 @@ export function updateAlts(dt, now) {
     decoy.life -= dt; decoy.g.rotation.y += dt; decoy.g.children.forEach(m => { m.material.opacity = .35 + Math.sin(now / 120) * .2; });
     if (decoy.life <= 0) { decoy.alive = false; scene.remove(decoy.g); decoy.g.traverse(o => o.geometry?.dispose()); decoy.g.children[0].material.dispose(); implode(V(decoy.x, decoy.y + 1, decoy.z), [1.5, 1, 3], 20, 2); }
   }
-  // Singularidade (buraco negro épico estilo Interestelar/Small Magic): lente gravitacional, árvores orbitando no ar e implosão
-  for (const h of live.holes) {
-    h.life -= dt; h.ring.lookAt(camera.position); h.ring.rotation.z += dt * 4.5;
-    if (h.photon) h.photon.lookAt(camera.position);
-    if (h.disk) h.disk.rotation.y += dt * 5.6;
-    const k = Math.min(1, ((h.max || 4.4) - h.life) * 2.6);
-    const pulse = 1 + Math.sin(now / 55) * .06;
-    h.core.scale.setScalar(k * pulse); h.ring.scale.setScalar(k * pulse);
-    if (h.photon) h.photon.scale.setScalar(k * pulse);
-    if (h.disk) h.disk.scale.setScalar(k);
-    applyVortex(h.p, 36, 54, dt); // puxa destroços reais do Rapier em espiral
-    pulseHeatWave(h.p, .34, .65);
-    setGravityLens(h.p, .22, lensStrengthFor(camera.position.distanceTo(h.p), h.life, h.max || 4.4));
-    // #10 arranca árvores/objetos reais e coloca girando visivelmente ao redor da Singularidade!
-    if ((h.ripT -= dt) <= 0) {
-      h.ripT = .28;
-      for (const t of near(h.p.x, h.p.z, 24)) {
-        if (t.dead || t.kind === 'hill' || distXZ(t.pos, h.p) > 22) continue;
-        if (t.kind === 'building') { shatter(t, h.p, 1.4); continue; }
-        if ((h.orbit?.length || 0) < 10) {
-          const g2 = claim(t);
-          if (g2) h.orbit.push({ g: g2, thing: t, a: Math.atan2(t.pos.z - h.p.z, t.pos.x - h.p.x), r: Math.max(5.5, distXZ(t.pos, h.p)), y: rand(-2, 3), spin: V(rv(4), rv(4), rv(4)) });
-        } else if (t.kind === 'tree') topple(t, h.p, 12);
-      }
-    }
-    for (const o of (h.orbit || [])) {
-      o.a += dt * 3.8;
-      o.r = Math.max(4.5, o.r - dt * 3.2);
-      const op = orbitPoint(h.p.x, h.p.y, h.p.z, o.a, o.r, o.y);
-      o.g.position.set(op.x, op.y, op.z);
-      o.g.rotation.x += o.spin.x * dt; o.g.rotation.z += o.spin.z * dt;
-    }
-    for (let i = 0; i < 8; i++) {
-      const a = Math.random() * 6.28, d = rand(8, 22), q = h.p.clone().add(V(Math.cos(a) * d, rv(6), Math.sin(a) * d));
-      const v = h.p.clone().sub(q).multiplyScalar(2.8);
-      glow.add(q.x, q.y, q.z, v.x, v.y, v.z, rand(.35, .75), .4, .05, i % 2 ? [4.5, 2.5, .6] : [2.4, .9, 4.6], [.6, .2, 1.2], 1, 0, 0);
-    }
-    for (const e of enemies) {
-      if (!e.alive || e.huge) continue;
-      const dx = h.p.x - e.pos.x, dz = h.p.z - e.pos.z, d = Math.hypot(dx, dz);
-      if (d < 34 && d > .8) {
-        const f = singularityForce(d, 34);
-        e.pos.x += (dx / d * f.pull - dz / d * f.swirl) * dt;
-        e.pos.z += (dz / d * f.pull + dx / d * f.swirl) * dt;
-        e.stun = Math.max(e.stun, .25);
-      }
-    }
-    if (h.life <= 0) {
-      scene.remove(h.core, h.ring); h.core.geometry.dispose(); h.ring.geometry.dispose();
-      if (h.photon) { scene.remove(h.photon); h.photon.geometry.dispose(); }
-      if (h.disk) { scene.remove(h.disk); h.disk.geometry.dispose(); }
-      // arremessa todas as árvores e objetos que estavam orbitando para todos os lados!
-      for (const o of (h.orbit || [])) {
-        thrown.push({ h: { g: o.g, thing: o.thing, spin: o.spin }, vel: V(Math.cos(o.a) * 28, rand(10, 18), Math.sin(o.a) * 28), life: 6 });
-      }
-      const gp = V(h.p.x, groundY(h.p.x, h.p.z), h.p.z);
-      withKind('arcane', () => hurtArea(h.p, 16, 14 * mods.dmg, 28, true));
-      applyBlast(h.p, 56, 38, .85);
-      carve([{ x: gp.x, z: gp.z, r: 12, depth: 4.2, burn: 1 }]);
-      registerSmokingCrater(gp.x, gp.z, 12, 22);
-      triggerFovPunch(8, .85);
-      detonateBarrelsNear(gp, 24);
-      pulseHeatWave(h.p, .5, 1.4);
-      shockRing(gp, [4.8, 2.8, .9], 2, 36, .85, .45);
-      shockRing(gp, [2.6, 1.0, 5.2], 1, 24, .6, .35);
-      for (let i = 0; i < 60; i++) glow.add(h.p.x, h.p.y, h.p.z, rv(28), rv(20), rv(28), rand(.5, 1.1), .65, .1, i % 2 ? [4.5, 2.4, .6] : [3, 1.2, 5.2], [.8, .3, 1.4], 1, .5, 10);
-      sound.boom(gp); S.shake = Math.max(S.shake, 2.2); S.screenFlash = .65;
-      bigHit(h.p, 1.35, { colors: ['#05010d', '#fde68a'], runeColor: [2.4, 1.2, 3.6], sound: false });
-    }
-  }
-  prune(live.holes, h => h.life > 0);
   // névoa cegante (combo): inimigos dentro ficam lentos e erram
   for (const f of live.fogs) {
     f.life -= dt;
@@ -328,7 +228,7 @@ export function fireCombos(p) {
     w.life = 0; live.fogs.push({ p: w.c.clone().setY(groundY(w.c.x, w.c.z)), r: 12, life: 6 });
     popNumber(w.c.clone().add(V(0, 4, 0)), 'NÉVOA CEGANTE!', '#e2e8f0'); stat('combos', 1); steamBurst(w.c);
   }
-  for (const h of live.holes) if (h.p.distanceTo(p) < 9) {
+  const h = live.hole; if (!online.on && performance.now() < h.until && distXZ(h.p, p) < 14) { // meteoro dentro da Singularidade
     const t = supernovaTrigger(supernovaState.lastAt, performance.now());
     if (t.fire) {
       supernovaState.lastAt = performance.now(); supernovaState.fired = p.clone(); mult = t.mult;
@@ -343,7 +243,6 @@ export function fireCombos(p) {
 export function resetAlts() {
   for (const w of live.walls) scene.remove(w.g);
   for (const t of live.totems) scene.remove(t.g);
-  for (const h of live.holes) scene.remove(h.core, h.ring);
   if (decoy.alive) { scene.remove(decoy.g); decoy.alive = false; }
   for (const k of Object.keys(live)) if (Array.isArray(live[k])) live[k].length = 0;
   live.phoenix = null;
