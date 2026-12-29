@@ -345,7 +345,7 @@ function prepare(mode) {
 }
 // inicia partida direto sem pedir câmera
 async function withTutorial(go) {
-  audioInit(); loadSamples(); await ensureCamera();
+  audioInit(); loadSamples(getActiveHeroClass().id); await ensureCamera();
   if (!CAMERA_DISABLED && !hasCalib() && !S.noCamera) { runTutorial(go); return; }
   go();
 }
@@ -689,7 +689,7 @@ async function boot() {
   S.noCamera = true;
   duelHooks.quit = quit; setLeaveHandler(leaveTo_); watchOverlays();
   initMenus({ start, quit, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), duel: () => openDuelPicker(id => withTutorial(() => { prepare('duel'); startDuel(id); })), dungeon: async () => { await start('mmorpg'); enterDungeon(); }, endless: async () => { await start('mmorpg'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
-    audioInit(); loadSamples(); await ensureCamera();
+    audioInit(); loadSamples(getActiveHeroClass().id); await ensureCamera();
     if (inMatch && S.playing) { startTutorial(aborted => banner(aborted ? 'Tutorial interrompido' : 'Calibração salva! A partida continua ✨', 2.5)); return; } // recalibra sem reiniciar a partida
     $('menu').hidden = true; runTutorial(null);
   } });

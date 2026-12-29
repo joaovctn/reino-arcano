@@ -586,7 +586,7 @@ export function castClassSkill(skillIdOrIndex, lv = 0) { // lv: nível da carga 
       if (v.master) { igniteArea(hitP, R * .7, 4); classState.burns.push({ pos: hitP, r: R * .8, life: 4, tick: 0 }); }
     });
   } else if (skill.id === 'war_war_cry') {
-    playMove('shout', 1.0); healSelf(.2, '#f87171'); classState.rageT = 8 + v.dur; sound.warCry?.(); if (v.master) for (const k of Object.keys(classState.cooldowns)) if (k !== skill.id) classState.cooldowns[k] -= 3000;
+    playMove('shout', 1.0); healSelf(.2, '#f87171'); classState.rageT = 8 + v.dur; sound.battleCry(); if (v.master) for (const k of Object.keys(classState.cooldowns)) if (k !== skill.id) classState.cooldowns[k] -= 3000;
     decal('rune', pos, 2.2, classState.rageT, '#c0301f', true);
     decal('rune', pos, 5.5, 1.5, '#d43a2a'); for (let i = 0; i < 3; i++) later(.12 + i * .13, () => { shockRing(pos.clone().setY(gy + 1.1), [3.4, 1.1, .35], .8, 9 + i, .55, .3); S.shake = Math.max(S.shake, .3); });
     later(.2, () => { for (const e of around(pos, 10)) { dealClassDmg(e, 'war_war_cry', baseDmg, 7, 'earth', '#f87171'); stunFor(e, 1.6); } });
@@ -632,7 +632,7 @@ export function castClassSkill(skillIdOrIndex, lv = 0) { // lv: nível da carga 
     banner('Os mortos se erguem ao seu lado', 2.2);
   } else if (skill.id === 'abyss_pit') {
     playMove('raise', .9); const tgtPos = groundAim(24);
-    decal('vortex', tgtPos, 9.5, 6.2, '#8a35e0'); dome(tgtPos, 5, .6, '#6d28d9', { burst: true }); sound.abyss?.(tgtPos); S.shake = Math.max(S.shake, .5); classState.pits.push({ pos: tgtPos.clone(), life: 6.0, tick: 0, baseDmg, r: 9 * wide });
+    decal('vortex', tgtPos, 9.5, 6.2, '#8a35e0'); dome(tgtPos, 5, .6, '#6d28d9', { burst: true }); sound.pit(tgtPos); S.shake = Math.max(S.shake, .5); classState.pits.push({ pos: tgtPos.clone(), life: 6.0, tick: 0, baseDmg, r: 9 * wide });
   } else if (skill.id === 'shadow_nova') {
     playMove('raise', .95); sound.darkNova?.(); implode(mouth, [2.2, .4, 3.2], 46, 7, .3, .4);
     later(.3, () => {

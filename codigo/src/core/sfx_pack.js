@@ -183,6 +183,15 @@ registerSounds({
   cast: () => { bell([659, 988, 1318], .7, .06, 1); nz(.4, { type: 'bandpass', f0: 700, f1: 3400, q: 2, gain: .28, attack: .12, rev: .6 }); },
   levelUp: () => sound.win(),
   win: () => { [[262, 0], [330, .16], [392, .32], [523, .5]].forEach(([f, d]) => { for (const k of [1, 1.004, 1.5]) tn(d > .4 ? 1.6 : .5, { type: 'triangle', f0: f * k, gain: .09, attack: .02, delay: d, rev: .9 }); }); thud(65, .9, .5, .5); },
+  // nomes próprios para o que tem gravação; sem ela, o som calculado de antes
+  battleCry: () => sound.warCry(),
+  pit: p => sound.abyss(p),
+  reap: () => sound.darkNova(true),
+  boneGate: p => sound.abyss(p),
+  eclipse: () => sound.darkNova(true),
+  rupture: p => { for (const t of [250, 500]) setTimeout(() => sound.groundSlam(p), t); },
+  ironSword: p => { sound.groundSlam(p); sound.collapse(); },
+  titanHammer: p => sound.groundSlam(p),
   chargeFull: () => { tn(.3, { type: 'triangle', f0: 880, f1: 1320, gain: .14, rev: .5 }); }, // a carga chegou ao máximo
   tap: () => {}, // botão de janela: só existe gravado (samples.js)
   dodge: () => { air(.32, 220, 1200, .4); nz(.16, { f0: 420, f1: 110, gain: .35, delay: .16 }); },

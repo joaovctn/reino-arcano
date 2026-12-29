@@ -45,7 +45,7 @@ function judgment(q, d, f, o) {
       if (k < 1) { if (Math.random() < .8) glow.add(p.x + rv(.8), g.position.y + rand(8, 16), p.z + rv(.8), rv(1), 6, rv(1), .4, .8, .1, hot, hot.map(v => v * .15), 1, 0, 0); return; } if (down) return; down = true;
       decal('crack', p, 11, 4.5, col); later(.08, () => decal('crack', p, 6.5, 4, '#ffe0a0')); shockRing(p, hot, 1, 15, .55, .35); shockRing(p, [2.2, 2, 1.8], 1, 9, .8, .9); beam(p, hot, 30, 1.6, .5); dust(p, 26, 7, 6); embers(p, 30, 7); sparks(p.clone().setY(p.y + 1), 30, hot, 16, .7);
       for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + rv(.2), r = 3.4 + i % 3 * 2.2; later(r * .02, () => spike(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, rand(.5, 1.05), .55, 1.8)); }
-      flashLight(p.clone().setY(p.y + 4), col, 420, .4); sound.groundSlam?.(p); sound.collapse?.(); shake(p, 1.8); if (o.mine) { S.hitStop = Math.max(S.hitStop || 0, .12); triggerFovPunch?.(6); } o.hit?.(n, p);
+      flashLight(p.clone().setY(p.y + 4), col, 420, .4); sound.ironSword(p); shake(p, 1.8); if (o.mine) { S.hitStop = Math.max(S.hitStop || 0, .12); triggerFovPunch?.(6); } o.hit?.(n, p);
       if (f.path === 'b') for (const w of [.3, .6]) later(w, () => shockRing(p, [3, 2.4, 1.2], 1, 13, .5, .3));
     });
   });
@@ -86,7 +86,7 @@ function reap(q, d, f, o) {
     const s = (t - .5) / .8, i = Math.floor(s), x = s - i, dir = i % 2 ? -1 : 1; pv.rotation.y = s < 0 || i >= n ? pv.rotation.y * .9 : dir * (x < .35 ? 1.5 * ease(x / .35) : 1.5 - 3 * ease(Math.min(1, (x - .35) / .22))); // arma o golpe, corta
     if (Math.random() < .7) { const a = rand(0, 6.283); glow.add(back.x + Math.cos(a) * 2.4, back.y + rand(0, 6), back.z + Math.sin(a) * 2.4, rv(.6), rand(.6, 2), rv(.6), rand(.5, 1), .5, .08, col, col.map(v => v * .1), .9, 0, 0); } });
   for (let i = 0; i < n; i++) later(.5 + i * .8 + .36, () => {
-    sound.darkNova?.(); crescent(back, yawOf(d) + Math.PI, { r: 12, color: f.path === 'b' ? '#ff4a5a' : '#c79bff', life: .42, y: 1.3, flip: i % 2 > 0, grow: .15 }); crescent(back, yawOf(d) + Math.PI, { r: 9, color: '#ffffff', life: .26, y: 1.6, flip: i % 2 > 0, grow: .1 }); shockRing(mid, col.map(v => v * 1.4), 2, 14, .5, .4); shake(mid, .9); if (o.mine) S.hitStop = Math.max(S.hitStop || 0, .07); o.hit?.(i, mid);
+    sound.reap(); crescent(back, yawOf(d) + Math.PI, { r: 12, color: f.path === 'b' ? '#ff4a5a' : '#c79bff', life: .42, y: 1.3, flip: i % 2 > 0, grow: .15 }); crescent(back, yawOf(d) + Math.PI, { r: 9, color: '#ffffff', life: .26, y: 1.6, flip: i % 2 > 0, grow: .1 }); shockRing(mid, col.map(v => v * 1.4), 2, 14, .5, .4); shake(mid, .9); if (o.mine) S.hitStop = Math.max(S.hitStop || 0, .07); o.hit?.(i, mid);
     for (const e of (o.foes?.() || []).slice(0, 8)) { const c = e.pos.clone().setY(e.pos.y + 1.2); for (let k = 0; k < 7; k++) glow.add(c.x + rv(.4), c.y + rv(.6), c.z + rv(.4), (back.x - c.x) * 1.1, rand(1, 4), (back.z - c.z) * 1.1, rand(.5, .8), .34, .05, col, [.1, 0, .2], 1, 0, 0); } // a alma sai do corpo e vai para ele
   });
 }

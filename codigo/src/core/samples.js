@@ -1,37 +1,42 @@
 // Sons gravados: um arquivo só com tudo em fila (tools/sons/montar.py) e a tabela de onde cada um começa.
 // @imports-begin
 import { SFX, holdVoice, nz, registerSounds, route, sound, tn, voiceOk, vol } from './audio.js';
-import { PACK, PACK_FILE } from './sfx_table.js';
+import { PACK, PACK_FILES } from './sfx_table.js';
 import { camera } from './engine.js';
 // @imports-end
 // Enquanto ele não chega, ou se falhar, tocam os sons calculados de sfx_pack.js: nada fica mudo.
 // mesa de volume: um número por gravação. Acertado medindo cada som novo contra o antigo (o que se repete muito fica mais baixo)
 export const MIX = {
   golpe_espada: .5, golpe_pesado: .5, acerto_espada: .58, bloqueio: .8, arco_solta: .62, flecha_acerta: .84, esfera_sombria: .46, sombra_acerta: .56, raio: .67, meteoro_cai: .73, meteoro_impacto: 1, onda_choque: 1, terremoto: .62, pancada_chao: 1, congelar: 1, cura: .62,
-  passo_grama: .34, passo_pedra: .42, rolamento: .6, heroi_dor: .85, bruto_dor: .5, bruto_morre: .7, rugido_chefe: .68, botao: .7, pegar_item: .75, subiu_nivel: .75, missao_feita: .7, sem_mana: .5, carga_maxima: .57, carregando: .55
+  passo_grama: .34, passo_pedra: .42, rolamento: .6, heroi_dor: .85, bruto_dor: .5, bruto_morre: .7, rugido_chefe: .68, botao: .7, pegar_item: .75, subiu_nivel: .75, missao_feita: .7, sem_mana: .5, carga_maxima: .57, carregando: .55,
+  corte_pesado: 1, investida: 1, redemoinho: 1, muralha: 1, ruptura: 1, lamina_flamejante: 1, grito_guerra: 1, juizo_ferro: 1, tita_ferro: 1,
+  lanca_sombria: 1, dreno_alma: 1, erguer_mortos: 1, poco_abismo: 1, nova_trevas: 1, eclipse: 1, correntes: 1, pacto: 1, ceifa: 1, portao_ossos: 1
 };
-const G = { buf: null, off: 0, state: '', last: {}, hum: null };
-export const samplesReady = () => !!G.buf;
-export function useSamples(on) { if (on) { G.buf = G.keep || G.buf; } else { G.keep = G.buf || G.keep; G.buf = null; } } // liga e desliga para comparar (testes)
-export async function loadSamples() {
-  const c = SFX.ctx; if (!c || G.state) return; G.state = 'load';
+const G = { bufs: {}, state: {}, last: {}, hum: null, off: false };
+const has = name => !G.off && PACK[name] && G.bufs[PACK[name][0]]; // { b: som decodificado, at: onde o pacote começa de verdade }
+export const samplesReady = () => Object.keys(PACK_FILES).filter(k => G.bufs[k]);
+export function useSamples(on) { G.off = !on; } // liga e desliga para comparar (testes)
+async function loadPack(id) {
+  const c = SFX.ctx; if (!c || G.state[id]) return; G.state[id] = 1;
   try {
-    const r = await fetch('./' + PACK_FILE); if (!r.ok) throw new Error('HTTP ' + r.status); const buf = await c.decodeAudioData(await r.arrayBuffer()), d = buf.getChannelData(0);
-    let i = 0; const end = Math.min(d.length, buf.sampleRate * .3); while (i < end && Math.abs(d[i]) < .25) i++; if (i >= end) throw new Error('marker'); // o MP3 começa alguns ms atrasado, e cada navegador atrasa um tanto: o estalo diz quanto
-    G.off = i / buf.sampleRate; G.buf = buf; G.state = 'ok';
-  } catch (e) { G.state = 'falhou'; console.warn('[som] usando os sons calculados:', e?.message || e); }
+    const r = await fetch('./' + PACK_FILES[id]); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await c.decodeAudioData(await r.arrayBuffer()), d = b.getChannelData(0);
+    let i = 0; const end = Math.min(d.length, b.sampleRate * .3); while (i < end && Math.abs(d[i]) < .25) i++; if (i >= end) throw new Error('marker'); // o MP3 começa alguns ms atrasado, e cada navegador atrasa um tanto: o estalo diz quanto
+    G.bufs[id] = { b, at: i / b.sampleRate };
+  } catch (e) { G.state[id] = 0; console.warn('[som] usando os sons calculados:', id, e?.message || e); }
 }
+// primeiro o que todo mundo usa; depois a classe do jogador; por fim, com calma, as outras (o amigo ao lado pode ser de qualquer uma)
+export async function loadSamples(cls = '') { await loadPack('base'); if (PACK_FILES[cls]) await loadPack(cls); for (const id in PACK_FILES) { if (G.bufs[id] || G.state[id]) continue; await new Promise(r => setTimeout(r, 4000)); await loadPack(id); } }
 // toca um som gravado. Devolve false quando ele ainda não existe (aí quem chamou toca o calculado).
 // gain: volume · rate: velocidade (menor = mais grave e longo) · vary: quanto o tom varia, para dois golpes nunca saírem iguais
 export function smp(name, { gain = 1, rate = 1, vary = .05, delay = 0, rev = .12 } = {}) {
-  const L = PACK[name], c = SFX.ctx; if (!G.buf || !L || !c) return false; if (!SFX.on || gain < .004 || !voiceOk(gain)) return true;
+  const S = has(name), c = SFX.ctx; if (!S || !c) return false; const L = PACK[name][1]; if (!SFX.on || gain < .004 || !voiceOk(gain)) return true;
   let k = Math.floor(Math.random() * L.length); if (L.length > 1 && k === G.last[name]) k = (k + 1) % L.length; G.last[name] = k; // nunca a mesma versão duas vezes seguidas
-  const [at, dur] = L[k], s = holdVoice(c.createBufferSource()), g = c.createGain(); s.buffer = G.buf; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); g.gain.value = gain * (MIX[name] ?? 1); s.connect(g); route(g, rev); s.start(c.currentTime + delay, G.off + at, dur); return true;
+  const [at, dur] = L[k], s = holdVoice(c.createBufferSource()), g = c.createGain(); s.buffer = S.b; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * vary); g.gain.value = gain * (MIX[name] ?? 1); s.connect(g); route(g, rev); s.start(c.currentTime + delay, S.at + at, dur); return true;
 }
 // o som de juntar força: começa um instante depois do toque (toque rápido não chia) e some ao soltar
 export function humStart() {
-  const c = SFX.ctx; if (!G.buf || !SFX.on || !c) return false; humStop(); const [at, dur] = PACK.carregando[0], s = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
-  s.buffer = G.buf; s.playbackRate.value = dur / 2.4; g.gain.setValueAtTime(.0001, t + .14); g.gain.exponentialRampToValueAtTime(MIX.carregando, t + .4); s.connect(g); g.connect(SFX.out); s.start(t + .14, G.off + at, dur); G.hum = { s, g }; return true; // esticado para durar os 2,4 s da carga máxima
+  const c = SFX.ctx, S = has('carregando'); if (!S || !SFX.on || !c) return false; humStop(); const [at, dur] = PACK.carregando[1][0], s = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
+  s.buffer = S.b; s.playbackRate.value = dur / 2.4; g.gain.setValueAtTime(.0001, t + .14); g.gain.exponentialRampToValueAtTime(MIX.carregando, t + .4); s.connect(g); g.connect(SFX.out); s.start(t + .14, S.at + at, dur); G.hum = { s, g }; return true; // esticado para durar os 2,4 s da carga máxima
 }
 export function humStop() { const h = G.hum; if (!h) return false; G.hum = null; const t = SFX.ctx.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(.0001, t, .03); h.s.stop(t + .2); return true; }
 
@@ -41,7 +46,7 @@ const HEAVY = { axe_2h: 1, greatsword: 1.08, hammer: .9 };
 const REC = {
   weaponSwing: (w, step = 0, heavy = false) => {
     if (w === 'spellblade' || w === 'scythe') return false; const k = [1, 1.07, .92][step] || 1;
-    if (HEAVY[w]) return smp('golpe_espada', { rate: .62 * HEAVY[w] * k, gain: heavy ? 2.6 : 2 }) && smp('golpe_pesado', { rate: .7 * k, gain: heavy ? 1.7 : 1.2 });
+    if (HEAVY[w]) return smp('golpe_pesado', { rate: HEAVY[w] * k * (heavy ? .86 : 1), gain: heavy ? 2.4 : 1.8 });
     if (w === 'dual_sword') return smp('golpe_espada', { rate: 1.12 * k, gain: 1.4 }) && smp('golpe_espada', { rate: 1.2 * k, gain: 1.2, delay: .11 });
     return smp('golpe_espada', { rate: (w === 'katana' ? 1.22 : w === 'spear' ? 1.12 : 1) * k * (heavy ? .85 : 1), gain: heavy ? 2.2 : 1.6 });
   },
@@ -65,9 +70,17 @@ const REC = {
   freeze: p => smp('congelar', { gain: 1.7 * vol(p), rev: .4 }), heal: p => smp('cura', { gain: 1.4 * vol(p), vary: .03, rev: .6 }),
   step: (s, hard = false) => (s === 'stone' ? smp('passo_pedra', { gain: hard ? 1 : .62, vary: .1, rev: .1 }) : !['water', 'snow', 'wood', 'mud'].includes(s) && smp('passo_grama', { gain: hard ? .9 : .55, vary: .1, rev: 0 })),
   dodge: () => smp('rolamento', { gain: 1.4, vary: .08 }),
-  hurt: () => { if (!G.buf) return false; tn(.25, { f0: 140, f1: 53, gain: .6, attack: .003 }); nz(.12, { f0: 1300, f1: 240, gain: .4 }); const n = performance.now(); if (n - (G.last.dor || 0) > 650) { G.last.dor = n; smp('heroi_dor', { gain: 1.4 }); } return true; }, // a pancada sempre; o gemido no máximo a cada 0,65 s
+  hurt: () => { if (!has('heroi_dor')) return false; tn(.25, { f0: 140, f1: 53, gain: .6, attack: .003 }); nz(.12, { f0: 1300, f1: 240, gain: .4 }); const n = performance.now(); if (n - (G.last.dor || 0) > 650) { G.last.dor = n; smp('heroi_dor', { gain: 1.4 }); } return true; }, // a pancada sempre; o gemido no máximo a cada 0,65 s
   roar: p => smp('rugido_chefe', { gain: 3 * vol(p), rate: .88, rev: .8 }),
   pickup: () => smp('pegar_item', { gain: 1.1 }), nomana: () => smp('sem_mana', { gain: 1.3 }), win: () => smp('missao_feita', { gain: 1.6, vary: 0, rev: .6 }), levelUp: () => smp('subiu_nivel', { gain: 2.2, vary: 0, rev: .7 }),
+  // ===== guerreiro =====
+  cleave: () => smp('corte_pesado', { gain: 1.6 }), charge: () => smp('investida', { gain: 1.7 }), steelStorm: () => smp('redemoinho', { gain: 1.6, vary: .03 }), shieldWall: () => smp('muralha', { gain: 1.8, rev: .35 }),
+  flameBlade: p => smp('lamina_flamejante', { gain: 1.6 * (p ? vol(p) : 1), rev: .25 }), battleCry: () => smp('grito_guerra', { gain: 2, vary: .03, rev: .4 }), rupture: p => smp('ruptura', { gain: 2.4 * vol(p), vary: .02, rev: .4 }),
+  ironSword: p => smp('juizo_ferro', { gain: 3.6 * vol(p), vary: .02, rev: .45 }) && (tn(1.6, { f0: 62, f1: 24, gain: .55 * vol(p), attack: .008 }), true), titanHammer: p => smp('tita_ferro', { gain: 3.2 * vol(p), vary: .06, rev: .4 }),
+  // ===== mago das trevas =====
+  shadowLance: () => smp('lanca_sombria', { gain: 1.6, vary: .07, rev: .35, delay: .1 }), soulDrain: () => smp('dreno_alma', { gain: 1.7, rev: .5 }), raiseDead: p => smp('erguer_mortos', { gain: 2 * (p ? vol(p) : 1), rev: .35 }), pit: p => smp('poco_abismo', { gain: 2 * vol(p), rate: .72, vary: .02, rev: .3 }), // esticado para durar os 6 s do poço
+  darkNova: soft => soft !== true && smp('nova_trevas', { gain: 1.7, delay: .3, rev: .35 }), eclipse: p => smp('eclipse', { gain: 2 * vol(p), vary: .02, rev: .5 }), chains: () => smp('correntes', { gain: 1.5, rev: .3 }), pact: () => smp('pacto', { gain: 1.8, rev: .4 }),
+  reap: () => smp('ceifa', { gain: 1.6, vary: .06, rev: .5 }), boneGate: p => smp('portao_ossos', { gain: 2.6 * vol(p), vary: .02, rev: .4 }),
   chargeFull: () => smp('carga_maxima', { gain: 1.7, vary: .02, rev: .4 }), tap: () => smp('botao', { gain: .5 })
 };
 // monstros grandes (orc, goblin, trol, minotauro…): quanto maior o corpo, mais grave
