@@ -1,5 +1,5 @@
 // GERADO por tools/sons/montar.py — não edite à mão. nome: [pacote, [[início, duração] em segundos, uma linha por versão]], contados a partir do estalo de marcação
-export const PACK_FILES = {"base": "assets/sfx/pack-base-446cb96c.mp3", "warrior": "assets/sfx/pack-warrior-94978cb2.mp3", "dark_mage": "assets/sfx/pack-dark_mage-cf3cc876.mp3"};
+export const PACK_FILES = {"base": "assets/sfx/pack-base-446cb96c.mp3", "warrior": "assets/sfx/pack-warrior-94978cb2.mp3", "dark_mage": "assets/sfx/pack-dark_mage-cf3cc876.mp3", "mage": "assets/sfx/pack-mage-d3d50903.mp3"};
 export const PACK = {
   golpe_espada: ['base', [[0.1002, 0.297], [0.4567, 0.187], [0.7032, 0.227], [0.9897, 0.247]]],
   acerto_espada: ['base', [[1.2962, 0.232], [1.5877, 0.252], [1.8993, 0.272], [2.2308, 0.262]]],
@@ -49,5 +49,15 @@ export const PACK = {
   correntes: ['dark_mage', [[15.2602, 1.3]]],
   pacto: ['dark_mage', [[16.6202, 2.05]]],
   ceifa: ['dark_mage', [[18.7301, 2.2]]],
-  portao_ossos: ['dark_mage', [[20.9901, 4.3]]]
+  portao_ossos: ['dark_mage', [[20.9901, 4.3]]],
+  asteroide: ['mage', [[0.1002, 4.6]]],
+  corte_dimensional: ['mage', [[4.7602, 0.6], [5.4202, 0.5]]],
+  tornado: ['mage', [[5.9802, 5.3]]],
+  nevasca: ['mage', [[11.3402, 3.3]]],
+  raizes: ['mage', [[14.7002, 1.28]]],
+  teleporte: ['mage', [[16.0402, 0.7]]],
+  escudo: ['mage', [[16.8001, 1.1]]],
+  horizonte: ['mage', [[17.9601, 1.65]]],
+  cataclismo: ['mage', [[19.6701, 4.2]]],
+  singularidade: ['mage', [[23.9301, 3.9]]]
 };

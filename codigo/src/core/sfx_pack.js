@@ -192,6 +192,9 @@ registerSounds({
   rupture: p => { for (const t of [250, 500]) setTimeout(() => sound.groundSlam(p), t); },
   ironSword: p => { sound.groundSlam(p); sound.collapse(); },
   titanHammer: p => sound.groundSlam(p),
+  asteroid: p => sound.meteorHit(p, true),
+  cataclysm: p => sound.meteorHit(p),
+  singularity: p => { sound.abyss(p); sound.warCry(); },
   chargeFull: () => { tn(.3, { type: 'triangle', f0: 880, f1: 1320, gain: .14, rev: .5 }); }, // a carga chegou ao máximo
   tap: () => {}, // botão de janela: só existe gravado (samples.js)
   dodge: () => { air(.32, 220, 1200, .4); nz(.16, { f0: 420, f1: 110, gain: .35, delay: .16 }); },

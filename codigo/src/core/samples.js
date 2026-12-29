@@ -10,7 +10,8 @@ export const MIX = {
   golpe_espada: .5, golpe_pesado: .5, acerto_espada: .58, bloqueio: .8, arco_solta: .62, flecha_acerta: .84, esfera_sombria: .46, sombra_acerta: .56, raio: .67, meteoro_cai: .73, meteoro_impacto: 1, onda_choque: 1, terremoto: .62, pancada_chao: 1, congelar: 1, cura: .62,
   passo_grama: .34, passo_pedra: .42, rolamento: .6, heroi_dor: .85, bruto_dor: .5, bruto_morre: .7, rugido_chefe: .68, botao: .7, pegar_item: .75, subiu_nivel: .75, missao_feita: .7, sem_mana: .5, carga_maxima: .57, carregando: .55,
   corte_pesado: 1, investida: 1, redemoinho: 1, muralha: 1, ruptura: 1, lamina_flamejante: 1, grito_guerra: 1, juizo_ferro: 1, tita_ferro: 1,
-  lanca_sombria: 1, dreno_alma: 1, erguer_mortos: 1, poco_abismo: 1, nova_trevas: 1, eclipse: 1, correntes: 1, pacto: 1, ceifa: 1, portao_ossos: 1
+  lanca_sombria: 1, dreno_alma: 1, erguer_mortos: 1, poco_abismo: 1, nova_trevas: 1, eclipse: 1, correntes: 1, pacto: 1, ceifa: 1, portao_ossos: 1,
+  asteroide: 1, corte_dimensional: 1, tornado: 1, nevasca: 1, raizes: 1, teleporte: 1, escudo: 1, horizonte: 1, cataclismo: 1, singularidade: 1
 };
 const G = { bufs: {}, state: {}, last: {}, hum: null, off: false };
 const has = name => !G.off && PACK[name] && G.bufs[PACK[name][0]]; // { b: som decodificado, at: onde o pacote começa de verdade }
@@ -39,6 +40,22 @@ export function humStart() {
   s.buffer = S.b; s.playbackRate.value = dur / 2.4; g.gain.setValueAtTime(.0001, t + .14); g.gain.exponentialRampToValueAtTime(MIX.carregando, t + .4); s.connect(g); g.connect(SFX.out); s.start(t + .14, S.at + at, dur); G.hum = { s, g }; return true; // esticado para durar os 2,4 s da carga máxima
 }
 export function humStop() { const h = G.hum; if (!h) return false; G.hum = null; const t = SFX.ctx.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(.0001, t, .03); h.s.stop(t + .2); return true; }
+
+// som contínuo (tornado, sopro de gelo): quem está ligado chama isto a cada quadro; parou de chamar (acabou, pausou, trocou de tela), ele some sozinho
+const loops = new Map(); let loopTimer = 0;
+export function keepLoop(id, name, gain = 1) {
+  const S = has(name), c = SFX.ctx; if (!S || !c) return false; if (!SFX.on) return true; const n = performance.now(), v = Math.max(.0001, gain * (MIX[name] ?? 1)); let L = loops.get(id);
+  if (!L) {
+    if (gain < .02 || loops.size > 5) return true; const [at, dur] = PACK[name][1][0], s = c.createBufferSource(), g = c.createGain(); s.buffer = S.b; s.loop = true; s.loopStart = S.at + at; s.loopEnd = S.at + at + dur; g.gain.value = .0001; s.connect(g); g.connect(SFX.out);
+    s.start(c.currentTime, S.at + at + Math.random() * dur * .5); loops.set(id, L = { s, g }); loopTimer ||= setInterval(sweepLoops, 80);
+  }
+  L.t = n; L.g.gain.setTargetAtTime(v, c.currentTime, .09); return true;
+}
+function sweepLoops() {
+  const n = performance.now(), t = SFX.ctx.currentTime; for (const [id, L] of loops) if (n - L.t > 220 || !SFX.on) { loops.delete(id); L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(.0001, t, .12); L.s.stop(t + .8); }
+  if (!loops.size) { clearInterval(loopTimer); loopTimer = 0; }
+}
+export const loopCount = () => loops.size;
 
 // ---------- quais sons do jogo já têm gravação ----------
 const pos = a => a.find(x => x && x.isVector3), far = p => p && p.distanceTo(camera.position) > 130;
@@ -81,6 +98,12 @@ const REC = {
   shadowLance: () => smp('lanca_sombria', { gain: 1.6, vary: .07, rev: .35, delay: .1 }), soulDrain: () => smp('dreno_alma', { gain: 1.7, rev: .5 }), raiseDead: p => smp('erguer_mortos', { gain: 2 * (p ? vol(p) : 1), rev: .35 }), pit: p => smp('poco_abismo', { gain: 2 * vol(p), rate: .72, vary: .02, rev: .3 }), // esticado para durar os 6 s do poço
   darkNova: soft => soft !== true && smp('nova_trevas', { gain: 1.7, delay: .3, rev: .35 }), eclipse: p => smp('eclipse', { gain: 2 * vol(p), vary: .02, rev: .5 }), chains: () => smp('correntes', { gain: 1.5, rev: .3 }), pact: () => smp('pacto', { gain: 1.8, rev: .4 }),
   reap: () => smp('ceifa', { gain: 1.6, vary: .06, rev: .5 }), boneGate: p => smp('portao_ossos', { gain: 2.6 * vol(p), vary: .02, rev: .4 }),
+  // ===== mago =====
+  slash: (max = 0) => max ? smp('horizonte', { gain: 2.4, vary: .02, rev: .45 }) : smp('corte_dimensional', { gain: 1.7, vary: .07, rev: .25 }),
+  tornado: () => !!has('tornado'), // o vento toca em laço enquanto ele gira (keepLoop em spells.js)
+  roots: p => smp('raizes', { gain: 2 * (p ? vol(p) : 1), vary: .06, rev: .25 }), blink: p => smp('teleporte', { gain: 1.7 * (p?.isVector3 ? vol(p) : 1), vary: .06, rev: .3 }), shield: () => smp('escudo', { gain: 1.7, vary: .03, rev: .4 }),
+  asteroid: p => smp('asteroide', { gain: 3.4 * vol(p), vary: .02, rev: .45 }) && (tn(2.6, { f0: 62, f1: 24, gain: .9 * vol(p), attack: .008 }), true),
+  cataclysm: p => smp('cataclismo', { gain: 2.4 * vol(p), vary: .02, rev: .4 }), singularity: p => smp('singularidade', { gain: 2.4 * vol(p), vary: .02, rev: .4 }),
   chargeFull: () => smp('carga_maxima', { gain: 1.7, vary: .02, rev: .4 }), tap: () => smp('botao', { gain: .5 })
 };
 // monstros grandes (orc, goblin, trol, minotauro…): quanto maior o corpo, mais grave

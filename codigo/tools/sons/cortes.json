@@ -53,5 +53,17 @@
   "pacto": [["Old_wooden_coffin_cr_4", 1.93, 2.05]],
   "ceifa": [["Grim_reaper_swinging_2", 2.15, 2.2, 0.05]],
   "portao_ossos": [["Massive_gate_made_of_4", 3.6, 4.3, 0.2]]
+ },
+ "mage": {
+  "asteroide": [["Colossal_asteroid_en_3", 3.18, 4.6]],
+  "corte_dimensional": [["Reality_sliced_by_a__4-1798573090118", 1.27, 0.6, 0.01], ["Reality_sliced_by_a__4-1798573053295", 1.15, 0.5, 0.01]],
+  "tornado": [["Inside_a_violent_tor_3", 0.05, 5.9, 0.003, 0.6]],
+  "nevasca": [["Freezing_icy_breath__4", 0.05, 3.9, 0.003, 0.6]],
+  "raizes": [["Giant_thick_roots_bu_4", 1.72, 1.28]],
+  "teleporte": [["Teleport__air_sucked_1", 1.24, 0.7]],
+  "escudo": [["Arcane_protective_ba_3", 1.82, 1.1]],
+  "horizonte": [["Gigantic_horizontal__3", 2.3, 1.65, 0.03]],
+  "cataclismo": [["Apocalyptic_rain_of__2", 2.29, 4.2]],
+  "singularidade": [["Black_hole_opening___4", 2.98, 3.9]]
  }
 }

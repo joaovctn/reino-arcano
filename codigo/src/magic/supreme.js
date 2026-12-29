@@ -102,7 +102,7 @@ function cataclysm(q, d, f, o) {
   for (let w = 0; w < n; w++) later(.25 + w * .6, () => {
     const last = w === n - 1, s = w === 0 || last ? q.clone() : at(q, w * 2.4, rand(3, 7)), R = last ? 4.2 : rand(1.7, 2.4), from = V(sky.x + rv(4), sky.y + 4, sky.z + rv(4)), m = new THREE.Mesh(rockGeo(), lavaM(ice)); m.userData.keep = true; m.scale.setScalar(R);
     add(m, .45, (u, t) => { m.position.lerpVectors(from, s, u * u); m.rotation.set(t * 5, t * 4, w); m.material.uniforms.t.value = t; for (let k = 0; k < 3; k++) glow.add(m.position.x + rv(R * .6), m.position.y + rand(0, R), m.position.z + rv(R * .6), rv(2), rand(6, 14), rv(2), rand(.3, .65), R * .75, .2, hot, hot.map(v => v * .16), 1, 0, 0); },
-      () => { decal(ice ? 'ice' : 'crack', s, R * 3, 3, col); shockRing(s, hot, 1, R * 4.6, .5, .35); beam(s, hot, 18, R * .5, .3); sparks(s.clone().setY(s.y + 1), 16, hot, 14, .6); if (!ice) embers(s, 14, R * 1.6); dust(s, 10, R * 1.8, 5); flashLight(s.clone().setY(s.y + 3), col, last ? 520 : 240, .35); sound.meteorHit?.(s); shake(s, last ? 1.8 : .8);
+      () => { decal(ice ? 'ice' : 'crack', s, R * 3, 3, col); shockRing(s, hot, 1, R * 4.6, .5, .35); beam(s, hot, 18, R * .5, .3); sparks(s.clone().setY(s.y + 1), 16, hot, 14, .6); if (!ice) embers(s, 14, R * 1.6); dust(s, 10, R * 1.8, 5); flashLight(s.clone().setY(s.y + 3), col, last ? 520 : 240, .35); sound[w ? 'meteorHit' : 'cataclysm'](s); shake(s, last ? 1.8 : .8);
         if (last) { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; spike(s.x + Math.cos(a) * 6, s.z + Math.sin(a) * 6, rand(.8, 1.3), .6, 2.2); } if (o.mine) { S.hitStop = Math.max(S.hitStop || 0, .12); triggerFovPunch?.(6); } } o.hit?.(w, s); });
   });
 }

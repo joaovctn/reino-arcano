@@ -81,6 +81,7 @@ import { inSky } from '../world/sky_isles_calc.js';
 import { SKY_LEGENDS, legendShow } from './legend_show.js';
 import { AE_NOISE, aether } from '../fx/aether.js';
 import { burstOut, canHold, chargeAura, mageHold } from './hold_cast.js';
+import { keepLoop } from '../core/samples.js';
 // @imports-end
 // @exported
 export const meteorGeo = new THREE.DodecahedronGeometry(1, 1);
@@ -309,7 +310,7 @@ export function slash(a, b, max = 0) { // max: limite de objetos cortados (o Cor
     S.shake = Math.max(S.shake, cuts > 0 ? .6 : .3);
   }
   S.lastSlash = { a, b, t: .35 }; S.screenFlash = Math.max(S.screenFlash, .05);
-  sound.slash();
+  sound.slash(max);
   // encenação: quanto maior o traço e mais coisas cortadas, maior o golpe (runas, tinta, pausa, respiro)
   const k = slashK(Math.hypot(b.x - a.x, b.y - a.y) / Math.max(innerWidth, innerHeight), cuts);
   const hitP = camera.position.clone().addScaledVector(mid.direction, 18);
@@ -913,6 +914,7 @@ export function updateSpells(dt, now) {
     t.pos.y = groundY(t.pos.x, t.pos.z);
     const k = Math.min(1, t.life, t.max - t.life);
     t.mesh.position.copy(t.pos); t.mesh.rotation.y += dt * 5.5; t.mesh.material.uniforms.time.value = now / 1000; t.mesh.material.uniforms.opacity.value = k;
+    keepLoop(t.sid ||= 'tornado' + now, 'tornado', 1.2 * k * Math.max(.12, 1 - distXZ(t.pos, player) / 70));
     if (t.form?.path || t.form?.master) tornadoForm(t, now, dt);
     applyVortex(t.pos, 28, 42, dt); // puxa e gira destroços reais do Rapier
     dangers.push({ x: t.pos.x, z: t.pos.z, r: 12, t: .2 });
@@ -969,7 +971,8 @@ export function updateSpells(dt, now) {
     }
     for (const em of emitters) { const v = em.p.clone().sub(o), d = v.length(); if (d < 34 && v.normalize().dot(dir) > Math.cos(.4)) { em.life = 0; smoke(em.p, 4, 1, 2, 2, .5); } }
     if (Math.random() < dt * 6) { const gh = groundHit(r, 34); if (gh) { hitExplore29(gh, 'ice', 12); checkElementalFusions('ice', gh); if (flagAt(gh.x, gh.z) & F_WATER) { frostMark(V(gh.x, WATER, gh.z), rand(2, 4), WATER + .06); iceAt(gh.x, gh.z, rand(3, 4.5)); } } } // água congela, ativa ruínas de gelo e fusão criogênica
-    if ((iceHiss -= dt) <= 0) { iceHiss = .25; sound.hiss(); formFx('ice', o, dir); }
+    const breath = keepLoop('gelo', 'nevasca', .85);
+    if ((iceHiss -= dt) <= 0) { iceHiss = .25; if (!breath) sound.hiss(); formFx('ice', o, dir); }
   }
   // ---- escudo ----
   stats.shield = false;
