@@ -4255,4 +4255,6 @@ export const EN2 = {
   'Em ☰ você acha grupo, arena, facções e conquistas. O Abismo abre no nível 10.': 'Under ☰ you find groups, arena, factions and achievements. The Abyss opens at level 10.',
   'Toque em 🎒 e depois em Vestir.': 'Tap 🎒 and then Wear.',
   'LOJA': 'SHOP',
+  // v131
+  '💨 Borrão de movimento ao virar a câmera (gráficos Médio e Alto)': '💨 Motion blur when turning the camera (Medium and High graphics)',
 };
