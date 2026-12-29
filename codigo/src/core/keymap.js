@@ -6,7 +6,7 @@ export const KEYMAP = [
   { code: 'KeyJ', id: 'quests', icon: '📜', name: 'Missões', win: 1, sel: '#quickbar [data-q="quests"]' },
   { code: 'KeyM', id: 'map', icon: '🗺️', name: 'Mapa grande', win: 1, sel: '#quickmore [data-q="map"]' },
   { code: 'KeyT', id: 'worlds', icon: '🌀', name: 'Viajar', win: 1, sel: '#quickbar [data-q="realms"]' },
-  { code: 'KeyL', id: 'realm', icon: '⚜️', name: 'Menu do reino', win: 1, sel: '#onrealmbtn' },
+  { code: 'KeyL', id: 'realm', icon: '⚜️', name: 'Menu do reino', win: 1 },
   { code: 'KeyN', id: 'arsenal', icon: '⚔️', name: 'Trocar o tipo de arma', win: 1, sel: '#quickmore [data-q="arsenal"]' },
   { code: 'Comma', id: 'slots', icon: '⚙️', name: 'Escolher as magias da barra', win: 1, mage: 1, sel: '#hbgear' },
   { code: 'Period', id: 'more', icon: '✨', name: 'Mais opções', win: 1, sel: '#quickbar [data-q="more"]' },

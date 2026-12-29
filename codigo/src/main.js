@@ -434,7 +434,7 @@ function updateArena(dt) {
 // sai do mundo (ou do menu) e abre a troca de personagem ou de conta
 function leaveTo_(step) { if (S.playing) { if (S.paused) togglePause(); quit(); } openMmoLobby(step); }
 // num jogo online, o fim de um modo solo leva de volta ao mundo, com o mesmo herói
-function home() { quit(); if (account.token) continueHero(meta.heroClass || 'mage'); else start('mmorpg'); }
+function home() { quit(); $('menu').hidden = true; if (account.token) continueHero(meta.heroClass || 'mage'); else start('mmorpg'); }
 function quit() { stopOnline(); autoSave(); clearMutators(); stopArena(); stopDuel(); clearClassEntities(); clearBossTelegraphs(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); leaveBloodCastle(true); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {

@@ -793,9 +793,9 @@ export function refreshClassSkillBar() {
   const extraSlots = slots.map((skId, sIdx) => {
     const sk = skId ? classSkillById(cls.id, skId) : null;
     if (!sk) {
-      return `<button data-cslot-empty="${sIdx}"${kbd(sIdx + 6)} title="Slot vazio de ${cls.name}: toque para comprar/equipar técnica" style="border:1.5px dashed #c89b3c88;background:rgba(12,15,28,.65);color:#fde68a">
+      return `<button data-cslot-empty="${sIdx}"${kbd(sIdx + 6)} title="Espaço vazio de ${cls.name}: toque para comprar ou equipar uma técnica" style="border:1.5px dashed #c89b3c88;background:rgba(12,15,28,.65);color:#fde68a">
         <span style="font-size:16px">＋</span>
-        <span style="font-size:8px;opacity:.75;margin-top:-2px">SLOT</span>
+        <span style="font-size:8px;opacity:.75;margin-top:-2px">LOJA</span>
       </button>`;
     }
     const st = skillState(cls, sk, now), cdTxt = st.over;

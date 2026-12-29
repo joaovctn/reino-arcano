@@ -9,7 +9,7 @@ export const GUIDE = [
   { id: 'rolar', icon: '💨', title: 'Role para escapar', touch: 'Toque em 💨 quando o monstro levantar o braço.', pc: 'Aperte Q quando o monstro levantar o braço.', glow: '#dashbtn', ok: s => s.dodges >= 1 },
   { id: 'missao', icon: '🎯', title: 'Termine a missão', touch: 'O contador da missão fica no canto da tela.', pc: 'O contador da missão fica no canto da tela.', ok: s => s.quest >= s.need || s.done > 0 },
   { id: 'voltar', icon: '🏰', title: 'Volte e receba o prêmio', touch: 'Siga a estrela até o Capitão Varek.', pc: 'Siga a estrela até o Capitão Varek.', at: 'varek', ok: s => s.done > 0 },
-  { id: 'vestir', icon: '🎒', title: 'Vista o que você ganhou', touch: 'Toque em ⚜️, abra a Mochila e toque em Vestir.', pc: 'Aperte B para abrir a mochila e clique em Vestir. A seta do mouse aparece sozinha.', glow: '#onlineui .on-chatbtn:last-child', ok: s => s.worn > 0 },
+  { id: 'vestir', icon: '🎒', title: 'Vista o que você ganhou', touch: 'Toque em 🎒 e depois em Vestir.', pc: 'Aperte B para abrir a mochila e clique em Vestir. A seta do mouse aparece sozinha.', glow: '#quickbar [data-q="gear"]', ok: s => s.worn > 0 },
   { id: 'arvore', icon: '🌳', title: 'Veja como evoluir', touch: 'Toque em 🌳. Cada habilidade sobe de nível com o uso e no nível 2 você escolhe um caminho.', pc: 'Aperte K. Cada habilidade sobe de nível com o uso e no nível 2 você escolhe um caminho.', glow: '#quickbar [data-q="books"]', ok: s => s.tree > 0 },
   { id: 'trocar', only: 'mage', icon: '✏️', title: 'Escolha suas magias', touch: 'Toque em ✏️. Depois toque num espaço e na magia que vai nele.', pc: 'Aperte , (vírgula) para arrumar a barra de magias.', glow: '#mageed', ok: s => s.slots > 0 }
 ];

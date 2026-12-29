@@ -20,7 +20,7 @@ export function guideOpen(what) { if (s) s[what]++; }
 export function guideDodge() { if (s) s.dodges++; }
 function draw() {
   shown = at; unlight(); if (!el) { el = document.createElement('div'); el.id = 'guide'; document.body.append(el); el.onclick = e => { if (e.target.dataset?.g === 'x') stopGuide(false); }; }
-  const g = GUIDE[at]; el.innerHTML = g ? `<i>${g.icon}</i><div><b>${g.title}</b><span>${g[MOBILE ? 'touch' : 'pc']}</span><small>${at + 1} / ${GUIDE.length}</small></div><button data-g="x" title="Fechar o guia">✕</button>` : '<i>🏅</i><div><b>Você está pronto</b><span>Em ⚜️ você acha grupo, arena, facções e conquistas. O Abismo abre no nível 10.</span></div><button data-g="x" title="Fechar o guia">✕</button>';
+  const g = GUIDE[at]; el.innerHTML = g ? `<i>${g.icon}</i><div><b>${g.title}</b><span>${g[MOBILE ? 'touch' : 'pc']}</span><small>${at + 1} / ${GUIDE.length}</small></div><button data-g="x" title="Fechar o guia">✕</button>` : '<i>🏅</i><div><b>Você está pronto</b><span>Em ☰ você acha grupo, arena, facções e conquistas. O Abismo abre no nível 10.</span></div><button data-g="x" title="Fechar o guia">✕</button>';
 }
 export function tickGuide(dt) {
   const me = online.me; if (!online.on || !me) { if (el) { el.remove(); el = null; shown = -1; } unlight(); return; }

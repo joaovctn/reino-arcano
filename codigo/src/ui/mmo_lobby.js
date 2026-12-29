@@ -350,7 +350,7 @@ export function openMmoLobby(startStep = 'login') {
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start">
           <!-- Palco 3D Giratório -->
           <div style="text-align:center;background:radial-gradient(circle at 50% 42%,${cls.resourceColor}22,#070912ee 72%);border:1.5px solid ${cls.accent}66;border-radius:14px;padding:12px">
-            <canvas id="lobbystage3d" width="240" height="270" style="width:240px;height:270px;max-width:100%;border-radius:10px;cursor:grab"></canvas>
+            <canvas id="lobbystage3d" width="240" height="270" style="height:min(270px,42vh);aspect-ratio:8/9;max-width:100%;border-radius:10px;cursor:grab"></canvas>
             ${sel ? `<div style="margin-top:6px">
               <div style="font-size:11px;color:#fde68a">${escHtml(sel.title || '<Aventureiro de Valdória>')}</div>
               <div style="font-size:20px;font-weight:800;color:#fff">${escHtml(sel.name)}</div>
@@ -366,9 +366,7 @@ export function openMmoLobby(startStep = 'login') {
             ${!account.token ? `<div style="font-size:12px;color:#fbbf24">${tr('Você está sem conta: estes personagens só existem neste aparelho.')}</div>` : ''}
             ${Array.from({ length: MAX_CHARACTERS }).map((_, idx) => {
               const ch = roster[idx];
-              if (!ch) {
-                return `<button data-slot-new="1" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;border-radius:12px;border:1.5px dashed #c89b3c66;background:#0c1020aa;color:#fde68a;font-weight:700;cursor:pointer">➕ Criar Novo Personagem (Slot ${idx + 1})</button>`;
-              }
+              if (!ch) return '';
               const cCls = heroClassById(ch.heroClass);
               const active = ch.id === sel?.id;
               return `<div data-pick="${escHtml(ch.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:12px;border:2px solid ${active ? cCls.resourceColor : '#334155'};background:${active ? 'linear-gradient(135deg,#1e1b38,#0f172a)' : '#0f172acc'};cursor:pointer">
@@ -383,11 +381,11 @@ export function openMmoLobby(startStep = 'login') {
               </div>`;
             }).join('')}
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px">
               <button id="lbonline" ${sel ? '' : 'disabled'} style="grid-column:1/-1;padding:13px;font-size:16px;font-weight:800;letter-spacing:.5px;background:linear-gradient(135deg,#b45309,#991b1b);border:2px solid #facc15;border-radius:12px;color:#fff;cursor:pointer;box-shadow:0 4px 20px #b4530955">🌐 ENTRAR NO MUNDO ONLINE<br><small style="font:500 11px system-ui;opacity:.85">Um reino só, com todos os jogadores · progresso no servidor</small></button>
-              <button id="lbenter" ${sel ? '' : 'disabled'} class="alt" style="grid-column:1/-1;padding:9px;font-size:13px;font-weight:700">⚔️ Jogar sozinho</button>
               <button id="lbcreate" ${roster.length >= MAX_CHARACTERS ? 'disabled' : ''} class="alt" style="padding:9px;font-weight:700">➕ Novo Personagem</button>
               <button id="lbswapcls" ${sel ? '' : 'disabled'} class="alt" style="padding:9px;font-weight:700">🎭 Trocar Classe</button>
+              <button id="lbenter" ${sel ? '' : 'disabled'} class="alt" style="grid-column:1/-1;padding:9px;font-size:13px;font-weight:700">⚔️ Jogar sozinho</button>
             </div>
           </div>
         </div>
@@ -410,9 +408,6 @@ export function openMmoLobby(startStep = 'login') {
           if (selectedId === id) selectedId = roster[0]?.id || null;
           render();
         };
-      });
-      lobbyEl.querySelectorAll('[data-slot-new]').forEach(btn => {
-        btn.onclick = () => { step = 'create'; createName = ''; render(); };
       });
       lobbyEl.querySelector('#lbcreate').onclick = () => { step = 'create'; createName = ''; render(); };
       lobbyEl.querySelector('#lbswapcls').onclick = () => {

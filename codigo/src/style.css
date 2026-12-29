@@ -749,3 +749,4 @@ body.desktop #pctip:not([hidden]){display:block;position:fixed;left:14px;bottom:
 #pause .msec{box-sizing:border-box}#pause .msec.wide{grid-column:1/-1;width:min(920px,100%)}#pause .msec>p{margin:0 0 8px}
 #pause .mgrid button{min-height:42px}#pause [hidden]{display:none!important}
 body:has(#pause:not([hidden])) :is(#oncard,#onregion,#toast,#bookcard,#banner){visibility:hidden}
+body:has(.overlay:not([hidden])) #perfcard,body:has(.on-ov) #perfcard{display:none}
