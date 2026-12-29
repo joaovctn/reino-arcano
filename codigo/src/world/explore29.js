@@ -18,6 +18,8 @@ import { V, distXZ } from '../core/util.js';
 import { dust, fire, glow } from '../fx/particles.js';
 import { spawnEnemy } from '../enemies/enemies.js';
 import { reveal } from './travel.js';
+import { online } from '../online/state.js';
+import { flatForward, mageHands } from '../magic/spells.js';
 // @imports-end
 // #6 Torres de Vigia · #7 Fogueiras (descansar/hora + #16 Culinária) · #8 Vida selvagem · #9 Ruínas elementais · #10 Veios de cristal
 
@@ -154,6 +156,16 @@ export function hitExplore29(pos, elem, radius = 10) {
     dust(V(v.x, v.gy + 1, v.z), 14, 3, 4); sound.pickup?.();
     banner('💎 Veio de cristal minerado! +8 💎', 2.4);
     if (Math.random() < .5) spawnEnemy('golem', { x: v.x + 6, z: v.z + 6 });
+  }
+}
+
+// quem não é mago não tem fogo, gelo nem raio: o golpe dado de frente resolve a ruína e quebra o veio
+export function exploreStrike(reach) {
+  if (!built || online.on || mageHands()) return;
+  const f = flatForward();
+  for (const o of [...ruins, ...veins]) {
+    if (o.done || o.mined) continue; const dx = o.x - player.x, dz = o.z - player.z, d = Math.hypot(dx, dz);
+    if (d < reach && (d < 2.5 || (dx * f.x + dz * f.z) / d > .7)) return hitExplore29(V(o.x, 0, o.z), o.elem, 1);
   }
 }
 

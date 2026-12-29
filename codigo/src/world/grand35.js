@@ -10,7 +10,7 @@ import { sound } from '../core/audio.js';
 import { S, holdPerfAdapt, mods, player, stats } from '../state.js';
 import { registerSmokingCrater, triggerFovPunch } from '../fx/cinema34.js';
 import { beam, shockRing } from '../fx/spellfx.js';
-import { center, launchMeteorAt, quakes, slash, tornados, withKind } from '../magic/spells.js';
+import { center, launchMeteorAt, oldPower, quakes, slash, tornados, withKind } from '../magic/spells.js';
 import { aimPoint } from '../aim.js';
 import { bigHit, impact, inkFrame } from '../fx/impact.js';
 import { effR, near } from './things.js';
@@ -134,6 +134,7 @@ const starAsteroids = [];
 export const hasStarAsteroids = () => starAsteroids.length > 0;
 
 export function castDomainExpansion() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   const now = performance.now();
   if (!supremeReady(supremeCd.domain, now, 28000)) { banner('☀️ Expansão de Domínio recarregando...', 1.5); return; }
   supremeCd.domain = now;
@@ -173,6 +174,7 @@ export function castDomainExpansion() {
 }
 
 export function castThousandBlades() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   const now = performance.now();
   if (!supremeReady(supremeCd.blades, now, 22000)) { banner('🗡️ Mil Lâminas recarregando...', 1.5); return; }
   supremeCd.blades = now;
@@ -194,6 +196,7 @@ export function castThousandBlades() {
 }
 
 export function castStarAsteroid() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   const now = performance.now();
   if (!supremeReady(supremeCd.asteroid, now, 35000)) { banner('☄️ Asteroide das Estrelas recarregando...', 1.5); return; }
   supremeCd.asteroid = now;
@@ -217,6 +220,7 @@ export function castStarAsteroid() {
 }
 
 export function openSupremesModal() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   let ov = document.getElementById('supov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'supov'; ov.className = 'overlay'; document.body.appendChild(ov); }
   const now = performance.now();

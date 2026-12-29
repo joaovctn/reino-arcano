@@ -1,7 +1,7 @@
 // Poder do mago: Despertar Arcano, maestria das magias e golpe perfeito.
 // @imports-begin
 import { meta, saveMeta } from '../meta/talents.js';
-import { SPELL, camRight, flatForward } from './spells.js';
+import { SPELL, camRight, flatForward, oldPower } from './spells.js';
 import { toast } from '../meta/achievements.js';
 import { S, mods, player, stats } from '../state.js';
 import { banner, popNumber } from '../ui/hud.js';
@@ -54,8 +54,9 @@ export function countCast(id, info = SPELL[id]) { // info: ícone e nome (as té
   if (after > before) { toast(`⭐ ${info.icon} ${info.name}: maestria ${after}`, `+${after * 3}% de dano · −${after * 4}% de custo · −${after * 3}% de recarga`); saveMeta(); }
   else if (meta.mastery[id] % 20 === 0) saveMeta();
 }
-export function addFury(dmg) { if (awaken.t <= 0 && S.playing) { const was = awaken.meter < 100; awaken.meter = Math.min(100, awaken.meter + Math.min(.7, dmg / (mods.dmg || 1) * .035)); if (was && awaken.meter >= 100) banner('⚡ DESPERTAR pronto! Aperte X ou toque em 🌟 no menu ✨', 3); } }
+export function addFury(dmg) { if (awaken.t <= 0 && S.playing && oldPower()) { const was = awaken.meter < 100; awaken.meter = Math.min(100, awaken.meter + Math.min(.7, dmg / (mods.dmg || 1) * .035)); if (was && awaken.meter >= 100) banner('⚡ DESPERTAR pronto! Aperte X ou toque em 🌟 no menu ✨', 3); } }
 export function tryAwaken() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   if (awaken.t > 0 || awaken.meter < 100 || !S.playing) return false;
   awaken.meter = 0; awaken.t = awaken.dur; // o +50% de dano é aplicado no próprio golpe (damageEnemy), sem mexer em mods.dmg
   bigHit(camera.position.clone().add(flatForward().multiplyScalar(6)), 1, { size: 30, runeColor: [2.4, 1.8, .6] });

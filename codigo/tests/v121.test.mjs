@@ -15,5 +15,5 @@ test('castelo: o painel é montado uma vez só (refeito a cada quadro, o botão 
 });
 test('morrer ou sair do jogo desmonta o castelo', () => { const m = src('main.js'); assert.ok(m.split('leaveBloodCastle(true)').length - 1 >= 3); });
 test('enigma da masmorra: toda classe acende os pilares', () => {
-  const c = src('magic/class_skills.js'), d = src('world/dungeon2.js'); assert.equal(c.split('pillarStrike(cls.id').length - 1, 2); assert.match(d, /!isLocked\('meteor'\) && !isLocked\('quake'\)/);
+  const c = src('magic/class_skills.js'), d = src('world/dungeon2.js'); assert.equal(c.split('pillarStrike(reach)').length - 1, 2); assert.match(d, /!isLocked\('meteor'\) && !isLocked\('quake'\)/);
 });

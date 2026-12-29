@@ -1,6 +1,6 @@
 // Golem aliado: voz "golem" ou tecla G. Sobe da terra, luta 25 s do seu lado e desmorona.
 // @imports-begin
-import { flatForward } from './spells.js';
+import { flatForward, oldPower } from './spells.js';
 import { V, distXZ } from '../core/util.js';
 import { S, mods, player } from '../state.js';
 import { groundY } from '../world/buildings.js';
@@ -24,6 +24,7 @@ export const golem = { e: null };
 const LIFE = 25, SPEED = 4.2, REACH = 3.6;
 
 export function summonGolem() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   if (golem.e) dismiss(); // só um por vez: chamar de novo troca por um novo
   const m = model('golem'), f = flatForward();
   const pos = V(player.x + f.x * 6, 0, player.z + f.z * 6); pos.y = groundY(pos.x, pos.z);

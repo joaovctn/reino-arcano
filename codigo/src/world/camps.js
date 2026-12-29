@@ -16,6 +16,7 @@ import { stat } from '../meta/stats.js';
 import { V } from '../core/util.js';
 import { runeBurst } from '../fx/impact.js';
 import { spawnQueue } from './freeplay.js';
+import { online } from '../online/state.js';
 // @imports-end
 // elite, e o acampamento vira território seu (bandeira azul, baú com cristais). Fica salvo.
 // Só no modo Livre. A guarnição nasce quando você chega a 70 m (não fica gastando processamento
@@ -44,10 +45,12 @@ export function buildCamps() {
     paint(c);
   }
 }
-const isFree = () => S.playing && (S.mode === 'mmorpg' || S.mode === 'free') && !mission.cur && !S.dungeon && !S.tutorial;
-function paint(c) { const won = meta.camps[c.id]; c.flag.material.color.set(won ? '#2563eb' : '#b91c1c'); c.flag.material.emissive.setRGB(won ? 0 : .15, 0, won ? .2 : 0); c.chest.visible = !won; }
+const isFree = () => S.playing && !online.on && (S.mode === 'mmorpg' || S.mode === 'free') && !mission.cur && !S.dungeon && !S.tutorial;
+function paint(c) { const won = meta.camps[c.id]; c.flag.material.color.set(won ? '#2563eb' : '#b91c1c'); c.flag.material.emissive.setRGB(won ? 0 : .15, 0, won ? .2 : 0); c.chest.visible = !won && !online.on; c.flag.visible = !online.on; }
+let offline = null;
 export function updateCamps(dt, now) {
   if (S.firstRun) return; // primeira aventura: mundo calmo
+  if (offline !== !online.on) { offline = !online.on; for (const c of CAMPS) if (c.flag) paint(c); } // no online a paliçada é só cenário: a guarnição não existe lá
   for (const c of CAMPS) {
     if (!c.flag) continue;
     c.flag.rotation.y = Math.sin(now / 700 + c.a) * .25;
@@ -70,4 +73,4 @@ export function updateCamps(dt, now) {
   }
 }
 function despawn(c) { for (const e of c.mobs) if (e.alive) { killEnemy(e, e.pos, 0, true); scene.remove(e.g); disposeEnemy(e); } c.mobs = []; c.active = false; }
-export const campMarks = () => CAMPS.filter(c => c.flag).map(c => ({ x: c.x, z: c.z, won: !!meta.camps[c.id], name: c.name }));
+export const campMarks = () => online.on ? [] : CAMPS.filter(c => c.flag).map(c => ({ x: c.x, z: c.z, won: !!meta.camps[c.id], name: c.name }));

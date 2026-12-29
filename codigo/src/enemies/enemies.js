@@ -14,7 +14,7 @@ import { enemyLevelScale } from '../meta/levels.js';
 import { coop, peers, puppetHit, puppetTick, remoteTarget } from '../net/coop.js';
 import { recKill } from '../meta/replay.js';
 import { implode, shockRing } from '../fx/spellfx.js';
-import { style, withKind } from '../magic/spells.js';
+import { mageHands, style, withKind } from '../magic/spells.js';
 import { banner } from '../ui/hud.js';
 import { mDmg, mHit, match } from '../meta/matchstats.js';
 import { animateRig, ball, capsule, humanoid, lathe, skinRig } from './rig.js';
@@ -457,8 +457,9 @@ export function damageEnemy(e, dmg, from, knock = 0, area = false, dot = false) 
   if (!dot && dmg > 0) { dmg *= riposteMul(e); if (e.affix) dmg *= preyArmor(e); }
   const guardK = e.job === 'escudeiro' && !dot ? shieldMul(e, from, area || hitKind.wide) : 1; if (guardK !== 1) dmg *= guardK;
   if (e.ward > 0) {
-    if (hitKind.k === 'bolt') { e.ward = 0; e.g.userData.bubble.visible = false; sparks(e.pos.clone().add(V(0, 1.2, 0)), 30, [1, 3, 8], 9); shockRing(e.pos, [1, 3, 7], 1, 6, .4, .5); popAt(e, e.height + .6, 'BOLHA QUEBRADA', '#7dd3fc'); sound.freeze(e.pos); }
-    else { dmg *= .1; if (Math.random() < .3) popAt(e, e.height + .5, 'use o RAIO ⚡', '#7dd3fc'); sparks(e.pos.clone().add(V(0, 1.2, 0)), 5, [1, 2.5, 6], 4); }
+    if (!mageHands() && !dot) e.wardHits = (e.wardHits || 0) + 1; // sem raio, três golpes racham a bolha
+    if (hitKind.k === 'bolt' || e.wardHits >= 3) { e.ward = 0; e.g.userData.bubble.visible = false; sparks(e.pos.clone().add(V(0, 1.2, 0)), 30, [1, 3, 8], 9); shockRing(e.pos, [1, 3, 7], 1, 6, .4, .5); popAt(e, e.height + .6, 'BOLHA QUEBRADA', '#7dd3fc'); sound.freeze(e.pos); }
+    else { dmg *= .1; if (Math.random() < .3) popAt(e, e.height + .5, mageHands() ? 'use o RAIO ⚡' : 'rache a bolha!', '#7dd3fc'); sparks(e.pos.clone().add(V(0, 1.2, 0)), 5, [1, 2.5, 6], 4); }
   }
   if (e.ghost && !(e.vulnT > 0)) { // espectral: só leva dano logo depois de golpear
     if (Math.random() < .25) popAt(e, e.height + .5, 'intocável — espere o golpe dele', '#9ec5ff');

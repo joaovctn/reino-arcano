@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { meta, saveMeta } from '../meta/talents.js';
 import { S, mods, player, stats } from '../state.js';
 import { settings } from '../core/settings.js';
-import { SPELL, boltMat, cd, center, crystalCluster, flatForward, freezeEnemy, notifyCast, now0, pillarAt, ready, rockfallAt, steamBurst, thrown, tube, withKind, zigzag } from './spells.js';
+import { SPELL, boltMat, cd, center, crystalCluster, flatForward, freezeEnemy, mageHands, notifyCast, now0, pillarAt, ready, rockfallAt, steamBurst, thrown, tube, withKind, zigzag } from './spells.js';
 import { sound } from '../core/audio.js';
 import { std } from '../core/materials.js';
 import { V, distXZ, prune } from '../core/util.js';
@@ -154,6 +154,7 @@ const holeRing = new THREE.MeshBasicMaterial({ color: new THREE.Color(2, .8, 4),
 const diskMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.8, 2.5, .6), side: THREE.DoubleSide, transparent: true, opacity: .9, blending: THREE.AdditiveBlending, depthWrite: false });
 const photonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(6.0, 5.2, 3.5), side: THREE.DoubleSide, transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false });
 export function castBlackHole(target, free = false) {
+  if (!mageHands()) return false; // poder do mago (magic/spells.js)
   if (!free && !pay('blackhole')) return;
   const p = target.clone().add(V(0, 5.2, 0));
   const core = new THREE.Mesh(new THREE.SphereGeometry(2.6, 28, 18), holeMat); core.position.copy(p); scene.add(core);

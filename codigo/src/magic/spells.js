@@ -529,6 +529,8 @@ export const costOf = (id, amount) => amount === undefined && srv(id) ? srv(id).
 // Trava única: magia de mago só sai da mão do mago. Teclado, controle, toque, voz e fila passam todos por aqui.
 // (a exceção é o modo antigo com a câmera ligada, em que a mão do jogador é que lança)
 export const mageHands = () => getActiveHeroClass().id === 'mage' || !online.on && !!S.landmarker;
+// poderes que nasceram no modo antigo (parar o tempo, golem, Despertar, supremos…): só do mago e só no solo, porque o servidor não os conhece
+export const oldPower = () => !online.on && mageHands();
 export function spend(id, amount) {
   if (id !== 'build' && !mageHands()) return false;
   if (isLocked(id)) { // magia ainda não conquistada no grimório

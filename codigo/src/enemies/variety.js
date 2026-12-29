@@ -10,6 +10,7 @@ import { dust, glow, sparks } from '../fx/particles.js';
 import { S, player } from '../state.js';
 import { sound } from '../core/audio.js';
 import { groundY } from '../world/buildings.js';
+import { mageHands } from '../magic/spells.js';
 // @imports-end
 //   🪞 ESPELHO  — cavaleiro de cristal. O Corte dimensional REFLETE nele e volta em você.
 //                 Qualquer outra magia funciona.
@@ -48,7 +49,8 @@ export function varietyModel(type, model) {
 const say = (e, txt, col) => { if ((e.sayT || 0) > performance.now()) return; e.sayT = performance.now() + 900; popNumber(e.pos.clone().add(V(0, Math.abs(e.height) + .5, 0)), txt, col); };
 // devolve true quando o dano deve ser IGNORADO (já tratou)
 export function varietyGuard(e) {
-  if (e.type === 'harpy' && hitKind.k !== 'bolt') { say(e, 'desviou! use o RAIO ⚡', '#c4b5fd'); return true; }
+  if (e.type === 'harpy' && hitKind.k !== 'bolt' && mageHands()) { // só o mago tem raio: para as outras classes a harpia é um alvo comum
+    say(e, 'desviou! use o RAIO ⚡', '#c4b5fd'); return true; }
   if (e.type === 'digger' && e.under) {
     if (hitKind.k === 'earth') { surface(e, 4); popNumber(e.pos.clone().add(V(0, 2.4, 0)), 'ARRANCADO! ⛏️', '#fbbf24'); return false; }
     say(e, 'enterrado — use o TERREMOTO', '#fbbf24'); return true;

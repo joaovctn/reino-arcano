@@ -2,7 +2,7 @@
 // @imports-begin
 import { awaken, tryAwaken } from '../magic/power.js';
 import { learned } from '../world/ancient.js';
-import { castRune, center } from '../magic/spells.js';
+import { castRune, center, oldPower } from '../magic/spells.js';
 import { toggleWolf, wolf } from '../world/mount.js';
 import { toggleBigMap } from './bigmap.js';
 import { meta } from '../meta/talents.js';
@@ -104,20 +104,20 @@ const EXTRA_BTNS = [
   { id: 'grim', icon: '📖', name: 'Grimório', show: () => true, go: () => online.on ? openSkills() : openTree() },
   { id: 'map', icon: '🗺️', name: 'Mapa grande', show: () => true, go: () => toggleBigMap() },
   { id: 'target', icon: '🎯', name: 'Alvo', show: () => (meta.heroClass || 'mage') === 'archer', go: () => { if (tgt.e) tgt.e = null; else lockNearest(); } },
-  { id: 'awaken', icon: '🌟', name: 'Despertar', show: () => !online.on && (highOrAdm() || awaken.meter >= 100), go: () => tryAwaken() },
-  { id: 'singularity', icon: '🕳️', name: 'Singularidade', show: () => !online.on && highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
-  { id: 'rewind', icon: '⏳', name: 'Voltar no tempo', show: () => !online.on && highOrAdm(), go: () => triggerRewind() },
-  { id: 'supremes', icon: '⚡', name: 'Supremos', show: () => !online.on && highOrAdm(), go: () => openSupremesModal() },
-  { id: 'epic36', icon: '🌀', name: 'Poderes épicos', show: () => !online.on && highOrAdm(), go: () => openEpic36Modal() },
+  { id: 'awaken', icon: '🌟', name: 'Despertar', show: () => oldPower() && (highOrAdm() || awaken.meter >= 100), go: () => tryAwaken() },
+  { id: 'singularity', icon: '🕳️', name: 'Singularidade', show: () => oldPower() && highOrAdm(), go: () => castBlackHole(aimPoint(center()), true) },
+  { id: 'rewind', icon: '⏳', name: 'Voltar no tempo', show: () => oldPower() && highOrAdm(), go: () => triggerRewind() },
+  { id: 'supremes', icon: '⚡', name: 'Supremos', show: () => oldPower() && highOrAdm(), go: () => openSupremesModal() },
+  { id: 'epic36', icon: '🌀', name: 'Poderes épicos', show: () => oldPower() && highOrAdm(), go: () => openEpic36Modal() },
   { id: 'photo35', icon: '📸', name: 'Câmera de cinema', show: () => true, go: () => togglePhotoMode35() },
   { id: 'hourglass', icon: '⌛', name: 'Ampulheta', show: () => !online.on && learned('hourglass'), go: () => castRune('hourglass') },
   { id: 'golem', icon: '🗿', name: 'Golem', show: () => !online.on && learned('golem'), go: () => castRune('golem') },
   { id: 'wolf', icon: '🐺', name: 'Lobo espectral', show: () => !online.on && highOrAdm(), go: () => toggleWolf() },
   { id: 'pet', icon: '🐺', name: 'Faísca', show: () => !online.on && highOrAdm(), go: () => togglePet() },
   { id: 'potion', icon: '🧪', name: 'Poções', show: () => !online.on && (Object.values(meta.herbs || {}).some(n => n) || Object.values(meta.potions || {}).some(n => n)), go: () => openPotions() },
-  { id: 'f0', icon: '⚗️', name: 'Magia forjada 1', show: () => !online.on && !!meta.forged?.[0], go: () => castForged(0) },
-  { id: 'f1', icon: '⚗️', name: 'Magia forjada 2', show: () => !online.on && !!meta.forged?.[1], go: () => castForged(1) },
-  { id: 'f2', icon: '⚗️', name: 'Magia forjada 3', show: () => !online.on && !!meta.forged?.[2], go: () => castForged(2) }
+  { id: 'f0', icon: '⚗️', name: 'Magia forjada 1', show: () => oldPower() && !!meta.forged?.[0], go: () => castForged(0) },
+  { id: 'f1', icon: '⚗️', name: 'Magia forjada 2', show: () => oldPower() && !!meta.forged?.[1], go: () => castForged(1) },
+  { id: 'f2', icon: '⚗️', name: 'Magia forjada 3', show: () => oldPower() && !!meta.forged?.[2], go: () => castForged(2) }
 ];
 
 function build() {

@@ -4220,4 +4220,10 @@ export const EN2 = {
   'Viajar': 'Travel',
   'Saia e volte pela praça de Valdória. O resto do reino se alcança a pé ou montado.': 'Leave and come back through the Valdória square. The rest of the realm is reached on foot or mounted.',
   'Ele não tem nada para você agora': 'He has nothing for you right now',
+  // v122: mapa inteiro
+  'rache a bolha!': 'crack the bubble!',
+  '🦅 Harpias!': '🦅 Harpies!',
+  '🗿 Santuário Antigo: só um mago entende esta pedra': '🗿 Ancient Shrine: only a mage understands this stone',
+  '⌛ Santuário Antigo: só um mago entende esta pedra': '⌛ Ancient Shrine: only a mage understands this stone',
+  '🌅 Santuário Antigo: só um mago entende esta pedra': '🌅 Ancient Shrine: only a mage understands this stone',
 };

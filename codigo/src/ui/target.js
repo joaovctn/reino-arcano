@@ -15,6 +15,7 @@ import { targetDifficulty } from '../meta/mmo_core.js';
 import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
 import { battle } from '../enemies/battle.js';
 import { poiseBar } from '../online/poise.js';
+import { mageHands } from '../magic/spells.js';
 // @imports-end
 //
 // COMO TRAVAR (exclusivo do Arqueiro)
@@ -84,7 +85,7 @@ export function updateTarget(dt, now) {
   if (!e) return;
   const r = Math.max(1, (e.radius || 1) * 1.3);
   ring.position.set(e.pos.x, groundY(e.pos.x, e.pos.z) + .08, e.pos.z); ring.scale.setScalar(r); ring.rotation.y = now / 700;
-  const b = BEASTS[e.type] || ['👾', e.type, '', ''], ic = e.icon ?? b[0], tip = e.tip ?? b[3], hp = Math.max(0, e.hp / (e.maxHp || 1));
+  const b = BEASTS[e.type] || ['👾', e.type, '', ''], ic = e.icon ?? b[0], tip = e.tip ?? (mageHands() ? b[3] : ''), hp = Math.max(0, e.hp / (e.maxHp || 1));
   const mLv = levelOf(e), diff = targetDifficulty(mLv, meta.lvl?.level || 1);
   const name = (e.raidGroupBoss ? '☠️ [RAIDE] ' : e.raidGroupMob ? '⚔️ [GRUPO] ' : e.worldBoss ? '👑 ' : e.elite ? '⭐ ' : '') + (e.mmoName || e.nemesisName || e.label || b[1]);
   const hpCur = Math.ceil(Math.max(0, e.hp)), hpMax = Math.ceil(e.maxHp || 1);

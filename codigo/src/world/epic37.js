@@ -1,4 +1,7 @@
 // v37.0 — 10 Novidades Cósmicas (Gravidade Zero, Gancho Arcano, Espelho Dimensional, Arco Celestial,
+// @imports-begin
+import { oldPower } from '../magic/spells.js';
+// @imports-end
 // Eclipse Solar Real, Prisão de Cristais, Colosso Guardião Aliado, Sinfonia Rúnica, Radar de Tesouro, Câmera Drone 360°)
 import * as THREE from 'three';
 import {
@@ -379,6 +382,7 @@ export function toggleDroneCam() {
 // MODAL CÓSMICO v37 (chamado direto do Arsenal Épico 🌀)
 // ============================================================
 export function openEpic37Modal() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   let ov = document.getElementById('epic37ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'epic37ov'; ov.className = 'overlay'; document.body.appendChild(ov); }
   const items = [

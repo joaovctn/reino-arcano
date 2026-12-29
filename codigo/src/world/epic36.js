@@ -1,4 +1,7 @@
 // v36.0 — 10 Novidades Épicas + Polimentos (Choque de Poderes, Portais Duplos, Clones, Tsunami,
+// @imports-begin
+import { oldPower } from '../magic/spells.js';
+// @imports-end
 // Telecinese Colossal, Corrida Aérea de Dragão, Modo Arquiteto, Avatar Elemental, Cartas Arcanas, Pesca & Serpente)
 import * as THREE from 'three';
 import {
@@ -185,6 +188,7 @@ const clones = { list: [], t: 0, cd: 0 };
 let mirroring = false;
 
 export function castShadowClones() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   const now = performance.now();
   if (now - clones.cd < CLONE_CFG.cd) { banner('🪞 Clones recarregando...', 1.4); return; }
   clones.cd = now; clones.t = CLONE_CFG.dur;
@@ -235,6 +239,7 @@ const tsunamis = [];
 let tsunamiCd = 0;
 
 export function castTsunami() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   const now = performance.now();
   if (now - tsunamiCd < TSUNAMI_CFG.cd) { banner('🌊 Tsunami recarregando...', 1.4); return; }
   tsunamiCd = now;
@@ -268,6 +273,7 @@ export function castTsunami() {
 const colossal = { rock: null, t: 0, thrown: false, vel: new THREE.Vector3(), angle: 0, cd: 0 };
 
 export function castColossalThrow() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   if (colossal.rock && !colossal.thrown) {
     // arremessa agora!
     const tgt = aimPoint(center()).clone();
@@ -392,6 +398,7 @@ export const avatarDmgMul = () => avatar.t > 0 ? avatarBonus(avatar.form).dmgMul
 export const avatarSpeedMul = () => avatar.t > 0 ? avatarBonus(avatar.form).speedMul : 1;
 
 export function castAvatar(formId = 'flame') {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   const now = performance.now();
   if (now - avatar.cd < 25000) { banner('🔥 Avatar Elemental recarregando...', 1.4); return; }
   const f = AVATAR_FORMS.find(x => x.id === formId) || AVATAR_FORMS[0];
@@ -421,6 +428,7 @@ export function castAvatar(formId = 'flame') {
 let fishLine = null, fishTimer = 0;
 
 export function castFishingLine() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   if (fishTimer > 0) return;
   let spot = FISHING_SPOTS[0], best = 1e9;
   for (const s of FISHING_SPOTS) {
@@ -465,6 +473,7 @@ function executeBossNow() {
 // PAINEL UNIFICADO: ARSENAL ÉPICO v36 (1 BOTÃO NA QUICKBAR)
 // ============================================================
 export function openEpic36Modal() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   let ov = document.getElementById('epic36ov');
   if (!ov) { ov = document.createElement('div'); ov.id = 'epic36ov'; ov.className = 'overlay'; document.body.appendChild(ov); }
   const items = [

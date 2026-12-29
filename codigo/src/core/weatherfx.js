@@ -5,6 +5,7 @@ import { day } from './daynight.js';
 import { S } from '../state.js';
 import { banner } from '../ui/hud.js';
 import { enemies } from '../enemies/enemies.js';
+import { online } from '../online/state.js';
 // @imports-end
 // O "tipo" de cada golpe já é marcado pelas magias (hitKind: 'fire', 'bolt', 'arcane', 'earth'), e o
 // estado "molhado" (e.wet) já fazia o gelo congelar mais fundo. Então o clima só multiplica:
@@ -29,5 +30,5 @@ export function updateWeatherFx(dt) {
   if ((wfx.t -= dt) > 0) return; wfx.t = .5; // 2x por segundo basta
   wfx.cur = current();
   const id = wfx.cur?.id || '';
-  if (id !== wfx.last) { wfx.last = id; if (wfx.cur && S.playing) banner(wfx.cur.txt, 3); }
+  if (id !== wfx.last) { wfx.last = id; if (wfx.cur && S.playing && !online.on) banner(wfx.cur.txt, 3); }
 }

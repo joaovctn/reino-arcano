@@ -17,7 +17,8 @@ import { toast } from '../meta/achievements.js';
 import { mergeStatic } from '../core/merge.js';
 import { summonGolem } from '../magic/golem.js';
 import { castTimeStop } from '../magic/timestop.js';
-import { slash } from '../magic/spells.js';
+import { oldPower, slash } from '../magic/spells.js';
+import { online } from '../online/state.js';
 // @imports-end
 // Golem (perto dos Picos Gelados), Parar o tempo (perto do Pântano) e Corte do Horizonte (perto da
 // Floresta Antiga). Cada um tem um feixe de luz dourado que se vê de longe e um marcador ◆ no
@@ -30,7 +31,8 @@ export const ANCIENT = [
   { id: 'horizon', icon: '🌅', name: 'Corte do Horizonte', x: 420, z: -400, col: [2.2, 1.5, .5] }
 ];
 const okHere = (x, z) => !(flagAt(x, z) & (F_WATER | F_BUILD | F_ROAD));
-export const learned = id => !!meta.secrets?.includes(id);
+// só o mago aprende, e só no solo: no online o servidor não conhece essas magias (o tempo parava só na tela de quem passou)
+export const learned = id => oldPower() && !!meta.secrets?.includes(id);
 export function lockedMsg(id) {
   const a = ANCIENT.find(s => s.id === id); if (!a) return false;
   if (learned(id)) return false;
@@ -57,12 +59,15 @@ export function buildAncient() {
   }
   sync();
 }
-function sync() { for (const a of ANCIENT) if (a.g) { a.beam.visible = !learned(a.id); a.glyph.material.color.setRGB(...a.col).multiplyScalar(learned(a.id) ? .3 : 1.4); } }
+let was = null, hintT = 0;
+function sync() { for (const a of ANCIENT) if (a.g) { a.beam.visible = oldPower() && !learned(a.id); a.glyph.visible = !online.on; a.glyph.material.color.setRGB(...a.col).multiplyScalar(learned(a.id) || !oldPower() ? .3 : 1.4); } }
 export function updateAncient(dt, now) {
+  const mine = oldPower(); if (mine !== was) { was = mine; sync(); } hintT -= dt; // trocou de classe ou entrou no online
   for (const a of ANCIENT) {
     if (!a.g) continue;
     a.glyph.rotation.y += dt * 1.2; a.glyph.rotation.x = Math.sin(now / 900) * .4; a.glyph.position.y = 4 + Math.sin(now / 600) * .3;
     if (learned(a.id) || !S.playing || Math.hypot(player.x - a.x, player.z - a.z) > 5.5) continue;
+    if (!mine) { if (!online.on && hintT <= 0) banner(`${a.icon} Santuário Antigo: só um mago entende esta pedra`, 3); hintT = 4; continue; }
     (meta.secrets ??= []).push(a.id); saveMeta(); sync();
     const p = V(a.x, a.y + 4, a.z);
     runeBurst(p, { size: 18, color: a.col, life: 1.6 }); S.shake = Math.max(S.shake, .6); sound.perk();
@@ -87,10 +92,10 @@ function learnCard(a) {
   clearTimeout(el.t); el.t = setTimeout(() => { el.style.opacity = 0; }, 9000);
 }
 function demo(id) {
-  if (!S.playing) return;
+  if (!S.playing || !oldPower()) return;
   if (id === 'golem') summonGolem();
   else if (id === 'hourglass') castTimeStop();
   else if (id === 'horizon') { const W = innerWidth, y = innerHeight * .52; slash({ x: -W * .1, y }, { x: W * 1.1, y }, 12); inkFrame(.16); S.shake = Math.max(S.shake, 1.4); }
 }
 // marcadores para o minimapa (hud.js)
-export const ancientMarks = () => ANCIENT.filter(a => !learned(a.id)).map(a => ({ x: a.x, z: a.z, color: '#facc15' }));
+export const ancientMarks = () => !oldPower() ? [] : ANCIENT.filter(a => !learned(a.id)).map(a => ({ x: a.x, z: a.z, color: '#facc15' }));

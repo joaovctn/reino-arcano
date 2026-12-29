@@ -1,7 +1,7 @@
 // Parar o tempo (runa da ampulheta ⌛ ou tecla T).
 // @imports-begin
 import { camera, grade } from '../core/engine.js';
-import { flatForward } from './spells.js';
+import { flatForward, oldPower } from './spells.js';
 import { bigHit, runeBurst } from '../fx/impact.js';
 import { S, player } from '../state.js';
 import { punch } from '../fx/spellfx.js';
@@ -30,6 +30,7 @@ export const timeStop = { t: 0, dur: 4, hits: [], cuts: [], k: 0 };
 export const timeFrozen = () => timeStop.t > 0;
 
 export function castTimeStop() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   if (timeStop.t > 0) return false;
   timeStop.t = timeStop.dur; timeStop.hits.length = timeStop.cuts.length = 0;
   const p = camera.position.clone().add(flatForward().multiplyScalar(10));

@@ -42,5 +42,5 @@ test('v118: nenhuma marca de outro jogo aparece para o jogador', () => {
 });
 test('v118: o código de resgate não fica guardado no aparelho', () => { const a = src('meta/account.js'), p = src('ui/account_panel.js'); assert.ok(a.includes('account.code = account.user')); assert.ok(!/localStorage/.test(p)); });
 test('v118: poder do modo antigo não aparece no mundo online', () => {
-  const q = src('ui/quickbar.js'); for (const id of ['classselect', 'totem', 'bloodcastle', 'awaken', 'singularity', 'rewind', 'supremes', 'epic36', 'golem', 'f0']) assert.ok(new RegExp(`id: '${id}',[^\\n]*show: \\(\\) => !online\\.on`).test(q), id);
+  const q = src('ui/quickbar.js'); for (const id of ['classselect', 'totem', 'bloodcastle', 'awaken', 'singularity', 'rewind', 'supremes', 'epic36', 'golem', 'f0']) assert.ok(new RegExp(`id: '${id}',[^\\n]*show: \\(\\) => (!online\\.on|oldPower\\(\\))`).test(q), id);
 });

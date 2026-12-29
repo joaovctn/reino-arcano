@@ -8,7 +8,7 @@ import { ANCIENT, learned } from '../world/ancient.js';
 import { campMarks } from '../world/camps.js';
 import { portalOn, portals } from '../world/travel.js';
 import { S, player } from '../state.js';
-import { flatForward } from '../magic/spells.js';
+import { flatForward, oldPower } from '../magic/spells.js';
 import { FACTIONS, nextAt, rankName, rankOf } from '../meta/rep.js';
 import { chainObjective } from '../world/chain.js';
 import { raidReady, startRaid } from '../world/events.js';
@@ -31,7 +31,7 @@ export function objectives() {
   if (mission.marker) out.push({ id: 'mission', icon: '★', cat: 'Missão', name: mission.text || 'Missão ativa', x: mission.marker.x, z: mission.marker.z });
   for (const r of requestMarks()) out.push({ id: 'req:' + r.text, icon: r.done ? '❓' : '❗', cat: 'Vila', name: (r.who ? r.who + ': ' : '') + r.text + (r.done ? ' — volte para receber' : ` (${r.prog}/${r.goal})`), x: r.x, z: r.z });
   for (const R of REGIONS) if (!meta.regions?.[R.id]) out.push({ id: 'reg:' + R.id, icon: R.icon, cat: 'Chefe', name: `${R.bossName} — ${R.name}`, x: R.x, z: R.z });
-  for (const a of ANCIENT) if (!learned(a.id)) out.push({ id: 'anc:' + a.id, icon: a.icon, cat: 'Santuário', name: `Santuário: ${a.name}`, x: a.x, z: a.z });
+  for (const a of ANCIENT) if (oldPower() && !learned(a.id)) out.push({ id: 'anc:' + a.id, icon: a.icon, cat: 'Santuário', name: `Santuário: ${a.name}`, x: a.x, z: a.z });
   for (const c of campMarks()) if (!c.won) out.push({ id: 'camp:' + c.name, icon: '🏰', cat: 'Acampamento', name: c.name, x: c.x, z: c.z });
   for (const p of portals()) if (!portalOn(p.id)) out.push({ id: 'portal:' + p.id, icon: '🌀', cat: 'Portal', name: `Portal: ${p.name}`, x: p.x, z: p.z });
   return out;

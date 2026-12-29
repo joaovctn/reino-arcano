@@ -19,6 +19,7 @@ import { glow, smoke } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { eruptGeyser, geyserFx, geyserTick, geyserVents, pickVent } from './geyser.js';
 import { toast } from '../meta/achievements.js';
+import { online } from '../online/state.js';
 // @imports-end
 // A região é um círculo grande; perto da borda o efeito vai sumindo (k de 0 a 1), então a
 // transição é gradual — o chão vai embranquecendo aos poucos quando você sobe para os picos.
@@ -57,7 +58,8 @@ export function buildRegions() {
   }
   syncAltars();
 }
-export function syncAltars() { for (const a of region.altars) a.g.visible = !meta.regions[a.R.id]; }
+let altarsOn = null;
+export function syncAltars() { altarsOn = !online.on; for (const a of region.altars) a.g.visible = altarsOn && !meta.regions[a.R.id]; } // no online os guardiões não existem: o aviso prometia um chefe que nunca vinha
 
 export function updateRegions(dt, now) {
   const hit = S.dungeon ? null : regionAt(player.x, player.z);
@@ -74,6 +76,7 @@ export function updateRegions(dt, now) {
     const g = geyserTick(geyserT, dt, S.playing); geyserT = g.t;
     if (g.erupt) eruptGeyser(pickVent(geyserVents(cur, heightAt), player.x, player.z), heightAt, GEYSER_FX);
   }
+  if (altarsOn !== !online.on) syncAltars();
   for (const a of region.altars) {
     if (!a.g.visible) continue;
     a.beam.material.opacity = (.25 + Math.sin(now / 400) * .1) * Math.max(0, Math.min(1, (320 - Math.hypot(player.x - a.R.x, player.z - a.R.z)) / 160)); a.beam.rotation.y += dt * .3;

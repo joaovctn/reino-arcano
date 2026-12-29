@@ -18,7 +18,7 @@ import { refreshGrassGPU } from '../world/grassgpu.js';
 import { clearFissures, clearSmokingCraters, triggerFovPunch } from '../fx/cinema34.js';
 import { rewindRubble, rubble } from '../fx/rubble.js';
 import { clearDecals, clearFires } from '../world/extras.js';
-import { tornados } from './spells.js';
+import { oldPower, tornados } from './spells.js';
 import { live } from './alts.js';
 import { hasStarAsteroids } from '../world/grand35.js';
 import { refreshFlowers } from '../fx/graphics30.js';
@@ -41,6 +41,7 @@ export function recordDestroyedThing(t) {
 }
 
 export function triggerRewind() {
+  if (!oldPower()) return false; // poder do mago, só no solo (magic/spells.js)
   if (!S.playing || S.paused || rewindState.active) return false;
   if (!destroyedLog.length && !hasCarvedTerrain() && !fallers.length && !pieces.length && !rubble.length && !emitters.length && !meteors.length && !hasStarAsteroids()) {
     banner('⏳ Nada destruído para rebobinar ainda!', 1.8);

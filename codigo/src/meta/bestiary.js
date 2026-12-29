@@ -5,6 +5,7 @@ import { ELEM_SYMBOL } from '../magic/elements.js';
 import { S } from '../state.js';
 import { toast } from './achievements.js';
 import { online } from '../online/state.js';
+import { mageHands } from '../magic/spells.js';
 // @imports-end
 // Ensina o jogo sem tutorial: na primeira vez que um tipo aparece, um aviso curto diz como vencê-lo,
 // e o diário (menu ou pausa) guarda tudo, com quantos você já derrotou. Quem nunca apareceu fica "???".
@@ -42,7 +43,7 @@ meta.seen ??= {};
 export function seeEnemy(type) {
   const b = BEASTS[type]; if (!b || type in meta.seen) return;
   meta.seen[type] = 0; saveMeta();
-  if (S.playing && !online.on) toast(`📖 Nova criatura: ${b[0]} ${b[1]}`, `Dica: ${b[3]}`);
+  if (S.playing && !online.on) toast(`📖 Nova criatura: ${b[0]} ${b[1]}`, mageHands() ? `Dica: ${b[3]}` : b[2]);
 }
 export function killedEnemy(type) { if (type in meta.seen) { meta.seen[type]++; if (meta.seen[type] % 10 === 1) saveMeta(); } }
 export function openBestiary() {

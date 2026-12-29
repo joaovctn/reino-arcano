@@ -6,6 +6,7 @@ import { match } from '../meta/matchstats.js';
 import { day } from '../core/daynight.js';
 import { MUTATORS, hasMut, mutBonus, validMutators } from './mutators.js';
 import { banner } from '../ui/hud.js';
+import { mageHands } from '../magic/spells.js';
 // @imports-end
 //
 // 1) ONDAS TEMÁTICAS — a partir da onda 3, cerca de metade das ondas ganha um tema que muda o
@@ -21,7 +22,7 @@ export const THEMES = {
   muralha: { name: '🛡️ Muralha! Raio quebra bolhas, gelo segura gigantes', types: ['golem', 'warden', 'knight'], count: .7, min: 5 },
   sombras: { name: '👻 Sombras! Ataque logo depois do golpe delas', types: ['assassin', 'specter'], count: .9, min: 6 },
   espelhos: { name: '🪞 Espelhos! O corte reflete — use outras magias', types: ['mirror', 'mirror', 'knight'], count: .8, min: 4 },
-  harpias: { name: '🦅 Harpias! Só o RAIO as derruba (✌️ Tempestade)', types: ['harpy', 'harpy', 'harpy', 'archer'], count: 1.3, min: 5 },
+  harpias: { get name() { return mageHands() ? '🦅 Harpias! Só o RAIO as derruba (✌️ Tempestade)' : '🦅 Harpias!'; }, types: ['harpy', 'harpy', 'harpy', 'archer'], count: 1.3, min: 5 },
   escavadores: { name: '⛏️ Escavadores! Use o TERREMOTO para arrancá-los', types: ['digger', 'digger', 'skeleton'], count: .8, min: 6 },
   elementos: { name: '🔥❄️⚡ Fúria elemental! Use o elemento oposto', types: ['efire', 'eice', 'estorm'], count: .9, min: 6 }
 };

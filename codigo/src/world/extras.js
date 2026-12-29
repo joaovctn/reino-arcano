@@ -29,6 +29,7 @@ import { mergeStatic } from '../core/merge.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
 import { residentsOn } from './residents.js';
 import { groundTilt } from '../fx/ground_tilt.js';
+import { online } from '../online/state.js';
 // @imports-end
 // marcas no chão (queimado e brasa) e vaga-lumes e estrelas cadentes à noite.
 import { level as tLevel } from '../meta/talents.js';
@@ -61,12 +62,14 @@ function buildChests() {
 }
 function updateChests(dt) {
   for (const c of chests) {
+    if (online.on) { c.g.visible = false; continue; } // prêmio e mímico daqui são do solo
+    c.g.visible = !c.mimic;
     const d = Math.hypot(player.x - c.x, player.z - c.z);
     if (c.open) { if (c.t > 0) { c.t -= dt; c.lid.rotation.x = Math.max(-1.9, c.lid.rotation.x - dt * 5); } continue; }
     if (d < 40 && Math.random() < .35) glow.add(c.x + rv(.6), c.g.position.y + 1.2, c.z + rv(.6), rv(.3), rand(1, 2.5), rv(.3), .9, .35, .05, [5, 4, 1.2], [1, .6, .1], 1, 0, 0);
     if (d < 2.6 && S.playing) {
       if (Math.random() < .18 && S.mode !== 'free') { // 18%: era um mímico! (o baú vira o inimigo; a recompensa sai quando ele cair)
-        c.open = true; c.g.visible = false; opened.add(c.id); save('reino-baus', [...opened]);
+        c.open = true; c.mimic = true; c.g.visible = false; opened.add(c.id); save('reino-baus', [...opened]);
         const m = spawnEnemy('mimic', { x: c.x, z: c.z }); if (m) { m.cdT = .6; m.g.rotation.y = Math.atan2(player.x - c.x, player.z - c.z); }
         banner('😱 Era um MÍMICO!', 2.5); sound.roar?.(V(c.x, 0, c.z)); S.shake = .6; stat('mimics', 1); continue;
       }
@@ -106,7 +109,10 @@ function buildShrines() {
     scene.add(g); shrines.push({ x, z, kind, g, gem, ring, col, cd: 0 });
   }
 }
+let shrineOff = null;
 function updateShrines(dt, now) {
+  if (shrineOff !== online.on) { shrineOff = online.on; for (const s of shrines) s.gem.visible = s.ring.visible = !online.on; if (online.on) clearBuff(); }
+  if (online.on) return; // a força prometida só valia na tela: o servidor é quem calcula o dano
   for (const s of shrines) {
     s.cd = Math.max(0, s.cd - dt);
     const ready = s.cd <= 0, k = ready ? 1 : .15;
