@@ -279,11 +279,12 @@ app.MapPost("/api/auth/password", async (PasswordInput input, ClaimsPrincipal us
 app.MapPost("/api/auth/delete", async (PasswordInput input, ClaimsPrincipal user, ScoresDb db, AuthService auth, WorldService world) =>
 {
     var id = UserId(user); var a = await db.Accounts.FindAsync(id); if (!auth.Verify(a, input.Password ?? "")) return Results.BadRequest(new { error = "Senha incorreta." });
-    var ok = await world.ForgetAsync(id, async () =>
+    // com EnableRetryOnFailure, o Npgsql recusa transação aberta à mão: ela precisa rodar inteira dentro da estratégia de repetição
+    var ok = await world.ForgetAsync(id, () => db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
     {
         await using var tx = await db.Database.BeginTransactionAsync();
         await db.Characters.Where(c => c.AccountId == id).ExecuteDeleteAsync(); await db.Saves.Where(s => s.AccountId == id).ExecuteDeleteAsync(); await db.Accounts.Where(x => x.Id == id).ExecuteDeleteAsync(); if (db.Database.ProviderName?.Contains("Npgsql") == true) await db.Database.ExecuteSqlRawAsync(Backups.Erase, id); await tx.CommitAsync();
-    });
+    }));
     if (ok) stampCache.TryRemove(id, out _);
     return ok ? Results.Ok(new { deleted = true }) : Results.Json(new { error = "Não consegui apagar agora. Tente de novo em alguns minutos." }, statusCode: 503);
 }).RequireAuthorization().RequireRateLimiting("auth");
