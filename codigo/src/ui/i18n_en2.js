@@ -4241,4 +4241,14 @@ export const EN2 = {
   '🌋 SOLTE!': '🌋 RELEASE!',
   '☀️ SOLTE!': '☀️ RELEASE!',
   '🌑 SOLTE!': '🌑 RELEASE!',
+  // v128: menu ☰
+  '☰ Menu': '☰ Menu',
+  '🌐 Voltar ao mundo online': '🌐 Back to the online world',
+  '🏰 Voltar para Valdória': '🏰 Back to Valdoria',
+  'Voltar ao mundo': 'Back to the world',
+  '🎮 Jogar sozinho': '🎮 Play solo',
+  'Estes modos tiram você do mundo online. Para voltar, é só abrir este menu.': 'These modes take you out of the online world. To return, just open this menu.',
+  '⚙️ Opções': '⚙️ Options',
+  // v128b
+  'Dificuldade': 'Difficulty',
 };

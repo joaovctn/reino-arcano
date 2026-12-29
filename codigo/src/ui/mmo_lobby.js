@@ -343,7 +343,7 @@ export function openMmoLobby(startStep = 'login') {
             <span style="font-size:12px;padding:4px 10px;border-radius:99px;background:#1e293b;border:1px solid #c89b3c66">${escHtml(accLabel)}</span>
             ${account.token ? `<button id="lbmine" class="alt" style="font-size:12px;padding:5px 10px${hasCode() ? '' : ';border-color:#facc15;color:#fde68a'}">${hasCode() ? '👤' : '🔑'} ${tr('Minha conta')}</button>` : ''}
             <button id="lbchgacc" class="alt" style="font-size:12px;padding:5px 10px">🚪 Trocar de conta</button>
-            <button id="lbopenmenu" class="alt" style="font-size:12px;padding:5px 10px">☰ Menu</button>
+            <button id="lbopenmenu" class="alt" style="font-size:12px;padding:5px 10px">⚙️ Configurações</button>
           </div>
         </div>
 
@@ -397,7 +397,7 @@ export function openMmoLobby(startStep = 'login') {
       if (account.token && !heroes && !heroesBusy && !heroesErr) { heroesBusy = true; syncRoster().then(r => { if (!r) return; heroes = r; }).catch(() => { if (!account.token) { step = 'login'; loginErr = tr('Seu login não vale mais. Entre de novo.'); syncAccountBadge(); } else heroesErr = true; }).finally(() => { heroesBusy = false; if (!lobbyEl.hidden && step !== 'create') render(); }); } // quem manda na lista é o servidor
       const again = lobbyEl.querySelector('#lbagain'); if (again) again.onclick = () => { heroesErr = false; render(); };
       const mine = lobbyEl.querySelector('#lbmine'); if (mine) mine.onclick = () => openMyAccount(() => reopen('login'));
-      lobbyEl.querySelector('#lbopenmenu').onclick = () => closeMmoLobby();
+      lobbyEl.querySelector('#lbopenmenu').onclick = () => { const s = document.getElementById('setov'); document.getElementById('setbtn').click(); s.style.zIndex = 70; };
       lobbyEl.querySelectorAll('[data-pick]').forEach(el => {
         el.onclick = () => { selectedId = el.dataset.pick; render(); };
       });

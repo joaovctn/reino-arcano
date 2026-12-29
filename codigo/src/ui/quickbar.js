@@ -116,6 +116,8 @@ const EXTRA_BTNS = [
   { id: 'f2', icon: '⚗️', name: 'Magia forjada 3', show: () => oldPower() && !!meta.forged?.[2], go: () => castForged(2) }
 ];
 
+export const worldItems = ids => ids.map(i => [...CORE_BTNS, ...EXTRA_BTNS].find(b => b.id === i)).filter(b => b?.show()); // o menu ☰ mostra as mesmas janelas
+
 function build() {
   el = document.createElement('div'); el.id = 'quickbar'; document.body.appendChild(el);
   moreEl = document.createElement('div'); moreEl.id = 'quickmore'; moreEl.hidden = true;

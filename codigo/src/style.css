@@ -231,21 +231,21 @@ body.hicontrast #photobar{background:#000;border:2px solid #fff}
 #menu .mhero{margin-top:8px}
 #menu #title{margin:0;font:800 clamp(40px,7vw,72px)/1 Georgia,serif;letter-spacing:.06em;background:linear-gradient(180deg,#fff6d6,#f5c25a 55%,#b7791f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px #f59e0b55)}
 #menu .mtag{margin:8px auto 0;max-width:560px;opacity:.85;font-size:15px}
-#menu .mmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(920px,100%)}
+:is(#menu,#pause) .mmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(920px,100%)}
 #menu .mode{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 10px;border-radius:18px;background:linear-gradient(160deg,#7c3aed,#4c1d95);box-shadow:0 6px 24px #0007,inset 0 1px 0 #ffffff30;transition:transform .15s,box-shadow .15s}
 #menu .mode:not(:disabled):hover{transform:translateY(-3px);box-shadow:0 10px 30px #7c3aed66,inset 0 1px 0 #ffffff40}
 #menu .mode:disabled{opacity:.5}
 #menu .mode i{font-style:normal;font-size:30px}#menu .mode b{font-size:18px}#menu .mode small{font-size:12px;opacity:.85;line-height:1.25}
-#menu .msecs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(920px,100%)}
-#menu .msec{background:#ffffff0d;border:1px solid #ffffff18;border-radius:16px;padding:10px 12px;text-align:left}
-#menu .msec h3{margin:0 0 8px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#c4b5fd}
-#menu .mgrid{display:flex;flex-wrap:wrap;gap:6px}
-#menu .mgrid button{font-size:14px;padding:8px 13px;border-radius:12px;background:#ffffff14}
-#menu .mgrid button:hover{background:#ffffff26}
-#menu .mopts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:min(920px,100%)}
-#menu .chip{font-size:13px;padding:7px 12px;border-radius:20px;background:#ffffff10}
+:is(#menu,#pause) .msecs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(920px,100%)}
+:is(#menu,#pause) .msec{background:#ffffff0d;border:1px solid #ffffff18;border-radius:16px;padding:10px 12px;text-align:left}
+:is(#menu,#pause) .msec h3{margin:0 0 8px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#c4b5fd}
+:is(#menu,#pause) .mgrid{display:flex;flex-wrap:wrap;gap:6px}
+:is(#menu,#pause) .mgrid button{font-size:14px;padding:8px 13px;border-radius:12px;background:#ffffff14}
+:is(#menu,#pause) .mgrid button:hover{background:#ffffff26}
+:is(#menu,#pause) .mopts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:min(920px,100%)}
+:is(#menu,#pause) .chip{font-size:13px;padding:7px 12px;border-radius:20px;background:#ffffff10}
 #menu .mkeys{opacity:.6;margin:0}
-@media (max-width:720px){#menu .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .msecs{grid-template-columns:1fr}#menu .mode small{display:none}}
+@media (max-width:720px){:is(#menu,#pause) .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}:is(#menu,#pause) .msecs{grid-template-columns:1fr}#menu .mode small{display:none}}
 /* v26: celular — nada pode se sobrepor (pente fino) */
 @media (max-height:500px){#hud{max-width:30vw}} /* paisagem: as linhas de status não entram embaixo do cartão do Livro */
 @media (max-width:600px){
@@ -284,13 +284,13 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 .overlay{background:radial-gradient(ellipse at 50% 20%,#1b1c26eb,#07080df7)}
 .overlay:not(#menu){background:radial-gradient(ellipse at 50% 20%,#161822fa,#07080dfd)}
 #menu{background:radial-gradient(ellipse at 50% 0%,#231e18dd,#08090ef7 72%)}
-#menu .mmodes{grid-template-columns:repeat(3,minmax(0,1fr))}
+:is(#menu,#pause) .mmodes{grid-template-columns:repeat(3,minmax(0,1fr))}
 #menu .mode{border-radius:10px;background:linear-gradient(180deg,#1c1f2b,#10121a);border:1px solid #8a734877;box-shadow:0 6px 24px #000a,inset 0 1px 0 #ffffff18}
 #menu .mode.mode-hero{grid-column:span 2;background:linear-gradient(160deg,#4a1b1b,#220c0f 65%,#12080a);border:1px solid #d4a94ccc;box-shadow:0 8px 28px #7f1d1d66,inset 0 1px 0 #fde68a44}
 #menu .mode.mode-hero b{color:#fde68a;font-family:Georgia,serif;font-size:21px}
-#menu .msec{background:#0f1119cc;border:1px solid #c89b3c38;border-radius:10px}
-#menu .msec h3{color:#d4a94c;font-family:Georgia,serif}
-#menu .mgrid button{border-radius:6px;background:#191c27;border:1px solid #ffffff16}
+:is(#menu,#pause) .msec{background:#0f1119cc;border:1px solid #c89b3c38;border-radius:10px}
+:is(#menu,#pause) .msec h3{color:#d4a94c;font-family:Georgia,serif}
+:is(#menu,#pause) .mgrid button{border-radius:6px;background:#191c27;border:1px solid #ffffff16}
 #accbadge{margin-bottom:6px;border:1px solid #d4a94c99!important;background:#18130be6!important;color:#fde68a!important;font-weight:700}
 .mmo-card{background:linear-gradient(180deg,#161822,#0d0f16);border:1px solid #c89b3c66;border-radius:10px;padding:12px 14px;box-shadow:0 8px 28px #000b}
 .mmo-sec{margin:8px 0 6px;font-size:14px;color:#d4a94c;text-transform:uppercase}
@@ -311,7 +311,7 @@ button.alt{background:linear-gradient(180deg,#202432,#12141d);border:1px solid #
 #bars .bar{border-radius:4px;border:1px solid #c89b3c55}
 #bars .bar i{border-radius:3px}
 .sp{border-radius:10px;background:radial-gradient(circle at 35% 30%,#232736,#0c0e15 72%);box-shadow:0 0 0 1px #c89b3c99,0 3px 10px #000b}
-@media (max-width:720px){#menu .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .mode.mode-hero{grid-column:span 2}#unitframe{top:8px;left:8px;max-width:calc(100vw - 144px);padding:4px 7px;gap:5px}.uf-lv{width:26px;height:26px;font-size:13px}.uf-top{gap:5px}.uf-top b{font-size:11.5px}#ufzone,.uf-res{font-size:10px}#hud{top:98px}}
+@media (max-width:720px){:is(#menu,#pause) .mmodes{grid-template-columns:repeat(2,minmax(0,1fr))}#menu .mode.mode-hero{grid-column:span 2}#unitframe{top:8px;left:8px;max-width:calc(100vw - 144px);padding:4px 7px;gap:5px}.uf-lv{width:26px;height:26px;font-size:13px}.uf-top{gap:5px}.uf-top b{font-size:11.5px}#ufzone,.uf-res{font-size:10px}#hud{top:98px}}
 @media (orientation:landscape) and (max-height:500px){#unitframe{top:6px;left:6px;padding:3px 7px}.uf-lv{width:24px;height:24px;font-size:12px}#hud{top:46px}#xpstrip span{display:none}}
 /* v44.0/v46.1: Barra Rápida de Poções horizontal à esquerda do botão de pausa (zero sobreposição!), Prompt de NPC 3D e Atributos Manuais */
 #potionbar{position:fixed;right:58px;top:138px;z-index:29;display:flex;flex-direction:row;gap:5px}
@@ -741,3 +741,11 @@ body.desktop #pctip:not([hidden]){display:block;position:fixed;left:14px;bottom:
 .hp-rep{border:1px solid #c89b3c55;border-radius:10px;padding:10px;margin:8px 0;display:grid;gap:4px}.hp-rep blockquote{margin:4px 0;padding:6px 10px;border-left:3px solid #c89b3c;background:#0b0e18;font-size:13px;overflow-wrap:anywhere}
 @media (max-height:500px){.acc-box{max-height:94vh}.acc-code{padding:9px 6px}}
 #mmolobby,#mmolobby *{box-sizing:border-box}
+
+/* v128: o menu inteiro mora no ☰ */
+#pause.overlay{z-index:39;justify-content:flex-start;gap:10px;padding:0 max(14px,env(safe-area-inset-right)) 18px max(14px,env(safe-area-inset-left))}
+#pause .gmhead{position:sticky;top:0;z-index:2;margin:0!important;width:min(920px,100%);box-sizing:border-box;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px 0;background:linear-gradient(#10121a 82%,#10121a00)}
+#pause .gmhead h2{margin:0 auto 0 0;font-size:24px}#pause .gmhead button{padding:10px 18px;font-size:15px}
+#pause .msec{box-sizing:border-box}#pause .msec.wide{grid-column:1/-1;width:min(920px,100%)}#pause .msec>p{margin:0 0 8px}
+#pause .mgrid button{min-height:42px}#pause [hidden]{display:none!important}
+body:has(#pause:not([hidden])) :is(#oncard,#toast,#bookcard){visibility:hidden}body:has(#pause:not([hidden])) #banner{top:auto;bottom:10px}

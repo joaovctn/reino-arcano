@@ -151,7 +151,7 @@ import { castBasicClassAttack, castClassSkill, classState, clearClassEntities, c
 import { clearBossTelegraphs, spawnBossTelegraph, updateBossTelegraphs } from './enemies/boss_telegraph.js';
 import { collectNearestGatherNode, gatherNodes, updateGatherNodes } from './world/gather_nodes.js';
 import { openClassSelectModal } from './ui/class_select.js';
-import { closeMmoLobby, leaveTo, loadAccountRoster, openMmoLobby, setLeaveHandler, setLobbyEnterWorldHandler } from './ui/mmo_lobby.js';
+import { closeMmoLobby, continueHero, leaveTo, loadAccountRoster, openMmoLobby, setLeaveHandler, setLobbyEnterWorldHandler } from './ui/mmo_lobby.js';
 import { triggerDodgeRoll, updateRaidSystems } from './world/raid_systems.js';
 import { updateEndgameSystems } from './world/endgame_systems.js';
 import { cry, initSfxPack } from './core/sfx_pack.js';
@@ -234,6 +234,7 @@ import { openStable } from './online/deeds.js';
 import { cullStats, warm, warmStats, watchNew } from './core/lighten.js';
 import { pcState } from './ui/pc_keys.js';
 import { keepLoop, loadSamples, loopCount, samplesReady, useSamples } from './core/samples.js';
+import { drawGameMenu } from './ui/game_menu.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -301,7 +302,8 @@ for (const id of ['forgebtn', 'forgebtn2']) if ($(id)) $(id).onclick = openForge
 for (const id of ['wandbtn', 'wandbtn2']) if ($(id)) $(id).onclick = openWandHost;
 for (const id of ['bookbtn', 'bookbtn2']) if ($(id)) $(id).onclick = openBook;
 for (const id of ['mygbtn', 'mygbtn2']) if ($(id)) $(id).onclick = () => openMyGestures();
-$('introbtn').onclick = () => playIntro(() => showMenu('Reino Arcano'));
+$('introbtn').onclick = () => { if (S.paused) togglePause(); playIntro(() => { if (!S.playing) showMenu('Reino Arcano'); }); };
+pauseHooks.push(drawGameMenu);
 $('firstbtn').onclick = () => withTutorial(() => { prepare('mmorpg'); startFirstRun(); }); // tutorial jogável (meta/firstrun.js)
 $('rushbtn').onclick = () => { $('menu').hidden = true; playMission(99); };
 for (const id of ['trainbtn', 'trainbtn2']) if ($(id)) $(id).onclick = () => openTrainer();
@@ -431,6 +433,8 @@ function updateArena(dt) {
 }
 // sai do mundo (ou do menu) e abre a troca de personagem ou de conta
 function leaveTo_(step) { if (S.playing) { if (S.paused) togglePause(); quit(); } openMmoLobby(step); }
+// num jogo online, o fim de um modo solo leva de volta ao mundo, com o mesmo herói
+function home() { quit(); if (account.token) continueHero(meta.heroClass || 'mage'); else start('mmorpg'); }
 function quit() { stopOnline(); autoSave(); clearMutators(); stopArena(); stopDuel(); clearClassEntities(); clearBossTelegraphs(); resetLoot3D(); resetMobsMmo(); resetGrand35(); resetEpic36(); resetEpic37(); resetVisPhys38(); resetChaos39(); resetV40(); leaveLandscape(); nemesisMatchEnd(); highlightsStop(); leaveBloodCastle(true); S.playing = false; battle.on = false; abortMission(); clearEnemies(); showMenu('Reino Arcano'); }
 const secs = () => Math.round((performance.now() - startedAt) / 1000);
 onGameOver(() => {
@@ -687,8 +691,8 @@ async function boot() {
   }
   initI18n(); $('ver').textContent = VERSION; watchUpdates();
   S.noCamera = true;
-  duelHooks.quit = quit; setLeaveHandler(leaveTo_); watchOverlays();
-  initMenus({ start, quit, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), duel: () => openDuelPicker(id => withTutorial(() => { prepare('duel'); startDuel(id); })), dungeon: async () => { await start('mmorpg'); enterDungeon(); }, endless: async () => { await start('mmorpg'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
+  duelHooks.quit = home; setLeaveHandler(leaveTo_); watchOverlays();
+  initMenus({ start, home, survival: playSurvival, arena: () => withTutorial(() => { prepare('arena'); startArena(); }), duel: () => openDuelPicker(id => withTutorial(() => { prepare('duel'); startDuel(id); })), dungeon: async () => { await start('mmorpg'); enterDungeon(); }, endless: async () => { await start('mmorpg'); enterDungeon(meta.dungeon || 1, true); }, daily: playDaily, mission: playMission, tutorial: async inMatch => {
     audioInit(); loadSamples(getActiveHeroClass().id); await ensureCamera();
     if (inMatch && S.playing) { startTutorial(aborted => banner(aborted ? 'Tutorial interrompido' : 'Calibração salva! A partida continua ✨', 2.5)); return; } // recalibra sem reiniciar a partida
     $('menu').hidden = true; runTutorial(null);

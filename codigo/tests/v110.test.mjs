@@ -14,7 +14,7 @@ test('toda arma nova tem modelo, pose parada, pose correndo e golpe próprio', (
   for (const id of ['greatsword', 'hammer', 'katana']) for (let i = 0; i < 5; i++) assert.notEqual(strikeOf('swing' + i, id), strikeOf('swing' + i, 'sword_1h'), id + i); for (const id of ['scythe', 'spellblade']) for (let i = 0; i < 3; i++) assert.notEqual(strikeOf('swing' + i, id), strikeOf('swing' + i, 'sword_1h'), id + i); for (const m of ['knife0', 'knife2', 'flick0', 'flick2']) assert.ok(strikeOf(m, '')); for (const m of ['xshot', 'orbpush']) assert.match(rig, new RegExp(`\\n  ${m}: \\[\\[0`)); assert.match(combat, /knives: 'knife' \+ n/);
 });
 test('ferramentas de ADM saíram; trocar de personagem e de conta estão na pausa e no menu', () => {
-  assert.ok(!existsSync(new URL('../src/meta/gm.js', import.meta.url))); const html = read('src/index.html'); for (const id of ['swapchar', 'swapacc', 'swapaccm', 'lobbybtn', 'arsenalbtn']) assert.match(html, new RegExp(`id="${id}"`)); const hud = read('src/ui/hud.js'); assert.match(hud, /'swapacc', 'login'/);
+  assert.ok(!existsSync(new URL('../src/meta/gm.js', import.meta.url))); const html = read('src/index.html'); for (const id of ['swapaccm', 'lobbybtn', 'arsenalbtn']) assert.match(html, new RegExp(`id="${id}"`)); const hud = read('src/ui/hud.js'); assert.match(hud, /'swapaccm', 'login'/);
 });
 test('trocar de conta não mistura progresso', async () => {
   const mem = new Map(); globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };

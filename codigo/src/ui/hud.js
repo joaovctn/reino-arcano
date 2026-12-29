@@ -62,7 +62,7 @@ import { startBossRush } from '../meta/meta29.js';
 import { content31HudLines, openArenaTrialsModal, startDesertAct2 } from '../meta/content31.js';
 import { openLoreCodex, showPrologue } from '../meta/lore32.js';
 import { openWizardTowerModal } from '../world/grand35.js';
-import { activeAccountLabel } from '../meta/account.js';
+import { account, activeAccountLabel } from '../meta/account.js';
 import { inSafeZone, targetDifficulty } from '../meta/mmo_core.js';
 import { renderAttributesBlock } from '../meta/rpg_state.js';
 import { getActiveRealm } from '../world/realms_mmo.js';
@@ -97,6 +97,7 @@ import { drawMenuHero } from './menu_hero.js';
 import { openArsenal } from './arsenal.js';
 import { HOLD_K, HOLD_S, PEAK, chargeFrac, chargeLevel, maxLevel } from '../magic/charge.js';
 import { held } from '../magic/hold_cast.js';
+import { closeWindow, topWindow } from './pc_keys.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -142,11 +143,11 @@ export function initMenus(actions) {
   $('battle').onclick = () => openMutators(false); // antes da batalha: 1–3 mutadores opcionais
   $('arena').onclick = () => actions.arena();
   $('duelai').onclick = () => actions.duel(); // duelo contra o computador (world/duel.js)
-  if ($('playmmo')) $('playmmo').onclick = () => actions.start('mmorpg');
+  if ($('playmmo')) $('playmmo').onclick = () => leaveTo(account.token ? 'roster' : 'login');
   $('survival').onclick = () => actions.survival();
   $('gearbtn').onclick = () => { renderGear(); $('gearov').hidden = false; };
   $('wizbtn').onclick = () => openWizard(); // classe e visual (meta/wizard.js)
-  for (const [id, step] of [['lobbybtn', 'roster'], ['swapchar', 'roster'], ['swapacc', 'login'], ['swapaccm', 'login']]) if ($(id)) $(id).onclick = () => leaveTo(step);
+  for (const [id, step] of [['lobbybtn', 'roster'], ['swapaccm', 'login']]) if ($(id)) $(id).onclick = () => leaveTo(step);
   if ($('arsenalbtn')) $('arsenalbtn').onclick = () => openArsenal(); if ($('accbadge')) $('accbadge').onclick = () => leaveTo('login');
   if ($('classbtn')) $('classbtn').onclick = () => openClassSelectModal();
   $('questbtn').onclick = () => { renderQuests(); $('questov').hidden = false; };
@@ -161,14 +162,14 @@ export function initMenus(actions) {
   const cb = () => $('cambtn').textContent = S.camPref ? '📷 Câmera visível' : '📷 Câmera escondida';
   cb(); $('cambtn').onclick = () => { S.camPref = !S.camPref; cb(); };
   $('recal').onclick = () => { togglePause(); actions.tutorial(true); };
-  const showDif = () => { const d = D(); $('difbtn').textContent = `${d.icon} ${d.name}`; };
+  const showDif = () => { const d = D(); $('difbtn').textContent = `${tr('Dificuldade')}: ${d.icon} ${tr(d.name)}`; };
   showDif(); $('difbtn').onclick = () => { cycleDifficulty(); showDif(); };
   $('endclips').onclick = shareHighlights;
   $('map').onclick = () => toggleBigMap(); // tocar no minimapa abre o mapa grande
   $('map').style.pointerEvents = 'auto'; $('map').style.cursor = 'pointer';
   $('setadv').onchange = e => { settings.visual = e.target.checked ? 'aventura' : 'realista'; saveSettings(); };
   if ($('setpostfx')) $('setpostfx').onchange = e => { settings.postfx = e.target.value; saveSettings(); };
-  $('endmenu').onclick = () => { leaveLandscape(); $('endov').hidden = true; showMenu('Reino Arcano'); };
+  $('endmenu').onclick = () => { $('endov').hidden = true; actions.home(); };
   updateCrystals();
   $('closebook').onclick = () => $('grimoire').hidden = true;
   $('pausebtn').onclick = togglePause; $('hudeditbtn').onclick = openHudEdit; $('spellbarbtn').onclick = openHotbarEditor;
@@ -256,7 +257,7 @@ export function initMenus(actions) {
   addEventListener('keydown', e => { if (e.code === 'F2') toggleDiag(); });
   $('resume').onclick = togglePause;
   $('photopause').onclick = () => { if (S.paused) togglePause(); enterPhotoMode(); }; // modo foto a partir da pausa (M21): despausa e entra no modo foto
-  $('quit').onclick = () => { if (S.paused) togglePause(); actions.quit(); };
+  $('quit').onclick = () => { if (S.paused) togglePause(); actions.home(); };
   // grimório: lista de magias com o gesto de cada uma
   $('spelllist').innerHTML = Object.values(RUNES).map(r => `<div class="card rune"><b>${r.icon} Runa: ${r.name}</b><span>${r.how}</span><small>Mana ${r.cost}</small></div>`).join('') +
     `<div class="card two"><b>👏 Duas mãos: Explosão arcana</b><span>Bata palmas com as duas mãos abertas: explosão em volta de você.</span><small>Mana 45</small></div><div class="card two"><b>🌊 Duas mãos: Maremoto</b><span>Empurre as duas mãos abertas para a câmera ao mesmo tempo: uma onda gigante varre tudo à frente.</span><small>Mana 50</small></div>` +
@@ -392,13 +393,14 @@ export function showMenu(title, result) {
   $('menu').hidden = false; drawMenuHero(); $('hudwrap').classList.add('hide'); hideQuickbar(); $('banner').style.opacity = 0; // HUD de partida não vaza para o menu (a quickbar vive no body, fora do #hudwrap)
 }
 export function hideMenu(mode) {
-  $('menu').hidden = true; $('hudwrap').classList.remove('hide');
+  $('menu').hidden = $('pause').hidden = true; $('hudwrap').classList.remove('hide');
   $('bars').classList.remove('hide'); // vida e mana aparecem em todos os modos
 }
 export const pauseHooks = [];
 export function togglePause() {
   if (!S.playing) return;
   if (perkPick) return; // carta de melhoria aberta: a pausa é dela — Esc/botão não podem pausar nem despausar por aqui (Q-102)
+  if (S.paused && !$('pause').hidden && topWindow()?.id !== 'pause' && closeWindow()) return; // uma janela aberta por cima do menu: fecha só ela
   S.paused = !S.paused; $('pause').hidden = !S.paused;
   if (S.paused) pauseHooks.forEach(f => f()); // ex.: rótulo do botão da câmera (main.js)
   if (!S.paused && !MOBILE) { try { $('world').requestPointerLock()?.catch?.(() => { /* sem clique de verdade: trava no próximo clique */ }); } catch { /* sem suporte */ } } // o clique em Continuar já trava o mouse de novo

@@ -119,7 +119,7 @@ function matchOver() {
   if (!el) { el = document.createElement('div'); el.id = 'duelend'; el.className = 'overlay'; document.body.appendChild(el); }
   const d = DUEL_DIFFS[D.diffId];
   el.innerHTML = `<h2>${won ? '🏆 Vitória!' : '💀 Derrota'}</h2><p>${won ? `Você venceu o ${d.icon} Mago ${d.name} por ${m.me} × ${m.foe}.` : `O ${d.icon} Mago ${d.name} venceu por ${m.foe} × ${m.me}.`}${prize ? ` +${prize} 💎` : ''}</p>
-    <button class="mode" id="duelagain"><i>🔁</i><b>Revanche</b></button><button class="alt" id="duelother">Outro rival</button><button class="alt" id="duelquit">Voltar ao menu</button>`;
+    <button class="mode" id="duelagain"><i>🔁</i><b>Revanche</b></button><button class="alt" id="duelother">Outro rival</button><button class="alt" id="duelquit">Voltar ao mundo</button>`;
   el.hidden = false; S.paused = true;
   el.querySelector('#duelagain').onclick = () => { el.hidden = true; S.paused = false; startDuel(D.diffId); };
   el.querySelector('#duelother').onclick = () => { el.hidden = true; openDuelPicker(id => { S.paused = false; startDuel(id); }, () => { el.hidden = false; }); };
