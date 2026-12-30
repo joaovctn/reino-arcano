@@ -176,7 +176,7 @@ online.say = m => banner(`🌐 ${m}`, 2.4);
 
 // ---------- a foto que chega do servidor ----------
 function snapshot(d) {
-  if (early || !online.on) { early?.push(d); return; } const now = performance.now(); lastSnap = now;
+  if (early || !online.on) { early?.push(d); return; } const now = performance.now(); if (online.rec && lastSnap) online.rec.push(now - lastSnap); lastSnap = now;
   if (d.me) { const old = online.me; online.me = { mats: {}, prof: {}, ...d.me }; online.eq3d = eqFor3d(d.me.cls, d.me.stance, lookOf(d.me), online.cat.items); stats.maxHp = d.me.hpMax; if (!old || JSON.stringify(old.eq) !== JSON.stringify(d.me.eq) || JSON.stringify(old.look) !== JSON.stringify(d.me.look) || old.stance !== d.me.stance) { gearLook(); if (old) retake(); } renderOnlineUi(); if (d.me.mount && mmoMount.on && mmoMount.id !== (d.me.ride || 'warhorse')) dismountMmoMount(); if (d.me.mount !== mmoMount.on) { if (d.me.mount) rideOnline(d.me.ride); else dismountMmoMount(); } if (!d.me.inst) mission.marker = questSpot(); }
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
   onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; if (d.ef) onEffects(d.ef); if (d.mt) onMeter(d.mt); online.run = d.run; online.vale = d.vale; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.pd = d.pd; online.cart = d.cart; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');

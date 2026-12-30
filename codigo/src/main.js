@@ -235,6 +235,7 @@ import { cullStats, warm, warmStats, watchNew } from './core/lighten.js';
 import { pcState } from './ui/pc_keys.js';
 import { keepLoop, loadSamples, loopCount, samplesReady, useSamples } from './core/samples.js';
 import { drawGameMenu } from './ui/game_menu.js';
+import { perfFrame } from './ui/perf_report.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -576,7 +577,7 @@ function loop(now) {
   if (window.__simOnly) { requestAnimationFrame(loop); return; } // robô de testes controlando o tempo
   if (!frameDue(now, lastShown, settings.fpsCap)) { requestAnimationFrame(loop); return; } // economia de bateria: pula o quadro
   lastShown = now;
-  syncView();
+  syncView(); perfFrame(performance.now());
   try { frame(now); } catch (err) { if (!loopFailed) showError('quadro', err); loopFailed = true; }
   requestAnimationFrame(loop);
 }

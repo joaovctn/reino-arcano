@@ -750,3 +750,4 @@ body.desktop #pctip:not([hidden]){display:block;position:fixed;left:14px;bottom:
 #pause .mgrid button{min-height:42px}#pause [hidden]{display:none!important}
 body:has(#pause:not([hidden])) :is(#oncard,#onregion,#toast,#bookcard,#banner){visibility:hidden}
 body:has(.overlay:not([hidden])) #perfcard,body:has(.on-ov) #perfcard{display:none}
+#perfrep.overlay{z-index:80}#perfrep textarea{width:min(680px,94vw);box-sizing:border-box;background:#0b0d14;color:#d7dbe8;border:1px solid #3a4160;border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,monospace;resize:none;user-select:text}

@@ -4257,4 +4257,11 @@ export const EN2 = {
   'LOJA': 'SHOP',
   // v131
   '💨 Borrão de movimento ao virar a câmera (gráficos Médio e Alto)': '💨 Motion blur when turning the camera (Medium and High graphics)',
+  // v133
+  '📊 Relatório de desempenho': '📊 Performance report',
+  '📊 Medindo por 20 segundos: ande e lute normalmente': '📊 Measuring for 20 seconds: walk and fight as usual',
+  'Toque em Copiar e cole este texto na conversa.': 'Tap Copy and paste this text into the chat.',
+  '✅ Copiado': '✅ Copied',
+  // v133b
+  'Reino Arcano 1 · relatório de desempenho': 'Reino Arcano 1 · performance report',
 };
