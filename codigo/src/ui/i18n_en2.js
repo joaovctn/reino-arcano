@@ -4284,4 +4284,16 @@ export const EN2 = {
   'sem árvores, mato e pedras (1)': 'without trees, bushes and rocks (1)',
   // v136c
   'Cada linha desliga UMA coisa. O ganho é quanto tempo por quadro sobra sem ela (comparado com a BASE).': 'Each line turns ONE thing off. The gain is how much time per frame is saved without it (compared with BASE).',
+  // v137
+  '🧪 Teste de peso (1 min)': '🧪 Weight test (1 min)',
+  '🧪 Teste de peso: fique parado, sem tocar na tela, por cerca de 1 minuto': '🧪 Weight test: stand still, without touching the screen, for about 1 minute',
+  'sem folhas e mato, com recorte (1)': 'without leaves and bushes, cutout (1)',
+  'sem troncos e pedras, sem recorte (1)': 'without trunks and rocks, no cutout (1)',
+  'sem o passe 1 (1)': 'without pass 1 (1)',
+  'efeito': 'effect',
+  'brilho': 'glow',
+  'cor final': 'final colour',
+  'borrão': 'blur',
+  // v137b
+  'raios de sol': 'sun rays',
 };

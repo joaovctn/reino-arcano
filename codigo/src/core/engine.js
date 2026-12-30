@@ -34,7 +34,7 @@ try {
   renderer.toneMappingExposure = .64;
   renderer.setOpaqueSort(nearFirst);
   renderer.shadowMap.enabled = Q.shadow > 0;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = MOBILE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; // a sombra macia lê o mapa de sombra ~4 vezes mais por ponto; no celular cada ponto da folhagem é pintado várias vezes e isso pesa (borda um pouco mais firme)
   // sombras redesenhadas a cada 2-3 quadros: o mapa de sombra desenha a cena inteira de novo (vista do sol),
   // então isso corta metade ou mais desse custo sem perda perceptível.
   renderer.shadowMap.autoUpdate = false;

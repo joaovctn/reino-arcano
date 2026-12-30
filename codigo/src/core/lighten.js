@@ -43,14 +43,22 @@ function balls(s) { // esfera de cada instância, só quando o conjunto muda
     const sx = m[o] * m[o] + m[o + 1] * m[o + 1] + m[o + 2] * m[o + 2], sy = m[o + 4] * m[o + 4] + m[o + 5] * m[o + 5] + m[o + 6] * m[o + 6], sz = m[o + 8] * m[o + 8] + m[o + 9] * m[o + 9] + m[o + 10] * m[o + 10], q = Math.sqrt(Math.max(sx, sy, sz)); B[k + 3] = q > 0 ? b.radius * q + .6 : 0; } // .6 m de folga: o vento balança a copa
 }
 const planes = new Float64Array(24), setPlanes = f => { for (let i = 0; i < 6; i++) { const p = f.planes[i]; planes[i * 4] = p.normal.x; planes[i * 4 + 1] = p.normal.y; planes[i * 4 + 2] = p.normal.z; planes[i * 4 + 3] = p.constant; } };
-function pickIn(s, out, outC, tinyAt, ring = null) { // ring: { x, z, r, far } — só o que está dentro (ou só o que está fora) do círculo
+const cnt = new Int32Array(6);
+function pickIn(s, out, outC, tinyAt, ring = null, near = null) { // ring: { x, z, r, far } — só o que está dentro (ou só o que está fora) do círculo
   const { im, ball: B } = s, m = im.instanceMatrix.array, C = im.instanceColor?.array, to = out.array, toC = outC?.array; let n = 0;
+  let ord = null, band = null; if (near) { const N = im.instanceMatrix.count; if (!s.ord || s.ord.length < N) { s.ord = new Int32Array(N); s.band = new Uint8Array(N); } ord = s.ord; band = s.band; cnt.fill(0); }
   outer: for (let i = 0, N = im.count; i < N; i++) {
     const k = i * 4, x = B[k], y = B[k + 1], z = B[k + 2], r = B[k + 3]; if (r === 0) continue; for (let p = 0; p < 24; p += 4) if (planes[p] * x + planes[p + 1] * y + planes[p + 2] * z + planes[p + 3] < -r) continue outer;
     if (ring) { const dx = x - ring.x, dz = z - ring.z; if ((dx * dx + dz * dz > ring.r * ring.r) !== ring.far) continue; }
     if (tinyAt) { const dx = x - tinyAt.x, dy = y - tinyAt.y, dz = z - tinyAt.z; if (r * r < (dx * dx + dy * dy + dz * dz) * 2.2e-6) continue; }
+    if (near) { const dx = x - near.x, dy = y - near.y, dz = z - near.z, d2 = dx * dx + dy * dy + dz * dz, k = d2 < 144 ? 0 : d2 < 625 ? 1 : d2 < 2025 ? 2 : d2 < 6400 ? 3 : d2 < 19600 ? 4 : 5; ord[n] = i; band[n] = k; cnt[k]++; n++; continue; }
     const a = i * 16, b = n * 16; for (let j = 0; j < 16; j++) to[b + j] = m[a + j]; if (toC && C) { toC[n * 3] = C[i * 3]; toC[n * 3 + 1] = C[i * 3 + 1]; toC[n * 3 + 2] = C[i * 3 + 2]; } n++;
   }
+  // Do mais perto para o mais longe, em 6 faixas (12, 25, 45, 80 e 140 m). A placa descarta sem calcular o ponto que já tem algo na frente; com as
+  // copas em ordem qualquer, ela pintava a folha do fundo e depois a da frente por cima. Medido num Adreno 642L: árvores, mato e pedras eram
+  // metade do tempo do quadro, e o custo subia junto com a resolução (sinal de ponto pintado várias vezes).
+  if (near) { let at = 0; for (let k = 0; k < 6; k++) { const c = cnt[k]; cnt[k] = at; at += c; }
+    for (let q = 0; q < n; q++) { const i = ord[q], w = cnt[band[q]]++, a = i * 16, b = w * 16; for (let j = 0; j < 16; j++) to[b + j] = m[a + j]; if (toC && C) { toC[w * 3] = C[i * 3]; toC[w * 3 + 1] = C[i * 3 + 1]; toC[w * 3 + 2] = C[i * 3 + 2]; } } }
   for (const [at, w] of [[out, 16], [outC, 3]]) if (at) { at.clearUpdateRanges(); if (n) { at.addUpdateRange(0, n * w); at.needsUpdate = true; } } return n;
 }
 const twin = (parent, geo, mat, N) => { const h = new THREE.InstancedMesh(geo, mat, 1); h.instanceMatrix = dyn(N, 16); h.frustumCulled = false; h.castShadow = true; h.userData.shadowOnly = true; let k = 0; h.onBeforeRender = () => { k = h.count; h.count = 0; }; h.onAfterRender = () => { h.count = k; }; h.count = 0; parent.add(h); return h; };
@@ -63,7 +71,7 @@ export function cullBegin(camera, shade) {
   for (const s of sets) {
     const { im } = s; let changed = false; if (!im.parent) continue; if (s.geo !== im.geometry || s.ver !== im.instanceMatrix.version || s.cver !== (im.instanceColor?.version ?? -1) || s.cnt !== im.count) { s.geo = im.geometry; s.ver = im.instanceMatrix.version; s.cver = im.instanceColor?.version ?? -1; s.cnt = im.count; balls(s); changed = true; }
     s.fresh = changed || s.fresh; if (!im.visible || !im.count) { if (s.sh) s.sh.count = 0; if (s.lo) s.lo.count = 0; continue; }
-    const N = im.instanceMatrix.count; s.view ||= dyn(N, 16); if (im.instanceColor) s.col ||= dyn(N, 3); if (changed || !camSame || s.n < 0) s.n = pickIn(s, s.view, im.instanceColor ? s.col : null, s.tiny ? _c : null); cullStats.all += im.count; cullStats.seen += s.n;
+    const N = im.instanceMatrix.count; s.view ||= dyn(N, 16); if (im.instanceColor) s.col ||= dyn(N, 3); if (changed || !camSame || s.n < 0) s.n = pickIn(s, s.view, im.instanceColor ? s.col : null, s.tiny ? _c : null, null, _c); cullStats.all += im.count; cullStats.seen += s.n;
     const old = [im, im.instanceMatrix, im.instanceColor, im.count, im.castShadow]; back.push(old); im.instanceMatrix = s.view; if (im.instanceColor) im.instanceColor = s.col; im.count = s.n;
     if (im.castShadow) { // quem faz sombra é uma malha irmã, que na imagem não desenha nada
       s.sh ||= twin(im.parent, im.geometry, im.material, N); const lo = im.userData.lowShadow; if (lo) { s.lo ||= twin(im.parent, lo.geometry, lo.material, N); s.lo.geometry = lo.geometry; s.lo.material = lo.material; s.lo.visible = true; }
