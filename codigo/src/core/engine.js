@@ -306,20 +306,21 @@ export function resize() {
 }
 addEventListener('resize', resize);
 export const shadowCalm = { on: false, extra: 0, last: new THREE.Vector3(), lastY: 0 };
-export const drawn = { n: 0, shade: false }; // quantos quadros foram desenhados e se o último refez a sombra (relatório de desempenho)
+export const bench = { plain: false, noShade: false }; // só o teste de peso (ui/perf_bench.js) liga
+export const drawn = { n: 0, shade: false, ms: 0 }; // quantos quadros foram desenhados e se o último refez a sombra (relatório de desempenho)
 export function render() {
   if (!renderer) return; // sem WebGL não há quadro para desenhar (o boot já abortou com erro)
   // sombra: redesenhada a cada 2 quadros (3 no celular); com a câmera parada e nada perto, a cada 6 (8 no celular)
-  const shade = renderer.shadowMap.enabled && shadowTick++ % (shadowStride(shadowCalm.on, MOBILE) + shadowCalm.extra) === 0; if (shade) renderer.shadowMap.needsUpdate = true; drawn.n++; drawn.shade = shade;
-  admit(performance.now()); tinyCull(scene, camera, renderer.domElement.height, performance.now()); const undo = cullBegin(camera, shade ? sun : null);
+  const shade = renderer.shadowMap.enabled && !bench.noShade && shadowTick++ % (shadowStride(shadowCalm.on, MOBILE) + shadowCalm.extra) === 0; if (shade) renderer.shadowMap.needsUpdate = true; drawn.n++; drawn.shade = shade;
+  const t0 = performance.now(); admit(t0); tinyCull(scene, camera, renderer.domElement.height, t0); const undo = cullBegin(camera, shade ? sun : null);
   try {
-    if (composer) {
+    if (composer && !bench.plain) {
       if (handPass) handPass.enabled = !S.intro && !S.cine && handScene.visible && handScene.children.some(o => o.visible && !o.isLight && (!o.isPoints || o.geometry.drawRange.count > 0)); // sem mão na tela, sem passe
       if (upscale) upscale.enabled = ratio < outRatio - .01; // na resolução cheia ele só copiava a imagem
       grade.uniforms.exposure.value = renderer.toneMappingExposure; composer.render(); return;
     }
     renderPlain();
-  } finally { undo(); }
+  } finally { undo(); drawn.ms = performance.now() - t0; }
 }
 function renderPlain() {
   renderer.autoClear = true; renderer.render(scene, camera);

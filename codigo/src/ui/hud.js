@@ -100,6 +100,7 @@ import { held } from '../magic/hold_cast.js';
 import { closeWindow, topWindow } from './pc_keys.js';
 import { view } from '../core/util.js';
 import { startPerfReport } from './perf_report.js';
+import { startBench } from './perf_bench.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -258,6 +259,7 @@ export function initMenus(actions) {
   $('diagcopy').onclick = copyDiag;
   addEventListener('keydown', e => { if (e.code === 'F2') toggleDiag(); });
   $('resume').onclick = togglePause;
+  $('benchbtn').onclick = () => { if (S.paused) togglePause(); startBench(); };
   $('perfbtn').onclick = () => { if (S.paused) togglePause(); startPerfReport(); };
   $('photopause').onclick = () => { if (S.paused) togglePause(); enterPhotoMode(); }; // modo foto a partir da pausa (M21): despausa e entra no modo foto
   $('quit').onclick = () => { if (S.paused) togglePause(); actions.home(); };

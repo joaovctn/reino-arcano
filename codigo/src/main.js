@@ -238,6 +238,7 @@ import { drawGameMenu } from './ui/game_menu.js';
 import { perfFrame } from './ui/perf_report.js';
 import { geo, geoBound, setGeoCut } from './core/geo.js';
 import { tinyStats } from './core/tinycull.js';
+import { benchFrame } from './ui/perf_bench.js';
 // @imports-end
 import { frameDue } from './core/fpscap.js';
 import { model } from './enemies/enemies.js'; // manual: o gerador pula o nome "model"
@@ -588,7 +589,7 @@ function loop(now) {
   if (window.__simOnly) { requestAnimationFrame(loop); return; } // robô de testes controlando o tempo
   if (!frameDue(now, lastShown, settings.fpsCap)) { requestAnimationFrame(loop); return; } // economia de bateria: pula o quadro
   lastShown = now;
-  syncView(); perfFrame(performance.now());
+  syncView(); perfFrame(performance.now()); benchFrame(performance.now());
   try { frame(now); } catch (err) { if (!loopFailed) showError('quadro', err); loopFailed = true; }
   requestAnimationFrame(loop);
 }

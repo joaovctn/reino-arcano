@@ -26,7 +26,7 @@ export function perfFrame(now) {
   // 3 amostras do que a placa desenha: o contador é zerado a cada passe, então por um quadro ele acumula
   if (r.probe && drawn.n - r.n0 >= 4) { const k = drawn.n - r.n0; r.draws.push([Math.round(i.render.calls / k), Math.round(i.render.triangles / k)]); i.autoReset = true; r.probe = 0; } // média de 4 quadros desenhados (pega os com e sem sombra)
   else if (!r.probe && r.draws.length < 3 && now - r.t0 > (r.draws.length + 1) * 5000) { i.autoReset = false; i.reset(); r.n0 = drawn.n; r.probe = 1; }
-  if (now - r.t0 >= SECS * 1000) { i.autoReset = true; rec = null; online.rec = null; show(build(r)); }
+  if (now - r.t0 >= SECS * 1000) { i.autoReset = true; rec = null; online.rec = null; showReport(tr('📊 Relatório de desempenho'), build(r)); }
 }
 function build(r) {
   const f = r.frames.slice().sort((a, b) => a - b), n = f.length || 1, avg = f.reduce((a, b) => a + b, 0) / n, over = ms => r.frames.filter(x => x > ms).length, d = r.draws.sort((a, b) => b[1] - a[1])[0] || [0, 0];
@@ -50,10 +50,10 @@ function build(r) {
   ];
   return L.join('\n');
 }
-function show(txt) {
+export function showReport(title, txt) {
   document.getElementById('perfrep')?.remove(); const w = document.createElement('div'); w.id = 'perfrep'; w.className = 'overlay';
   const h = document.createElement('h2'), p = document.createElement('p'), ta = document.createElement('textarea'), row = document.createElement('div'), copy = document.createElement('button'), close = document.createElement('button');
-  h.textContent = tr('📊 Relatório de desempenho'); p.className = 'small'; p.textContent = tr('Toque em Copiar e cole este texto na conversa.'); ta.readOnly = true; ta.value = txt; ta.rows = 14;
+  h.textContent = title; p.className = 'small'; p.textContent = tr('Toque em Copiar e cole este texto na conversa.'); ta.readOnly = true; ta.value = txt; ta.rows = 14;
   copy.textContent = tr('📋 Copiar'); close.textContent = tr('Fechar'); close.className = 'alt'; row.className = 'row'; row.append(copy, close);
   copy.onclick = () => { ta.select(); (navigator.clipboard?.writeText(txt) || Promise.reject()).then(() => { copy.textContent = tr('✅ Copiado'); }).catch(() => { try { document.execCommand('copy'); copy.textContent = tr('✅ Copiado'); } catch { /* o texto fica selecionado para copiar à mão */ } }); };
   close.onclick = () => w.remove(); w.append(h, p, ta, row); document.body.append(w); if (document.pointerLockElement) document.exitPointerLock();

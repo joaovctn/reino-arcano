@@ -4264,4 +4264,24 @@ export const EN2 = {
   '✅ Copiado': '✅ Copied',
   // v133b
   'Reino Arcano 1 · relatório de desempenho': 'Reino Arcano 1 · performance report',
+  // v136
+  '🧪 Teste de peso (45 s)': '🧪 Weight test (45 s)',
+  '🧪 Teste de peso: fique parado, sem tocar na tela, por 45 segundos': '🧪 Weight test: stand still, without touching the screen, for 45 seconds',
+  '🧪 Teste de peso': '🧪 Weight test',
+  // v136b
+  'é quanto tempo por quadro sobra sem ela (comparado com a BASE).': 'is how much time per frame is saved without it (compared with BASE).',
+  'BASE (resolução 1,0)': 'BASE (resolution 1.0)',
+  'Reino Arcano 1 · teste de peso · 1 · 1 · corte de detalhe 1 · efeitos 1': 'Reino Arcano 1 · weight test · 1 · 1 · detail cut 1 · effects 1',
+  'como está agora': 'as it is now',
+  'resolução 0,6': 'resolution 0.6',
+  'resolução 1': 'resolution 1',
+  'resolução 1,0': 'resolution 1.0',
+  'sem botões e textos na tela': 'without buttons and text on screen',
+  'sem chão (1)': 'without ground (1)',
+  'sem céu, água e efeitos (1)': 'without sky, water and effects (1)',
+  'sem peças soltas (1)': 'without loose parts (1)',
+  'sem pós-efeitos': 'without post effects',
+  'sem árvores, mato e pedras (1)': 'without trees, bushes and rocks (1)',
+  // v136c
+  'Cada linha desliga UMA coisa. O ganho é quanto tempo por quadro sobra sem ela (comparado com a BASE).': 'Each line turns ONE thing off. The gain is how much time per frame is saved without it (compared with BASE).',
 };
