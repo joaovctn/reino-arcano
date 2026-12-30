@@ -10,6 +10,7 @@ import { player } from '../state.js';
 import { windU } from '../core/materials.js';
 import { magicU } from '../fx/magiclight.js';
 import { seaU } from './season_look.js';
+import { geo } from '../core/geo.js';
 // @imports-end
 // A grama antiga era montada pela CPU: tufos espalhados, recalculados a cada 25 m andados.
 // Aqui a CPU não faz nada por quadro: existe UMA malha com milhares de cópias (instâncias) de um
@@ -145,7 +146,7 @@ export function initGrassGPU() {
     // grade quadrada centrada na câmera cobrindo o raio inteiro (2R + folga). Antes ela cobria 1,6R e
     // andava para a frente da câmera: atrás e dos lados acabava antes do raio, e ao girar a grama "piscava"
     const N = Math.ceil(ring.R * 2 / ring.S) + 2;
-    const geo = clumpGeo(ring.blades, ring.seg); geo.instanceCount = N * N;
+    const clump = clumpGeo(ring.blades, ring.seg); clump.instanceCount = N * N;
     const mat = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
         hTex: { value: gpuGrass.hTex }, fTex: { value: gpuGrass.fTex }, center: { value: new THREE.Vector2() }, S: { value: ring.S }, R: { value: ring.R }, N: { value: N },
@@ -159,8 +160,8 @@ export function initGrassGPU() {
     // e o refreshGrassGPU() (que marca needsUpdate no original) nunca chegava à GPU — a grama ficava na
     // altura antiga em cima das crateras e não sumia no chão queimado. Mesma coisa com a onda (wave).
     mat.uniforms.hTex.value = gpuGrass.hTex; mat.uniforms.fTex.value = gpuGrass.fTex; mat.uniforms.wave.value = grassWaveU; mat.uniforms.feet.value = feet;
-    const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.renderOrder = -1;
-    scene.add(mesh); gpuGrass.rings.push({ mesh, mat, ring, N, k: 1, want: 1 }); // k: quanto do raio está ligado (0 a 1)
+    const mesh = new THREE.Mesh(clump, mat); mesh.frustumCulled = false; mesh.renderOrder = -1;
+    scene.add(mesh); gpuGrass.rings.push({ mesh, mat, ring, N, k: geo.k, want: geo.k }); // k: quanto do raio está ligado (0 a 1)
     inner = ring.R * .62; // o anel de fora começa onde o de dentro já está sumindo
   }
   gpuGrass.on = true;
@@ -189,6 +190,7 @@ export function updateGrassGPU(dt = .016) {
     // ligar/desligar suave: em vez de sumir de uma vez, o raio encolhe (ou cresce) em ~1,5 s
     r.k += Math.sign(r.want - r.k) * Math.min(Math.abs(r.want - r.k), dt * .7);
     r.mesh.visible = r.k > .02 && !gpuGrass.indoor; u.R.value = r.ring.R * Math.max(.05, r.k);
+    const n = Math.min(r.N, Math.ceil(u.R.value * 2 / r.ring.S) + 2); if (n !== r.n) { r.n = n; u.N.value = n; r.mesh.geometry.instanceCount = n * n; } // raio menor = grade menor: os tufos de fora deixam de ser enviados à placa (antes eram só encolhidos até sumir, e custavam igual)
     u.sunCol.value.copy(sun.color); u.sunD.value.copy(sunDir); u.sunK.value = .25 + night * .75;
     u.skyCol.value.setRGB(.35 + .3 * night, .42 + .3 * night, .55 + .25 * night);
   }

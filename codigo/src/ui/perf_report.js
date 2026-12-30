@@ -8,6 +8,8 @@ import { tr } from './i18n.js';
 import { S } from '../state.js';
 import { LEVELS, MOBILE, VERSION, level, qAuto } from '../config.js';
 import { settings } from '../core/settings.js';
+import { geo } from '../core/geo.js';
+import { tinyStats } from '../core/tinycull.js';
 // @imports-end
 // Existe porque o ambiente de testes não tem placa de vídeo: sem isto, ninguém sabe onde o jogo trava no aparelho real.
 import { GPU as GPU_INFO } from '../config.js';
@@ -35,11 +37,11 @@ function build(r) {
     `Aparelho: ${navigator.userAgent.replace(/Mozilla\/5\.0 |AppleWebKit\/[\d.]+ \(KHTML, like Gecko\) /g, '')}`,
     `Núcleos: ${navigator.hardwareConcurrency || '?'} · memória do aparelho: ${navigator.deviceMemory || '?'} GB · toque: ${MOBILE ? 'sim' : 'não'}`,
     `Tela: ${innerWidth}x${innerHeight} · densidade ${devicePixelRatio} · desenhando em ${renderer.domElement.width}x${renderer.domElement.height}`,
-    `Gráficos: ${LEVELS[level]}${qAuto ? ' (automático)' : ' (escolhido)'} · resolução ${[...r.ratios].join(' → ')} · corte de efeitos (0 = nenhum, 3 = máximo): ${[...r.tiers].join(' → ')}`,
+    `Gráficos: ${LEVELS[level]}${qAuto ? ' (automático)' : ' (escolhido)'} · resolução ${[...r.ratios].join(' → ')} · corte de efeitos (0 = nenhum, 3 = máximo): ${[...r.tiers].join(' → ')} · corte de detalhe ao longe (0 a 3): ${geo.cut}`,
     `Onde: ${online.on ? 'mundo online' : 'modo ' + S.mode} · borrão ${settings.motionBlur !== false ? 'ligado' : 'desligado'} · pós-efeitos ${settings.postfx || 'padrão'}`,
     `Quadros por segundo: média ${(1000 / avg).toFixed(0)} · 1% piores ${(1000 / pct(f, .99)).toFixed(0)} · pior quadro ${Math.round(f[n - 1] || 0)} ms`,
     `Travadas em ${SECS} s: ${over(50)} acima de 50 ms · ${over(100)} acima de 100 ms · ${over(250)} acima de 250 ms`,
-    `Desenho: ${d[0]} chamadas · ${Math.round(d[1] / 1000)} mil triângulos por quadro`,
+    `Desenho: ${d[0]} chamadas · ${Math.round(d[1] / 1000)} mil triângulos por quadro · peças miúdas ao longe fora do desenho: ${tinyStats.off} de ${tinyStats.all}`,
     `Cálculo por sistema (ms): ${sysTop}`,
     `Memória do jogo: ${mem} · texturas ${renderer.info.memory.textures} · geometrias ${renderer.info.memory.geometries}`,
     g?.length ? `Servidor: ${g.length} pacotes · intervalo típico ${Math.round(pct(g, .5))} ms · 5% piores ${Math.round(pct(g, .95))} ms · maior silêncio ${Math.round(g[g.length - 1])} ms` : online.on ? 'Servidor: nenhum pacote em 20 s' : 'Servidor: fora do mundo online',

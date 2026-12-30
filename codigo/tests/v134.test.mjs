@@ -1,0 +1,10 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { geoBound, GEO_K } from '../src/core/geo.js'; import { stepPerfAdapt } from '../src/core/enginecalc.js'; import { buildingLod } from '../src/core/assets3d_calc.js';
+test('gargalo de geometria: desenhar toma quase metade do quadro', () => { assert.equal(geoBound(22.8, 30), true); assert.equal(geoBound(4, 30), false); assert.equal(geoBound(6, 60), false); assert.equal(geoBound(9, 60), true); });
+test('com gargalo de geometria a resolução não desce: vai direto para os efeitos', () => {
+  const a = stepPerfAdapt({ fps: 30, ratio: 1.25, maxRatio: 1.25, tier: 0, bad: 1, mobile: true, base: 1.25, keepRatio: true }); assert.equal(a.changedRatio, false); assert.equal(a.ratio, 1.25); assert.equal(a.changedTier, true);
+  const b = stepPerfAdapt({ fps: 30, ratio: 1.25, maxRatio: 1.25, tier: 0, bad: 1, mobile: true, base: 1.25 }); assert.equal(b.changedRatio, true);
+});
+test('corte de geometria encurta a distância do modelo completo, sem sumir com nada', () => { assert.equal(buildingLod(30 / GEO_K[0], -1, 2), 0); assert.equal(buildingLod(30 / GEO_K[3], -1, 2), 1); assert.ok(GEO_K.every((k, i) => !i || k < GEO_K[i - 1])); });
+test('a ordem em main.js: devolve resolução, corta geometria e só então mexe em efeitos', () => { const s = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(s, /if \(geo\.cut < 3\) \{[^\n]*return; \}/); assert.match(s, /keepRatio: heavy/); assert.match(s, /ratioUps < 4/); });
+test('peça miúda ao longe sai pelas camadas (não mexe em .visible) e a grama encolhe a grade de verdade', () => { const t = readFileSync(new URL('../src/core/tinycull.js', import.meta.url), 'utf8'); assert.match(t, /o\.layers\.mask = 0/); assert.ok(!/\.visible\s*=/.test(t)); assert.match(readFileSync(new URL('../src/world/grassgpu.js', import.meta.url), 'utf8'), /instanceCount = n \* n/); assert.match(readFileSync(new URL('../src/core/engine.js', import.meta.url), 'utf8'), /tinyCull\(scene, camera/); });

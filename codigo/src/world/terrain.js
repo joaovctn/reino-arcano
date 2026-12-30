@@ -8,6 +8,7 @@ import { online } from '../online/state.js';
 import { inSky, skyY } from './sky_isles_calc.js';
 import { F_WATER } from './mapdata.js';
 import { seaU } from './season_look.js';
+import { geo } from '../core/geo.js';
 // @imports-end
 import * as THREE from 'three';
 import { Q } from '../config.js';
@@ -214,7 +215,7 @@ export function updateTerrain(now) {
   let built = 0, builtLo = 0;
   const near = c => Math.max(Math.abs(player.x - c.x), Math.abs(player.z - c.z)) < CH * 1.05;
   for (const c of chunks) {
-    const d = Math.max(Math.abs(player.x - c.x), Math.abs(player.z - c.z)) - CH / 2, wantHi = d < Q.hiDist;
+    const d = Math.max(Math.abs(player.x - c.x), Math.abs(player.z - c.z)) - CH / 2, wantHi = d < Q.hiDist * geo.k;
     if (wantHi && (!c.hi || c.hiDirty) && (built < 1 || near(c))) { rebuild(c, 'hi'); built++; }
     // o "lo" segue a mesma fila do "hi": sem limite, uma cratera grande reconstruía todos os
     // blocos tocados no mesmo quadro (travada bem no impacto). Perto do jogador, refaz na hora.

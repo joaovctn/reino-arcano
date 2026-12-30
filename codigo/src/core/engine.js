@@ -2,6 +2,7 @@
 // @imports-begin
 import { S } from '../state.js';
 import { admit, cullBegin, nearFirst, setWarmer } from './lighten.js';
+import { tinyCull } from './tinycull.js';
 // @imports-end
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
@@ -309,7 +310,7 @@ export function render() {
   if (!renderer) return; // sem WebGL não há quadro para desenhar (o boot já abortou com erro)
   // sombra: redesenhada a cada 2 quadros (3 no celular); com a câmera parada e nada perto, a cada 6 (8 no celular)
   const shade = renderer.shadowMap.enabled && shadowTick++ % (shadowStride(shadowCalm.on, MOBILE) + shadowCalm.extra) === 0; if (shade) renderer.shadowMap.needsUpdate = true;
-  admit(performance.now()); const undo = cullBegin(camera, shade ? sun : null);
+  admit(performance.now()); tinyCull(scene, camera, renderer.domElement.height, performance.now()); const undo = cullBegin(camera, shade ? sun : null);
   try {
     if (composer) {
       if (handPass) handPass.enabled = !S.intro && !S.cine && handScene.visible && handScene.children.some(o => o.visible && !o.isLight && (!o.isPoints || o.geometry.drawRange.count > 0)); // sem mão na tela, sem passe

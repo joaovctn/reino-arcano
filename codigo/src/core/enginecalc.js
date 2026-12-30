@@ -32,7 +32,7 @@ export function spellLightPoolSize(mobile = false) {
 }
 
 // DRS: baixa a resolução suavemente antes de sacrificar sombras/bloom; sobe só com 4s estáveis.
-export function stepPerfAdapt({ fps, ratio, maxRatio, tier, bad = 0, good = 0, mobile = false, base = Infinity }) { // acima de base a resolução é luxo: exige folga para subir e sai ao primeiro sinal de peso
+export function stepPerfAdapt({ fps, ratio, maxRatio, tier, bad = 0, good = 0, mobile = false, base = Infinity, keepRatio = false }) { // keepRatio: o gargalo é geometria, então a resolução não desce (só borraria) // acima de base a resolução é luxo: exige folga para subir e sai ao primeiro sinal de peso
   const extra = ratio > base + .01, softDrop = extra ? 50 : mobile ? 36 : 42;
   const hardDrop = 28;
   let nextRatio = ratio, nextTier = tier, nextBad = bad, nextGood = good;
@@ -44,7 +44,7 @@ export function stepPerfAdapt({ fps, ratio, maxRatio, tier, bad = 0, good = 0, m
     if (nextBad >= 2) {
       nextBad = 0;
       const floor = Math.min(base, DRS_FLOOR[tier] ?? DRS_MIN_RATIO);
-      if (ratio > floor + 0.01) {
+      if (!keepRatio && ratio > floor + 0.01) {
         nextRatio = Math.max(floor, Number((ratio - 0.12).toFixed(2)));
         changedRatio = true;
       } else if (fps < (tier ? hardDrop : softDrop) && tier < 3) {

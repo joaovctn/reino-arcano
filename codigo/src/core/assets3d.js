@@ -22,6 +22,7 @@ import { windU } from './materials.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seaU } from '../world/season_look.js';
 import { heroArm } from '../magic/arm_combat.js';
+import { geo } from './geo.js';
 // @imports-end
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -118,7 +119,7 @@ function weather(sh) {
 }
 // Qual versão do modelo desenhar, pela distância (0 = completa, 1 = leve, 2 = silhueta)
 function applyLod(b, d) {
-  const k = buildingLod(d, b.lod, level);
+  const k = buildingLod(d / geo.k, b.lod, level);
   if (k === b.lod) return;
   b.lod = k; b.lods.forEach((o, i) => { o.visible = i === k; });
 }

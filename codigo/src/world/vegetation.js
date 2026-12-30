@@ -17,6 +17,7 @@ import { regionAt } from './regions.js';
 import { gpuGrass } from './grassgpu.js';
 import { settings } from '../core/settings.js';
 import { cullInstances } from '../core/lighten.js';
+import { geo } from '../core/geo.js';
 // @imports-end
 // @exported
 export const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -132,10 +133,11 @@ export function plantTrees() {
   }
 }
 // árvores perto usam o modelo detalhado; longe, o simples
+let treeK = 1;
 export function updateTrees() {
-  if (!treeDirty && Math.hypot(player.x - treeCenter.x, player.z - treeCenter.z) < 12) return;
-  treeDirty = false; treeCenter.set(player.x, 0, player.z);
-  const n = {}, R2 = Q.treeNear * Q.treeNear, F2 = TREE_FAR * TREE_FAR;
+  if (!treeDirty && treeK === geo.k && Math.hypot(player.x - treeCenter.x, player.z - treeCenter.z) < 12) return;
+  treeDirty = false; treeK = geo.k; treeCenter.set(player.x, 0, player.z);
+  const n = {}, R2 = (Q.treeNear * geo.k) ** 2, F2 = TREE_FAR * TREE_FAR;
   for (const type in treeMesh) n[type] = [0, 0, 0];
   for (const tr of trees) {
     if (tr.dead) continue;
