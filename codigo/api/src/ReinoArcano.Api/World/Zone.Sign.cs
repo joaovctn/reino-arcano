@@ -20,7 +20,7 @@ public partial class Zone
     // quanto a marca da classe multiplica este golpe
     private double SignMul(Player p, Mob m, Skill s, string? fx, int nth)
     {
-        if (m.Body is not null || MatchOf(p) is not null) return 1; double k = p.CircleMul > 1 && Active(p, "circulo") ? p.CircleMul : 1;
+        if (m.Body is not null || MatchOf(p) is not null) return 1; if (p.Echo is not null) return GhostDmg; double k = p.CircleMul > 1 && Active(p, "circulo") ? p.CircleMul : 1;
         if (nth == 0 && Big(s) && (p.BurstUntil < Now || p.BurstSkill != s.Id))
         {
             double mul = 1; string? what = null;
@@ -56,7 +56,7 @@ public partial class Zone
         if (MatchOf(p) is not null) return dmg; if (ArmyUp(p)) dmg = Math.Max(1, Math.Round(dmg * ArmyGuard)); // o Guardião de ossos entra na frente
         foreach (var w in Players.Values)
         {
-            if (w == p || w.Dead || w.Inst != p.Inst || w.C.Cls != "warrior" || !Active(w, "wall") || MatchOf(w) is not null || Dist(w.X, w.Z, p.X, p.Z) > CoverR) continue;
+            if (w == p || w.Brain is not null || w.Dead || w.Inst != p.Inst || w.C.Cls != "warrior" || !Active(w, "wall") || MatchOf(w) is not null || Dist(w.X, w.Z, p.X, p.Z) > CoverR) continue;
             var part = Math.Round(dmg * CoverShare); if (part < 1) return dmg; Wound(w, Math.Max(1, part * .4), m, "proteção"); // a Muralha corta o que ele recebe, como em qualquer golpe
             if (Now - w.CoverTold > 1) { w.CoverTold = Now; w.Say("sign", "cover", p.Id, w.Id); p.Say("sign", "covered", w.Id, p.Id); }
             return dmg - part;

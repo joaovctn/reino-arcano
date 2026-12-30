@@ -1,0 +1,6 @@
+// v145: o eco do irmão (o servidor grava e refaz a luta; na tela ele é um jogador com anel claro)
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), srv = R('api/src/ReinoArcano.Api/World/Zone.Ghost.cs'), world = R('src/online/world.js'), zone = R('api/src/ReinoArcano.Api/World/Zone.cs');
+test('o eco é reconhecido pelo nome e ganha anel próprio', () => { assert.match(srv, /var name = "👻 " \+ g\.Name/); assert.match(world, /o\.echo = o\.name\.startsWith\('👻'\)/); assert.match(world, /new THREE\.Mesh\(ECHO_RING, ECHO_MAT\)/); });
+test('ninguém entra nem sai da lista de jogadores no meio do passo do mundo', () => { assert.match(srv, /ghostOps\.Add\(\(\) => Summon\(p, m, who\)\)/); assert.match(srv, /ghostOps\.Add\(\(\) => Players\.Remove\(id\)\)/); assert.match(zone, /Now \+= dt; GhostOps\(\);/); });
+test('o eco não leva dano, não atrai o chefe e bate com parte da força', () => { assert.match(srv, /b\.InvulnT = 1e9; b\.Hp = b\.C\.MaxHp/); assert.match(srv, /m\.Threat\.Remove\(b\.Id\)/); assert.match(R('api/src/ReinoArcano.Api/World/Zone.Sign.cs'), /if \(p\.Echo is not null\) return GhostDmg/); });
