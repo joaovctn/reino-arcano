@@ -12,7 +12,7 @@ const act = (...a) => online.act('Act', a[0], a.slice(1).map(String));
 // ---------- efeitos ativos ----------
 // id no servidor → [ícone, o que faz, bom ou ruim]
 export const EFFECTS = {
-  rage: ['🔥', '+20% de dano', 1], wall: ['🛡️', 'Muralha: muito menos dano', 1], eagle: ['🦅', '+45% de crítico', 1], gust: ['💨', 'Flechas mais rápidas', 1], oath: ['🩸', 'Pacto: +25% de dano', 1], sombra: ['🌑', '+40% de crítico', 1], perfeita: ['⚡', 'Esquiva perfeita: todo golpe é crítico', 1], ward: ['🔰', 'Escudo: menos dano', 1],
+  rage: ['🔥', '+20% de dano', 1], wall: ['🛡️', 'Muralha: muito menos dano', 1], eagle: ['🦅', '+45% de crítico', 1], gust: ['💨', 'Flechas mais rápidas', 1], oath: ['🩸', 'Pacto: +25% de dano', 1], sombra: ['🌑', '+40% de crítico', 1], perfeita: ['⚡', 'Esquiva perfeita: todo golpe é crítico', 1], vinganca: ['⚔️', 'Vingança: a próxima técnica devolve o que você aguentou', 1], firme: ['🎯', 'Mira firme: parado, a técnica é crítica e 25% mais forte', 1], sobrecarga: ['✨', 'Sobrecarga: a próxima magia forte sai 60% maior', 1], circulo: ['🔮', 'Círculo arcano: mais dano enquanto pisa nele', 1], ward: ['🔰', 'Escudo: menos dano', 1],
   lanca: ['🐎', 'Lança em riste', 1], riposte: ['⚔️', 'Contragolpe pronto', 1], almas: ['👻', 'Almas: mais dano', 1], stun: ['💫', 'Atordoado', 0], slow: ['🐌', 'Mais lento', 0]
 };
 const look = id => { if (EFFECTS[id]) return EFFECTS[id]; const e = online.cat?.elixirs?.find(x => x.id === id); return e ? [e.icon, tr(e.text), 1] : null; };

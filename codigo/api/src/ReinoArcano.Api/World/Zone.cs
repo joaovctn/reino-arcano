@@ -24,6 +24,9 @@ public class Window { public required Skill S; public string? Fx; public bool Co
 public class Player(int id, int account, string name, Character c)
 {
     public readonly int Id = id, Account = account; public readonly string Name = name; public readonly Character C = c;
+    // a marca da classe (Zone.Sign.cs)
+    public double Venge, VengeAt, CoverTold, MovedAt, SX, SZ, SteadyTold, BloodT, BurstUntil, BurstMul = 1, CircleX, CircleZ, CircleUntil, CircleMul = 1; public int CircleInst; public string? BurstSkill;
+    public readonly List<(string E, double T)> Elems = []; public readonly List<(int Id, double X, double Z, double Until, int Inst)> Traps = [];
     public double DodgeAt = -99, SlipAt; // esquiva no último instante (Zone.Bond.cs)
     public double BondV, BondAt = -99, TeamT; public int BondTold, BondMateTold; // elo da dupla (Zone.Bond.cs)
     public int Lifting; public double LiftT; // levantar o parceiro caído (Zone.Revive.cs)
@@ -144,7 +147,7 @@ public partial class Zone
         var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); s = Legendary(Mastered(Evolved(s, path), ms), LegendFor(p, s.Id)); if (p.Mounted) Mount(p, false);
         if (Now < p.Ready.GetValueOrDefault(s.Id) - .12) { p.Say("no", s.Id, "cd"); return; } // 0,12 s de folga para a oscilação da internet
         var held = HoldLevel(p, s.Id); while (held > 0 && p.Mp < Math.Min(100, s.Cost * Data.HoldCost[held]) - .5) held--; /* sem mana para o nível: sai no que der, em vez de não sair */ if (held > 0) s = s with { Mult = s.Mult * Data.HoldMul[held], Cost = Math.Min(100, s.Cost * Data.HoldCost[held]) };
-        if (p.Mp < s.Cost - .5) { p.Say("no", s.Id, "mp"); return; }
+        if (p.Mp < s.Cost - .5 && !BloodPay(p, ref s)) { p.Say("no", s.Id, "mp"); return; }
         if (s.Id.StartsWith("basic_")) s = Data.Armed(p.C, s);
         if (s.Id == "basic_arrow" && Active(p, "eagle") && MasterOf(p, "eagle_eye") is not null) s = s with { Targets = 6 }; // Tiro Certeiro
         var speed = 1.0 * (p.C.Has("haste") ? .92 : 1) * (s.Id == "basic_arrow" && Active(p, "gust") ? .7 : 1);
@@ -152,7 +155,7 @@ public partial class Zone
         p.Mp = Math.Clamp(p.Mp - s.Cost + s.Gain + (s.Id == "storm" ? 6 : 0), 0, 100); // o golpe básico do Mago também devolve energia, como o das outras classes
         if (s.Id is "basic_arrow" or "basic_shadow") { p.ShotN = Now - p.ShotAt > 2.6 ? 1 : p.ShotN % 3 + 1; p.ShotAt = Now; if (p.ShotN == 3 && MatchOf(p) is null) s = s with { Mult = s.Mult * Data.StrongShot, Targets = Math.Max(s.Targets, s.Id == "basic_shadow" ? 4 : 1) }; } // o terceiro tiro da série (no X1 é só desenho: a conta de lá foi feita sem ele)
         p.Yaw = double.IsFinite(c.Yaw) ? Math.IEEERemainder(c.Yaw, Math.Tau) : p.Yaw;
-        if (s.Buff is not null) p.Buffs[s.Buff] = Now + s.BuffT; SpecCast(p, s);
+        if (s.Buff is not null) p.Buffs[s.Buff] = Now + s.BuffT; SpecCast(p, s); SignCast(p, s);
         if (s.Id == "shield_wall") foreach (var o in Mobs) if (o.Alive && o.Body is null && o.Inst == p.Inst && o.State != 4 && Dist(o.X, o.Z, p.X, p.Z) < TauntR) { o.TauntBy = p.Id; o.TauntT = Now + 6; o.Threat.TryAdd(p.Id, 1); }
         if (s.Id == "blink") { p.Budget = Math.Max(p.Budget, BlinkR); if (ms is not null) p.InvulnT = Math.Max(p.InvulnT, .8); } // o salto cabe no passo seguinte
         if (ms is not null) switch (s.Id)
@@ -201,7 +204,8 @@ public partial class Zone
         if (m.State == 4) { p.Say("dmg", m.Id, 0, 0, p.Id); return; } // voltando para casa: não leva dano (senão dá para matar chefe de longe)
         var stance = Data.ArmOf(p.C).Dmg;
         var crit = rng.NextDouble() < p.C.Def.Crit + (p.C.Has("king") ? .08 : 0) + (p.Buffs.GetValueOrDefault("eagle") > Now ? .45 : 0) + Enc(p, "precisao") + Gem(p, "topazio") + SetV(p, "crit") + CritOf(p) || p.ShotN == 3 && s.Id == "basic_arrow" && Spec(p, "atirador");
-        var dmg = p.C.Atk * s.Mult * stance * (m.Body is null ? 1 + (Data.Rank(p.C.Uses.GetValueOrDefault(s.Id)) - 1) * .05 : 1) * (.92 + rng.NextDouble() * .16) * (crit ? 1.8 : 1);
+        if (Steady(p, s, nth) && m.Body is null) crit = true; // mira firme
+        var dmg = p.C.Atk * s.Mult * stance * SignMul(p, m, s, fx, nth) * (m.Body is null ? 1 + (Data.Rank(p.C.Uses.GetValueOrDefault(s.Id)) - 1) * .05 : 1) * (.92 + rng.NextDouble() * .16) * (crit ? 1.8 : 1);
         var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); var leg = LegendFor(p, s.Id);
         dmg *= Taken(m) * (Active(p, "rage") ? 1.2 : 1) * Elx(p, "elx_forca", 1.12) * (Active(p, "oath") ? 1.25 : 1) * (p.SoulsT > Now ? 1 + .04 * p.Souls : 1) * (nth > 0 ? (ms?.Fade ?? 1) * (leg is { Echo: > 0 } ? leg.Echo : 1) : 1);
         if (p.Riposte > Now && m.Body is null) { p.Riposte = -9; dmg *= RiposteMul; crit = true; p.Say("riposte", m.Id); } // contragolpe depois de aparar
@@ -240,7 +244,7 @@ public partial class Zone
     private void Die(Mob m)
     {
         Kills++; CartFell(m); m.RespawnT = m.Camp.RespawnS * (.8 + rng.NextDouble() * .4); m.State = 0; m.Slam = null; m.Leap = null; m.CastT = m.ShotT = 0; DropMech(m);
-        Near(m.X, m.Z, m.Inst, o => o.Say("die", m.Id)); m.Fx.Clear();
+        Near(m.X, m.Z, m.Inst, o => o.Say("die", m.Id)); Plague(m); m.Fx.Clear();
         // quem causou 10% ou mais do dano recebe a recompensa inteira, e o grupo dele por perto também:
         // ajudar nunca é pior do que caçar sozinho, e o curandeiro do grupo não fica sem nada
         var winners = new HashSet<Player>();
@@ -373,7 +377,7 @@ public partial class Zone
         foreach (var p in Players.Values)
         {
             if (p.AwayAt >= 0) { HoldStill(p); if (MatchOf(p) is null) p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 60 : MoveCap, p.Budget + (p.Mounted ? MountRate * (Data.MountOf(p.C)?.Speed ?? 1.7) : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
-            TickTraining(p); if (p.Dead) continue; TickLift(p, dt); TickBond(p, dt); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
+            TickTraining(p); if (p.Dead) continue; TickLift(p, dt); TickBond(p, dt); TickSign(p, dt); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
             p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8) && !Rule(p.Inst, "jejum") && !Rule(p.Inst, "sangria")) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);
         }
@@ -463,13 +467,13 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         if (Active(p, "wall") && MasterOf(p, "shield_wall") is not null) Strike(p, m, p.C.Atk * .8, 0, "shield_wall"); // Represália
         if (Active(p, "ward") && MasterOf(p, "shield") is not null) Strike(p, m, p.C.Atk * .7, 0, "shield"); // Rebote
         var dmg = Math.Max(1, Math.Round(raw * p.C.TakenMul * Toughness(p) * stance * (Active(p, "wall") ? .4 : Active(p, "ward") ? .5 : 1) * Boon(p, "vigilia", -.015) * (1 - Math.Min(.4, BlessV(p, "casca"))) * (.9 + rng.NextDouble() * .2)));
-        if (p.Mounted) Unhorse(p, dmg); if (p.C.Has("thorns")) Strike(p, m, dmg * .3 + 2, 0, "espinhos");
+        dmg = Cover(p, m, dmg); if (p.Mounted) Unhorse(p, dmg); if (p.C.Has("thorns")) Strike(p, m, dmg * .3 + 2, 0, "espinhos");
         if (Has(m, "vampira") && m.Alive) { var h = Math.Min(m.MaxHp * .03, dmg * 5); m.Hp = Math.Min(m.MaxHp, m.Hp + h); Near(m.X, m.Z, m.Inst, o => o.Say("mheal", m.Id, m.Id, Math.Round(h))); }
         Wound(p, dmg, m, how);
     }
     private void Wound(Player p, double dmg, Mob m, string how)
     {
-        dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg); Tally(p, 0, dmg);
+        dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; Venge(p, dmg); if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg); Tally(p, 0, dmg);
         if (p.Hp > 0 || Stubborn(p)) return;
         Deaths++; p.Hp = 0; p.Dead = true; p.LiftT = 0; p.Lifting = 0; p.BondV = 0; p.StunT = 0; p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
         Report(p, "dead", NameOf(m)); p.Say("dead", NameOf(m)); Grow(m, p); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });

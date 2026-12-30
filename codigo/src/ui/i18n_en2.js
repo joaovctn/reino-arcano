@@ -4324,4 +4324,21 @@ export const EN2 = {
   '⚡ ESQUIVA PERFEITA! 3 s de golpes críticos': '⚡ PERFECT DODGE! 3 s of critical hits',
   // v139: efeito
   'Esquiva perfeita: todo golpe é crítico': 'Perfect dodge: every hit is critical',
+  // v141: marca das classes
+  'VINGANÇA': 'VENGEANCE',
+  'SOBRECARGA': 'OVERLOAD',
+  'MIRA FIRME': 'STEADY AIM',
+  'SOBRECARGA armada: a próxima magia forte sai 60% maior': 'OVERLOAD armed: your next strong spell hits 60% harder',
+  'Mago: acerte três elementos diferentes em 8 s para armar a Sobrecarga': 'Mage: land three different elements within 8 s to arm Overload',
+  'Sem mana, o Mago das Trevas paga a magia com a própria vida, e ela sai 20% mais forte': 'Out of mana, the Dark Mage pays for the spell with his own life, and it hits 20% harder',
+  'cobrindo': 'covering',
+  'cobriu você': 'covered you',
+  'O Salto Evasivo deixa uma armadilha: o monstro que pisar fica preso e exposto': 'Evasive Leap leaves a trap: the monster that steps on it is held and exposed',
+  'ARMADILHA': 'TRAP',
+  'O Escudo desenha um círculo: dentro dele sua magia sai 25% mais forte, e a do parceiro 10%': 'Shield draws a circle: inside it your magic hits 25% harder, and your partner\'s 10%',
+  'PRAGA': 'PLAGUE',
+  'Vingança: a próxima técnica devolve o que você aguentou': 'Vengeance: your next technique returns what you endured',
+  'Mira firme: parado, a técnica é crítica e 25% mais forte': 'Steady aim: standing still, the technique crits and hits 25% harder',
+  'Sobrecarga: a próxima magia forte sai 60% maior': 'Overload: your next strong spell hits 60% harder',
+  'Círculo arcano: mais dano enquanto pisa nele': 'Arcane circle: more damage while you stand in it',
 };

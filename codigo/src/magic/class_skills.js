@@ -508,7 +508,9 @@ export function castClassSkill(skillIdOrIndex, lv = 0) { // lv: nível da carga 
   const now = performance.now();
   const readyAt = classState.cooldowns[skill.id] || 0;
   if (now < readyAt) { if (readyAt - now < 380) classState.queue = { id: skill.id, until: now + 480 }; return false; } // apertou um tiquinho antes: guarda e solta na hora
-  if (cost > 0 && stats.mp < cost) {
+  // Mago das Trevas no mundo online: sem mana, paga com a vida (o servidor cobra e nunca deixa abaixo de 20%, Zone.Sign.cs)
+  const blood = online.on && !online.arena && !online.vale && cls.id === 'dark_mage' && !skill.id.startsWith('basic_') && stats.hp - (cost - stats.mp) * stats.maxHp * .004 >= stats.maxHp * .2;
+  if (cost > 0 && stats.mp < cost && !blood) {
     S.noMana = 0.5;
     banner(`${cls.icon} Sem ${cls.resourceName}!`, 1.1);
     return false;
