@@ -8,7 +8,7 @@ import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 // @imports-end
 // Levar um golpe interrompe. Para quem caiu, a tela "Você caiu" mostra que alguém está chegando.
-const KEY = 'Digit0'; let btn = null, target = null, holding = false, frac = 0;
+const KEY = 'KeyR'; let btn = null, target = null, holding = false, frac = 0;
 function send(on) { if (!target && on) return; holding = on; online.act('Act', 'lift', [String(target?.id ?? 0), on ? '1' : '0']); if (!on) paint(0); }
 function paint(f) { frac = f; if (btn) btn.style.setProperty('--f', Math.round(f * 100) + '%'); }
 function make() {
@@ -20,7 +20,7 @@ function make() {
 /** A cada quadro: quem é o caído mais perto (ou null). o: { id, name } */
 export function liftNear(o) {
   if (!btn) make(); const show = !!o && !online.dead && !online.arena && !online.vale && !S.paused;
-  if ((o?.id ?? 0) !== (target?.id ?? 0) || !show) { if (holding) send(false); target = show ? o : null; if (target) btn.textContent = tr('🤝 Levantar') + ' ' + target.name + (MOBILE ? '' : ' · ' + tr('segure 0')); }
+  if ((o?.id ?? 0) !== (target?.id ?? 0) || !show) { if (holding) send(false); target = show ? o : null; if (target) btn.textContent = tr('🤝 Levantar') + ' ' + target.name + (MOBILE ? '' : ' · ' + tr('segure R')); }
   btn.hidden = !show;
 }
 // o que o servidor conta

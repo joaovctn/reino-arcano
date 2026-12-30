@@ -6,6 +6,7 @@ import { S } from '../state.js';
 import { bindExtraBarEditor, buildExtraBarEditorHtml, renderExtraHotbarButtons } from '../world/chaos39.js';
 import { mageHasPad } from './combat_pad.js';
 import { openSpellSlots } from './spell_slots.js';
+import { DEFAULT_KEYS, keyLabel, setKeyOrder, spellKey } from '../core/settings.js';
 // @imports-end
 //
 // A barra era fixa: todas as magias, sempre na mesma ordem. Agora você escolhe:
@@ -33,7 +34,17 @@ export function applyHotbar() {
   main.appendChild(gear);
   const extraCount = renderExtraHotbarButtons(main, two, !!meta.hotbar2);
   two.style.display = meta.hotbar2 && (rest.length > 0 || extraCount > 0) ? 'flex' : 'none';
+  keyCache = null; barKeyOrder(); labelKeys(); // a ordem mudou: os números mudam junto
 }
+// a ordem que está NA TELA (barra principal, depois a segunda): é ela que dá o número de cada magia
+let keyCache = null, keyAt = -1e9;
+export function barKeyOrder() {
+  const now = performance.now(); if (keyCache && now - keyAt < 300) return keyCache; keyAt = now; const out = [];
+  for (const box of ['spells', 'spells2']) { const el = document.getElementById(box); if (!el || el.style.display === 'none') continue; for (const b of el.children) if (b.id?.startsWith('sp-') && b.style.display !== 'none' && !b.hidden && b.id.slice(3) in DEFAULT_KEYS) out.push(b.id.slice(3)); }
+  const changed = !keyCache || out.join() !== keyCache.join(); keyCache = out; if (changed) labelKeys(); return out;
+}
+function labelKeys() { for (const id of Object.keys(DEFAULT_KEYS)) { const b = document.getElementById('sp-' + id); if (!b) continue; let i = b.querySelector(':scope > i'); const k = spellKey(id); if (!i && k) { i = document.createElement('i'); b.appendChild(i); } if (i) i.textContent = k ? keyLabel(k) : ''; } }
+setKeyOrder(barKeyOrder);
 let el = null, wasPaused = false;
 export function openHotbarEditor() {
   if (mageHasPad()) { openSpellSlots(); return; } // no celular a barra é o arco de botões

@@ -54,7 +54,7 @@ import { pillarStrike } from '../world/dungeon2.js';
 import { exploreStrike } from '../world/explore29.js';
 import { HOLD_COST, HOLD_K } from './charge.js';
 import { chargeShow } from './charge_show.js';
-import { ARMY, ARMY_MASTER, army, armyOf, dismiss, dismissOf, raise, updateArmy } from './army.js';
+import { ARMY, army, armyOf, dismiss, dismissOf, raise, updateArmy } from './army.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -326,7 +326,7 @@ const boneHit = target => dealClassDmg(target, 'raise_dead', .3 * pasNow().boneM
 const boneShot = (from, dir) => spawnClassProjectile({ pos: from, dir, speed: 62, color: '#d8d2b0', arrowVisual: true, size: 1, width: .18, trail: 2.4, life: .5, baseDmg: 0, ghost: true });
 // o exército inteiro de uma vez: cada um com a sua função (magic/army.js)
 function raiseArmy(spots) {
-  const v = techNow('raise_dead'), roles = v.master ? ARMY_MASTER : ARMY, life = (35 + pasNow().boneLife) * (v.master ? 2 : 1); dismissOf(player, 'army');
+  const v = techNow('raise_dead'), roles = ARMY, life = (35 + pasNow().boneLife) * (v.master ? 2 : 1); dismissOf(player, 'army');
   roles.forEach((role, i) => { const [x, z] = spots[i % spots.length]; later(.35 + i * .12, () => raise(role, x, z, { owner: player, hit: boneHit, shoot: boneShot, life, tag: 'army' })); });
 }
 // o morto do pacto: um ceifador a mais, que não conta como exército
@@ -608,8 +608,8 @@ export function castClassSkill(skillIdOrIndex, lv = 0) { // lv: nível da carga 
     totalHeal = Math.round(Math.min(totalHeal, (stats.maxHp || 100) * (v.leech ? .65 : .45))); if (totalHeal > 0) later(.6, () => { stats.hp = Math.min(stats.maxHp || 100, stats.hp + totalHeal); popNumber(V(player.x, gy + 2.4, player.z), `+${totalHeal} HP`, '#c084fc'); });
   } else if (skill.id === 'raise_dead') {
     playMove('raise', 1.1); sound.raiseDead?.(pos);
-    const spots = (v.master ? [-1.8, -.6, .6, 1.8] : [-1.3, 0, 1.3]).map(i => [player.x + f.x * 3.5 + right.x * i * 2.2, player.z + f.z * 3.5 + right.z * i * 2.2]); for (const [sx, sz] of spots) decal('rune', V(sx, 0, sz), 1.9, 1.9, '#8b3fd6');
-    raiseArmy(spots); banner(v.master ? '🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro · 💀 Xamã' : '🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro', 2.4);
+    const spots = [-1.8, -.6, .6, 1.8].map(i => [player.x + f.x * 3.5 + right.x * i * 2.2, player.z + f.z * 3.5 + right.z * i * 2.2]); for (const [sx, sz] of spots) decal('rune', V(sx, 0, sz), 1.9, 1.9, '#8b3fd6');
+    raiseArmy(spots); banner('🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro · 💀 Xamã', 2.4);
   } else if (skill.id === 'abyss_pit') {
     playMove('raise', .9); const tgtPos = groundAim(24);
     decal('vortex', tgtPos, 9.5, 6.2, '#8a35e0'); dome(tgtPos, 5, .6, '#6d28d9', { burst: true }); sound.pit(tgtPos); S.shake = Math.max(S.shake, .5); classState.pits.push({ pos: tgtPos.clone(), life: 6.0, tick: 0, baseDmg, r: 9 * wide });

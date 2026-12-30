@@ -4347,4 +4347,9 @@ export const EN2 = {
   '🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro': '🛡️ Guardian · ⚔️ Reaper · 🏹 Archer',
   // v142: funções
   'Arqueiro de Ossos': 'Bone Archer',
+  // v143: teclas em ordem
+  'As magias seguem a ordem da barra: a primeira é a tecla 1, a segunda a 2, e assim até 0, - e =. Para trocar o número de uma magia, mude o lugar dela na barra.': 'Spells follow the bar order: the first is key 1, the second is 2, and so on up to 0, - and =. To change a spell\'s number, move it on the bar.',
+  'Mudar a ordem das magias': 'Change the spell order',
+  'segure R': 'hold R',
+  'tecla R': 'key R',
 };

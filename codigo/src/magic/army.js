@@ -4,17 +4,18 @@ import * as THREE from 'three';
 import { groundY } from '../world/buildings.js';
 import { scene } from '../core/engine.js';
 import { attachGlbToGroup } from '../core/assets3d.js';
-import { dust, glow } from '../fx/particles.js';
+import { dust, glow, sparks } from '../fx/particles.js';
 import { V, distXZ } from '../core/util.js';
 import { rand, rv } from '../core/math.js';
 import { enemies } from '../enemies/enemies.js';
-import { later } from '../fx/classfx.js';
+import { crescent, decal, later } from '../fx/classfx.js';
 import { sound } from '../core/audio.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // @imports-end
 //   Guardião  fica entre o mago e o perigo: ataca quem chega perto DELE. O golpe deixa o monstro lento.
 //   Ceifador  é quem mata: vai atrás do alvo do mago. O golpe amaldiçoa (e a maldição salta quando o monstro morre).
 //   Arqueiro  não sai de perto do mago e atira de longe. A flecha enfraquece o golpe do monstro.
-//   Xamã      (só com a maestria) não luta: anda ao lado do mago e cura.
+//   Xamã      não luta: anda ao lado do mago e cura.
 // O servidor aplica os efeitos e o dano (Zone.Army.cs); aqui é o corpo, o passo e a hora de bater. Os exércitos dos outros
 // jogadores aparecem como "fantasmas": mesmo corpo e mesmo comportamento, sem causar dano (quem conta é o servidor do dono).
 export const ROLES = {
@@ -23,27 +24,98 @@ export const ROLES = {
   archer: { name: 'Arqueiro de Ossos', icon: '🏹', ring: '#a3e635', h: 1.75, cd: 1.5, reach: 20, speed: 8 },
   shaman: { name: 'Xamã', icon: '💀', ring: '#2dd4bf', h: 1.75, cd: 2, reach: 0, speed: 8 },
 };
-export const ARMY = ['guard', 'reaper', 'archer'], ARMY_MASTER = ['guard', 'reaper', 'archer', 'shaman'];
+export const ARMY = ['guard', 'reaper', 'archer', 'shaman']; // os quatro sempre; a maestria dobra o tempo deles e a cura do Xamã
 export const army = []; // todos os mortos de pé: os meus e os fantasmas dos outros
-const bone = new THREE.MeshStandardMaterial({ color: '#cfc7b4', roughness: .8 }), iron = new THREE.MeshStandardMaterial({ color: '#3b3f4a', roughness: .5, metalness: .6 }), wood = new THREE.MeshStandardMaterial({ color: '#3a2a1c', roughness: .9 });
-const GEO = { pole: new THREE.CylinderGeometry(.03, .03, 2.1, 5), shield: new THREE.CylinderGeometry(.5, .5, .07, 10), boss: new THREE.SphereGeometry(.13, 8, 6), blade: new THREE.BoxGeometry(.75, .13, .025), bow: new THREE.TorusGeometry(.5, .025, 5, 12, Math.PI), orb: new THREE.SphereGeometry(.16, 10, 8), ring: new THREE.RingGeometry(.45, .72, 20).rotateX(-Math.PI / 2) };
-const keep = m => { m.userData.__keepVisible = true; m.userData.__glbShared = true; return m; }; // peças divididas entre todos: ninguém descarta
-function prop(role) {
-  const g = new THREE.Group(); g.userData.__keepVisible = true;
-  if (role === 'guard') { const s = keep(new THREE.Mesh(GEO.shield, iron)); s.rotation.x = Math.PI / 2; s.position.set(-.42, 1.15, .42); const b = keep(new THREE.Mesh(GEO.boss, bone)); b.position.set(-.42, 1.15, .47); g.add(s, b); }
-  else if (role === 'reaper') { const p = keep(new THREE.Mesh(GEO.pole, wood)); p.position.set(.48, 1.25, .1); p.rotation.z = -.18; const b = keep(new THREE.Mesh(GEO.blade, new THREE.MeshStandardMaterial({ color: '#b9a7e8', emissive: '#6d28d9', emissiveIntensity: .9, metalness: .7, roughness: .3 }))); b.position.set(.3, 2.25, .1); b.rotation.z = .35; g.add(p, b); }
-  else if (role === 'archer') { const b = keep(new THREE.Mesh(GEO.bow, wood)); b.position.set(-.4, 1.25, .35); b.rotation.set(0, Math.PI / 2, Math.PI / 2); g.add(b); }
-  else if (role === 'shaman') { const p = keep(new THREE.Mesh(GEO.pole, wood)); p.position.set(.45, 1.1, .1); const o = keep(new THREE.Mesh(GEO.orb, new THREE.MeshBasicMaterial({ color: '#5eead4' }))); o.position.set(.45, 2.25, .1); g.add(p, o); g.userData.orb = o; }
-  return g;
+const RING = new THREE.RingGeometry(.5, .66, 22).rotateX(-Math.PI / 2);
+// ---------- as peças de cada função ----------
+// Cada peça é montada uma vez e dividida entre todos os mortos (só o corpo é de cada um). Ficam presas no OSSO da mão, do antebraço,
+// das costas ou da cabeça: assim a foice desce junto com o golpe e o escudo acompanha o braço.
+const MAT = {
+  bone: new THREE.MeshStandardMaterial({ color: '#d6ceb8', roughness: .75 }), iron: new THREE.MeshStandardMaterial({ color: '#4a4f5c', roughness: .42, metalness: .75 }),
+  wood: new THREE.MeshStandardMaterial({ color: '#3a2a1c', roughness: .9 }), edge: new THREE.MeshStandardMaterial({ color: '#cbbcf5', emissive: '#7c3aed', emissiveIntensity: 1.4, metalness: .6, roughness: .25 }),
+};
+const GLOW = { guard: '#7fb4ff', reaper: '#c77dff', archer: '#c6f24a', shaman: '#5eead4' }, glowMat = {}, tintMat = {};
+const glowOf = role => glowMat[role] ||= new THREE.MeshBasicMaterial({ color: GLOW[role] });
+const TINT = { guard: ['#aab2c4', '#000000'], reaper: ['#8f7fa8', '#1c0833'], archer: ['#e2dcc0', '#000000'], shaman: ['#b4d0c2', '#07231f'] };
+function tintOf(role, base) { if (tintMat[role]) return tintMat[role]; const m = base.clone(); m.color?.set(TINT[role][0]); m.emissive?.set(TINT[role][1]); m.emissiveIntensity = 1; return tintMat[role] = m; }
+const T = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1))); return g.toNonIndexed(); };
+const cyl = (r0, r1, h, seg = 6) => new THREE.CylinderGeometry(r0, r1, h, seg), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), ball = (r, a = 8, b = 6) => new THREE.SphereGeometry(r, a, b), cone = (r, h, seg = 6) => new THREE.ConeGeometry(r, h, seg);
+// uma peça = até um desenho por material (o celular conta desenhos)
+function part(lists) { const g = new THREE.Group(); for (const [mat, geos] of lists) if (geos.length) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.userData.__keepVisible = true; m.userData.__glbShared = true; g.add(m); } g.userData.__keepVisible = true; return g; }
+const SRC = {}; // moldes: [material, geometrias]. Cabo ao longo de +Y, mão na origem
+function mold(name) {
+  if (SRC[name]) return SRC[name];
+  if (name === 'scythe') { // foice: lâmina em meia-lua com fio que brilha
+    const s = new THREE.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(.55, .16, .95, -.34); s.quadraticCurveTo(.5, -.02, 0, -.16); s.lineTo(0, 0);
+    const blade = new THREE.ExtrudeGeometry(s, { depth: .022, bevelEnabled: false, curveSegments: 8 }); blade.translate(0, 1.32, -.011);
+    return SRC[name] = [[MAT.wood, [T(cyl(.026, .032, 2.1), 0, .35)]], [MAT.iron, [T(cyl(.05, .05, .09, 8), 0, 1.3), T(cone(.04, .16), 0, -.78, 0, Math.PI)]], [MAT.edge, [blade.toNonIndexed()]]];
+  }
+  if (name === 'sword') return SRC[name] = [[MAT.iron, [T(box(.075, .86, .016), 0, .56), T(cone(.04, .12, 4), 0, 1.05), T(box(.3, .045, .05), 0, .12), T(ball(.045), 0, -.16)]], [MAT.wood, [T(cyl(.024, .024, .24), 0, -.02)]]];
+  if (name === 'shield') { // disco com aro de ferro, umbo e quatro tachas de osso; a face olha para +Y
+    const studs = [0, 1, 2, 3].map(i => T(ball(.045, 6, 5), Math.cos(i * Math.PI / 2 + .78) * .3, .04, Math.sin(i * Math.PI / 2 + .78) * .3));
+    return SRC[name] = [[MAT.wood, [T(cyl(.46, .46, .05, 14))]], [MAT.iron, [T(new THREE.TorusGeometry(.46, .035, 5, 16), 0, 0, 0, Math.PI / 2), T(ball(.12, 10, 6), 0, .05)]], [MAT.bone, studs]];
+  }
+  if (name === 'bow') { // corda ao longo de +Y, barriga do arco para +Z, mão no meio do arco
+    const Rr = .62, half = 1.2, arc = new THREE.TorusGeometry(Rr, .022, 5, 14, half * 2); arc.rotateZ(-half); arc.rotateY(-Math.PI / 2); arc.translate(0, 0, -Rr);
+    const y = Math.sin(half) * Rr, z = Math.cos(half) * Rr - Rr;
+    return SRC[name] = [[MAT.bone, [arc.toNonIndexed()]], [MAT.iron, [T(cyl(.006, .006, y * 2, 4), 0, 0, z)]]];
+  }
+  if (name === 'quiver') return SRC[name] = [[MAT.wood, [T(cyl(.075, .06, .5, 7))]], [MAT.bone, [0, 1, 2, 3].map(i => T(cyl(.01, .01, .34, 4), Math.cos(i * 1.6) * .03, .36, Math.sin(i * 1.6) * .03))]];
+  if (name === 'staff') { // cajado torto com garra de osso segurando o orbe
+    const claws = [0, 1, 2].map(i => T(cone(.03, .26, 5), Math.cos(i * 2.09) * .1, 1.42, Math.sin(i * 2.09) * .1, Math.sin(i * 2.09) * -.45, 0, Math.cos(i * 2.09) * .45));
+    return SRC[name] = [[MAT.wood, [T(cyl(.026, .034, 1.5), 0, .1), T(cyl(.022, .026, .62), .04, 1.1, 0, 0, 0, -.13)]], [MAT.bone, claws], ['glow', [T(ball(.12, 10, 8), .06, 1.5)]]];
+  }
+  if (name === 'horns') return SRC[name] = [[MAT.bone, [T(cone(.035, .26, 5), .1, .2, 0, 0, 0, -.5), T(cone(.035, .26, 5), -.1, .2, 0, 0, 0, .5)]]];
+  if (name === 'helm') return SRC[name] = [[MAT.iron, [T(new THREE.SphereGeometry(.13, 8, 5, 0, Math.PI * 2, 0, Math.PI * .55), 0, .11), T(cone(.03, .2, 4), 0, .3)]]];
+  if (name === 'eyes') return SRC[name] = [['glow', [T(ball(.028, 6, 5), .042, .085, .105), T(ball(.028, 6, 5), -.042, .085, .105)]]];
+  return SRC[name] = [];
 }
+const piece = (name, role) => part(mold(name).map(([m, g]) => [m === 'glow' ? glowOf(role) : m, g]));
+const _q = new THREE.Quaternion(), _p = new THREE.Quaternion(), _w = new THREE.Quaternion(), _m = new THREE.Matrix4(), _a = V(), _b = V(), _c = V(), UP = V(0, 1, 0);
+// quaternion que leva +Y a "y" e +Z o mais perto possível de "z"
+function basis(y, z) { const Y = y.clone().normalize(), X = _a.crossVectors(Y, z).normalize().clone(), Z = _b.crossVectors(X, Y).normalize(); return new THREE.Quaternion().setFromRotationMatrix(_m.makeBasis(X, Y, Z)); }
+// Prende "obj" no osso. off e quat são dados no espaço do boneco em pose de descanso (braços abertos, olhando para +Z, em metros):
+// a conta desfaz a rotação e a escala do osso, então não importa como o modelo foi exportado.
+function mount(g, bone, obj, off, quat) {
+  if (!bone) return; const inv = g.getWorldQuaternion(_q).invert().multiply(bone.getWorldQuaternion(_p)).invert(), S = bone.getWorldScale(_c).x || 1;
+  obj.quaternion.copy(inv).multiply(quat); obj.position.copy(off).applyQuaternion(inv).divideScalar(S); obj.scale.setScalar(1 / S); bone.add(obj);
+}
+// Com o braço solto ao lado do corpo, a arma aponta para a frente e para cima "tilt" radianos. side: -1 mão direita, +1 esquerda.
+const grip = (side, tilt) => basis(V(-side * Math.sin(tilt), 0, Math.cos(tilt)), V(0, 1, 0));
+function dress(sk, inst, anim) {
+  let mesh = null; inst.traverse(o => { if (o.isSkinnedMesh && !mesh) mesh = o; }); if (!mesh?.skeleton) return; const g = sk.g, role = sk.role;
+  if (mesh.material && !Array.isArray(mesh.material)) { mesh.material = tintOf(role, mesh.material); mesh.userData.__glbShared = true; } // a cor da função é dividida: ninguém descarta
+  mesh.skeleton.pose(); g.updateMatrixWorld(true); const B = re => mesh.skeleton.bones.find(b => re.test(b.name) && !/Middle|End/.test(b.name));
+  const RH = B(/RightHand$/), LH = B(/LeftHand$/), LF = B(/LeftForeArm$/), head = B(/Head$/), back = B(/Spine2$/);
+  mount(g, head, piece('eyes', role), V(), new THREE.Quaternion());
+  if (role === 'reaper') mount(g, RH, piece('scythe', role), V(-.08, 0, 0), grip(-1, 1.0));
+  else if (role === 'guard') { mount(g, RH, piece('sword', role), V(-.08, 0, 0), grip(-1, .8)); mount(g, LF, piece('shield', role), V(.16, .07, .03), basis(V(0, .85, .5), V(1, 0, 0))); mount(g, head, piece('helm', role), V(), new THREE.Quaternion()); }
+  else if (role === 'archer') { sk.bow = piece('bow', role); mount(g, LH, sk.bow, V(.08, 0, 0), basis(V(.75, 0, .66), V(0, 1, 0))); sk.bowRest = sk.bow.quaternion.clone(); mount(g, back, piece('quiver', role), V(-.1, .02, -.17), basis(V(.4, 1, 0), V(0, 0, 1))); }
+  else if (role === 'shaman') { mount(g, RH, piece('staff', role), V(-.08, 0, 0), grip(-1, 1.35)); mount(g, head, piece('horns', role), V(), new THREE.Quaternion()); }
+  sk.bones = { LA: B(/LeftArm$/), LF, RA: B(/RightArm$/), RF: B(/RightForeArm$/), LH };
+  // a pose da mira entra DEPOIS da animação de cada quadro: é o único jeito de o arco não dar um golpe de espada
+  if (role === 'archer' && anim?.mixer) { const up = anim.mixer.update.bind(anim.mixer); anim.mixer.update = d => { const r = up(d); aimPose(sk); return r; }; }
+}
+// aponta o osso (que cresce ao longo de +Y) para uma direção do mundo, misturando com a animação por "w"
+function point(bone, dir, w) { if (!bone) return; bone.parent.getWorldQuaternion(_p).invert(); _w.setFromUnitVectors(UP, _a.copy(dir).normalize()); bone.quaternion.slerp(_p.multiply(_w), w); }
+function aimPose(sk) {
+  const A = sk.aim, b = sk.bones; if (!b || !sk.bow) return; if (!A) { sk.bow.quaternion.copy(sk.bowRest); return; }
+  const w = Math.min(1, A.t / .18, Math.max(0, (A.end - A.t) / .2)), k = Math.max(0, Math.min(1, (A.t - .15) / .3)) * (A.t > A.rel ? Math.max(0, 1 - (A.t - A.rel) / .08) : 1); if (w <= 0) { sk.bow.quaternion.copy(sk.bowRest); return; }
+  const yaw = sk.g.rotation.y, dir = V(Math.sin(yaw), .06, Math.cos(yaw)), left = V(Math.cos(yaw), 0, -Math.sin(yaw)), right = left.clone().negate();
+  point(b.LA, dir.clone().addScaledVector(left, .12), w); point(b.LF, dir, w);                                           // braço do arco: reto para o alvo
+  point(b.RA, right.clone().multiplyScalar(.75).addScaledVector(dir, .35 - .8 * k).setY(.12), w);                        // cotovelo vai para trás enquanto puxa
+  point(b.RF, dir.clone().multiplyScalar(1 - .75 * k).addScaledVector(left, .95 * k).setY(.1), w);                        // a mão da corda chega no rosto
+  if (b.LH) { b.LH.getWorldQuaternion(_p).invert(); sk.bow.quaternion.copy(sk.bowRest).slerp(_p.multiply(basis(UP, dir)), w); } // o arco fica em pé, com a barriga para o alvo
+}
+
 /** Ergue um morto. owner: quem manda ({x, z}, o próprio objeto vivo). hit(alvo, função): o golpe (nulo nos fantasmas). */
 export function raise(role, x, z, { owner, hit = null, shoot = null, life = 35, ghost = false, tag = '' } = {}) {
   const R = ROLES[role] || ROLES.reaper, g = new THREE.Group(), y = groundY(x, z);
-  const ring = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color: R.ring, transparent: true, opacity: ghost ? .28 : .5, side: THREE.DoubleSide, depthWrite: false })); ring.position.y = .08; ring.userData.__keepVisible = true; ring.userData.__glbShared = true;
-  g.add(ring, prop(role)); scene.add(g); attachGlbToGroup(g, 'mob_skeleton', { targetHeight: R.h });
-  g.position.set(x, y - 2, z); dust(V(x, y, z), 10, 1.2, 2.4); // sai de dentro da terra
+  const ring = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: R.ring, transparent: true, opacity: ghost ? .22 : .38, side: THREE.DoubleSide, depthWrite: false })); ring.position.y = .08; ring.userData.__keepVisible = true; ring.userData.__glbShared = true;
+  const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: .9, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner).length, aim: null, dying: 0 };
+  g.add(ring); scene.add(g); attachGlbToGroup(g, 'mob_skeleton', { targetHeight: R.h, onReady: ({ inst, anim }) => dress(sk, inst, anim) });
+  g.position.set(x, y - 2, z); dust(V(x, y, z), 10, 1.2, 2.4); decal('rune', V(x, y, z), 1.3, 1.2, R.ring); // sai de dentro da terra, na cor da função
   for (let i = 0; i < 12; i++) glow.add(x + rv(.6), y + .1, z + rv(.6), rv(1), rand(1, 4), rv(1), rand(.5, 1), .24, .04, [1.5, .4, 2.4], [.2, 0, .4], 1, 1, 0);
-  const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: .9, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner).length };
   army.push(sk); return sk;
 }
 export function dismiss(sk) { const i = army.indexOf(sk); if (i >= 0) army.splice(i, 1); sk.g.__glbAnim?.dispose?.(); sk.g.traverse(o => { if (o.isMesh && !o.userData.__glbShared) { o.geometry?.dispose?.(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose?.()); } }); scene.remove(sk.g); }
@@ -52,11 +124,20 @@ export function dismissOf(owner, tag = null) { for (const sk of army.filter(a =>
 export const armyOf = owner => army.filter(a => a.owner === owner);
 
 function nearest(from, r, ok = null) { let best = null, bd = r; for (const e of enemies) { if (!e.alive || ok && !ok(e)) continue; const d = distXZ(from, e.pos); if (d < bd) { bd = d; best = e; } } return best; }
+const COL = { guard: [1.4, 2.2, 4], reaper: [2.6, .7, 4], archer: [2, 3.4, .6], shaman: [.5, 3, 2.6] };
+// o golpe de cada um tem a sua cara
+function strikeFx(sk, target) {
+  const p = target.pos, h = (target.height || 2) * .55, yaw = sk.g.rotation.y;
+  if (sk.role === 'reaper') { crescent(sk.pos, yaw + Math.PI, { r: 2.5, color: '#b46bff', tilt: .5, life: .3, y: 1.3 }); sparks(V(p.x, p.y + h, p.z), 8, COL.reaper, 6, .4); }
+  else if (sk.role === 'guard') { crescent(sk.pos, yaw + Math.PI, { r: 1.9, color: '#9cc4ff', tilt: -.2, life: .24, y: 1.1 }); sparks(V(p.x, p.y + h, p.z), 10, COL.guard, 7, .35); dust(V(p.x, p.y, p.z), 4, .8, 1.6); }
+  else if (sk.role === 'archer') sparks(V(p.x, p.y + h, p.z), 6, COL.archer, 5, .35);
+}
 /** A cada quadro. focus: o alvo que o mago escolheu (só vale para os mortos dele). */
 export function updateArmy(dt, mine, focus) {
   for (let i = army.length - 1; i >= 0; i--) {
     const sk = army[i], R = sk.R, own = sk.owner; sk.life -= dt; if (sk.atkCd > 0) sk.atkCd -= dt;
-    if (sk.life <= 0 || !own) { dismiss(sk); continue; }
+    if (sk.dying > 0) { sk.dying -= dt; sk.g.position.y -= dt * .9; if (sk.dying <= 0) dismiss(sk); continue; } // desmancha e afunda
+    if (sk.life <= 0 || !own) { sk.dying = 1.1; sk.aim = null; sk.g.__glbAnim?.play('die', .1, true); dust(sk.pos.clone(), 8, 1, 2); continue; }
     if (sk.rise > 0) { sk.rise -= dt; sk.g.position.y = sk.pos.y - 2 * Math.max(0, sk.rise / .9) ** 1.5; continue; }
     const f = sk.owner === mine && focus?.alive && distXZ(own, focus.pos) < 45 ? focus : null;
     // cada função escolhe o alvo do seu jeito
@@ -65,21 +146,27 @@ export function updateArmy(dt, mine, focus) {
     const stay = sk.role === 'archer' || sk.role === 'shaman' || !target; // arqueiro e xamã não largam o mago
     const gx = stay ? own.x + Math.cos(a) * home : target.pos.x, gz = stay ? own.z + Math.sin(a) * home : target.pos.z;
     const dx = gx - sk.pos.x, dz = gz - sk.pos.z, dist = Math.hypot(dx, dz), far = target ? distXZ(sk.pos, target.pos) : 1e9;
-    if (sk.role === 'shaman') { if (sk.atkCd <= 0) { sk.atkCd = R.cd; for (let k = 0; k < 5; k++) glow.add(own.x + rv(.5), sk.pos.y + .3, own.z + rv(.5), rv(.3), rand(1.5, 3), rv(.3), rand(.5, .9), .2, .04, [.5, 3, 2.6], [0, .3, .3], 1, 1, 0); } }
-    else if (target && far <= R.reach) {
+    // o tiro do arqueiro tem tempo: ergue o arco, puxa, solta
+    if (sk.aim) {
+      const A = sk.aim; A.t += dt; if (A.target.alive) sk.g.rotation.y = Math.atan2(A.target.pos.x - sk.pos.x, A.target.pos.z - sk.pos.z);
+      if (!A.shot && A.t >= A.rel) { A.shot = true; const t = A.target; if (t.alive) { const from = sk.pos.clone().setY(sk.pos.y + R.h * .78).add(V(Math.sin(sk.g.rotation.y) * .5, 0, Math.cos(sk.g.rotation.y) * .5)), d = t.pos.clone().setY(t.pos.y + (t.height || 2) * .55).sub(from), len = d.length(); sk.shoot?.(from, d.normalize()); later(Math.min(.4, len / 62), () => { if (t.alive) { strikeFx(sk, t); sk.hit?.(t, sk.role); } }); } }
+      if (A.t >= A.end) sk.aim = null; sk.g.__glbAnim?.play('idle', .15); continue;
+    }
+    if (sk.role === 'shaman') {
+      if (sk.atkCd <= 0) { sk.atkCd = R.cd; const o = sk.pos.clone().setY(sk.pos.y + 2.1); for (let k = 0; k <= 8; k++) { const u = k / 8; later(u * .25, () => glow.add(o.x + (own.x - o.x) * u, o.y + (sk.pos.y + 1.2 - o.y) * u + Math.sin(u * Math.PI) * .6, o.z + (own.z - o.z) * u, rv(.2), rand(.4, 1), rv(.2), rand(.4, .7), .2, .04, COL.shaman, [0, .3, .3], 1, 1, 0)); } }
+    } else if (target && far <= R.reach) {
       sk.g.rotation.y = Math.atan2(target.pos.x - sk.pos.x, target.pos.z - sk.pos.z);
       if (sk.atkCd <= 0) {
-        sk.atkCd = R.cd; sk.g.__glbAnim?.play('attack', .1, true);
-        if (sk.role === 'archer') { const from = sk.pos.clone().setY(sk.pos.y + 1.4), d = target.pos.clone().setY(target.pos.y + 1).sub(from).normalize(); sk.shoot?.(from, d); const t = target; later(Math.min(.35, far / 62), () => { if (t.alive) sk.hit?.(t, sk.role); }); }
-        else { if (!sk.ghost) sound.swordHit?.(); sk.hit?.(target, sk.role); }
+        sk.atkCd = R.cd;
+        if (sk.role === 'archer') { sk.aim = { t: 0, rel: .5, end: .85, target, shot: false }; continue; }
+        sk.g.__glbAnim?.play('attack', .1, true); const t = target; later(.22, () => { if (!t.alive || sk.dying > 0) return; if (!sk.ghost) sound.swordHit?.(); strikeFx(sk, t); sk.hit?.(t, sk.role); }); // o dano sai quando a lâmina chega
       }
       if (sk.role !== 'archer' || dist < 1.2) continue;
     }
     if (dist > (stay ? 1.2 : 1.4) && !(sk.role !== 'archer' && target && far <= R.reach)) {
       const spd = (target && !stay ? R.speed : 7.5) * Math.min(1, dist / 1.5 + .4);
       sk.pos.x += dx / dist * spd * dt; sk.pos.z += dz / dist * spd * dt; sk.pos.y = groundY(sk.pos.x, sk.pos.z); sk.g.position.copy(sk.pos);
-      if (!(sk.role === 'archer' && target && far <= R.reach)) sk.g.rotation.y = Math.atan2(dx, dz); sk.g.__glbAnim?.play(target && !stay ? 'run' : 'walk', .15);
+      if (!(sk.role === 'archer' && target && far <= R.reach)) sk.g.rotation.y = Math.atan2(dx, dz); sk.g.__glbAnim?.play(dist > 5 || target && !stay ? 'run' : 'walk', .15);
     } else if (!(target && far <= R.reach)) sk.g.__glbAnim?.play('idle', .2);
-    const orb = sk.g.children[1]?.userData.orb; if (orb) orb.position.y = 2.25 + Math.sin(performance.now() / 400) * .06;
   }
 }

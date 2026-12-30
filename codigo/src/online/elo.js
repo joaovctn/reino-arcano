@@ -13,7 +13,7 @@ import { banner, popNumber } from '../ui/hud.js';
 // @imports-end
 // Mora no mesmo lugar do botão de levantar: os dois nunca aparecem juntos (levantar tem a vez).
 export const BOND_NAMES = { aco: 'MURALHA DE AÇO', chuva: 'CHUVA SOBRE O ESCUDO', tempestade: 'LÂMINA TEMPESTADE', abismo: 'CAVALEIRO DO ABISMO', ceu: 'CÉU DE FLECHAS', cometa: 'FLECHA COMETA', cacada: 'CAÇADA SOMBRIA', convergencia: 'CONVERGÊNCIA', eclipse: 'ECLIPSE ARCANO', pacto: 'PACTO DE SANGUE' };
-const KEY = 'Digit0'; let btn = null, v = 0, mate = 0, mateName = '', pair = '', lifting = false, told = false;
+const KEY = 'KeyR'; let btn = null, v = 0, mate = 0, mateName = '', pair = '', lifting = false, told = false;
 const ready = () => v >= 100 && mate > 0;
 function fire() { if (ready() && !lifting && !online.dead) online.act('Act', 'elo', []); }
 function make() {
@@ -23,7 +23,7 @@ function make() {
 }
 function paint() {
   if (!btn) make(); const on = ready(); btn.classList.toggle('on', on); btn.style.setProperty('--f', Math.min(100, v) + '%');
-  btn.textContent = on ? `🔗 ${tr(BOND_NAMES[pair] || 'TÉCNICA CONJUNTA')}${MOBILE ? '' : ' · ' + tr('tecla 0')}` : v >= 100 ? `🔗 ${tr('Elo cheio')}` : `🔗 ${v}%`;
+  btn.textContent = on ? `🔗 ${tr(BOND_NAMES[pair] || 'TÉCNICA CONJUNTA')}${MOBILE ? '' : ' · ' + tr('tecla R')}` : v >= 100 ? `🔗 ${tr('Elo cheio')}` : `🔗 ${v}%`;
 }
 /** A cada quadro: some quando o botão de levantar está na tela, no duelo, morto ou com o menu aberto. */
 export function eloFrame(liftShown) { lifting = liftShown; if (!btn && v <= 0) return; if (!btn) make(); btn.hidden = v <= 0 || liftShown || online.dead || !!online.arena || !!online.vale || S.paused; }
