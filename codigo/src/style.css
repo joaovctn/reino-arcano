@@ -751,3 +751,6 @@ body.desktop #pctip:not([hidden]){display:block;position:fixed;left:14px;bottom:
 body:has(#pause:not([hidden])) :is(#oncard,#onregion,#toast,#bookcard,#banner){visibility:hidden}
 body:has(.overlay:not([hidden])) #perfcard,body:has(.on-ov) #perfcard{display:none}
 #perfrep.overlay{z-index:80}#perfrep textarea{width:min(680px,94vw);box-sizing:border-box;background:#0b0d14;color:#d7dbe8;border:1px solid #3a4160;border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,monospace;resize:none;user-select:text}
+/* v138: levantar o parceiro */
+#liftbtn{position:fixed;left:50%;bottom:34%;transform:translateX(-50%);z-index:31;padding:12px 20px;font:700 15px system-ui;color:#fff;border:2px solid #facc15;border-radius:14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;background:linear-gradient(90deg,#15803d var(--f,0%),#1c2130e6 var(--f,0%));box-shadow:0 4px 18px #000a}
+#liftbtn[hidden]{display:none}#onlifted{margin:0 0 10px;padding:8px 10px;border-radius:10px;border:1px solid #4ade80;color:#dcfce7;font-weight:700;background:linear-gradient(90deg,#166534 var(--f,0%),#14241b var(--f,0%))}

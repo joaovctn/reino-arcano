@@ -48,6 +48,7 @@ public partial class Zone
         if (what is "friend" or "party" or "trade" or "arena" or "clan" && A(0) is "ask" or "invite" && Players.TryGetValue(N(1), out var hired) && hired.Brain is not null) { p.Say("msg", $"{hired.Name} é um mercenário: só luta, não conversa."); return; }
         switch (what)
         {
+            case "lift": LiftAct(p, N(0), A(1) == "1"); break;
             case "dodge": if (!p.Dead && p.StunT <= 0 && p.Stam >= 25) { p.Stam -= 25; /* o mesmo custo de DODGE_CFG: com 30 aqui, quem tinha 25 a 29 rolava sem proteção */ p.InvulnT = Math.Max(p.InvulnT, .45); if (Spec(p, "sombra")) p.Buffs["sombra"] = Now + 3; } break;
             case "hall": HallAct(p, A(0), A(1), N(2)); break; case "elixir": Drink(p, A(0)); break; case "ride": RideAct(p, A(0), A(1)); break; case "smash": Smash(p, N(0)); break; case "hold": HoldAct(p, A(0)); break; case "kit": KitAct(p, A(0), N(1), A(2)); break; case "inspect": Inspect(p, N(0)); break; case "talent": TalentAct(p, A(0), A(1)); break; case "pet": PetAct(p, A(0), A(1)); break; case "puzzle": PuzzleAct(p, A(0), A(1), A(2)); break; case "soar": SoarAct(p, A(0)); break; case "reborn": Rebirth(p); break; case "vale": ValeAct(p, A(0)); break; case "home": HomeAct(p, A(0), N(1)); break; case "bond": BondAct(p, A(0), N(1)); break;
             case "mount": Mount(p, A(0) == "1"); break;

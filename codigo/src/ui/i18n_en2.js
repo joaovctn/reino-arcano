@@ -4296,4 +4296,11 @@ export const EN2 = {
   'borrão': 'blur',
   // v137b
   'raios de sol': 'sun rays',
+  // v138
+  '🤝 Levantar': '🤝 Lift',
+  'segure 0': 'hold 0',
+  'está levantando você': 'is lifting you',
+  'levantou você': 'lifted you',
+  'levantou': 'lifted',
+  'Você levantou': 'You lifted',
 };

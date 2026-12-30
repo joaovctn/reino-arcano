@@ -99,6 +99,7 @@ import { armSpin, remoteArm } from '../magic/arm_combat.js';
 import { followRide, riderLean } from '../world/ride_calc.js';
 import { seatRider } from '../world/steed.js';
 import { chargeShow } from '../magic/charge_show.js';
+import { liftEvent, liftNear } from './lift.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -228,6 +229,8 @@ function event(ev) {
   else if (k === 'loot') { qolEvent(k, a); lootFound(a); }
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.levelUp(); } }
   else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (ev[5] && o && distXZ(o.g.position, player) < 45) { const f = V(-Math.sin(c), 0, -Math.cos(c)), q = o.g.position.clone(); burstOut(Math.min(2, ev[5]), q, o.cls); chargeShow(b, ev[5], q, f, aimedSpot(q, f, mobs.values())); } }
+  else if (k === 'lift' || k === 'lifted' || k === 'up') liftEvent(k, a, b);
+  else if (k === 'rise') { const t = others.get(a), p = others.get(b); if (t) feed(p ? `🤝 ${p.name} ${tr('levantou')} ${t.name}` : `🤝 ${tr('Você levantou')} ${t.name}`); }
   else if (k === 'fall') { const o = others.get(a); if (o && !online.vale) feed(`${o.name} caiu em combate`); }
   else if (k === 'fix') { player.x = a; player.z = b; if (c !== undefined) { player.yaw = c; player.pitch = 0; } player.mx = player.mz = 0; lastSent = null; }
   else if (k === 'no') { if (b === 'mp') S.noMana = .4; else if (b === 'arena') banner('⚔️ No X1 a técnica suprema não vale', 2); else if (b === 'lv') banner(`🔒 ${skillName(a)} abre no nível ${online.cat.open?.[a] || '?'}`, 1.8); }
@@ -373,8 +376,9 @@ export function updateOnline(dt) {
   if ((sendT -= dt) <= 0 && !online.dead) { sendT = .1; const m = [+player.x.toFixed(2), +player.z.toFixed(2), +player.yaw.toFixed(2)]; if (!lastSent || m.some((v, i) => Math.abs(v - lastSent[i]) > .02)) { lastSent = m; call('Move', ...m); } }
   if (hitT > 0 && (hitT -= dt) <= 0 && hits.size) { call('Hit', [...hits].slice(0, 24)); hits.clear(); }
   const now = performance.now(), labels = (nameT -= dt) <= 0; if (labels) nameT = .5;
+  let fallen = null, fallenD = 4;
   for (const o of others.values()) {
-    const s = sample(o.buf, now - DELAY); if (!s) continue; const g = o.g; if (!g.visible) { g.visible = true; g.position.set(s.x, 0, s.z); }
+    const s = sample(o.buf, now - DELAY); if (!s) continue; const g = o.g; if (s.st === 2) { const d = distXZ(s, player); if (d < fallenD) { fallenD = d; fallen = o; } } if (!g.visible) { g.visible = true; g.position.set(s.x, 0, s.z); }
     const v = Math.hypot(s.x - g.position.x, s.z - g.position.z) / Math.max(dt, .001); g.position.set(s.x, groundY(s.x, s.z), s.z); o.st.speed += (Math.min(v, 30) - o.st.speed) * Math.min(1, dt * 9);
     let spin = 0; if (o.move) { o.move.t += dt; const u = o.move.t / o.move.d; if (u >= 1) o.move = null; else { o.st.move = o.move.name; o.st.u = o.st.uRaw = u; spin = o.move.spin * 6.283 * u; } } if (!o.move) o.st.move = null;
     const near0 = distXZ(s, player) < 40, down = s.st === 2; if (o.move) o.fightT = 1.4; else o.fightT = Math.max(0, (o.fightT || 0) - dt); const vk = Math.min(1, dt * 9), px = o.px ?? s.x, pz = o.pz ?? s.z; o.vx = (o.vx || 0) + ((s.x - px) / Math.max(dt, .001) - (o.vx || 0)) * vk; o.vz = (o.vz || 0) + ((s.z - pz) / Math.max(dt, .001) - (o.vz || 0)) * vk; o.px = s.x; o.pz = s.z;
@@ -383,6 +387,7 @@ export function updateOnline(dt) {
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · ${o.reborn ? '✦' + o.reborn + ' ' : ''}Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
+  liftNear(fallen);
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
   tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }

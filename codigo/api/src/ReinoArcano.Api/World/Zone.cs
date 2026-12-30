@@ -24,6 +24,7 @@ public class Window { public required Skill S; public string? Fx; public bool Co
 public class Player(int id, int account, string name, Character c)
 {
     public readonly int Id = id, Account = account; public readonly string Name = name; public readonly Character C = c;
+    public int Lifting; public double LiftT; // levantar o parceiro caído (Zone.Revive.cs)
     public double X = c.X, Z = c.Z, Yaw, Hp = c.Hp <= 0 ? c.MaxHp : Math.Min(c.Hp, c.MaxHp), Mp = 100, Budget = Zone.MoveCap, InvulnT = 3, HurtT = 99, PotT, ChatT, ReportT;
     public Brain? Brain; public int HomeIn, BondFrom; public bool Dead, Dirty, Mounted; public int Ver = 1, Moving, Inst, Strike; public double Stam = 100;
     public Vault Vault = new(); public double CalledAt = -99; public Party? Party; public Trade? Trade; public int ArenaFrom, FriendFrom; public double AwayAt = -1, HoldAt, LookAt; public string HoldSk = ""; public double SwingAt, LanceUntil = -1, RideHurt, RideHitT, SmashAt; public readonly HashSet<int> Speared = []; public double StunT, StunImm, SlowT, SlowImm; public double FoughtT = -99, SoulsT; public int Souls; public double GatherT; public int GatherN, InvitedBy, ClanInvite, TradeFrom;
@@ -369,7 +370,7 @@ public partial class Zone
         foreach (var p in Players.Values)
         {
             if (p.AwayAt >= 0) { HoldStill(p); if (MatchOf(p) is null) p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 60 : MoveCap, p.Budget + (p.Mounted ? MountRate * (Data.MountOf(p.C)?.Speed ?? 1.7) : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
-            TickTraining(p); if (p.Dead) continue; Scout(p); if (p.LanceUntil >= Now) TickLance(p);
+            TickTraining(p); if (p.Dead) continue; TickLift(p, dt); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
             p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8) && !Rule(p.Inst, "jejum") && !Rule(p.Inst, "sangria")) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);
         }
@@ -467,7 +468,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     {
         dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg); Tally(p, 0, dmg);
         if (p.Hp > 0 || Stubborn(p)) return;
-        Deaths++; p.Hp = 0; p.Dead = true; p.StunT = 0; p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
+        Deaths++; p.Hp = 0; p.Dead = true; p.LiftT = 0; p.Lifting = 0; p.StunT = 0; p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
         Report(p, "dead", NameOf(m)); p.Say("dead", NameOf(m)); Grow(m, p); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });
     }
     private void Near(double x, double z, int inst, Action<Player> f) { foreach (var o in Players.Values) if (o.Inst == inst && Dist(o.X, o.Z, x, z) < Data.View) f(o); }

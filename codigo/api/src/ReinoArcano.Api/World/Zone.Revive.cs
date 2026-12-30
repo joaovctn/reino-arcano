@@ -17,4 +17,23 @@ public partial class Zone
         }
         p.Say("msg", "Não há lugar seguro por perto. Renasça em Valdória.");
     }
+
+    // ---------- levantar o parceiro ----------
+    // Quem está de pé e a até 4 m de um caído segura o botão por 3 s e o levanta ali mesmo, com 40% da vida. Levar um golpe interrompe (o que já
+    // foi feito fica guardado). É o que faz a dupla existir: um cai, o outro decide entre continuar batendo e ir buscar. Não vale em duelo nem arena.
+    public const double LiftS = 3, LiftR = 4;
+    private void LiftAct(Player p, int id, bool on) => p.Lifting = on && CanLift(p, id) is not null ? id : 0;
+    private Player? CanLift(Player p, int id) => !p.Dead && Players.TryGetValue(id, out var t) && t != p && t.Dead && t.Inst == p.Inst && MatchOf(t) is null && MatchOf(p) is null && Dist(p.X, p.Z, t.X, t.Z) <= LiftR ? t : null;
+    private void TickLift(Player p, double dt)
+    {
+        if (p.Lifting == 0) return; var t = CanLift(p, p.Lifting);
+        if (t is null || p.HurtT < .3) { p.Lifting = 0; p.Say("lift", 0, 0); t?.Say("lifted", p.Name, -1); return; }
+        var was = t.LiftT; t.LiftT += dt;
+        if (t.LiftT >= LiftS)
+        {
+            t.Dead = false; t.LiftT = 0; t.Hp = Math.Round(t.C.MaxHp * .4); t.Mp = Math.Max(t.Mp, 40); t.InvulnT = 3; t.HurtT = 99; t.Budget = MoveCap; t.LX = t.X; t.LZ = t.Z; t.Dirty = true; p.Lifting = 0;
+            SendMe(t); t.Say("up", p.Name); p.Say("lift", 0, 0); Near(t.X, t.Z, t.Inst, o => o.Say("rise", t.Id, p.Id)); return;
+        }
+        if ((int)(t.LiftT * 5) != (int)(was * 5)) { var f = Math.Round(t.LiftT / LiftS, 2); p.Say("lift", t.Id, f); t.Say("lifted", p.Name, f); }
+    }
 }
