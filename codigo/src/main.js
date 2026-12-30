@@ -498,11 +498,13 @@ function adapt() {
   // Antes de mexer na imagem: o gargalo é a quantidade de coisas desenhadas? Então corta geometria e DEVOLVE a resolução (medido num Adreno 642L:
   // o jogo tinha descido a 0,58 de resolução e cortado todos os efeitos, e continuava a 30 quadros, porque o peso era de 3,3 milhões de triângulos).
   const heavy = geoBound(sysTime.desenho || 0, perf.fps), slow = perf.fps < (MOBILE ? 36 : 42); lastGeo ||= t + 7000; // os primeiros segundos são de carga: não contam
-  if (heavy && r < base - .01 && !ratioUps && t - lastRatioSwap >= 4000) { ratioUps = 1; lastRatioSwap = t; setRatio(base); try { localStorage.setItem('reino-res', getRatio()); } catch { /* ignora */ } return; } // a resolução baixa não estava ajudando: sobe de volta de uma vez (cada troca de resolução engasga) e uma única vez por sessão; se a placa não aguentar, a regra normal desce de novo e fica
+  // No CELULAR essa volta à resolução cheia saiu (v149): três testes de peso no aparelho do dono mostraram que lá o custo é de pixel
+  // (resolução 0,6 = 30 quadros; 1,0 = 16), não de geometria. Segurar a resolução no alto era o que deixava o jogo a 16 quadros.
+  if (!MOBILE && heavy && r < base - .01 && !ratioUps && t - lastRatioSwap >= 4000) { ratioUps = 1; lastRatioSwap = t; setRatio(base); try { localStorage.setItem('reino-res', getRatio()); } catch { /* ignora */ } return; } // a resolução baixa não estava ajudando: sobe de volta de uma vez (cada troca de resolução engasga) e uma única vez por sessão; se a placa não aguentar, a regra normal desce de novo e fica
   if (heavy && slow) {
     geoGood = 0; if (geo.cut < 3) { if (++geoBad >= 2 && t - lastGeo > 3000) { geoBad = 0; lastGeo = t; if (geoUp) geo.lock = geo.cut + 1; applyGeo(geo.cut + 1); } return; } // geometria primeiro; efeitos só depois de esgotar
   } else { geoBad = 0; if (perf.fps >= 56 && perf.tier === 0 && geo.cut > geo.lock) { if (++geoGood >= 8 && t - lastGeo > 8000) { geoGood = 0; lastGeo = t; geoUp = true; applyGeo(geo.cut - 1); } } else geoGood = 0; }
-  const res = stepPerfAdapt({ fps: perf.fps, ratio: r, maxRatio: max, tier: perf.tier, bad, good, mobile: MOBILE, base, keepRatio: heavy });
+  const res = stepPerfAdapt({ fps: perf.fps, ratio: r, maxRatio: max, tier: perf.tier, bad, good, mobile: MOBILE, base, keepRatio: heavy && !MOBILE });
   bad = res.bad; good = res.good;
   if (res.changedRatio && (t - lastRatioSwap) >= 4000) { lastRatioSwap = t; resCeil = learnCeil(resCeil, r, res.ratio, base); setRatio(res.ratio); try { localStorage.setItem('reino-res', res.ratio); } catch { /* ignora */ } }
   if (res.changedTier) setTier(res.tier);

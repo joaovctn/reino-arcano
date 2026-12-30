@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { pick, rand } from '../core/math.js';
 import { flagAt, heightAt } from './terrain.js';
-import { Q, level } from '../config.js';
+import { MOBILE, Q, level } from '../config.js';
 import { scene } from '../core/engine.js';
 import { UP, V, WHITE } from '../core/util.js';
 import { makeThing } from './things.js';
@@ -19,6 +19,9 @@ import { settings } from '../core/settings.js';
 import { cullInstances } from '../core/lighten.js';
 import { geo } from '../core/geo.js';
 // @imports-end
+// No celular, folha e mato com recorte não RECEBEM sombra (continuam fazendo sombra no chão). Cada pixel de folha consultava o mapa de
+// sombra várias vezes, e as folhas se empilham na tela: no teste de peso do aparelho do dono elas eram um terço do quadro.
+const leafy = mat => MOBILE && [].concat(mat).some(m => m?.alphaTest > 0 || m?.transparent || /^Leaves/.test(m?.name || '')); // a copa dos modelos prontos só ganha o recorte depois de carregar: vale o nome
 // @exported
 export const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export class Kind {
@@ -29,7 +32,7 @@ export class Kind {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion();
     this.meshes = this.parts.map(p => {
       const im = new THREE.InstancedMesh(p.geo, p.mat, n);
-      im.castShadow = !!Q.shadow && this.o.shadow !== false; im.receiveShadow = true; im.frustumCulled = false; scene.add(im); return cullInstances(im, true);
+      im.castShadow = !!Q.shadow && this.o.shadow !== false; im.receiveShadow = !leafy(p.mat); im.frustumCulled = false; scene.add(im); return cullInstances(im, true);
     });
     this.items.forEach((it, i) => {
       m.compose(V(it.x, it.y, it.z), q.setFromAxisAngle(UP, it.rot), V(it.s, it.s, it.s));
@@ -117,7 +120,7 @@ function farCrown(y) { const g = new THREE.IcosahedronGeometry(1, 0), p = g.attr
 export function plantTrees() {
   for (const [type, T] of Object.entries(TREE)) {
     const n = trees.filter(t => t.type === type).length; if (!n) continue;
-    const mk = (geo, mat, shadow) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; scene.add(im); return cullInstances(im); };
+    const mk = (geo, mat, shadow) => { const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = shadow; im.receiveShadow = !leafy(mat); im.frustumCulled = false; im.count = 0; scene.add(im); return cullInstances(im); };
     treeMesh[type] = { hiT: mk(T.hi[0], T.bark, !!Q.shadow), hiL: mk(T.hi[1], T.leaf, !!Q.shadow), loT: mk(T.lo[0], T.bark, false), loL: mk(T.lo[1], T.leaf, false) };
     treeMesh[type].hiT.userData.lowShadow = treeMesh[type].loT; treeMesh[type].hiL.userData.lowShadow = treeMesh[type].loL;
     if (T.cards) treeMesh[type].hiC = mk(T.cards, cardMat, !!Q.shadow);

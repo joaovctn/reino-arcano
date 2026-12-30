@@ -11,7 +11,7 @@ import { KINDS, TREE, treeMesh } from '../world/vegetation.js';
 import { toast } from '../meta/achievements.js';
 import { banner } from '../ui/hud.js';
 import { ASSET_BY_ID, ASSET_CATALOG, ASSET_STYLE, buildingLod, computeNormalizeTransform, matchBoneName, matchClipName, resolveAssetId, sanitizeManifest } from './assets3d_calc.js';
-import { level } from '../config.js';
+import { MOBILE, level } from '../config.js';
 import { ArmRig } from '../fx/armrig.js';
 import { equip } from '../fx/herokit.js';
 import { feedTrail } from '../fx/classfx.js';
@@ -477,6 +477,7 @@ async function applyManifestNatureSwaps() {
     if (leaf) {
       if (tm.hiL) { tm.hiL.geometry = leaf.geo; tm.hiL.material = leaf.mat; }
       if (tm.loL && level > 0) { tm.loL.geometry = farLeaves(crownOne(single, type), 34, 2.7); tm.loL.material = leaf.mat; tm.loT.material = bark.mat; }
+      if (MOBILE) for (const im of [tm.hiL, tm.loL]) if (im) im.receiveShadow = false; // no celular a copa não recebe sombra (continua fazendo): cada pixel de folha consultava o mapa de sombra, e folha se empilha
     } else if (tm.hiL) {
       tm.hiL.visible = false;
     }

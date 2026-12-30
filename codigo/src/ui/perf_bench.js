@@ -28,7 +28,7 @@ export function startBench() {
     ['como está agora', () => () => {}],
     ['resolução 0,6', res(.6)], ['resolução 1,0', res(1)], [`resolução ${Math.min(devicePixelRatio, 1.5).toFixed(2)}`, res(Math.min(devicePixelRatio, 1.5))],
     ['BASE (resolução 1,0)', res(1)],
-    ...passes, ['sem pós-efeitos', flag('plain')], ['sem refazer a sombra', flag('noShade')],
+    ...passes, ['sem refazer a sombra', flag('noShade')], // "sem pós-efeitos" saiu: desenhava direto na tela cheia, em resolução maior, e a medida não valia
     [`sem grama (${K.grama.length})`, () => hide(K.grama)], [`sem folhas e mato, com recorte (${K.folhas.length})`, () => hide(K.folhas)], [`sem troncos e pedras, sem recorte (${K.troncos.length})`, () => hide(K.troncos)], [`sem bonecos (${K.bonecos.length})`, () => hide(K.bonecos)],
     [`sem peças soltas (${K.pecas.length})`, () => hide(K.pecas)], [`sem chão (${K.chao.length})`, () => hide(K.chao)], [`sem céu, água e efeitos (${K.resto.length})`, () => hide(K.resto)],
     ['sem botões e textos na tela', () => { hud.style.visibility = 'hidden'; return () => { hud.style.visibility = ''; }; }],
