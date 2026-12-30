@@ -85,6 +85,7 @@ import { openHealth } from './meta/health_panel.js';
 import { RUN } from './world/ride_calc.js';
 import { WALK } from './world/residents_calc.js';
 import { closeWindow, cursorBack, cursorIsFree, cursorLocked, freeCursor, inRealm, initPcKeys, isTyping, pcKey, tickPc, windowOpen } from './ui/pc_keys.js';
+import { padOrder } from './ui/skill_order.js';
 // @imports-end
 // luz da lanterna do herói: nasce com o jogo (força 0). Criada na primeira partida, mudava o número de luzes e recompilava todos os shaders
 const heroLight = new THREE.PointLight('#ffe2bd', 0, 22, 1.5); scene.add(heroLight);
@@ -153,7 +154,7 @@ addEventListener('keydown', e => {
   const curCls = getActiveHeroClass();
   if (curCls.id !== 'mage') {
     const clsIdx = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code);
-    if (clsIdx >= 0) { if (!e.repeat && !holdDown(curCls.skills[clsIdx], e.code)) castClassSkill(clsIdx); return; }
+    if (clsIdx >= 0) { const si = padOrder(curCls)[clsIdx] ?? clsIdx; if (!e.repeat && !holdDown(curCls.skills[si], e.code)) castClassSkill(si); return; } // a tecla é a do lugar; a técnica é a que o jogador pôs ali
     if (e.code === 'Digit8' && curCls.supreme) { castClassSkill(curCls.supreme.id); return; }
     if (e.code === 'Digit9' && curCls.supreme2) { castClassSkill(curCls.supreme2.id); return; }
     const extraIdx = ['Digit6', 'Digit7'].indexOf(e.code);

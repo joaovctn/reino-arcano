@@ -4386,4 +4386,9 @@ export const EN2 = {
   'ARMA QUEBRADA: ele bate 25% mais fraco': 'WEAPON BROKEN: it hits 25% weaker',
   'COURAÇA RACHADA: ele apanha 20% a mais': 'SHELL CRACKED: it takes 20% more damage',
   'Todo chefe tem duas partes: bata pela frente para quebrar a arma, pelas costas para rachar a couraça.': 'Every boss has two parts: hit from the front to break the weapon, from behind to crack the shell.',
+  // v151: trocar técnicas de lugar
+  'Toque numa técnica e depois na outra: as duas trocam de lugar.': 'Tap one technique and then another: the two swap places.',
+  'Agora toque na técnica que vai trocar com ela.': 'Now tap the technique to swap with it.',
+  'Trocar técnicas de lugar': 'Swap techniques',
+  'Voltar à ordem original': 'Back to the original order',
 };

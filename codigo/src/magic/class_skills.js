@@ -55,6 +55,7 @@ import { exploreStrike } from '../world/explore29.js';
 import { HOLD_COST, HOLD_K } from './charge.js';
 import { chargeShow } from './charge_show.js';
 import { ARMY, army, armyOf, dismiss, dismissOf, raise, updateArmy } from './army.js';
+import { openSkillOrder, padOrder } from '../ui/skill_order.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -811,16 +812,18 @@ export function refreshClassSkillBar() {
     ${atkRem > 0.05 ? `<span class="l2-cd">${atkRem.toFixed(1)}</span>` : ''}
   </button>` : '';
 
-  const arcBtns = cls.skills.map((sk, idx) => {
-    const st = skillState(cls, sk, now), cdTxt = st.over;
-    return `<button class="l2-sk l2-sk-${idx} ${st.cls}${held.id === sk.id ? ` hold h${held.lv}` : ''}" data-csk="${idx}"${kbd(idx + 1)} title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
+  // cada lugar do arco (e cada tecla de 1 a 5) mostra a técnica que o jogador pôs ali (ui/skill_order.js)
+  const arcBtns = padOrder(cls).map((si, idx) => {
+    const sk = cls.skills[si], st = skillState(cls, sk, now), cdTxt = st.over;
+    return `<button class="l2-sk l2-sk-${idx} ${st.cls}${held.id === sk.id ? ` hold h${held.lv}` : ''}" data-csk="${si}"${kbd(idx + 1)} title="${sk.name}: ${sk.desc}" style="border-color:${cls.accent}cc">
       <span>${sk.icon}</span>
-      <span class="l2-k">${sk.key}</span>
+      <span class="l2-k">${idx + 1}</span>
       ${cdTxt}
     </button>`;
   }).join('');
 
-  let padHtml = bigAtk + arcBtns; if (desk) { barHtml = padHtml + extraSlots + supBtn + sup2Btn + '<u></u>' + dodgeBtn + parryBtn + stanceBtn + tgtBtn; padHtml = ''; } if (el.__h === barHtml && clusterEl.__h === padHtml) return; // nada mudou: não troca o botão embaixo do dedo
+  const core = bigAtk + arcBtns; let padHtml = core + '<button id="mageed" data-cedit="1" title="Trocar técnicas de lugar">✏️</button>'; // o lápis abre a troca de lugar (no computador ela fica em Configurações)
+  if (desk) { barHtml = core + extraSlots + supBtn + sup2Btn + '<u></u>' + dodgeBtn + parryBtn + stanceBtn + tgtBtn; padHtml = ''; } if (el.__h === barHtml && clusterEl.__h === padHtml) return; // nada mudou: não troca o botão embaixo do dedo
   el.innerHTML = el.__h = barHtml; clusterEl.innerHTML = clusterEl.__h = padHtml;
 
   const tBtn = el.querySelector('[data-ctgt]');
@@ -839,6 +842,7 @@ export function refreshClassSkillBar() {
 
   const padEl = desk ? el : clusterEl, bBtn = padEl.querySelector('[data-cbasic]');
   if (bBtn) bBtn.addEventListener('pointerdown', e => { padDown(e); });
+  padEl.querySelector('[data-cedit]')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openSkillOrder(); });
   padEl.querySelectorAll('button[data-csk]').forEach(b => {
     b.addEventListener('pointerdown', e => { padDown(e); });
   });

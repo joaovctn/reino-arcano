@@ -6,6 +6,8 @@ import { $ } from '../core/util.js';
 import { tr } from './i18n.js';
 import { RESERVED_CODES } from '../core/keymap.js';
 import { barKeyOrder, openHotbarEditor } from './hotbar.js';
+import { getActiveHeroClass } from '../magic/class_skills.js';
+import { openSkillOrder } from './skill_order.js';
 // @imports-end
 // Clicou num botão da lista → a próxima tecla (ou botão do controle) vira a nova ligação.
 // Se a tecla já era de outra magia, as duas trocam — nunca ficam duas magias na mesma tecla.
@@ -23,7 +25,7 @@ export function renderKeybinds() {
   kb.innerHTML = `<p class="hint" style="margin:0 0 8px">${tr('As magias seguem a ordem da barra: a primeira é a tecla 1, a segunda a 2, e assim até 0, - e =. Para trocar o número de uma magia, mude o lugar dela na barra.')}</p><div class="row"><button class="alt" id="bindbar">⚙️ ${tr('Mudar a ordem das magias')}</button></div>` + loose.map(s =>
     `<div class="row" style="justify-content:space-between"><span>${s.icon} ${tr(s.name)}</span><button class="alt" data-spell="${s.id}">${capturing?.kind === 'key' && capturing.id === s.id ? (captureMsg || tr('aperte uma tecla…')) : keyLabel(spellKey(s.id))}</button></div>`).join('');
   for (const b of kb.querySelectorAll('button[data-spell]')) b.onclick = () => { capturing = { kind: 'key', id: b.dataset.spell }; captureMsg = ''; renderKeybinds(); };
-  kb.querySelector('#bindbar').onclick = () => { $('setov').hidden = true; openHotbarEditor(); };
+  kb.querySelector('#bindbar').onclick = () => { $('setov').hidden = true; if (getActiveHeroClass().id === 'mage') openHotbarEditor(); else openSkillOrder(); }; // as outras classes trocam as técnicas de 1 a 5 de lugar
   const pb = $('padbinds');
   pb.innerHTML = PAD_ACTIONS.map(([id, label]) =>
     `<div class="row" style="justify-content:space-between"><span>${tr(label)}</span><button class="alt" data-pad="${id}">${capturing?.kind === 'pad' && capturing.id === id ? tr('aperte um botão…') : padLabel(padButton(id))}</button></div>`).join('');
