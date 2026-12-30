@@ -135,6 +135,12 @@ export function plantTrees() {
     tr.thing = makeThing({ kind: 'tree', pos: V(tr.x, tr.y, tr.z), radius: T.r * tr.s, height: T.h * tr.s, hp: 1, mats: [T.bark, T.leaf], tr, take: () => takeTree(tr) });
   }
 }
+// Celular: fora do raio de perto, a copa é SÓLIDA (sem recorte). Folha recortada é o desenho caro do aparelho: cada placa pinta a
+// tela inteira dela e joga fora os pixels vazios, uma por cima da outra. A copa sólida esconde o que está atrás e custa uma fração.
+export function addSolidCrown(type, geo, mat) {
+  const tm = treeMesh[type], n = trees.filter(t => t.type === type).length; if (!tm || !n || tm.solL) return;
+  const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false; im.count = 0; scene.add(im); tm.solL = cullInstances(im); im.setColorAt(0, WHITE); treeDirty = true;
+}
 // árvores perto usam o modelo detalhado; longe, o simples
 let treeK = 1;
 export function updateTrees() {
@@ -146,13 +152,13 @@ export function updateTrees() {
     if (tr.dead) continue;
     const tm = treeMesh[tr.type], c = n[tr.type], d2 = (tr.x - player.x) ** 2 + (tr.z - player.z) ** 2, hi = d2 < R2;
     if (d2 > F2 && settings.lod !== false) { const j = c[2]++; tm.far.setMatrixAt(j, tr.m); tm.far.setColorAt(j, tr.color); continue; } // longe demais: silhueta
-    const T = hi ? tm.hiT : tm.loT, L = hi ? tm.hiL : tm.loL, i = c[hi ? 0 : 1]++;
+    const T = hi ? tm.hiT : tm.loT, L = hi ? tm.hiL : tm.solL || tm.loL, i = c[hi ? 0 : 1]++;
     T.setMatrixAt(i, tr.m); L.setMatrixAt(i, tr.m); L.setColorAt(i, tr.color);
     if (hi && tm.hiC) { tm.hiC.setMatrixAt(i, tr.m); tm.hiC.setColorAt(i, tr.color); }
   }
   for (const type in treeMesh) {
     const tm = treeMesh[type], [h, l, f] = n[type];
-    tm.hiT.count = tm.hiL.count = h; if (tm.hiC) tm.hiC.count = h; tm.loT.count = tm.loL.count = l; tm.far.count = f;
+    tm.hiT.count = tm.hiL.count = h; if (tm.hiC) tm.hiC.count = h; tm.loT.count = l; tm.loL.count = tm.solL ? 0 : l; if (tm.solL) tm.solL.count = l; tm.far.count = f;
     for (const im of Object.values(tm)) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; }
   }
 }

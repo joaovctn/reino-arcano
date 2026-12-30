@@ -7,7 +7,7 @@ import { applyBiomePbrMood, applyExternalBiomeTextures } from './pbr_biomes.js';
 import { S, player } from '../state.js';
 import { groundY } from '../world/buildings.js';
 import { unbatchThing } from '../world/things.js';
-import { KINDS, TREE, treeMesh } from '../world/vegetation.js';
+import { KINDS, TREE, addSolidCrown, treeMesh } from '../world/vegetation.js';
 import { toast } from '../meta/achievements.js';
 import { banner } from '../ui/hud.js';
 import { ASSET_BY_ID, ASSET_CATALOG, ASSET_STYLE, buildingLod, computeNormalizeTransform, matchBoneName, matchClipName, resolveAssetId, sanitizeManifest } from './assets3d_calc.js';
@@ -432,6 +432,38 @@ function crown(g, type, one = false) {
   return mergeGeometries([a, prep(inner)]);
 }
 // Versão de longe: em vez da bolota lisa, uma parte das próprias folhas, aumentadas para cobrir a mesma área.
+// ---------- copa sólida (celular, fora do raio de perto) ----------
+// A forma sai da caixa da copa do modelo: uma bolota irregular (carvalho, retorcida) ou dois cones (pinheiro). 80 faces, sem recorte.
+function solidCrownGeo(g, type) {
+  g.computeBoundingBox(); const b = g.boundingBox, c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()).multiplyScalar(.5);
+  if (type === 'pine') { const r = Math.max(s.x, s.z) * .92, a = new THREE.ConeGeometry(r, s.y * 1.35, 7, 1).translate(c.x, b.min.y + s.y * .68, c.z), t = new THREE.ConeGeometry(r * .6, s.y * 1.05, 7, 1).translate(c.x, b.max.y - s.y * .52, c.z); return mergeGeometries([a.toNonIndexed(), t.toNonIndexed()]); }
+  const o = new THREE.IcosahedronGeometry(1, 1), p = o.attributes.position, n = o.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = .8 + .28 * (Math.sin(v.x * 12.9898 + v.y * 78.233 + v.z * 37.719) * 43758.5453 % 1 + 1) % 1; n.setXYZ(i, v.x, v.y * .8 + .25, v.z); p.setXYZ(i, c.x + v.x * s.x * .9 * k, c.y + v.y * s.y * .88 * k, c.z + v.z * s.z * .9 * k); } // o mesmo ponto recebe sempre o mesmo calombo: sem fresta
+  n.needsUpdate = true; o.normalizeNormals(); return o;
+}
+// A cor é a média dos pixels de folha da textura do modelo, e segue a estação e a neve com os mesmos números das copas de perto.
+function leafTone(mat) {
+  try { const img = mat.map?.image; if (!img) throw 0; const cv = document.createElement('canvas'); cv.width = cv.height = 24; const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 24); const d = x.getImageData(0, 0, 24, 24).data; let r = 0, g = 0, b = 0, k = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; g += d[i + 1]; b += d[i + 2]; k++; } if (!k) throw 0; return new THREE.Color().setRGB(r / k / 255, g / k / 255, b / k / 255, THREE.SRGBColorSpace).multiply(mat.color || new THREE.Color(1, 1, 1)); }
+  catch { return (mat.color ? mat.color.clone() : new THREE.Color('#5a6a2e')); }
+}
+function solidCrownMat(leafMat, type) {
+  const pine = type === 'pine', m = new THREE.MeshLambertMaterial({ color: leafTone(leafMat).multiplyScalar(.82) }); m.name = 'Solid_' + type;
+  m.onBeforeCompile = sh => {
+    sh.uniforms.seaA = seaU.a; sh.uniforms.seaB = seaU.b; sh.uniforms.seaM = seaU.mix; sh.uniforms.seaS = seaU.snow;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTree, vUp;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        vec2 lw = instanceMatrix[3].xz;
+      #else
+        vec2 lw = modelMatrix[3].xz;
+      #endif
+      vTree = fract(sin(dot(floor(lw * .5), vec2(12.9898, 78.233))) * 43758.5453); vUp = normal.y;`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vTree, vUp; uniform vec3 seaA, seaB; uniform float seaM, seaS;').replace('#include <color_fragment>', `#include <color_fragment>
+      { float lum = dot(diffuseColor.rgb, vec3(.30, .59, .11));
+        ${pine ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, lum * 2.1 * mix(seaA, seaB, smoothstep(.25, .75, vTree)), seaM);'}
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .85, .92), seaS * smoothstep(.15, .8, vUp) * .8); }`);
+  };
+  return m;
+}
 function farLeaves(g, keep, grow) {
   const p = g.attributes.position, n = p.count, id = new Int32Array(n).map((_, i) => i), at = new Map(), root = i => { while (id[i] !== i) i = id[i] = id[id[i]]; return i; };
   for (let i = 0; i < n; i++) { const k = `${Math.round(p.getX(i) * 500)},${Math.round(p.getY(i) * 500)},${Math.round(p.getZ(i) * 500)}`; if (at.has(k)) id[root(i)] = root(at.get(k)); else at.set(k, i); if (i % 3) id[root(i)] = root(i - i % 3); }
@@ -477,6 +509,7 @@ async function applyManifestNatureSwaps() {
     if (leaf) {
       if (tm.hiL) { tm.hiL.geometry = leaf.geo; tm.hiL.material = leaf.mat; }
       if (tm.loL && level > 0) { tm.loL.geometry = farLeaves(crownOne(single, type), 34, 2.7); tm.loL.material = leaf.mat; tm.loT.material = bark.mat; }
+      if (MOBILE && level > 0) addSolidCrown(type, solidCrownGeo(single, type), solidCrownMat(leaf.mat, type));
       if (MOBILE) for (const im of [tm.hiL, tm.loL]) if (im) im.receiveShadow = false; // no celular a copa não recebe sombra (continua fazendo): cada pixel de folha consultava o mapa de sombra, e folha se empilha
     } else if (tm.hiL) {
       tm.hiL.visible = false;

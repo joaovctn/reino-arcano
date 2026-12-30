@@ -1,0 +1,7 @@
+// v150: no celular, fora do raio de perto a copa é sólida (sem recorte). Teste de peso da v149: folha recortada ainda custava 16,9 ms.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), veg = R('src/world/vegetation.js'), a3d = R('src/core/assets3d.js');
+test('a copa sólida toma o lugar da folha recortada de longe, e a de perto continua igual', () => { assert.match(veg, /L = hi \? tm\.hiL : tm\.solL \|\| tm\.loL/); assert.match(veg, /tm\.loL\.count = tm\.solL \? 0 : l; if \(tm\.solL\) tm\.solL\.count = l/); });
+test('só no celular, e só quando o modelo da árvore carregou', () => { assert.match(a3d, /if \(MOBILE && level > 0\) addSolidCrown\(type, solidCrownGeo\(single, type\), solidCrownMat\(leaf\.mat, type\)\)/); });
+test('a copa sólida não tem recorte nem transparência, não faz nem recebe sombra', () => { const m = a3d.match(/function solidCrownMat[\s\S]*?return m;/)[0]; assert.ok(!/alphaTest|transparent/.test(m)); assert.match(veg, /im\.castShadow = false; im\.receiveShadow = false; im\.frustumCulled = false; im\.count = 0; scene\.add\(im\); tm\.solL/); });
+test('ela segue a estação e a neve com os mesmos números das copas de perto', () => { const m = a3d.match(/function solidCrownMat[\s\S]*?return m;/)[0]; for (const u of ['seaU.a', 'seaU.b', 'seaU.mix', 'seaU.snow']) assert.ok(m.includes(u), u); });
