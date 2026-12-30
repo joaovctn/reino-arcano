@@ -32,7 +32,7 @@ public partial class Zone
         if (t.LiftT >= LiftS)
         {
             t.Dead = false; t.LiftT = 0; t.Hp = Math.Round(t.C.MaxHp * .4); t.Mp = Math.Max(t.Mp, 40); t.InvulnT = 3; t.HurtT = 99; t.Budget = MoveCap; t.LX = t.X; t.LZ = t.Z; t.Dirty = true; p.Lifting = 0;
-            SendMe(t); t.Say("up", p.Name); p.Say("lift", 0, 0); Near(t.X, t.Z, t.Inst, o => o.Say("rise", t.Id, p.Id)); return;
+            BondBoth(p, t, BondLift); SendMe(t); t.Say("up", p.Name); p.Say("lift", 0, 0); Near(t.X, t.Z, t.Inst, o => o.Say("rise", t.Id, p.Id)); return;
         }
         if ((int)(t.LiftT * 5) != (int)(was * 5)) { var f = Math.Round(t.LiftT / LiftS, 2); p.Say("lift", t.Id, f); t.Say("lifted", p.Name, f); }
     }

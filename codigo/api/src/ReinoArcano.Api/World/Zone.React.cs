@@ -21,9 +21,11 @@ public partial class Zone
         if (m.Body is not null) return dmg; // na arena o X1 é nivelado pelas técnicas: sem reação
         var e = Data.ElemOf(s.Id, fx); if (e is null) return dmg; var over = SkyOver(m.X, m.Z, m.Inst); dmg *= Data.SkyMul(over, e);
         var aura = m.AuraT > Now ? m.Aura : over is "rain" or "storm" ? "agua" : null; // na chuva todo monstro está molhado
-        if (aura is null || aura == e || Now < m.ReactAt || Now < m.ComboT) { if (aura is null || aura == e || m.AuraT <= Now) { m.Aura = e; m.AuraT = Now + AuraT; } return dmg; }
-        if (Data.ReactOf(aura, e) is not { } r) { m.Aura = e; m.AuraT = Now + AuraT; return dmg; }
-        m.Aura = null; m.AuraT = 0; m.ReactAt = Now + ReactCd; Near(m.X, m.Z, m.Inst, o => o.Say("react", m.Id, r.Id, p.Id)); FirstReact(p, r);
+        if (aura is null || aura == e || Now < m.ReactAt || Now < m.ComboT) { if (aura is null || aura == e || m.AuraT <= Now) { m.Aura = e; m.AuraT = Now + AuraT; m.AuraBy = p.Id; } return dmg; }
+        if (Data.ReactOf(aura, e) is not { } r) { m.Aura = e; m.AuraT = Now + AuraT; m.AuraBy = p.Id; return dmg; }
+        // golpe combinado: um prepara, o outro fecha. Vale mais do que fazer os dois sozinho
+        if (m.AuraBy != p.Id && m.AuraBy != 0 && m.AuraT > Now && Players.TryGetValue(m.AuraBy, out var setter) && setter.Brain is null && p.Brain is null && !setter.Dead && setter.Inst == p.Inst) { dmg *= DuoMul; BondBoth(p, setter, BondDuo); Near(m.X, m.Z, m.Inst, o => o.Say("duo", m.Id, setter.Id, p.Id)); }
+        m.AuraBy = 0; m.Aura = null; m.AuraT = 0; m.ReactAt = Now + ReactCd; Near(m.X, m.Z, m.Inst, o => o.Say("react", m.Id, r.Id, p.Id)); FirstReact(p, r);
         if (r.Fx is not null) Mark(p, m, r.Fx); if (m.S.Id != Data.Dummy) Unbalance(p, m, 10);
         var gk = 1 + Gem(p, "ametista"); switch (r.Kind)
         {

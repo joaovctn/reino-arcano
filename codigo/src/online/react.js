@@ -41,6 +41,9 @@ const DRAW = {
   podridao: p => { decal('vortex', p, 3.6, 2, '#4a5a1a'); motes(p, 16, 1.4, DARK, 3); motes(p, 10, 1.4, GREEN, 3); }
 };
 export const REACT_DRAWS = Object.keys(DRAW);
+// técnica conjunta do elo: o desenho de duas reações, uma atrás da outra, no mesmo chão
+const BOND_DRAW = { aco: ['prisao', 'magma'], chuva: ['cortante', 'condutor'], tempestade: ['condutor', 'furacao'], abismo: ['fogo_negro', 'magma'], ceu: ['cortante', 'olho'], cometa: ['furacao', 'condutor'], cacada: ['nuvem', 'fogo_negro'], convergencia: ['eletrocutado', 'choque'], eclipse: ['fogo_negro', 'olho'], pacto: ['fogo_negro', 'podridao'] };
+export function drawBond(id, p) { const d = BOND_DRAW[id]; if (!d) return; DRAW[d[0]]?.(p); later(.28, () => DRAW[d[1]]?.(p)); shockRing(p, [3, 2.6, 1], .6, 9, .5, .3); }
 export function onReact(e, id, by) {
   const r = online.cat.reactions?.find(x => x.id === id); if (!e || !r) return; const p = V(e.pos.x, groundY(e.pos.x, e.pos.z), e.pos.z), col = ELEM[r.b][2];
   if (distXZ(p, player) > 55) return; popNumber(e.pos.clone().add(V(0, e.height + 1.3, 0)), `${ELEM[r.a][0]}${ELEM[r.b][0]} ${r.name}!`, col); DRAW[id]?.(p); sound.shockwave?.(); if (by === online.pid) S.shake = Math.max(S.shake, .35);

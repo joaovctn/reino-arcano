@@ -31,7 +31,7 @@ public partial class Zone
         p.Hp = Math.Min(p.Hp, c.MaxHp); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }
 
-    private double CritOf(Player p) => Tal(p, "precisao") + (Spec(p, "sombra") && Active(p, "sombra") ? .40 : 0);
+    private double CritOf(Player p) => (Active(p, "perfeita") ? 1 : 0) + Tal(p, "precisao") + (Spec(p, "sombra") && Active(p, "sombra") ? .40 : 0);
     // só contra monstro
     private double Mastery(Player p, Mob m, Skill s)
     {

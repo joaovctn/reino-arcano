@@ -4303,4 +4303,25 @@ export const EN2 = {
   'levantou você': 'lifted you',
   'levantou': 'lifted',
   'Você levantou': 'You lifted',
+  // v139: elo da dupla
+  'MURALHA DE AÇO': 'WALL OF STEEL',
+  'CHUVA SOBRE O ESCUDO': 'RAIN OVER THE SHIELD',
+  'LÂMINA TEMPESTADE': 'STORM BLADE',
+  'CAVALEIRO DO ABISMO': 'KNIGHT OF THE ABYSS',
+  'CÉU DE FLECHAS': 'SKY OF ARROWS',
+  'FLECHA COMETA': 'COMET ARROW',
+  'CAÇADA SOMBRIA': 'SHADOW HUNT',
+  'CONVERGÊNCIA': 'CONVERGENCE',
+  'ECLIPSE ARCANO': 'ARCANE ECLIPSE',
+  'PACTO DE SANGUE': 'BLOOD PACT',
+  'TÉCNICA CONJUNTA': 'JOINT TECHNIQUE',
+  'tecla 0': 'key 0',
+  'Elo cheio': 'Bond full',
+  'Elo cheio com': 'Bond full with',
+  'toque no botão do elo para a técnica conjunta': 'tap the bond button for the joint technique',
+  'GOLPE COMBINADO': 'COMBINED STRIKE',
+  // v139: esquiva
+  '⚡ ESQUIVA PERFEITA! 3 s de golpes críticos': '⚡ PERFECT DODGE! 3 s of critical hits',
+  // v139: efeito
+  'Esquiva perfeita: todo golpe é crítico': 'Perfect dodge: every hit is critical',
 };

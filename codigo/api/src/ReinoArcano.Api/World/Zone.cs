@@ -24,6 +24,8 @@ public class Window { public required Skill S; public string? Fx; public bool Co
 public class Player(int id, int account, string name, Character c)
 {
     public readonly int Id = id, Account = account; public readonly string Name = name; public readonly Character C = c;
+    public double DodgeAt = -99, SlipAt; // esquiva no último instante (Zone.Bond.cs)
+    public double BondV, BondAt = -99, TeamT; public int BondTold, BondMateTold; // elo da dupla (Zone.Bond.cs)
     public int Lifting; public double LiftT; // levantar o parceiro caído (Zone.Revive.cs)
     public double X = c.X, Z = c.Z, Yaw, Hp = c.Hp <= 0 ? c.MaxHp : Math.Min(c.Hp, c.MaxHp), Mp = 100, Budget = Zone.MoveCap, InvulnT = 3, HurtT = 99, PotT, ChatT, ReportT;
     public Brain? Brain; public int HomeIn, BondFrom; public bool Dead, Dirty, Mounted; public int Ver = 1, Moving, Inst, Strike; public double Stam = 100;
@@ -53,6 +55,7 @@ public class Mob
     public bool Poor; // gêmeo que se levantou: não paga de novo
     public double Poise, PoiseTold, PoiseAt, BrokenT = -9; public int Breaks; public readonly HashSet<int> Execs = []; // postura (Zone.Poise.cs)
     public int Rank, Victims; public string Given = ""; public double GrudgeT, SawAt = -99; public (double MaxHp, double Dmg, int Lv, double Scale, Species S)? Origin; public readonly HashSet<int> Prey = []; public readonly List<string> Knows = []; public readonly Dictionary<string, double> Pains = []; // rancor (Zone.Wild.cs)
+    public int AuraBy, LastBy, BrokeBy; public double LastT = -99; // quem acendeu o elemento e quem bateu por último (Zone.Bond.cs)
     public string? Aura; public double AuraT, ReactAt; // elemento no corpo e a próxima reação (Zone.React.cs)
     public Player? Body; // arena: este "monstro" é um jogador
     public double Reach => 1.9 + S.Radius * Scale;
@@ -226,7 +229,7 @@ public partial class Zone
         if (!m.Alive || m.State == 4) return; if (m.S.Id == Data.Dummy) { var td = Math.Max(1, Math.Round(raw)); Train(p, m, td, by); Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, td, kind, p.Id)); return; } if (m.Body is not null) { Duel(p, m, raw, kind, by); return; }
         if (Shielded(m)) { p.Say("dmg", m.Id, 0, 8, p.Id); return; } raw *= RaidMul(p, m, by) * HeartMul(m); if (WeekRun(m.Inst) is not null) { if (WeekRules.Contains("vidro")) raw *= 1.6; if (WeekRules.Contains("sangria")) Heal(p, Math.Min(raw, m.Hp) * .05, false); }
         raw *= Boon(p, "cinza", .015) * (1 + BlessV(p, "furia")) * (m.Fx.ContainsKey("burn") ? 1 + SetV(p, "burn") : 1); if (Absorb(p, m, raw)) return;
-        var dmg = Math.Min(Math.Max(1, Math.Round(raw)), m.Hp); m.Hp -= dmg; Dealt(p, by, dmg); Tally(p, dmg, 0); RiftHit(p, m, dmg);
+        BondHit(p, m); var dmg = Math.Min(Math.Max(1, Math.Round(raw)), m.Hp); m.Hp -= dmg; Dealt(p, by, dmg); Tally(p, dmg, 0); RiftHit(p, m, dmg);
         if (m.CastT > 0 && (m.CastHit += dmg) > m.MaxHp * Tactics.HealBreak) Silence(m);
         m.Threat[p.Id] = m.Threat.GetValueOrDefault(p.Id) + dmg * (p.C.Stance == "sword_shield" && p.C.Cls == "warrior" ? 1.6 : 1) * (Spec(p, "guardiao") ? 2 : 1);
         Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, dmg, kind, p.Id));
@@ -370,7 +373,7 @@ public partial class Zone
         foreach (var p in Players.Values)
         {
             if (p.AwayAt >= 0) { HoldStill(p); if (MatchOf(p) is null) p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 60 : MoveCap, p.Budget + (p.Mounted ? MountRate * (Data.MountOf(p.C)?.Speed ?? 1.7) : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
-            TickTraining(p); if (p.Dead) continue; TickLift(p, dt); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
+            TickTraining(p); if (p.Dead) continue; TickLift(p, dt); TickBond(p, dt); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
             p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8) && !Rule(p.Inst, "jejum") && !Rule(p.Inst, "sangria")) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);
         }
@@ -454,7 +457,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     private void Pen(Mob m) { if (m.Inst == 0 || !runs.TryGetValue(m.Inst, out var r)) return; m.X = Math.Clamp(m.X, Data.CryptX - 41, Data.CryptX + 13); m.Z = Math.Clamp(m.Z, Data.CryptZ - 10, Math.Min(Data.CryptZ + 110, r.GateZ - 1)); }
     private void Hurt(Player p, Mob m, double raw, string how)
     {
-        if (p.Dead || p.Safe || p.InvulnT > 0) return; if (Parried(p, m, how)) return;
+        if (p.Dead || p.Safe) return; if (p.InvulnT > 0) { Slipped(p, m); return; } if (Parried(p, m, how)) return;
         var stance = Data.ArmOf(p.C).Taken;
         raw *= Dealt(m) * (Rule(p.Inst, "vidro") ? 1.6 : 1) * Elx(p, "elx_pedra", .88); p.FoughtT = Now;
         if (Active(p, "wall") && MasterOf(p, "shield_wall") is not null) Strike(p, m, p.C.Atk * .8, 0, "shield_wall"); // Represália
@@ -468,7 +471,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     {
         dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg); Tally(p, 0, dmg);
         if (p.Hp > 0 || Stubborn(p)) return;
-        Deaths++; p.Hp = 0; p.Dead = true; p.LiftT = 0; p.Lifting = 0; p.StunT = 0; p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
+        Deaths++; p.Hp = 0; p.Dead = true; p.LiftT = 0; p.Lifting = 0; p.BondV = 0; p.StunT = 0; p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
         Report(p, "dead", NameOf(m)); p.Say("dead", NameOf(m)); Grow(m, p); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });
     }
     private void Near(double x, double z, int inst, Action<Player> f) { foreach (var o in Players.Values) if (o.Inst == inst && Dist(o.X, o.Z, x, z) < Data.View) f(o); }
