@@ -4391,4 +4391,8 @@ export const EN2 = {
   'Agora toque na técnica que vai trocar com ela.': 'Now tap the technique to swap with it.',
   'Trocar técnicas de lugar': 'Swap techniques',
   'Voltar à ordem original': 'Back to the original order',
+  // v152: botões 6 e 7
+  'Botões 6 e 7 da barra de baixo': 'Buttons 6 and 7 on the bottom bar',
+  // v152: botões 6 e 7
+
 };

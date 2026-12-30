@@ -137,11 +137,12 @@ export function shieldWallReturn(src) {
   withKind('blade', () => damageEnemy(src, hitPower() * .8 * getWarriorStance().dmgMul, player, 3)); crescent(V(player.x, groundY(player.x, player.z), player.z), player.yaw, { r: 1.8, color: '#ffe0a0', tilt: rv(1), life: .2 });
 }
 
-function ensureClassSlots(classId) {
+export function ensureClassSlots(classId) {
   meta.classSlots = meta.classSlots || {};
   if (!Array.isArray(meta.classSlots[classId]) || meta.classSlots[classId].length !== 2) {
     meta.classSlots[classId] = [null, null];
   }
+  { const s = meta.classSlots[classId]; if (s[0] && s[0] === s[1]) s[1] = null; } // a mesma técnica nos dois botões: o segundo esvazia
   meta.classOwned = meta.classOwned || {};
   if (!Array.isArray(meta.classOwned[classId])) {
     meta.classOwned[classId] = [];
@@ -687,6 +688,7 @@ export function openClassShopModal(slotIndex = 0) {
         if (!sk || (meta.gold || 0) < sk.price) return;
         meta.gold -= sk.price;
         if (!owned.includes(sk.id)) owned.push(sk.id);
+        if (slots[1 - slotIndex] === sk.id) slots[1 - slotIndex] = slots[slotIndex];
         slots[slotIndex] = sk.id;
         saveMeta();
         sound.perk?.();
@@ -697,6 +699,7 @@ export function openClassShopModal(slotIndex = 0) {
     });
     shopModalEl.querySelectorAll('[data-eq-sk]').forEach(b => {
       b.onclick = () => {
+        const other = 1 - slotIndex, was = slots[slotIndex]; if (slots[other] === b.dataset.eqSk) slots[other] = was; // já estava no outro botão: as duas trocam de lugar
         slots[slotIndex] = b.dataset.eqSk;
         saveMeta();
         sound.pickup?.();
@@ -822,8 +825,8 @@ export function refreshClassSkillBar() {
     </button>`;
   }).join('');
 
-  const core = bigAtk + arcBtns; let padHtml = core + '<button id="mageed" data-cedit="1" title="Trocar técnicas de lugar">✏️</button>'; // o lápis abre a troca de lugar (no computador ela fica em Configurações)
-  if (desk) { barHtml = core + extraSlots + supBtn + sup2Btn + '<u></u>' + dodgeBtn + parryBtn + stanceBtn + tgtBtn; padHtml = ''; } if (el.__h === barHtml && clusterEl.__h === padHtml) return; // nada mudou: não troca o botão embaixo do dedo
+  const core = bigAtk + arcBtns; let padHtml = core; barHtml = '<button class="cedit" data-cedit="1" title="Trocar técnicas de lugar">✏️</button>' + barHtml; // o lápis mora na ponta da barra de baixo: no meio da tela ele atrapalhava
+  if (desk) { barHtml = core + extraSlots + supBtn + sup2Btn + '<u></u>' + dodgeBtn + parryBtn + stanceBtn + tgtBtn + '<button class="cedit" data-cedit="1" title="Trocar técnicas de lugar">✏️</button>'; padHtml = ''; } if (el.__h === barHtml && clusterEl.__h === padHtml) return; // nada mudou: não troca o botão embaixo do dedo
   el.innerHTML = el.__h = barHtml; clusterEl.innerHTML = clusterEl.__h = padHtml;
 
   const tBtn = el.querySelector('[data-ctgt]');
@@ -842,7 +845,7 @@ export function refreshClassSkillBar() {
 
   const padEl = desk ? el : clusterEl, bBtn = padEl.querySelector('[data-cbasic]');
   if (bBtn) bBtn.addEventListener('pointerdown', e => { padDown(e); });
-  padEl.querySelector('[data-cedit]')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openSkillOrder(); });
+  el.querySelector('[data-cedit]')?.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openSkillOrder(); });
   padEl.querySelectorAll('button[data-csk]').forEach(b => {
     b.addEventListener('pointerdown', e => { padDown(e); });
   });

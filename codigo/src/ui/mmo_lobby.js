@@ -333,10 +333,10 @@ export function openMmoLobby(startStep = 'login') {
       const cls = heroClassById(sel?.heroClass || 'mage');
       const accLabel = account.user ? `☁️ ${account.user}` : `⚔️ ${tr('Sem conta')}`;
 
-      lobbyEl.innerHTML = `<div style="width:min(900px,96vw);margin:auto;background:linear-gradient(170deg,#121426f5,#080a14fa);border:2px solid #c89b3caa;border-radius:16px;padding:16px;box-shadow:0 0 48px #000d;color:#f3e8d2">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #c89b3c44;padding-bottom:10px;margin-bottom:12px">
+      lobbyEl.innerHTML = `<div class="lb-card" style="width:min(900px,96vw);margin:auto;background:linear-gradient(170deg,#121426f5,#080a14fa);border:2px solid #c89b3caa;border-radius:16px;padding:16px;box-shadow:0 0 48px #000d;color:#f3e8d2">
+        <div class="lb-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #c89b3c44;padding-bottom:10px;margin-bottom:12px">
           <div>
-            <div style="font-size:10px;letter-spacing:2.5px;color:#c89b3c;text-transform:uppercase">Salão dos Heróis</div>
+            <div class="lb-over" style="font-size:10px;letter-spacing:2.5px;color:#c89b3c;text-transform:uppercase">Salão dos Heróis</div>
             <h2 style="margin:0;font-size:21px;color:#fef3c7">🏰 Escolha seu Personagem</h2>
           </div>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -347,10 +347,10 @@ export function openMmoLobby(startStep = 'login') {
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start">
+        <div class="lb-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start">
           <!-- Palco 3D Giratório -->
-          <div style="text-align:center;background:radial-gradient(circle at 50% 42%,${cls.resourceColor}22,#070912ee 72%);border:1.5px solid ${cls.accent}66;border-radius:14px;padding:12px">
-            <canvas id="lobbystage3d" width="240" height="270" style="height:min(270px,42vh);aspect-ratio:8/9;max-width:100%;border-radius:10px;cursor:grab"></canvas>
+          <div class="lb-stage" style="text-align:center;background:radial-gradient(circle at 50% 42%,${cls.resourceColor}22,#070912ee 72%);border:1.5px solid ${cls.accent}66;border-radius:14px;padding:12px">
+            <canvas id="lobbystage3d" width="240" height="270" style="height:min(270px,42vh);width:calc(min(270px,42vh) * 8 / 9);max-width:100%;border-radius:10px;cursor:grab"></canvas>
             ${sel ? `<div style="margin-top:6px">
               <div style="font-size:11px;color:#fde68a">${escHtml(sel.title || '<Aventureiro de Valdória>')}</div>
               <div style="font-size:20px;font-weight:800;color:#fff">${escHtml(sel.name)}</div>
@@ -360,11 +360,11 @@ export function openMmoLobby(startStep = 'login') {
           </div>
 
           <!-- 4 Slots de Personagens -->
-          <div style="display:grid;gap:8px">
+          <div class="lb-list" style="display:grid;gap:8px">
             <div style="font-size:12px;color:#fde68a;font-weight:700">Personagens da Conta (${roster.length} / ${MAX_CHARACTERS})</div>
             ${account.token && !heroes && !heroesErr ? `<div style="font-size:12px;color:#7dd3fc">⏳ ${tr('Buscando seus personagens no servidor…')}</div>` : ''}${heroesErr ? `<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#fca5a5"><span>${tr('Não consegui falar com o servidor. Seus personagens estão salvos lá.')}</span><button id="lbagain" class="alt" style="margin:0;padding:8px 12px;font-size:12px">${tr('Tentar de novo')}</button></div>` : ''}
             ${!account.token ? `<div style="font-size:12px;color:#fbbf24">${tr('Você está sem conta: estes personagens só existem neste aparelho.')}</div>` : ''}
-            ${Array.from({ length: MAX_CHARACTERS }).map((_, idx) => {
+            <div class="lb-rows" style="display:grid;gap:8px">${Array.from({ length: MAX_CHARACTERS }).map((_, idx) => {
               const ch = roster[idx];
               if (!ch) return '';
               const cCls = heroClassById(ch.heroClass);
@@ -379,9 +379,9 @@ export function openMmoLobby(startStep = 'login') {
                 </div>
                 <button data-del="${escHtml(ch.id)}" title="Excluir personagem" style="background:#450a0acc;border:1px solid #ef444466;color:#fca5a5;border-radius:8px;padding:5px 8px;font-size:12px;cursor:pointer">🗑️</button>
               </div>`;
-            }).join('')}
+            }).join('')}</div>
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px">
+            <div class="lb-acts" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px">
               <button id="lbonline" ${sel ? '' : 'disabled'} style="grid-column:1/-1;padding:13px;font-size:16px;font-weight:800;letter-spacing:.5px;background:linear-gradient(135deg,#b45309,#991b1b);border:2px solid #facc15;border-radius:12px;color:#fff;cursor:pointer;box-shadow:0 4px 20px #b4530955">🌐 ENTRAR NO MUNDO ONLINE<br><small style="font:500 11px system-ui;opacity:.85">Um reino só, com todos os jogadores · progresso no servidor</small></button>
               <button id="lbcreate" ${roster.length >= MAX_CHARACTERS ? 'disabled' : ''} class="alt" style="padding:9px;font-weight:700">➕ Novo Personagem</button>
               <button id="lbswapcls" ${sel ? '' : 'disabled'} class="alt" style="padding:9px;font-weight:700">🎭 Trocar Classe</button>
