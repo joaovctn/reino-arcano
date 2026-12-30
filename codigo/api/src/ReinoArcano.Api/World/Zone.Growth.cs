@@ -38,8 +38,8 @@ public partial class Zone
     }
     private static int FxBits(Mob m) => m.Fx.Count == 0 ? 0 : (m.Fx.ContainsKey("chill") ? 1 : 0) | (m.Fx.ContainsKey("poison") ? 2 : 0) | (m.Fx.ContainsKey("burn") ? 4 : 0) | (m.Fx.ContainsKey("curse") ? 8 : 0) | (m.Fx.ContainsKey("root") ? 16 : 0) | (m.Fx.ContainsKey("weak") ? 32 : 0) | (m.Fx.ContainsKey("expose") ? 64 : 0) | (m.Fx.ContainsKey("bleed") ? 128 : 0);
     // maldição: leva +15% e causa −15% · exposição: leva +20% · fraqueza: causa −30%. Na arena, só a parte de levar, pela metade
-    private static double Taken(Mob m) { if (m.Fx.Count == 0) return 1; var k = m.Body is null ? 1 : .5; return (m.Fx.ContainsKey("curse") ? 1 + .15 * k : 1) * (m.Fx.ContainsKey("expose") ? 1 + .20 * k : 1); }
-    private static double Dealt(Mob m) => m.Fx.Count == 0 ? 1 : (m.Fx.ContainsKey("curse") ? .85 : 1) * (m.Fx.ContainsKey("weak") ? .7 : 1);
+    private static double Taken(Mob m) { var shell = m.ShellOff ? ShellOpen : 1; if (m.Fx.Count == 0) return shell; var k = m.Body is null ? 1 : .5; return shell * (m.Fx.ContainsKey("curse") ? 1 + .15 * k : 1) * (m.Fx.ContainsKey("expose") ? 1 + .20 * k : 1); }
+    private static double Dealt(Mob m) => (m.HornOff ? HornWeak : 1) * (m.Fx.Count == 0 ? 1 : (m.Fx.ContainsKey("curse") ? .85 : 1) * (m.Fx.ContainsKey("weak") ? .7 : 1));
 
     // ---------- pedidos ----------
     private void Act(Player p, string what, string[] a)

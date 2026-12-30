@@ -30,7 +30,7 @@ public class Player(int id, int account, string name, Character c)
     public double CampX, CampZ, CampUntil, CampAt, CampTold = -99; // fogueira (Zone.Camp.cs)
     public Recording? Rec; public Replay? Echo; // gravar e refazer a luta contra o chefe (Zone.Ghost.cs)
     public double NoteAt; // recados (Zone.Notes.cs)
-    public int BoneN; // rodízio do exército (Zone.Army.cs)
+    public double ChainTold; public int BoneN; // rodízio do exército (Zone.Army.cs)
     public double DodgeAt = -99, SlipAt; // esquiva no último instante (Zone.Bond.cs)
     public double BondV, BondAt = -99, TeamT; public int BondTold, BondMateTold; // elo da dupla (Zone.Bond.cs)
     public int Lifting; public double LiftT; // levantar o parceiro caído (Zone.Revive.cs)
@@ -62,6 +62,7 @@ public class Mob
     public bool Poor; // gêmeo que se levantou: não paga de novo
     public double Poise, PoiseTold, PoiseAt, BrokenT = -9; public int Breaks; public readonly HashSet<int> Execs = []; // postura (Zone.Poise.cs)
     public int Rank, Victims; public string Given = ""; public double GrudgeT, SawAt = -99; public (double MaxHp, double Dmg, int Lv, double Scale, Species S)? Origin; public readonly HashSet<int> Prey = []; public readonly List<string> Knows = []; public readonly Dictionary<string, double> Pains = []; // rancor (Zone.Wild.cs)
+    public string? ChainOf; public int ChainBy; public double ChainT, ChainFired, HornHp, ShellHp; public bool HornOff, ShellOff; // sequências e partes (Zone.Chain.cs)
     public bool GhostOn; // já há um eco nesta luta
     public int AuraBy, LastBy, BrokeBy; public double LastT = -99; // quem acendeu o elemento e quem bateu por último (Zone.Bond.cs)
     public string? Aura; public double AuraT, ReactAt; // elemento no corpo e a próxima reação (Zone.React.cs)
@@ -173,6 +174,7 @@ public partial class Zone
         if (s.Mult <= 0 && Now - p.FoughtT < 8) Practice(p, s.Id); // defesa e reforço não acertam ninguém: treinam quando usados em luta (antes nunca passavam do nível 1)
         if (s.Heal > 0) Heal(p, p.C.MaxHp * s.Heal);
         if (s.Id == "heal") foreach (var o in Mates(p)) { Heal(o, o.C.MaxHp * s.Heal * .7); o.Say("healed", p.Name); } // cura em área: o grupo perto recebe 70%
+        if (s.Id == "raise_dead" && ArmyUp(p)) Sacrifice(p); // os mortos velhos explodem antes de os novos subirem
         if (s.Mult > 0) { var left = s.Ticks >= 20 ? s.Ticks * (ms is not null && s.Id == "raise_dead" ? 3 : 2) : Math.Max(s.Targets, 1) * s.Ticks; p.Windows.Add(new Window { S = s, Fx = Leaves(p, s, path), Until = Now + s.Window, Left = left }); if (p.Windows.Count > 24) p.Windows.RemoveAt(0); }
         Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("cast", p.Id, s.Id, Math.Round(p.Yaw, 2), (path?.Key ?? "") + (ms is not null ? "m" : "") + (LegendFor(p, s.Id) is { } sl && Data.LegendOfSky.ContainsValue(sl.Perk) ? "l" : ""), held); }); // "am" = caminho a com a forma mestre: os outros veem o mesmo desenho
     }
@@ -210,7 +212,7 @@ public partial class Zone
         var stance = Data.ArmOf(p.C).Dmg;
         var crit = rng.NextDouble() < p.C.Def.Crit + (p.C.Has("king") ? .08 : 0) + (p.Buffs.GetValueOrDefault("eagle") > Now ? .45 : 0) + Enc(p, "precisao") + Gem(p, "topazio") + SetV(p, "crit") + CritOf(p) || p.ShotN == 3 && s.Id == "basic_arrow" && Spec(p, "atirador");
         if (Steady(p, s, nth) && m.Body is null) crit = true; // mira firme
-        var dmg = p.C.Atk * s.Mult * stance * SignMul(p, m, s, fx, nth) * (m.Body is null ? 1 + (Data.Rank(p.C.Uses.GetValueOrDefault(s.Id)) - 1) * .05 : 1) * (.92 + rng.NextDouble() * .16) * (crit ? 1.8 : 1);
+        var dmg = p.C.Atk * s.Mult * stance * SignMul(p, m, s, fx, nth) * ChainMul(p, m, s, nth) * (m.Body is null ? 1 + (Data.Rank(p.C.Uses.GetValueOrDefault(s.Id)) - 1) * .05 : 1) * (.92 + rng.NextDouble() * .16) * (crit ? 1.8 : 1);
         var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); var leg = LegendFor(p, s.Id);
         dmg *= Taken(m) * (Active(p, "rage") ? 1.2 : 1) * Elx(p, "elx_forca", 1.12) * (Active(p, "oath") ? 1.25 : 1) * (p.SoulsT > Now ? 1 + .04 * p.Souls : 1) * (nth > 0 ? (ms?.Fade ?? 1) * (leg is { Echo: > 0 } ? leg.Echo : 1) : 1);
         if (p.Riposte > Now && m.Body is null) { p.Riposte = -9; dmg *= RiposteMul; crit = true; p.Say("riposte", m.Id); } // contragolpe depois de aparar
@@ -238,7 +240,7 @@ public partial class Zone
         if (!m.Alive || m.State == 4) return; if (m.S.Id == Data.Dummy) { var td = Math.Max(1, Math.Round(raw)); Train(p, m, td, by); Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, td, kind, p.Id)); return; } if (m.Body is not null) { Duel(p, m, raw, kind, by); return; }
         if (Shielded(m)) { p.Say("dmg", m.Id, 0, 8, p.Id); return; } raw *= RaidMul(p, m, by) * HeartMul(m); if (WeekRun(m.Inst) is not null) { if (WeekRules.Contains("vidro")) raw *= 1.6; if (WeekRules.Contains("sangria")) Heal(p, Math.Min(raw, m.Hp) * .05, false); }
         raw *= Boon(p, "cinza", .015) * (1 + BlessV(p, "furia")) * (m.Fx.ContainsKey("burn") ? 1 + SetV(p, "burn") : 1); if (Absorb(p, m, raw)) return;
-        BondHit(p, m); GhostTouch(p, m); var dmg = Math.Min(Math.Max(1, Math.Round(raw)), m.Hp); m.Hp -= dmg; Dealt(p, by, dmg); Tally(p, dmg, 0); RiftHit(p, m, dmg);
+        BondHit(p, m); GhostTouch(p, m); PartHit(p, m, raw); var dmg = Math.Min(Math.Max(1, Math.Round(raw)), m.Hp); m.Hp -= dmg; Dealt(p, by, dmg); Tally(p, dmg, 0); RiftHit(p, m, dmg);
         if (m.CastT > 0 && (m.CastHit += dmg) > m.MaxHp * Tactics.HealBreak) Silence(m);
         m.Threat[p.Id] = m.Threat.GetValueOrDefault(p.Id) + dmg * (p.C.Stance == "sword_shield" && p.C.Cls == "warrior" ? 1.6 : 1) * (Spec(p, "guardiao") ? 2 : 1);
         Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, dmg, kind, p.Id));

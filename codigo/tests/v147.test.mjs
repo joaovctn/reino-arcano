@@ -1,0 +1,6 @@
+// v147: sequências entre técnicas que já existiam, sacrifício do exército e partes do chefe (o servidor decide; a tela avisa)
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), srv = R('api/src/ReinoArcano.Api/World/Zone.Chain.cs'), sign = R('src/online/sign.js');
+test('toda sequência do servidor tem nome na tela', () => { const ids = [...srv.matchAll(/new\("(\w+)", "(?:warrior|archer|mage|dark_mage)", "/g)].map(m => m[1]); assert.equal(ids.length, 12); const names = sign.match(/CHAIN_NAMES = \{([^}]+)\}/)[1]; for (const id of ids) assert.ok(new RegExp(`\\b${id}: '`).test(names), id); });
+test('a tela responde ao sacrifício e à parte quebrada', () => { const w = R('src/online/world.js'); for (const k of ['sacr', 'part']) { assert.ok(sign.includes(`k === '${k}'`), k); assert.ok(w.includes(`k === '${k}'`), k); } assert.match(sign, /a === 'chain' && foe/); });
+test('nenhuma técnica nova foi criada: as sequências usam só as que já existiam', () => { const data = R('api/src/ReinoArcano.Api/World/WorldData.cs'); for (const m of srv.matchAll(/new\("\w+", "\w+", "(\w+)", "(\w+)", /g)) for (const id of [m[1], m[2]]) assert.ok(data.includes(`new("${id}", "`), id); });

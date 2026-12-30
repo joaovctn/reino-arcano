@@ -236,7 +236,7 @@ function event(ev) {
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.levelUp(); } }
   else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (ev[5] && o && distXZ(o.g.position, player) < 45) { const f = V(-Math.sin(c), 0, -Math.cos(c)), q = o.g.position.clone(); burstOut(Math.min(2, ev[5]), q, o.cls); chargeShow(b, ev[5], q, f, aimedSpot(q, f, mobs.values())); } }
   else if (k === 'lift' || k === 'lifted' || k === 'up') liftEvent(k, a, b);
-  else if (k === 'sign' || k === 'trap' || k === 'snap' || k === 'circle' || k === 'plague') signEvent(k, a, b, c, by, ev[5], others, mobs);
+  else if (k === 'sign' || k === 'sacr' || k === 'part' || k === 'trap' || k === 'snap' || k === 'circle' || k === 'plague') signEvent(k, a, b, c, by, ev[5], others, mobs);
   else if (k === 'slip') { if (a === online.pid) { S.slowmo = Math.max(S.slowmo || 0, .5); banner(tr('⚡ ESQUIVA PERFEITA! 3 s de golpes críticos'), 2); sound.shield?.(); } else { const o = others.get(a); if (o && distXZ(o.g.position, player) < 40) popNumber(o.g.position.clone().setY(o.g.position.y + 2.6), '⚡', '#fde047'); } }
   else if (k === 'bond' || k === 'elo') eloEvent(k, a, b, c, by, ev[5]); else if (k === 'duo') eloEvent(k, e, b, c);
   else if (k === 'rise') { const t = others.get(a), p = others.get(b); if (t) feed(p ? `🤝 ${p.name} ${tr('levantou')} ${t.name}` : `🤝 ${tr('Você levantou')} ${t.name}`); }
