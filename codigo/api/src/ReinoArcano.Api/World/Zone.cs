@@ -27,6 +27,7 @@ public class Player(int id, int account, string name, Character c)
     // a marca da classe (Zone.Sign.cs)
     public double Venge, VengeAt, CoverTold, MovedAt, SX, SZ, SteadyTold, BloodT, BurstUntil, BurstMul = 1, CircleX, CircleZ, CircleUntil, CircleMul = 1; public int CircleInst; public string? BurstSkill;
     public readonly List<(string E, double T)> Elems = []; public readonly List<(int Id, double X, double Z, double Until, int Inst)> Traps = [];
+    public double NoteAt; // recados (Zone.Notes.cs)
     public int BoneN; // rodízio do exército (Zone.Army.cs)
     public double DodgeAt = -99, SlipAt; // esquiva no último instante (Zone.Bond.cs)
     public double BondV, BondAt = -99, TeamT; public int BondTold, BondMateTold; // elo da dupla (Zone.Bond.cs)
@@ -98,7 +99,7 @@ public partial class Zone
     }
     public static double Dist(double ax, double az, double bx, double bz) => Math.Sqrt((ax - bx) * (ax - bx) + (az - bz) * (az - bz));
 
-    public void Join(Player p) { Players[p.Id] = p; ClaimMail(p); Remember(p.C); TurnAbyss(); Crown(p); TurnWeekly(); WeekCrownFor(p); TurnSeason(); Laurel(p); ReadLetters(p); Formed(p); RankUp(p); TellCity(p); SendMe(p); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"{p.Name} entrou no reino."); }
+    public void Join(Player p) { Players[p.Id] = p; ClaimMail(p); Remember(p.C); TurnAbyss(); Crown(p); TurnWeekly(); WeekCrownFor(p); TurnSeason(); Laurel(p); ReadLetters(p); NotesTo(p); Formed(p); RankUp(p); TellCity(p); SendMe(p); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"{p.Name} entrou no reino."); }
     public void Leave(int id)
     {
         if (!Players.Remove(id, out var p)) return;

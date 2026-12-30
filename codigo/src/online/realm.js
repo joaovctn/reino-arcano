@@ -35,6 +35,7 @@ import { openRegions } from './regions.js';
 import { onLetter, personRow } from './chat.js';
 import { skyButton } from './sky_isles.js';
 import { toggleBigMap } from '../ui/bigmap.js';
+import { notesList } from './notes.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -46,7 +47,7 @@ const line = (title, sub, ...bs) => { const r = mkEl('div', 'on-item'), t = mkEl
 export function realmActions() {
   const me = online.me, out = []; if (!me) return out; const add = (t, f) => out.push([t, f]);
   add('🎒 Mochila', openOnlineBag); add('🌳 Habilidades', () => openSkills()); add(`🌟 Talentos${talentsLeft(me) ? ` (${talentsLeft(me)})` : ''}`, openTalents); add(`✦ Renascer${me.reborn ? ` (${me.reborn})` : ''}`, openReborn); add('👥 Grupo', openParty); add(`🔎 Procurar grupo${me.seek ? ' ⏳' : ''}`, openFinder); add('⚔️ Facções', () => openFactions()); add('📦 Baú', openBank); add('💌 Amigos', openFriends); add('⚒️ Forja', openOnlineForge); add('💥 Combos', openCombos); add('📖 Bestiário', openBeasts); if (me.reg) add('🧭 Regiões', () => openRegions()); add('💎 Gemas', openGems); add('👗 Aparência', openLooks); add('🛠️ Oficina', openWorkshop); add('🏷️ Mercado', openMarket); add('🏰 Clã', openClan); add('🏟️ Arena', openArena); add('🏆 Ranking', openRanks); add('📜 Missões', openOnlineQuest); add('🗝️ Segredos', () => { closePanel(); openSecrets(); }); add('🎖️ Títulos', openTitles); add('🏅 Conquistas', openAchs); add('🐎 Estábulo', openStable); add('🕳️ Abismo', openAbyss); add('👹 Raide', openRaid); add('⏱️ Desafio da Semana', openWeek); add('🧭 Guia', () => { startGuide(); closePanel(); }); 
-  add('🏠 Minha casa', openHome); add('🎓 Mestre e aprendiz', openBond); add('🔥 Vale das Três Chamas', openVale); add(me.place === 'arena' || me.place === 'vale' ? '🏳️ Desistir da luta' : me.place === 'casa' ? '🚪 Sair de casa' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act({ arena: 'arena', vale: 'vale', casa: 'home' }[me.place] || 'crypt', 'leave'); closePanel(); } else openCrypt(); });
+  add('📜 Recados no mundo', openNotes); add('🏠 Minha casa', openHome); add('🎓 Mestre e aprendiz', openBond); add('🔥 Vale das Três Chamas', openVale); add(me.place === 'arena' || me.place === 'vale' ? '🏳️ Desistir da luta' : me.place === 'casa' ? '🚪 Sair de casa' : me.inst ? '🚪 Sair da masmorra' : '🕯️ Masmorras', () => { if (me.inst) { act({ arena: 'arena', vale: 'vale', casa: 'home' }[me.place] || 'crypt', 'leave'); closePanel(); } else openCrypt(); });
   return out;
 }
 export function openRealmMenu() {
@@ -166,12 +167,29 @@ export function tickRealm(dt) {
 const PLACE = { cripta: 'na Cripta', fornalha: 'na Fornalha', arena: 'na arena', vale: 'no Vale', casa: 'em casa', abismo: 'no Abismo', catedral: 'na Catedral', raiz: 'na Raiz Afogada', trono: 'na Sala do Trono', carcaca: 'na Carcaça', raide: 'na raide', desafio: 'no Desafio' };
 export function onFriends(rows) { pals = rows || []; redrawPanel(); }
 export function onTell(acc, name, text, mine) { onLetter(name, text, mine); feed(text, mine ? `💌 para ${name}` : `💌 ${name}`); if (!mine) { toast(`💌 ${name}`, text.slice(0, 90)); sound.banner(); } }
+// ---------- recados fincados no mundo e presente pelo correio (só entre amigos) ----------
+export function openNotes() {
+  if (!online.me) return; openPanel('📜 Recados no mundo', b => {
+    b.append(mkEl('p', 'on-empty', 'Finque um recado onde você está. Só você e seus amigos veem, e ele fica 14 dias. Cabem 5.'));
+    const inp = input('text', 'Ex.: o baú está atrás desta pedra', 80), wrap = mkEl('div', 'on-tell'), send = () => { const t = inp.value.trim(); if (!t) return; act('note', 'put', t); closePanel(); }; inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') send(); }; wrap.append(inp, mkBtn('Fincar aqui', send)); b.append(wrap);
+    const all = notesList(); for (const n of all) { const d = Math.round(Math.hypot(n.x - player.x, n.z - player.z)), bs = []; if (n.mine) bs.push(mkBtn('Apagar', () => { act('note', 'del', n.id); closePanel(); })); b.append(line(`${n.mine ? '🟡' : '🔵'} ${n.mine ? 'Você' : n.name} · ${d} m`, `${n.text} · some em ${n.days} dia(s)`, ...bs)); }
+  });
+}
+function openGift(acc, name) {
+  const me = online.me; openPanel(`🎁 Enviar para ${name}`, b => {
+    b.append(mkEl('p', 'on-empty', 'Vai pelo correio: chega mesmo com a pessoa fora do reino. Item com cadeado não vai.'));
+    const g = input('number', 'Ouro', 9), wrap = mkEl('div', 'on-tell'); wrap.append(g, mkBtn('Enviar ouro', () => { const n = Math.floor(+g.value); if (n > 0) { act('gift', acc, 'gold:' + n); closePanel(); } })); b.append(wrap);
+    if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.'));
+    for (const row of me.bag) { const i = item(row[1]); if (!i) continue; const x = mkBtn(row[6] ? '🔒' : 'Enviar', () => { act('gift', acc, row[0]); closePanel(); }); x.disabled = !!row[6]; b.append(line(`${i.icon} ${i.name}${row[2] ? ' +' + row[2] : ''}`, '', x)); }
+  });
+}
 export function openFriends() {
   if (!online.me) return; act('friend', 'list'); openPanel('💌 Amigos', b => {
     if (!pals.length) b.append(mkEl('p', 'on-empty', 'Sua lista está vazia. No painel do Grupo, toque em 💌 ao lado de quem está no reino.'));
     for (const [acc, name, id, cls, lv, place, busy] of pals) {
       const bs = mkEl('div', 'on-two'), inp = input('text', 'Escreva um recado…', 110), send = () => { const t = inp.value.trim(); if (!t) return; online.act('Chat', `/t ${acc} ${t}`); inp.value = ''; }; const wrap = mkEl('div', 'on-tell'); wrap.append(inp, mkBtn('Enviar', send)); inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') send(); };
       if (id) { const inv = mkBtn(busy ? 'Em grupo' : 'Chamar', () => act('party', 'invite', id)); inv.disabled = !!busy; bs.append(inv, mkBtn('⚔️ Duelo', () => { act('arena', 'ask', id); closePanel(); })); }
+      bs.append(mkBtn('🎁', () => openGift(acc, name)));
       bs.append(mkBtn('🏠', () => { online.act('Act', 'home', ['enter', String(acc)]); closePanel(); })); const del = mkBtn('Remover', () => { if (del.dataset.sure) act('friend', 'remove', acc); else { del.dataset.sure = 1; del.textContent = 'Confirmar?'; } }); bs.append(del);
       b.append(line(`${id ? '🟢' : '⚪'} ${id ? clsIcon(cls) + ' ' : ''}${name}`, id ? `Nível ${lv} · ${PLACE[place] || 'no reino'}` : 'Fora do reino. O recado fica guardado.', bs), wrap);
     }

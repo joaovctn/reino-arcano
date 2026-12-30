@@ -1,0 +1,7 @@
+// v144: recados fincados no mundo e presente pelo correio (só entre amigos; o servidor decide quem vê)
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+const R = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), notes = R('src/online/notes.js'), realm = R('src/online/realm.js'), srv = R('api/src/ReinoArcano.Api/World/Zone.Notes.cs');
+test('o recado aparece uma vez ao chegar perto e de novo só depois de se afastar', () => { assert.match(notes, /d < 5 && !shown\.has\(n\.id\)/); assert.match(notes, /else if \(d > 12\) shown\.delete\(n\.id\)/); });
+test('o marco some na masmorra e quando o servidor tira o recado da lista', () => { assert.match(notes, /g\.visible = !far/); assert.match(notes, /if \(!list\.some\(n => n\.id === id\)\) \{ scene\.remove\(g\)/); });
+test('o menu do reino tem os recados e a lista de amigos tem o presente', () => { assert.match(realm, /add\('📜 Recados no mundo', openNotes\)/); assert.match(realm, /mkBtn\('🎁', \(\) => openGift\(acc, name\)\)/); assert.match(realm, /act\('gift', acc, 'gold:' \+ n\)/); });
+test('o tamanho do recado é o mesmo dos dois lados e o servidor só aceita amizade nos dois sentidos', () => { assert.match(srv, /NoteLen = 80/); assert.match(realm, /o baú está atrás desta pedra', 80\)/); assert.match(srv, /Pal\(p\.Account, n\.Acc\) && Pal\(n\.Acc, p\.Account\)/); assert.match(srv, /!Pal\(p\.Account, acc\) \|\| !Pal\(acc, p\.Account\)/); });

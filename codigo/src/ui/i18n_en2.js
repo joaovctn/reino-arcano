@@ -4352,4 +4352,14 @@ export const EN2 = {
   'Mudar a ordem das magias': 'Change the spell order',
   'segure R': 'hold R',
   'tecla R': 'key R',
+  // v144: recados e presentes
+  'Finque um recado onde você está. Só você e seus amigos veem, e ele fica 14 dias. Cabem 5.': 'Plant a note where you stand. Only you and your friends see it, and it stays 14 days. You can have 5.',
+  '📜 Recados no mundo': '📜 Notes in the world',
+  'Ex.: o baú está atrás desta pedra': 'E.g.: the chest is behind this rock',
+  'Fincar aqui': 'Plant here',
+  'Apagar': 'Delete',
+  'Vai pelo correio: chega mesmo com a pessoa fora do reino. Item com cadeado não vai.': 'It goes by mail: it arrives even if the person is away. Locked items can\'t be sent.',
+  'Enviar ouro': 'Send gold',
+  'Recado de': 'Note from',
+  'Seu recado': 'Your note',
 };
