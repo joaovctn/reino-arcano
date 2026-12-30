@@ -491,7 +491,7 @@ function adapt() {
   // Antes de mexer na imagem: o gargalo é a quantidade de coisas desenhadas? Então corta geometria e DEVOLVE a resolução (medido num Adreno 642L:
   // o jogo tinha descido a 0,58 de resolução e cortado todos os efeitos, e continuava a 30 quadros, porque o peso era de 3,3 milhões de triângulos).
   const heavy = geoBound(sysTime.desenho || 0, perf.fps), slow = perf.fps < (MOBILE ? 36 : 42); lastGeo ||= t + 7000; // os primeiros segundos são de carga: não contam
-  if (heavy && r < base - .01 && ratioUps < 4 && t - lastRatioSwap >= 4000) { ratioUps++; lastRatioSwap = t; setRatio(Math.min(base, +(r + .14).toFixed(2))); try { localStorage.setItem('reino-res', getRatio()); } catch { /* ignora */ } return; } // a resolução baixa não estava ajudando: sobe de volta (no máximo 4 vezes por sessão, para não ficar no vai e volta)
+  if (heavy && r < base - .01 && !ratioUps && t - lastRatioSwap >= 4000) { ratioUps = 1; lastRatioSwap = t; setRatio(base); try { localStorage.setItem('reino-res', getRatio()); } catch { /* ignora */ } return; } // a resolução baixa não estava ajudando: sobe de volta de uma vez (cada troca de resolução engasga) e uma única vez por sessão; se a placa não aguentar, a regra normal desce de novo e fica
   if (heavy && slow) {
     geoGood = 0; if (geo.cut < 3) { if (++geoBad >= 2 && t - lastGeo > 3000) { geoBad = 0; lastGeo = t; if (geoUp) geo.lock = geo.cut + 1; applyGeo(geo.cut + 1); } return; } // geometria primeiro; efeitos só depois de esgotar
   } else { geoBad = 0; if (perf.fps >= 56 && perf.tier === 0 && geo.cut > geo.lock) { if (++geoGood >= 8 && t - lastGeo > 8000) { geoGood = 0; lastGeo = t; geoUp = true; applyGeo(geo.cut - 1); } } else geoGood = 0; }

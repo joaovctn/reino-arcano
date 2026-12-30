@@ -306,10 +306,11 @@ export function resize() {
 }
 addEventListener('resize', resize);
 export const shadowCalm = { on: false, extra: 0, last: new THREE.Vector3(), lastY: 0 };
+export const drawn = { n: 0, shade: false }; // quantos quadros foram desenhados e se o último refez a sombra (relatório de desempenho)
 export function render() {
   if (!renderer) return; // sem WebGL não há quadro para desenhar (o boot já abortou com erro)
   // sombra: redesenhada a cada 2 quadros (3 no celular); com a câmera parada e nada perto, a cada 6 (8 no celular)
-  const shade = renderer.shadowMap.enabled && shadowTick++ % (shadowStride(shadowCalm.on, MOBILE) + shadowCalm.extra) === 0; if (shade) renderer.shadowMap.needsUpdate = true;
+  const shade = renderer.shadowMap.enabled && shadowTick++ % (shadowStride(shadowCalm.on, MOBILE) + shadowCalm.extra) === 0; if (shade) renderer.shadowMap.needsUpdate = true; drawn.n++; drawn.shade = shade;
   admit(performance.now()); tinyCull(scene, camera, renderer.domElement.height, performance.now()); const undo = cullBegin(camera, shade ? sun : null);
   try {
     if (composer) {
