@@ -60,4 +60,15 @@ public class WorldV141Tests
         (z, p, m) = Hero("dark_mage"); var o = z.Mobs.First(q => q != m && q.S.Id == "orc"); o.Hp = o.MaxHp = 1e6; o.X = m.X + 4; o.Z = m.Z; o.State = 2; typeof(Zone).GetMethod("Mark", Priv)!.Invoke(z, [p, m, "curse", 1.0]);
         var before = o.Hp; typeof(Zone).GetMethod("Die", Priv)!.Invoke(z, [m]); Assert.True(o.Fx.ContainsKey("curse")); Assert.True(o.Hp < before);
     }
+    [Fact] public void Exercito_do_Mago_das_Trevas_tem_funcoes_e_protege_o_dono()
+    {
+        var (z, p, m) = Hero("dark_mage"); p.Mp = 100; m.StunT = 0; z.Handle(p, new CastCmd("raise_dead", 0)); Assert.True(z.ArmyUp(p));
+        var hits = new List<double>(); for (int i = 0; i < 9; i++) { var hp = m.Hp; m.Fx.Clear(); m.SlowT = 0; z.Handle(p, new HitCmd([m.Id])); hits.Add(hp - m.Hp); for (int k = 0; k < 2; k++) z.Tick(.1); m.X = m.HomeX; m.Z = m.HomeZ; m.State = 2;
+            if (i % 3 == 0) Assert.True(m.SlowT > 0, "guardião deixa lento"); if (i % 3 == 1) Assert.True(m.Fx.ContainsKey("curse"), "ceifador amaldiçoa"); if (i % 3 == 2) Assert.True(m.Fx.ContainsKey("weak"), "arqueiro enfraquece"); }
+        Assert.True(hits.All(h => h > 0)); Assert.True(p.Buffs["exercito"] > 0);
+        // com o exército de pé o mago leva 20% menos
+        double Take(Zone zz, Player q, Mob mm) { q.InvulnT = 0; var t = 0.0; for (int i = 0; i < 60; i++) { q.Hp = q.C.MaxHp; var h = q.Hp; typeof(Zone).GetMethod("Hurt", Priv)!.Invoke(zz, [q, mm, 20.0, "golpe"]); t += h - q.Hp; } return t / 60; }
+        m.Fx.Clear(); var with = Take(z, p, m); var (z2, p2, m2) = Hero("dark_mage"); var without = Take(z2, p2, m2); Assert.InRange(with / without, .72, .88);
+        (z, p, m) = Hero("warrior"); Assert.False(z.ArmyUp(p));
+    }
 }

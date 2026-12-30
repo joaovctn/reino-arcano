@@ -30,6 +30,7 @@ public partial class Zone
             p.BurstSkill = mul > 1 ? s.Id : null; p.BurstMul = mul; p.BurstUntil = Now + 1.5; if (what is not null) Near(m.X, m.Z, m.Inst, o => o.Say("sign", what, m.Id, p.Id));
         }
         if (p.BurstSkill == s.Id && p.BurstUntil > Now) k *= p.BurstMul;
+        if (s.Id == "raise_dead" && p.C.Cls == "dark_mage") k *= Bone(p, m);
         if (p.C.Cls == "archer")
         {
             var d = Dist(p.X, p.Z, m.X, m.Z); if (d > FarFrom) k *= 1 + Math.Min(FarMax, (d - FarFrom) * .01);
@@ -52,7 +53,7 @@ public partial class Zone
     // a Muralha de um Guerreiro por perto fica com parte do golpe que ia para o parceiro
     private double Cover(Player p, Mob m, double dmg)
     {
-        if (MatchOf(p) is not null) return dmg;
+        if (MatchOf(p) is not null) return dmg; if (ArmyUp(p)) dmg = Math.Max(1, Math.Round(dmg * ArmyGuard)); // o Guardião de ossos entra na frente
         foreach (var w in Players.Values)
         {
             if (w == p || w.Dead || w.Inst != p.Inst || w.C.Cls != "warrior" || !Active(w, "wall") || MatchOf(w) is not null || Dist(w.X, w.Z, p.X, p.Z) > CoverR) continue;

@@ -27,6 +27,7 @@ public class Player(int id, int account, string name, Character c)
     // a marca da classe (Zone.Sign.cs)
     public double Venge, VengeAt, CoverTold, MovedAt, SX, SZ, SteadyTold, BloodT, BurstUntil, BurstMul = 1, CircleX, CircleZ, CircleUntil, CircleMul = 1; public int CircleInst; public string? BurstSkill;
     public readonly List<(string E, double T)> Elems = []; public readonly List<(int Id, double X, double Z, double Until, int Inst)> Traps = [];
+    public int BoneN; // rodízio do exército (Zone.Army.cs)
     public double DodgeAt = -99, SlipAt; // esquiva no último instante (Zone.Bond.cs)
     public double BondV, BondAt = -99, TeamT; public int BondTold, BondMateTold; // elo da dupla (Zone.Bond.cs)
     public int Lifting; public double LiftT; // levantar o parceiro caído (Zone.Revive.cs)
@@ -377,7 +378,7 @@ public partial class Zone
         foreach (var p in Players.Values)
         {
             if (p.AwayAt >= 0) { HoldStill(p); if (MatchOf(p) is null) p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 60 : MoveCap, p.Budget + (p.Mounted ? MountRate * (Data.MountOf(p.C)?.Speed ?? 1.7) : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
-            TickTraining(p); if (p.Dead) continue; TickLift(p, dt); TickBond(p, dt); TickSign(p, dt); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
+            TickTraining(p); if (p.Dead) continue; TickLift(p, dt); TickBond(p, dt); TickSign(p, dt); TickArmy(p, dt); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
             p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8) && !Rule(p.Inst, "jejum") && !Rule(p.Inst, "sangria")) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);
         }

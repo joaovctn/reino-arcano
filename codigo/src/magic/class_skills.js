@@ -54,6 +54,7 @@ import { pillarStrike } from '../world/dungeon2.js';
 import { exploreStrike } from '../world/explore29.js';
 import { HOLD_COST, HOLD_K } from './charge.js';
 import { chargeShow } from './charge_show.js';
+import { ARMY, ARMY_MASTER, army, armyOf, dismiss, dismissOf, raise, updateArmy } from './army.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -70,7 +71,7 @@ export const classState = {
   souls: 0, soulsT: 0, // Dreno de Alma, forma mestre: +4% por alma
   traps: [], burns: [],
   cooldowns: {},
-  skeletons: [],
+  skeletons: army, // a mesma lista de magic/army.js
   pits: [],
   projectiles: [],
   trailColor: '#ffd9a8',
@@ -231,17 +232,7 @@ export function cycleWarriorStance() {
 }
 
 export function clearClassEntities() {
-  for (const sk of classState.skeletons) {
-    sk.g.__glbAnim?.dispose?.();
-    sk.g.traverse(o => {
-      if (o.isMesh && !o.userData.__glbShared) {
-        o.geometry?.dispose?.();
-        if (Array.isArray(o.material)) o.material.forEach(m => m.dispose?.());
-        else o.material?.dispose?.();
-      }
-    });
-    scene.remove(sk.g);
-  }
+  for (const sk of [...army]) dismiss(sk); // os meus e os fantasmas dos outros
   classState.skeletons.length = 0;
   classState.pits.length = 0; classState.traps.length = 0; classState.burns.length = 0;
   classState.rageT = classState.oathT = classState.gustT = classState.soulsT = classState.souls = 0;
@@ -331,28 +322,15 @@ export function spawnClassProjectile({ pos, dir, speed, color, size = 1, width =
 // flecha ou esfera só para os olhos (golpe de outro jogador no mundo online)
 export function ghostShot(p, f, arrow, id, strong = false) { spawnClassProjectile({ pos: p, dir: f, speed: 62, color: strong && arrow ? '#ffd45a' : arrow ? '#d8d2b0' : '#9a4df0', arrowVisual: arrow, lance: id === 'shadow_lance', size: id === 'piercing_arrow' ? 1.6 : strong ? arrow ? 1.35 : 1.9 : 1, width: arrow ? strong ? .36 : .18 : .5, trail: strong ? 4 : 2.4, wake: strong ? arrow ? [2.8, 1.9, .6] : [2.1, .5, 3.4] : null, life: .55, baseDmg: 0, ghost: true }); }
 
-function spawnAllySkeleton(x, z) {
-  while (classState.skeletons.length >= (techNow('raise_dead').master ? 4 : 3)) {
-    const old = classState.skeletons.shift();
-    old.g.__glbAnim?.dispose?.();
-    scene.remove(old.g);
-  }
-  const g = new THREE.Group();
-  const y = groundY(x, z);
-  g.position.set(x, y, z);
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.45, 0.72, 20).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: '#6d28d9', transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false })
-  );
-  ring.position.y = 0.08;
-  ring.userData.__keepVisible = true;
-  g.add(ring);
-  scene.add(g);
-  attachGlbToGroup(g, 'mob_skeleton', { targetHeight: 1.85 });
-  g.position.y = y - 2; dust(V(x, y, z), 10, 1.2, 2.4); // sai de dentro da terra
-  for (let i = 0; i < 14; i++) glow.add(x + rv(.6), y + .1, z + rv(.6), rv(1), rand(1, 4), rv(1), rand(.5, 1), .24, .04, [1.5, .4, 2.4], [.2, 0, .4], 1, 1, 0);
-  classState.skeletons.push({ g, pos: V(x, y, z), life: (35 + pasNow().boneLife) * (techNow('raise_dead').master ? 2 : 1), atkCd: .9, rise: .9 });
+const boneHit = target => dealClassDmg(target, 'raise_dead', .3 * pasNow().boneMul, 4, 'shadow', '#c084fc');
+const boneShot = (from, dir) => spawnClassProjectile({ pos: from, dir, speed: 62, color: '#d8d2b0', arrowVisual: true, size: 1, width: .18, trail: 2.4, life: .5, baseDmg: 0, ghost: true });
+// o exército inteiro de uma vez: cada um com a sua função (magic/army.js)
+function raiseArmy(spots) {
+  const v = techNow('raise_dead'), roles = v.master ? ARMY_MASTER : ARMY, life = (35 + pasNow().boneLife) * (v.master ? 2 : 1); dismissOf(player, 'army');
+  roles.forEach((role, i) => { const [x, z] = spots[i % spots.length]; later(.35 + i * .12, () => raise(role, x, z, { owner: player, hit: boneHit, shoot: boneShot, life, tag: 'army' })); });
 }
+// o morto do pacto: um ceifador a mais, que não conta como exército
+function spawnAllySkeleton(x, z) { const old = armyOf(player).filter(a => a.tag === 'pact'); if (old.length >= 2) dismiss(old[0]); raise('reaper', x, z, { owner: player, hit: boneHit, life: 35 + pasNow().boneLife, tag: 'pact' }); }
 
 // Executa o golpe físico real de espada do Guerreiro (Lineage 2 melee swing)
 function executeWarriorSwing(target) {
@@ -630,8 +608,8 @@ export function castClassSkill(skillIdOrIndex, lv = 0) { // lv: nível da carga 
     totalHeal = Math.round(Math.min(totalHeal, (stats.maxHp || 100) * (v.leech ? .65 : .45))); if (totalHeal > 0) later(.6, () => { stats.hp = Math.min(stats.maxHp || 100, stats.hp + totalHeal); popNumber(V(player.x, gy + 2.4, player.z), `+${totalHeal} HP`, '#c084fc'); });
   } else if (skill.id === 'raise_dead') {
     playMove('raise', 1.1); sound.raiseDead?.(pos);
-    for (const i of v.master ? [-1.3, 0, 1.3] : [-1, 1]) { const sx = player.x + f.x * 3.5 + right.x * i * 2.2, sz = player.z + f.z * 3.5 + right.z * i * 2.2; decal('rune', V(sx, 0, sz), 1.9, 1.9, '#8b3fd6'); later(.35, () => spawnAllySkeleton(sx, sz)); }
-    banner('Os mortos se erguem ao seu lado', 2.2);
+    const spots = (v.master ? [-1.8, -.6, .6, 1.8] : [-1.3, 0, 1.3]).map(i => [player.x + f.x * 3.5 + right.x * i * 2.2, player.z + f.z * 3.5 + right.z * i * 2.2]); for (const [sx, sz] of spots) decal('rune', V(sx, 0, sz), 1.9, 1.9, '#8b3fd6');
+    raiseArmy(spots); banner(v.master ? '🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro · 💀 Xamã' : '🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro', 2.4);
   } else if (skill.id === 'abyss_pit') {
     playMove('raise', .9); const tgtPos = groundAim(24);
     decal('vortex', tgtPos, 9.5, 6.2, '#8a35e0'); dome(tgtPos, 5, .6, '#6d28d9', { burst: true }); sound.pit(tgtPos); S.shake = Math.max(S.shake, .5); classState.pits.push({ pos: tgtPos.clone(), life: 6.0, tick: 0, baseDmg, r: 9 * wide });
@@ -989,46 +967,8 @@ export function updateClassSkills(dt) {
     }
   }
 
-  // 7) Esqueletos Aliados 3D (Mago das Trevas)
-  for (let i = classState.skeletons.length - 1; i >= 0; i--) {
-    const sk = classState.skeletons[i];
-    sk.life -= dt;
-    if (sk.atkCd > 0) sk.atkCd -= dt;
-    if (sk.life <= 0) {
-      sk.g.__glbAnim?.dispose?.();
-      scene.remove(sk.g);
-      classState.skeletons.splice(i, 1);
-      continue;
-    }
-    if (sk.rise > 0) { sk.rise -= dt; sk.g.position.y = sk.pos.y - 2 * Math.max(0, sk.rise / .9) ** 1.5; continue; }
-    let target = null, bestD = 28;
-    for (const e of enemies) {
-      if (!e.alive) continue;
-      const d = distXZ(sk.pos, e.pos);
-      if (d < bestD) { bestD = d; target = e; }
-    }
-    const goal = target ? target.pos : V(player.x + Math.cos(i * 2.1) * 3, 0, player.z + Math.sin(i * 2.1) * 3);
-    const dx = goal.x - sk.pos.x, dz = goal.z - sk.pos.z;
-    const dist = Math.hypot(dx, dz);
-    if (target && dist <= 2.4) {
-      sk.g.rotation.y = Math.atan2(dx, dz);
-      if (sk.atkCd <= 0) {
-        sk.atkCd = 1.1;
-        sk.g.__glbAnim?.play('attack', 0.1, true); sound.swordHit?.();
-        dealClassDmg(target, 'raise_dead', .3 * pasNow().boneMul, 4, 'shadow', '#c084fc');
-      }
-    } else if (dist > 1.4) {
-      const spd = target ? 9.5 : 7.5;
-      sk.pos.x += (dx / dist) * spd * dt;
-      sk.pos.z += (dz / dist) * spd * dt;
-      sk.pos.y = groundY(sk.pos.x, sk.pos.z);
-      sk.g.position.copy(sk.pos);
-      sk.g.rotation.y = Math.atan2(dx, dz);
-      sk.g.__glbAnim?.play(target ? 'run' : 'walk', 0.15);
-    } else {
-      sk.g.__glbAnim?.play('idle', 0.2);
-    }
-  }
+  // 7) o exército de mortos: os meus obedecem ao alvo que escolhi; os dos outros são fantasmas (magic/army.js)
+  updateArmy(dt, player, tgt.e);
 
   barSyncAccum += dt;
   if (barSyncAccum >= 0.2) {

@@ -4341,4 +4341,10 @@ export const EN2 = {
   'Mira firme: parado, a técnica é crítica e 25% mais forte': 'Steady aim: standing still, the technique crits and hits 25% harder',
   'Sobrecarga: a próxima magia forte sai 60% maior': 'Overload: your next strong spell hits 60% harder',
   'Círculo arcano: mais dano enquanto pisa nele': 'Arcane circle: more damage while you stand in it',
+  // v142: exército
+  'Exército de pé: o Guardião fica com 20% do dano': 'Army standing: the Guardian takes 20% of the damage',
+  '🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro · 💀 Xamã': '🛡️ Guardian · ⚔️ Reaper · 🏹 Archer · 💀 Shaman',
+  '🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro': '🛡️ Guardian · ⚔️ Reaper · 🏹 Archer',
+  // v142: funções
+  'Arqueiro de Ossos': 'Bone Archer',
 };
