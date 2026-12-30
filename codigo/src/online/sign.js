@@ -12,6 +12,7 @@ import { online } from './state.js';
 import { tr } from '../ui/i18n.js';
 import { dust, sparks } from '../fx/particles.js';
 import { sound } from '../core/audio.js';
+import { partLook } from './looks.js';
 // @imports-end
 // Armadilha do Arqueiro e círculo do Mago são um anel só cada (pouca tinta na tela: o celular agradece).
 // sequências: duas técnicas que já existiam, na ordem certa (Zone.Chain.cs)
@@ -43,7 +44,7 @@ export function signEvent(k, a, b, c, d, e, others, mobs) {
     else if (a === 'covered') { const o = others.get(b); pop(me(), 2.6, `🛡️ ${o?.name || ''} ${tr('cobriu você')}`, '#93c5fd'); }
   }
   else if (k === 'sacr') { for (const id of b || []) { const m = mobs.get(id); if (!m) continue; const p = m.pos.clone().setY(m.pos.y + m.height * .5); later(Math.random() * .35, () => { sparks(p, 26, [2.6, .6, 4], 11, .6); dust(m.pos.clone(), 8, 1.4, 2.4); }); } if (a === online.pid) { S.shake = Math.max(S.shake, .6); sound.shockwave?.(); banner(`💀 ${tr('SACRIFÍCIO')}`, 1.6); } }
-  else if (k === 'part') { const m = mobs.get(a); if (!m) return; const txt = b === 0 ? tr('ARMA QUEBRADA: ele bate 25% mais fraco') : tr('COURAÇA RACHADA: ele apanha 20% a mais'); pop(m.pos, m.height + 2.4, `💥 ${txt}`, '#fca5a5'); sparks(m.pos.clone().setY(m.pos.y + m.height * .7), 40, [4, 3, 2], 13, .8); S.shake = Math.max(S.shake, .7); sound.shockwave?.(); banner(`💥 ${txt}`, 2.6); once('part', `💥 ${tr('Todo chefe tem duas partes: bata pela frente para quebrar a arma, pelas costas para rachar a couraça.')}`); }
+  else if (k === 'part') { const m = mobs.get(a); if (!m) return; partLook(m, b); const txt = b === 0 ? tr('ARMA QUEBRADA: ele bate 25% mais fraco') : tr('COURAÇA RACHADA: ele apanha 20% a mais'); pop(m.pos, m.height + 2.4, `💥 ${txt}`, '#fca5a5'); sparks(m.pos.clone().setY(m.pos.y + m.height * .7), 40, [4, 3, 2], 13, .8); S.shake = Math.max(S.shake, .7); sound.shockwave?.(); banner(`💥 ${txt}`, 2.6); once('part', `💥 ${tr('Todo chefe tem duas partes: bata pela frente para quebrar a arma, pelas costas para rachar a couraça.')}`); }
   else if (k === 'trap') { ring('t' + a, b, c, 3, '#a3e635', d); if (e === online.pid) once('trap', `🪤 ${tr('O Salto Evasivo deixa uma armadilha: o monstro que pisar fica preso e exposto')}`); }
   else if (k === 'snap') { const o = rings.get('t' + a); if (o && b) { const p = o.m.position.clone(); sparks(p.clone().setY(p.y + .6), 20, [1.6, 3.4, .6], 8, .5); pop(p, 2.2, `🪤 ${tr('ARMADILHA')}!`, '#a3e635'); sound.shockwave?.(); } drop('t' + a); }
   else if (k === 'circle') { ring('c' + a, b, c, 6, '#a78bfa', d); if (a === online.pid) once('circle', `🔮 ${tr('O Escudo desenha um círculo: dentro dele sua magia sai 25% mais forte, e a do parceiro 10%')}`); }

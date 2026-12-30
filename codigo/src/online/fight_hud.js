@@ -17,6 +17,7 @@ export const EFFECTS = {
 };
 const look = id => { if (EFFECTS[id]) return EFFECTS[id]; const e = online.cat?.elixirs?.find(x => x.id === id); return e ? [e.icon, tr(e.text), 1] : null; };
 let fx = [], strip = null;
+export const hasEffect = id => { const now = performance.now(); for (const f of fx) if (f.id === id && f.end > now) return true; return false; };
 export function onEffects(rows) {
   const now = performance.now(), was = new Map(fx.map(f => [f.id, f])); fx = rows.map(([id, left, n]) => { const o = was.get(id), end = now + left * 1000, full = o && end <= o.end + 400 ? o.full : left * 1000; return { id, n, end, full: Math.max(1, full), at: o ? o.at : now, look: look(id) }; }).filter(f => f.look); draw();
 }

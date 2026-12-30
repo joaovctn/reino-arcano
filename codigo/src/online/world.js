@@ -105,6 +105,7 @@ import { signEvent, signFrame } from './sign.js';
 import { ARMY, dismissOf, raise } from '../magic/army.js';
 import { notesFrame, onNotes } from './notes.js';
 import { campFrame, onCamps } from './camp.js';
+import { deathLook, looksFrame } from './looks.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -206,7 +207,7 @@ function addMob([id, sp, name, lv, scale, passive, pid, job]) {
 }
 const lastBy = new Map(); // quem acertou cada monstro por último: decide como o corpo cai
 function killMob(e) { e.guardDome?.end(false); e.guardDome = null; // a queda é só do navegador: recompensa, contagem e missão vêm do servidor
-  mobs.delete(e.netId); e.alive = false; e.gone = true; if (e.contactShadow) e.contactShadow.visible = false; sound.mobDie(e, e.pos); e.g.__glbAnim?.play('die', .12, true); const hit = lastBy.get(e.netId) || null; lastBy.delete(e.netId); const f = startFall(e, hit); deathBurst(e, f, hit?.crit); corpses.push({ g: e.g, t: 0, y: e.g.position.y, f }); dust(e.pos, 5, 1, 2);
+  mobs.delete(e.netId); e.alive = false; e.gone = true; if (e.contactShadow) e.contactShadow.visible = false; sound.mobDie(e, e.pos); e.g.__glbAnim?.play('die', .12, true); const hit = lastBy.get(e.netId) || null; lastBy.delete(e.netId); const f = startFall(e, hit); deathBurst(e, f, hit?.crit); corpses.push({ g: e.g, t: 0, y: e.g.position.y, f }); dust(e.pos, 5, 1, 2); deathLook(e);
 }
 // anota o golpe: de onde veio, com que arma e para que lado
 function blow(e, by, crit) {
@@ -399,7 +400,7 @@ export function updateOnline(dt) {
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · ${o.reborn ? '✦' + o.reborn + ' ' : ''}Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
-  signFrame(performance.now()); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
+  looksFrame(dt, performance.now(), mobs); signFrame(performance.now()); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
   tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }
