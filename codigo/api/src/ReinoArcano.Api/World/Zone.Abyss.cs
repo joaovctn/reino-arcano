@@ -1,5 +1,6 @@
 namespace ReinoArcano.Api.World;
 
+public class Baton { public int Acc { get; set; } public string Name { get; set; } = ""; public int Floor { get; set; } public int Day { get; set; } }
 public class AbyssRow { public int Acc { get; set; } public string Name { get; set; } = ""; public string Cls { get; set; } = ""; public int Floor { get; set; } public int Secs { get; set; } public int Team { get; set; } }
 
 // O Abismo: a cripta sem fundo. Cada andar soma tempo, cair custa tempo, e o placar recomeça toda segunda-feira.
@@ -11,7 +12,22 @@ public partial class Zone
     private int Blessed(Player p, string id) => p.Inst != 0 && runs.TryGetValue(p.Inst, out var r) && r.Kind == "abismo" ? p.Bless.GetValueOrDefault(id) : 0;
     private double BlessV(Player p, string id) => Blessed(p, id) * Data.Blessings.First(b => b.Id == id).V;
 
-    private void AbyssOpen(Run r, Player[] team) { r.Left = AbyssStart; r.Floor = 0; r.Boss = ""; foreach (var p in team) { p.Bless.Clear(); p.Offer = []; } AbyssNext(r); }
+    // Revezamento: quem cai no Abismo deixa um bastão no andar onde parou. Um amigo que descer em até 3 dias pode pegá-lo e continuar
+    // dali, e o bastão dele fica para o próximo. A descida em revezamento dá o ouro e os itens dos andares, mas não entra no placar da
+    // semana nem conta como "andar mais fundo": ali só vale quem desceu do primeiro andar.
+    public const int BatonMin = 3, BatonDays = 3; public const double BatonTime = 30;
+    private Baton? BatonFor(Player p) => (Docs.Friends.GetValueOrDefault(p.Account) ?? []).Keys.Where(a => Pal(a, p.Account) && Docs.Batons.TryGetValue(a, out var b) && Day - b.Day <= BatonDays).Select(a => Docs.Batons[a]).OrderByDescending(b => b.Floor).FirstOrDefault();
+    private void AbyssOpen(Run r, Player[] team, Player? relay = null)
+    {
+        r.Left = AbyssStart; r.Floor = 0; r.Boss = ""; foreach (var p in team) { p.Bless.Clear(); p.Offer = []; if (p.Brain is null) r.Crew.Add((p.Account, p.Name)); }
+        if (relay is not null && BatonFor(relay) is { } b) { r.Relay = true; r.Floor = b.Floor - 1; r.Left += BatonTime; Docs.Batons.Remove(b.Acc); foreach (var p in team) p.Say("msg", $"🏁 Bastão de {b.Name}: a descida continua no andar {b.Floor}."); }
+        AbyssNext(r);
+    }
+    private void LeaveBaton(Run r)
+    {
+        var floor = r.Floor - 1; if (r.Batoned || floor < BatonMin) return; r.Batoned = true;
+        foreach (var (acc, name) in r.Crew) { Docs.Batons[acc] = new Baton { Acc = acc, Name = name, Floor = floor, Day = Day }; if (ByAccount(acc) is { } p) { p.Say("msg", $"🏁 Seu bastão ficou no andar {floor}. Um amigo pode continuar daqui por {BatonDays} dias."); Settle(p); } }
+    }
     private void AbyssNext(Run r)
     {
         r.Floor++; r.Total = 0; var f = r.Floor; var (cx, cz) = (Data.CryptX - 14, Data.CryptZ + 50); double hpK = r.HpK * Math.Pow(1.11, f - 1), dmK = Math.Pow(1.06, f - 1) * .9; var pack = Data.AbyssPacks[(f - 1) / 2 % Data.AbyssPacks.Length]; var n = 3 + Math.Min(5, f / 3);
@@ -31,7 +47,7 @@ public partial class Zone
         r.Left += AbyssFloor + (r.Floor % 5 == 0 ? 30 : 0); r.PauseT = 4;
         foreach (var p in Team(r))
         {
-            if (p.C.Abyss < r.Floor) p.C.Abyss = r.Floor; AbyssScore(p, r); var g = 30 + p.C.Level * 5 + r.Floor * 6; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .03));
+            if (!r.Relay) { if (p.C.Abyss < r.Floor) p.C.Abyss = r.Floor; AbyssScore(p, r); } var g = 30 + p.C.Level * 5 + r.Floor * 6; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .03));
             if (r.Floor % 2 == 0) { AddMat(p.C, "essencia", 1); p.Say("gather", "done", "essencia", 1); }
             if (r.Floor % 5 == 0) { var pool = PreyPool(p.C.Level); var id = pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); }
             if (r.Floor % 2 == 0) { p.Offer = Data.Blessings.OrderBy(_ => rng.Next()).Take(3).Select(b => b.Id).ToArray(); p.Say("abyss", "bless", p.Offer); }
@@ -41,7 +57,7 @@ public partial class Zone
     private void TickAbyss(Run r, double dt)
     {
         if (r.Done) return; if (r.PauseT > 0) { if ((r.PauseT -= dt) <= 0) AbyssNext(r); return; }
-        if ((r.Left -= dt) > 0) return; r.Left = 0; r.Done = true; r.EndT = 12; Purge(m => m.Inst == r.Inst);
+        if ((r.Left -= dt) > 0) return; r.Left = 0; r.Done = true; r.EndT = 12; Purge(m => m.Inst == r.Inst); LeaveBaton(r);
         foreach (var p in Team(r)) { if (p.Dead) { p.Dead = false; p.Hp = p.C.MaxHp; } p.Say("abyss", "end", r.Floor - 1); }
     }
     private void AbyssScore(Player p, Run r)
@@ -65,7 +81,7 @@ public partial class Zone
     private void Crown(Player p) { if (Docs.AbyssKing?.Acc == p.Account && p.C.Deeds.GetValueOrDefault("rei_abismo") == 0) { Deed(p, "rei_abismo"); SendMe(p); } }
     private void AbyssAct(Player p, string what, string id)
     {
-        if (what == "top") { TurnAbyss(); p.Say("abyss", "top", AbyssTop().Take(20).Select(a => new object[] { a.Name, a.Cls, a.Floor, a.Secs, a.Team, a.Acc == p.Account ? 1 : 0 }).ToArray(), Docs.AbyssKing?.Name ?? "", 7 - (Day + 3) % 7); return; }
+        if (what == "top") { TurnAbyss(); p.Say("abyss", "top", AbyssTop().Take(20).Select(a => new object[] { a.Name, a.Cls, a.Floor, a.Secs, a.Team, a.Acc == p.Account ? 1 : 0 }).ToArray(), Docs.AbyssKing?.Name ?? "", 7 - (Day + 3) % 7, BatonFor(p) is { } bt ? new object[] { bt.Name, bt.Floor } : null!); return; }
         if (what != "bless" || !p.Offer.Contains(id) || !runs.TryGetValue(p.Inst, out var r) || r.Kind != "abismo") return; p.Offer = []; if (id == "tempo") r.Left += BlessedTime; else p.Bless[id] = p.Bless.GetValueOrDefault(id) + 1; SendMe(p);
     }
     private static double BlessedTime => Data.Blessings.First(b => b.Id == "tempo").V;

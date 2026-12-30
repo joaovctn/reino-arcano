@@ -104,6 +104,7 @@ import { eloEvent, eloFrame } from './elo.js';
 import { signEvent, signFrame } from './sign.js';
 import { ARMY, dismissOf, raise } from '../magic/army.js';
 import { notesFrame, onNotes } from './notes.js';
+import { campFrame, onCamps } from './camp.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -285,13 +286,13 @@ function event(ev) {
   else if (k === 'inv') { banner({ start: '🥁 Tambores ao norte! Defendam o portão de Valdória!', next: `⚔️ Onda ${b} a caminho do portão!`, win: '🏰 Valdória resistiu! Os defensores foram recompensados.', lose: '🔥 O portão caiu… Reagrupem-se para a próxima.' }[a], 4.2); (a === 'win' ? sound.win : a === 'lose' ? sound.collapse : sound.warCry)(); }
   else if (k === 'arena') { if (a === 'round') { banner(`⚔️ Rodada ${b}`, 2.4); sound.warCry(); clearClassEntities(); } else if (a === 'go') { banner('⚔️ LUTEM!', 1.4); sound.shieldWall(); } else { banner(a === 'end' ? b ? '🏆 Vitória na arena!' : 'Derrota na arena' : b ? '✅ Rodada vencida' : '❌ Rodada perdida', 3); (b ? sound.win : sound.crumble)(); } }
   else if (k === 'slow') { player.slowT = Math.max(player.slowT || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'lento', '#93c5fd'); }
-  else if (k === 'ach') onAch(a, b); else if (k === 'abyss') onAbyss(a, b, c, by); else if (k === 'rift') onRift(a, b, c);
+  else if (k === 'ach') onAch(a, b); else if (k === 'abyss') onAbyss(a, b, c, by, ev[5]); else if (k === 'rift') onRift(a, b, c);
   else if (k === 'charge') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position.clone(); if (p) chargeFx(p); }
   else if (k === 'stun') { player.rooted = Math.max(player.rooted || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'atordoado', '#fde68a'); S.shake = Math.max(S.shake, .6); }
   else if (k === 'seal') { const p = V(a, 0, b); decal('rune', p, 3.4, 1.4, '#4ade80'); sound.perk(); }
   else if (k === 'share') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#ffb020'); dome(p, c, by, '#ffb020'); banner(ev[5] ? '☄️ Golpe pesado! Saia do círculo ou role!' : '☄️ Golpe dividido! Juntem-se no círculo!', by); sound.warCry(); later(by, () => { decal('crack', p, c, 4, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.4, .6, .3); dust(p, 20, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, 1.2); }); }
   else if (k === 'furnace') { banner({ open: '🔓 A grade se abriu!', hurry: `⏳ ${b} s para derrubar o irmão!`, twin: '🔥 O irmão se levantou! Derrubem os dois juntos.', shield: '🪨 Vulkar se cobriu de rocha! Pisem nos dois selos!', unshield: '💥 O escudo rachou! Ataquem!' }[a], 3.4); (a === 'open' || a === 'unshield' ? sound.collapse : sound.warCry)(); }
-  else if (k === 'notes') onNotes(a);
+  else if (k === 'notes') onNotes(a); else if (k === 'camps') onCamps(a);
   else if (k === 'friends') onFriends(a); else if (k === 'muted') onMuted(a, b, c); else if (k === 'tell') onTell(a, b, c, by); else if (k === 'city') { banner(`🏛️ Valdória mudou: ${online.cat.choices[a][b]}`, 4.5); sound.win(); }
   else if (k === 'gather') onGather(a, b, c); else if (k === 'craft') onCraft(a);
   else if (k === 'titan') { banner({ start: '👹 Astério, o Titã de Ferro, invadiu o reino! Reúnam-se!', win: '🏆 O Titã de Ferro caiu! Quem ajudou recebeu a recompensa.', gone: 'O Titã de Ferro foi embora sem ser vencido.' }[a], 4.6); (a === 'win' ? sound.win : a === 'start' ? sound.warCry : sound.crumble)(); }
@@ -398,7 +399,7 @@ export function updateOnline(dt) {
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · ${o.reborn ? '✦' + o.reborn + ' ' : ''}Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
-  signFrame(performance.now()); notesFrame(performance.now()); liftNear(fallen); eloFrame(!!fallen && !online.dead);
+  signFrame(performance.now()); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
   tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }

@@ -19,6 +19,7 @@ public class WorldDocs
     public int WeekNo { get; set; } public string WeekKing { get; set; } = ""; public List<WeekRow> WeekSolo { get; set; } = []; public List<WeekRow> WeekTeam { get; set; } = []; public HashSet<int> WeekCrown { get; set; } = [];
     public Dictionary<int, Dictionary<int, string>> Muted { get; set; } = []; public List<Report> Reports { get; set; } = []; public Dictionary<int, long> Silenced { get; set; } = []; public Dictionary<int, string> Banned { get; set; } = []; // conversa segura (Zone.Moderation.cs)
     public Dictionary<int, Dictionary<string, Ghost>> Ghosts { get; set; } = []; // lutas gravadas contra chefes (Zone.Ghost.cs)
+    public Dictionary<int, Baton> Batons { get; set; } = []; // revezamento do Abismo (Zone.Abyss.cs)
     public List<Note> Notes { get; set; } = []; // recados fincados no mundo (Zone.Notes.cs)
     public Dictionary<string, int> Fallen { get; set; } = []; // quantas vezes o reino derrubou cada chefe: é o que faz a cidade crescer
     public string ToJson() => JsonSerializer.Serialize(this);

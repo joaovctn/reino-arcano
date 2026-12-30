@@ -70,8 +70,8 @@ export function openAchs() {
 }
 
 // ---------- Abismo ----------
-export function onAbyss(what, a, b, c) {
-  if (what === 'top') { abyss = { rows: a, king: b, days: c }; redrawPanel(); return; }
+export function onAbyss(what, a, b, c, d) {
+  if (what === 'top') { abyss = { rows: a, king: b, days: c, baton: d || null }; redrawPanel(); return; }
   if (what === 'floor') { banner(b ? `🕳️ ${tr('Andar')} ${a} · ${tr('algo grande se move')}` : `🕳️ ${tr('Andar')} ${a}`, 2.2); (b ? sound.warCry : sound.abyss)(); }
   else if (what === 'clear') { sound.perk(); feed(`🕳️ ${tr('Andar vencido')}: ${a}`); }
   else if (what === 'end') { banner(a > 0 ? `⌛ ${tr('O tempo acabou. Andares vencidos')}: ${a}` : '⌛ O tempo acabou', 5); sound.crumble(); }
@@ -80,6 +80,7 @@ export function openAbyss() {
   if (!online.me) return; act('abyss', 'top'); openPanel('🕳️ Abismo', b => {
     const me = online.me, x = mkBtn(me.lv < online.cat.abyssLv ? `Nv ${online.cat.abyssLv}` : 'Descer', () => { act('crypt', 'enter', 'abismo'); closePanel(); }, 'on-main'); x.disabled = me.lv < online.cat.abyssLv || !!me.inst;
     b.append(mkEl('p', 'on-sum', 'Uma cripta sem fundo. Cada andar vencido soma tempo; cada queda tira 20 segundos. A cada dois andares você escolhe uma bênção, e a cada cinco há um chefe.'), mkEl('p', '', `${tr('Seu andar mais fundo')}: ${me.abyss || 0}`), x);
+    if (abyss?.baton) { const r = mkBtn(`🏁 ${tr('Continuar de onde')} ${abyss.baton[0]} ${tr('parou')} · ${tr('Andar')} ${abyss.baton[1]}`, () => { act('crypt', 'enter', 'abismo:r'); closePanel(); }); r.disabled = x.disabled; b.append(r, mkEl('p', 'on-empty', 'Revezamento: você continua do andar do seu amigo e deixa o seu bastão para ele. Dá o ouro e os itens, mas não entra no placar.')); }
     b.append(mkEl('h4', '', 'Placar da semana'), mkEl('p', 'on-empty', `Os três primeiros ganham 3000, 2000 e 1000 de ouro. Faltam ${abyss?.days ?? 7} dia(s).`)); if (abyss?.king) b.append(mkEl('p', 'on-sum', `👑 ${tr('Rei do Abismo')}: ${abyss.king}`));
     if (abyss && !abyss.rows.length) b.append(mkEl('p', 'on-empty', 'Ninguém desceu nesta semana. O primeiro lugar está vazio.')); (abyss?.rows || []).forEach(([name, cls, floor, secs, team, mine], i) => { const r = row(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[cls] || ''} ${name}`, `${tr('Andar')} ${floor} · ${clock(secs)} · ${team > 1 ? `${tr('grupo de')} ${team}` : tr('sozinho')}`); if (mine) r.classList.add('on-mine'); b.append(r); });
   });

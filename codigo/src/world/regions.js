@@ -20,6 +20,7 @@ import { rand, rv } from '../core/math.js';
 import { eruptGeyser, geyserFx, geyserTick, geyserVents, pickVent } from './geyser.js';
 import { toast } from '../meta/achievements.js';
 import { online } from '../online/state.js';
+import { day } from '../core/daynight.js';
 // @imports-end
 // A região é um círculo grande; perto da borda o efeito vai sumindo (k de 0 a 1), então a
 // transição é gradual — o chão vai embranquecendo aos poucos quando você sobe para os picos.
@@ -33,6 +34,14 @@ export const REGIONS = [
 ];
 export const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // região onde (x, z) está e com que força (1 no centro, some na borda)
+// O ar de cada região: cor e peso da neblina. É de graça para o celular (são dois números por quadro) e é o que mais muda a cara
+// de um lugar: os Picos ficam azul-claros, o Pântano verde e fechado, a Costa em brasa, o Deserto dourado e aberto.
+export const MOOD = { snow: ['#cfe4ff', 1.25], swamp: ['#5d7a4e', 1.7], forest: ['#3f6b4a', 1.2], volcano: ['#8a3a22', 1.35], desert: ['#d8a868', .88] };
+const _mood = new THREE.Color();
+export function regionMood() {
+  const fog = scene.fog; if (!fog || S.dungeon || online.run) return 0; const at = regionAt(player.x, player.z), m = at && MOOD[at.R.id]; if (!m || at.k <= 0) return 0;
+  fog.color.lerp(_mood.set(m[0]).multiplyScalar(.22 + .78 * (day.k ?? 1)), at.k * .55); fog.density *= 1 + (m[1] - 1) * at.k; return at.k;
+}
 export function regionAt(x, z) {
   for (const R of REGIONS) { const d = Math.hypot(x - R.x, z - R.z); if (d < R.r) return { R, k: 1 - smoothstep(R.r * .65, R.r, d) }; }
   return null;

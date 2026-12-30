@@ -4362,4 +4362,10 @@ export const EN2 = {
   'Enviar ouro': 'Send gold',
   'Recado de': 'Note from',
   'Seu recado': 'Your note',
+  // v146: fogueira, névoa e revezamento
+  '🔥 Acender fogueira': '🔥 Light a campfire',
+  'Fogueira: vida e mana voltando': 'Campfire: life and mana returning',
+  'Continuar de onde': 'Continue from where',
+  'parou': 'stopped',
+  'Revezamento: você continua do andar do seu amigo e deixa o seu bastão para ele. Dá o ouro e os itens, mas não entra no placar.': 'Relay: you continue from your friend\'s floor and leave your baton for them. It gives the gold and items, but doesn\'t count for the board.',
 };

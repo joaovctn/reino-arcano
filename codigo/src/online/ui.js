@@ -26,6 +26,7 @@ import { openOnlineShop } from './bag.js';
 import { toggleMeter } from './fight_hud.js';
 import { bountyLine, openTracker, shownRow, starOn } from './tracker.js';
 import { openChat, sayTo } from './chat.js';
+import { campBack } from './camp.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa', Legs: 'Calça', Boots: 'Botas' };
@@ -100,7 +101,8 @@ export function openOnlineQuest() {
 // NPCs da praça: devolve true quando o mundo online assumiu a conversa
 export function onlineNpc(id) { if (!online.on) return false; if (id === 'quest_captain') openOnlineQuest(); else if (id === 'blacksmith') openOnlineForge(); else if (id === 'alchemist') openOnlineShop(); else if (id === 'mage_master') openSkills(); else if (id === 'account_vault') openBank(); else if (id === 'raid_board') openFinder(); else if (id === 'gatekeeper') openOnlineTravel(); else if (id === 'relic_merchant') openMarket(); else banner('Ele não tem nada para você agora', 2); return true; }
 const deathBar = (...bs) => { const r = mkEl('div', 'on-deadbar'); r.append(...bs); return r; };
+const campButton = () => { const c = campBack(); return c ? [mkBtn(`🔥 Renascer na fogueira · ${c.d} m`, () => online.act('Act', 'camp', ['back']))] : []; };
 const nearButton = () => { const c = 10 + online.me.lv * 6, x = mkBtn(`Renascer perto daqui · ${c} 🪙`, () => online.act('RespawnNear')); x.disabled = online.me.gold < c; return x; };
 export function showOnlineDeath(by) {
-  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), ...(online.lastFight ? [fightCard(online.lastFight)] : []), deathBar(mkBtn(online.me?.inst ? 'Renascer na entrada' : online.cat?.post && online.me?.lv >= online.cat.frostLv && player.x < -300 && player.z < -440 ? 'Renascer no Posto da Geada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main'), ...(online.me?.inst || !online.me ? [] : [nearButton()]))); o.append(b); online.lastFight = null; document.body.append(o);
+  closePanel(); document.getElementById('ondeath')?.remove(); if (document.pointerLockElement) document.exitPointerLock(); const o = mkEl('div', 'on-ov'); o.id = 'ondeath'; const b = mkEl('div', 'on-box on-dead'); b.append(mkEl('h2', '', 'Você caiu'), mkEl('p', '', `${by} venceu desta vez. Seu ouro e seus itens estão a salvo.`), ...(online.lastFight ? [fightCard(online.lastFight)] : []), deathBar(...(online.me?.inst ? [] : campButton()), mkBtn(online.me?.inst ? 'Renascer na entrada' : online.cat?.post && online.me?.lv >= online.cat.frostLv && player.x < -300 && player.z < -440 ? 'Renascer no Posto da Geada' : 'Renascer em Valdória', () => online.act('Respawn'), 'on-main'), ...(online.me?.inst || !online.me ? [] : [nearButton()]))); o.append(b); online.lastFight = null; document.body.append(o);
 }
