@@ -17,7 +17,10 @@ public class Replay { public Ghost G = null!; public Mob Boss = null!; public in
 public partial class Zone
 {
     public const double GhostStep = .25, GhostMax = 60, GhostDmg = .4, GhostIdle = 20, GhostFar = 70; public const int GhostKeep = 4;
-    private static bool GhostBoss(Mob m) => m.Boss && m.Body is null && m.S.Id != Data.Dummy;
+    private static bool PartBoss(Mob m) => m.Boss && m.Body is null && m.S.Id != Data.Dummy;
+    // O eco só existe no mundo aberto. Dentro de masmorra, raide e abismo a conta é fechada por quem está lá dentro (prêmio, placar,
+    // golpe dividido, "está sozinho?"): um jogador do servidor ali seria contado como gente.
+    private static bool GhostBoss(Mob m) => PartBoss(m) && m.Inst == 0;
     // primeiro golpe num chefe: começa a gravar, e chama o eco de um amigo se houver
     private void GhostTouch(Player p, Mob m)
     {

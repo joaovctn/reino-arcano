@@ -56,6 +56,7 @@ import { HOLD_COST, HOLD_K } from './charge.js';
 import { chargeShow } from './charge_show.js';
 import { ARMY, army, armyOf, dismiss, dismissOf, raise, updateArmy } from './army.js';
 import { openSkillOrder, padOrder } from '../ui/skill_order.js';
+import { chainHot } from '../online/chain_hint.js';
 // @imports-end
 // - Guerreiro: Avatar blindado (royal_guard.glb), Auto-Approach L2, combo 3 golpes de espada com Arco de Lâmina 3D + Soulshot
 // - Arqueiro: Avatar arqueiro (archer.glb), Barra de Tensão de Arco L2 + Flecha 3D física teleguiada + Soulshot
@@ -741,7 +742,7 @@ function syncMageSpellBarVisibility(isNonMageActive) {
 function skillState(cls, sk, now) {
   const lv = lockedAt(cls.id, sk.id); if (lv) return { cls: 'lock', over: `<span class="l2-cd l2-lv">Nv ${lv}</span>` };
   const hit = pressed(sk.id) ? ' press' : '', rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000), on = buffLeft(sk.id), low = stats.mp < skillCost(sk), at = classState.cooldowns[sk.id] || 0, fresh = at > 0 && now >= at && now - at < 700, open = rem <= 0 && !low && battle.boss?.brokenT > 0;
-  return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : '') + (fresh ? ' fresh' : '') + (open ? ' exec' : '') + hit, over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
+  return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : '') + (fresh ? ' fresh' : '') + (open ? ' exec' : '') + (chainHot(sk.id, now) ? ' chainhot' : '') + hit, over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
 }
 export function refreshClassSkillBar() {
   const el = ensureClassSkillBar();

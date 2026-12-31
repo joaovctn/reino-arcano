@@ -5,7 +5,7 @@ import { S, stats } from '../state.js';
 import { castBasicClassAttack, castClassSkill, classState, getActiveHeroClass, refreshClassSkillBar } from '../magic/class_skills.js';
 import { BUFFER_MS, magePages, nearestButton, padScale } from './combat_pad_calc.js';
 import { clampTouchScale, settings } from '../core/settings.js';
-import { online } from '../online/state.js';
+import { mageSkill, online } from '../online/state.js';
 import { SPELL, SPELLS, cdFrac, cdLeft, costOf, forced, tapSlash, tryCast } from '../magic/spells.js';
 import { meta } from '../meta/talents.js';
 import { isLocked } from '../meta/grimoire.js';
@@ -19,6 +19,7 @@ import { allSkills } from '../meta/classes_calc.js';
 import { held, holdDown, holdUp } from '../magic/hold_cast.js';
 import { rideSwing, riding } from '../online/field.js';
 import { basicReady, heroArm } from '../magic/arm_combat.js';
+import { chainHot } from '../online/chain_hint.js';
 // @imports-end
 // O desenho é de class_skills.js (refreshClassSkillBar); aqui fica o que faz o botão ser fácil de acertar.
 let hold = null, wait = null, mageDown = null; const flash = {};
@@ -51,7 +52,7 @@ export function initPad() {
 }
 // arco do mago: os mesmos botões da barra dele, grandes e no polegar. Cada toque é repassado ao botão original
 export function magePadHtml() {
-  const now = performance.now(), btn = (id, at) => { const s = SPELL[id], b = at < 0, f = cdFrac(id, now), low = stats.mp < costOf(id), left = cdLeft(id), cd = f > .02 ? `<span class="l2-cd" style="inset:auto 0 0 0;height:${Math.round(f * 100)}%;border-radius:0"></span><b class="l2-sec">${Math.ceil(left / 1000)}</b>` : ''; if (left > 0) wasCd[id] = now; const fresh = wasCd[id] && left <= 0 && now - wasCd[id] < 700, exec = left <= 0 && !low && battle.boss?.brokenT > 0 && !NO_DMG.has(id); return `<button ${b ? 'id="l2atkbtn"' : ''} class="${b ? 'l2-atk' : `l2-sk l2-sk-${at}`} ${low ? 'low' : ''} ${fresh ? 'fresh' : ''} ${exec ? 'exec' : ''} ${forced[id] ? 'on' : ''} ${pressed(id) ? 'press' : ''}" data-msp="${id}" title="${s.name}"><span class="l2-ico">${s.icon}</span>${b ? '<span class="l2-lab">ATK</span>' : `<span class="l2-k">${Math.round(costOf(id))}</span>`}${cd}</button>`; };
+  const now = performance.now(), btn = (id, at) => { const s = SPELL[id], b = at < 0, f = cdFrac(id, now), low = stats.mp < costOf(id), left = cdLeft(id), cd = f > .02 ? `<span class="l2-cd" style="inset:auto 0 0 0;height:${Math.round(f * 100)}%;border-radius:0"></span><b class="l2-sec">${Math.ceil(left / 1000)}</b>` : ''; if (left > 0) wasCd[id] = now; const fresh = wasCd[id] && left <= 0 && now - wasCd[id] < 700, exec = left <= 0 && !low && battle.boss?.brokenT > 0 && !NO_DMG.has(id); return `<button ${b ? 'id="l2atkbtn"' : ''} class="${b ? 'l2-atk' : `l2-sk l2-sk-${at}`} ${low ? 'low' : ''} ${fresh ? 'fresh' : ''} ${exec ? 'exec' : ''} ${chainHot(mageSkill(id), now) ? 'chainhot' : ''} ${forced[id] ? 'on' : ''} ${pressed(id) ? 'press' : ''}" data-msp="${id}" title="${s.name}"><span class="l2-ico">${s.icon}</span>${b ? '<span class="l2-lab">ATK</span>' : `<span class="l2-k">${Math.round(costOf(id))}</span>`}${cd}</button>`; };
   const all = pages(), now5 = all[page %= all.length], ex = (id, at) => { const e = EXTRA_SPELLS.find(q => q.id === id.slice(3)); return e ? `<button class="l2-sk l2-sk-${at} ${pressed(id) ? 'press' : ''}" data-mex="${id}" title="${e.name}"><span class="l2-ico">${e.icon}</span></button>` : ''; };
   const arm = heroArm(), left = basicReady() ? Math.max(0, (classState.cooldowns.basic_arcane || 0) - now) / 1000 : 0; // com varinha, lâmina ou esfera, o botão grande é o golpe da arma
   return (basicReady() ? `<button id="l2atkbtn" class="l2-atk${pressed('atk') ? ' press' : ''}" data-cbasic="1" title="${arm.label}"><span class="l2-ico">${arm.icon}</span><span class="l2-lab">ATK</span>${left > .35 ? `<span class="l2-cd">${left.toFixed(1)}</span>` : ''}</button>` : btn('storm', -1)) + now5.map((id, i) => id.startsWith('ex:') ? ex(id, i) : btn(id, i)).join('') + (all.length > 1 && !mount.on ? `<button id="magepg" data-mpage="1" title="Mais magias">🔄<small>${page + 1}/${all.length}</small></button>` : '') + (mount.on ? '' : '<button id="mageed" data-mpage="edit" title="Escolher magias">✏️</button>');

@@ -37,4 +37,13 @@ public class WorldV145Tests
         var (z, a, m) = World(); z.Docs.Ghosts[1] = []; for (int i = 0; i < Zone.GhostKeep; i++) z.Docs.Ghosts[1]["x" + i] = new Ghost { Day = i + 1 }; z.Day = 99; Fight(z, a, m, 6, true);
         Assert.Equal(Zone.GhostKeep, z.Docs.Ghosts[1].Count); Assert.False(z.Docs.Ghosts[1].ContainsKey("x0")); Assert.True(z.Docs.Ghosts[1].ContainsKey(m.S.Id));
     }
+    [Fact] public void Eco_nao_entra_em_masmorra_nem_vira_alvo_de_acao()
+    {
+        var (z, a, m) = World(); Fight(z, a, m, 6, true); var ghost = z.Docs.Ghosts[1][m.S.Id];
+        // na masmorra a luta não é gravada nem chama eco: lá dentro a conta de prêmio e de "está sozinho" é de quem entrou
+        var (z2, b, m2) = World(); z2.Docs.Ghosts[1] = new() { [m2.S.Id] = ghost }; m2.Inst = 7; b.Inst = 7; z2.Handle(b, new CastCmd("meteor", 0)); z2.Handle(b, new HitCmd([m2.Id])); z2.Tick(.1); Assert.Null(b.Rec); Assert.False(z2.Players.Values.Any(p => p.Echo is not null));
+        // no mundo aberto o eco vem, e convite, troca, duelo ou levantar não têm ele como alvo
+        var (z3, c, m3) = World(); z3.Docs.Ghosts[1] = new() { [m3.S.Id] = ghost }; z3.Handle(c, new CastCmd("meteor", 0)); z3.Handle(c, new HitCmd([m3.Id])); z3.Tick(.1); var echo = z3.Players.Values.Single(p => p.Echo is not null);
+        c.Ev.Clear(); foreach (var act in new[] { "party", "trade", "arena", "friend" }) z3.Handle(c, new ActCmd(act, ["ask", echo.Id.ToString()])); z3.Handle(c, new ActCmd("lift", [echo.Id.ToString(), "1"])); Assert.Null(c.Trade); Assert.Null(c.Party); Assert.Equal(0, c.Lifting); Assert.False(c.Ev.Any(e => (string)e[0] == "msg"));
+    }
 }

@@ -45,6 +45,7 @@ public partial class Zone
     private void Act(Player p, string what, string[] a)
     {
         string A(int i) => i < a.Length ? a[i] ?? "" : ""; int N(int i) => int.TryParse(A(i), out var n) ? n : 0; double D(int i) => double.TryParse(A(i), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : double.NaN;
+        foreach (var arg in a) if (arg is { Length: > 1 } && arg[0] == '-' && int.TryParse(arg, out var eid) && Players.TryGetValue(eid, out var echo) && echo.Echo is not null) return; // o eco de um amigo é só imagem e golpe: nenhuma ação tem ele como alvo
         if (what is "friend" or "party" or "trade" or "arena" or "clan" && A(0) is "ask" or "invite" && Players.TryGetValue(N(1), out var hired) && hired.Brain is not null) { p.Say("msg", $"{hired.Name} é um mercenário: só luta, não conversa."); return; }
         switch (what)
         {

@@ -41,6 +41,8 @@ function tintOf(role, base) { if (tintMat[role]) return tintMat[role]; const m =
 const T = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { g.applyMatrix4(new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1))); return g.toNonIndexed(); };
 const cyl = (r0, r1, h, seg = 6) => new THREE.CylinderGeometry(r0, r1, h, seg), box = (x, y, z) => new THREE.BoxGeometry(x, y, z), ball = (r, a = 8, b = 6) => new THREE.SphereGeometry(r, a, b), cone = (r, h, seg = 6) => new THREE.ConeGeometry(r, h, seg);
 // uma peça = até um desenho por material (o celular conta desenhos)
+const RINGS = {}; // um material de anel por função (e um mais apagado para o exército dos outros): antes cada esqueleto criava o seu e ninguém descartava
+function ringMat(role, ghost) { return RINGS[role + (ghost ? '~' : '')] ||= new THREE.MeshBasicMaterial({ color: ROLES[role].ring, transparent: true, opacity: ghost ? .22 : .38, side: THREE.DoubleSide, depthWrite: false }); }
 function part(lists) { const g = new THREE.Group(); for (const [mat, geos] of lists) if (geos.length) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.userData.__keepVisible = true; m.userData.__glbShared = true; g.add(m); } g.userData.__keepVisible = true; return g; }
 const SRC = {}; // moldes: [material, geometrias]. Cabo ao longo de +Y, mão na origem
 function mold(name) {
@@ -111,7 +113,7 @@ function aimPose(sk) {
 /** Ergue um morto. owner: quem manda ({x, z}, o próprio objeto vivo). hit(alvo, função): o golpe (nulo nos fantasmas). */
 export function raise(role, x, z, { owner, hit = null, shoot = null, life = 35, ghost = false, tag = '' } = {}) {
   const R = ROLES[role] || ROLES.reaper, g = new THREE.Group(), y = groundY(x, z);
-  const ring = new THREE.Mesh(RING, new THREE.MeshBasicMaterial({ color: R.ring, transparent: true, opacity: ghost ? .22 : .38, side: THREE.DoubleSide, depthWrite: false })); ring.position.y = .08; ring.userData.__keepVisible = true; ring.userData.__glbShared = true;
+  const ring = new THREE.Mesh(RING, ringMat(ROLES[role] ? role : 'reaper', ghost)); ring.position.y = .08; ring.userData.__keepVisible = true; ring.userData.__glbShared = true;
   const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: .9, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner).length, aim: null, dying: 0 };
   g.add(ring); scene.add(g); attachGlbToGroup(g, 'mob_skeleton', { targetHeight: R.h, onReady: ({ inst, anim }) => dress(sk, inst, anim) });
   g.position.set(x, y - 2, z); dust(V(x, y, z), 10, 1.2, 2.4); decal('rune', V(x, y, z), 1.3, 1.2, R.ring); // sai de dentro da terra, na cor da função

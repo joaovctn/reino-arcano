@@ -28,6 +28,6 @@ public partial class Zone
     private void CampBackTo(Player p)
     {
         if (!p.Dead || p.Inst != 0 || MatchOf(p) is not null || CampFor(p) is not { } o) return;
-        p.Dead = false; p.X = p.LX = o.CampX + 1.6; p.Z = p.LZ = o.CampZ; p.Hp = Math.Round(p.C.MaxHp * .5); p.Mp = 50; p.InvulnT = 3; p.HurtT = 99; p.Budget = MoveCap; p.Dirty = true; p.Say("fix", p.X, p.Z); SendMe(p); Checkpoint?.Invoke(p);
+        var side = Walls.Blocked(o.CampX + 1.6, o.CampZ) ? 0 : 1.6; /* ao lado do fogo, ou em cima dele quando o lado é parede */ p.Dead = false; p.X = p.LX = o.CampX + side; p.Z = p.LZ = o.CampZ; p.Hp = Math.Round(p.C.MaxHp * .5); p.Mp = 50; p.InvulnT = 3; p.HurtT = 99; p.Budget = MoveCap; p.Dirty = true; p.Say("fix", p.X, p.Z); SendMe(p); Checkpoint?.Invoke(p);
     }
 }

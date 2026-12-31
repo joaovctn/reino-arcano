@@ -40,3 +40,14 @@ export const TALES_AFTER = {
 // o que já foi contado até a missão atual, na ordem da história
 // quests: o catálogo do servidor { id: {name, chapter} }, que vem na ordem; now: a missão atual (sem ela, a história acabou)
 export function chronicle(quests, now) { const ids = Object.keys(quests), at = now ? ids.indexOf(now) : ids.length; return ids.slice(0, Math.max(0, at)).filter(id => TALES_AFTER[id]).map(id => ({ id, name: quests[id].name, chapter: quests[id].chapter || 1, text: TALES_AFTER[id] })); }
+// O que se vê de qualquer lugar do reino, atrás das montanhas (world/colossi.js). Ninguém em Valdória fala disso: o Capitão só conta
+// depois que a missão certa foi cumprida. Cada um se liga ao fio da história: o sino que chamava de volta e os nomes que foram riscados.
+export const HORIZON = [
+  { id: 'espada', icon: '🗡️', name: 'A Espada do Titã', where: 'a oeste', after: 'tita', text: 'Era de Astério. Ele não a perdeu em luta: cravou ali para ficar com as duas mãos livres quando o sino chamou. Ninguém nunca conseguiu arrancar. A runa da lâmina só acende de noite, na hora em que o sino tocava.' },
+  { id: 'cidadela', icon: '🏰', name: 'A Cidadela do Pico', where: 'a leste', after: 'sino', text: 'Foi lá que fundiram o sino, e é de lá que vinha a corda. A ponte não caiu: foi cortada por dentro. As janelas acesas são de quem ficou do outro lado para o badalo nunca mais voltar ao lugar.' },
+  { id: 'arvore', icon: '🌳', name: 'A Árvore Morta', where: 'ao sul', after: 'raiz', text: 'Secou no dia em que riscaram o primeiro nome. A hidra que você matou era raiz dela. As pedras em volta não caem porque ainda esperam ser chamadas, e não sobrou ninguém que saiba o nome delas.' },
+  { id: 'luas', icon: '🌙', name: 'As duas luas', where: 'de noite', after: 'azhurel', text: 'A menor não existia quando eu era menino. A Íris diz que ela é feita das estrelas que faltavam, juntas num lugar só. Desde que Azhurel caiu, ela diminui um pouco a cada noite. Eu parei de contar.' },
+];
+export const HORIZON_UNKNOWN = 'Dá para ver de qualquer lugar do reino, e em Valdória ninguém fala disso. Siga a história: o Capitão ainda vai contar.';
+// o que o Capitão já pode contar: a missão `after` tem de estar para trás (now nulo: a história acabou, tudo contado)
+export function horizonTold(quests, now) { const ids = Object.keys(quests), at = now ? ids.indexOf(now) : ids.length; return HORIZON.map(h => { const i = ids.indexOf(h.after); return { ...h, known: i >= 0 && i < at }; }); }

@@ -58,7 +58,7 @@ public partial class Zone
     public const double PartHp = .12, HornWeak = .75, ShellOpen = 1.2, PartStun = 2;
     private void PartHit(Player p, Mob m, double dmg)
     {
-        if (!GhostBoss(m) || m.HornOff && m.ShellOff) return;
+        if (!PartBoss(m) || m.HornOff && m.ShellOff) return;
         var front = Math.Abs(Math.IEEERemainder(Math.Atan2(p.X - m.X, p.Z - m.Z) - m.Yaw, Math.Tau)) < Math.PI / 2; var need = m.MaxHp * PartHp;
         if (front && !m.HornOff) { if ((m.HornHp += dmg) >= need) { m.HornOff = true; PartBroke(p, m, 0); } }
         else if (!front && !m.ShellOff) { if ((m.ShellHp += dmg) >= need) { m.ShellOff = true; PartBroke(p, m, 1); } }

@@ -7,6 +7,7 @@ import { bindExtraBarEditor, buildExtraBarEditorHtml, renderExtraHotbarButtons }
 import { mageHasPad } from './combat_pad.js';
 import { openSpellSlots } from './spell_slots.js';
 import { DEFAULT_KEYS, keyLabel, setKeyOrder, spellKey } from '../core/settings.js';
+import { chainsHtml } from './skill_order.js';
 // @imports-end
 //
 // A barra era fixa: todas as magias, sempre na mesma ordem. Agora você escolhe:
@@ -66,6 +67,7 @@ function render() {
     <p style="opacity:.75;margin:6px 0">◀ ▶ mudam a ordem · ➖ tira da barra · ➕ põe de volta. Escolha também seus Poderes Especiais favoritos!</p>
     <b style="display:block;margin-top:12px">Magias clássicas na barra (${on.length})</b>${on.map(id => chip(id, true)).join('')}
     <b style="display:block;margin-top:8px">Fora da barra (${off.length})</b>${off.map(id => chip(id, false)).join('') || '<p style="opacity:.6">Nenhuma.</p>'}
+    <div class="so-chains">${chainsHtml('mage', id => SPELL[id])}</div>
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" id="hb2" ${meta.hotbar2 ? 'checked' : ''}> Mostrar as que estão fora numa segunda barra</label>
     <div style="display:flex;gap:8px"><button id="hbreset" style="flex:1;padding:8px">Voltar ao padrão</button><button id="hbok" style="flex:1;padding:8px;background:#7c3aed;color:#fff;border:0;border-radius:8px">Pronto</button></div></div>`;
   for (const b of el.querySelectorAll('button[data-a]')) b.onclick = () => {

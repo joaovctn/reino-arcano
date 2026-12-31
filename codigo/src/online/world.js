@@ -106,6 +106,7 @@ import { ARMY, dismissOf, raise } from '../magic/army.js';
 import { notesFrame, onNotes } from './notes.js';
 import { campFrame, onCamps } from './camp.js';
 import { deathLook, looksFrame } from './looks.js';
+import { chainCast, chainHintFrame } from './chain_hint.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -167,7 +168,7 @@ function clearWorld() { clearMechFx(); dropFightHud(); dropRegions(); dropBossSh
 const call = (m, ...a) => { if (hub?.state === 'Connected') hub.send(m, ...a).catch(() => { /* a próxima foto corrige */ }); };
 
 // ---------- o que o combate avisa ----------
-online.cast = id => { if (online.dead || !hub) return; smashAhead(); const c = online.me?.cls === 'mage' ? mageSkill(id) : id; guideCast(c === 'storm' || String(c).startsWith('basic_')); autoCast[c] = performance.now(); call('Cast', c, +player.yaw.toFixed(3)); };
+online.cast = id => { if (online.dead || !hub) return; smashAhead(); const c = online.me?.cls === 'mage' ? mageSkill(id) : id; guideCast(c === 'storm' || String(c).startsWith('basic_')); chainCast(online.me?.cls, c); autoCast[c] = performance.now(); call('Cast', c, +player.yaw.toFixed(3)); };
 online.hit = (e, kind) => {
   if (online.dead || !e.netId) return;
   if (online.me?.cls === 'mage') { const s = { bolt: 'storm', ice: 'ice' }[kind], now = performance.now(); if (s && now - (autoCast[s] || 0) > 330) online.cast(s); } // raio e nevasca são canais: cada pulso é um lançamento
@@ -400,7 +401,7 @@ export function updateOnline(dt) {
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · ${o.reborn ? '✦' + o.reborn + ' ' : ''}Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
-  looksFrame(dt, performance.now(), mobs); signFrame(performance.now()); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
+  looksFrame(dt, performance.now(), mobs); signFrame(performance.now()); chainHintFrame(); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
   tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }

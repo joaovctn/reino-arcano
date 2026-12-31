@@ -10,7 +10,7 @@ import { player } from '../state.js';
 import { facLine, openBank, openFinder } from './social2.js';
 import { drawSets, rideLine, setLine } from './deeds.js';
 import { drawTale, taleLine } from './tales.js';
-import { TALES_AFTER, chronicle } from './chronicle.js';
+import { HORIZON_UNKNOWN, TALES_AFTER, chronicle, horizonTold } from './chronicle.js';
 import { tr } from '../ui/i18n.js';
 import { bagTools, gainTag, qolRows, qolTick } from './qol.js';
 import { sortBag } from './qol_calc.js';
@@ -82,7 +82,8 @@ export const enchantDefs = () => Object.fromEntries((online.cat?.enchants || [])
 export const withEnc = (row, enc) => { if (enc?.length) row.firstChild.append(...enc.map(e => mkEl('small', 'on-enc', enchantText(e, enchantDefs())))); return row; };
 // a história até aqui, para quem pulou ou esqueceu
 export function openChronicle() {
-  openPanel('📖 O que já aconteceu', b => { let ch = 0; for (const x of chronicle(online.cat.quests, online.me?.quest?.id)) { if (x.chapter !== ch) { ch = x.chapter; b.append(mkEl('p', 'on-chap', `Capítulo ${ch} · ${online.cat.chapters?.[ch - 1] || ''}`)); } const t = mkEl('div', 'on-tell'); t.append(mkEl('small', '', x.name), document.createTextNode(tr(x.text))); b.append(t); } });
+  openPanel('📖 O que já aconteceu', b => { let ch = 0; for (const x of chronicle(online.cat.quests, online.me?.quest?.id)) { if (x.chapter !== ch) { ch = x.chapter; b.append(mkEl('p', 'on-chap', `Capítulo ${ch} · ${online.cat.chapters?.[ch - 1] || ''}`)); } const t = mkEl('div', 'on-tell'); t.append(mkEl('small', '', x.name), document.createTextNode(tr(x.text))); b.append(t); }
+    b.append(mkEl('p', 'on-chap', `🏔️ ${tr('O que se vê no horizonte')}`)); for (const h of horizonTold(online.cat.quests, online.me?.quest?.id)) { const t = mkEl('div', 'on-tell' + (h.known ? '' : ' on-untold')); t.append(mkEl('small', '', `${h.icon} ${tr(h.name)} · ${tr(h.where)}`), document.createTextNode(tr(h.known ? h.text : HORIZON_UNKNOWN))); b.append(t); } });
 }
 export function openOnlineQuest() {
   if (!online.me) return; openPanel('📜 Capitão Varek', b => { b.append(mkBtn('📌 O que fica na tela', openTracker, 'on-pin'));

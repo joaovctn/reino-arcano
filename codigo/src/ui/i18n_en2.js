@@ -4395,4 +4395,27 @@ export const EN2 = {
   'Botões 6 e 7 da barra de baixo': 'Buttons 6 and 7 on the bottom bar',
   // v152: botões 6 e 7
 
+  // v153: sequências e horizonte
+  'amaldiçoa': 'curses',
+  'atordoa': 'stuns',
+  'enfraquece o monstro': 'weakens the monster',
+  'deixa lento': 'slows',
+  'envenena': 'poisons',
+  'abre a guarda': 'breaks the guard',
+  'Sequências': 'Sequences',
+  'Acerte a primeira e, em até 5 s, a segunda no mesmo monstro. O botão da segunda acende.': 'Land the first and, within 5 s, the second on the same monster. The second one\'s button lights up.',
+  'O que se vê no horizonte': 'What you see on the horizon',
+  'A Espada do Titã': 'The Titan\'s Sword',
+  'A Cidadela do Pico': 'The Citadel of the Peak',
+  'A Árvore Morta': 'The Dead Tree',
+  'As duas luas': 'The two moons',
+  'a oeste': 'to the west',
+  'a leste': 'to the east',
+  'ao sul': 'to the south',
+  'de noite': 'at night',
+  'Dá para ver de qualquer lugar do reino, e em Valdória ninguém fala disso. Siga a história: o Capitão ainda vai contar.': 'You can see it from anywhere in the realm, and nobody in Valdória talks about it. Follow the story: the Captain will tell you yet.',
+  'Era de Astério. Ele não a perdeu em luta: cravou ali para ficar com as duas mãos livres quando o sino chamou. Ninguém nunca conseguiu arrancar. A runa da lâmina só acende de noite, na hora em que o sino tocava.': 'It was Astério\'s. He did not lose it in a fight: he drove it in there to have both hands free when the bell called. Nobody has ever pulled it out. The rune on the blade only lights at night, at the hour the bell used to toll.',
+  'Foi lá que fundiram o sino, e é de lá que vinha a corda. A ponte não caiu: foi cortada por dentro. As janelas acesas são de quem ficou do outro lado para o badalo nunca mais voltar ao lugar.': 'That is where the bell was cast, and where the rope came from. The bridge did not fall: it was cut from the inside. The lit windows belong to those who stayed on the far side so the clapper never goes back to its place.',
+  'Secou no dia em que riscaram o primeiro nome. A hidra que você matou era raiz dela. As pedras em volta não caem porque ainda esperam ser chamadas, e não sobrou ninguém que saiba o nome delas.': 'It withered the day the first name was struck out. The hydra you killed was one of its roots. The stones around it do not fall because they are still waiting to be called, and nobody is left who knows their names.',
+  'A menor não existia quando eu era menino. A Íris diz que ela é feita das estrelas que faltavam, juntas num lugar só. Desde que Azhurel caiu, ela diminui um pouco a cada noite. Eu parei de contar.': 'The smaller one was not there when I was a boy. Íris says it is made of the missing stars, gathered in one place. Since Azhurel fell, it shrinks a little every night. I stopped counting.',
 };
