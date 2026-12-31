@@ -19,3 +19,10 @@ test('v159: Erguer Mortos sem mãos de osso nem lápides; o morto afunda na somb
   assert.match(a, /function updateMantles\(dt\)/); assert.match(a, /if \(!on && m\.material\.opacity <= 0\) \{ scene\.remove\(m\); m\.material\.dispose\(\); mantles\.delete\(o\); \}/); // o manto some e é descartado quando o exército acaba
   assert.match(a, /c\[i \* 4 \+ 3\] = Math\.hypot\(p\.getX\(i\), p\.getY\(i\)\) > \.85 \? 0 : 1/); // borda da poça se desfaz
 });
+test('v160: sacrifício corre dentro da sombra; olhos do mago acendem com o exército de pé, presos no osso da cabeça', () => {
+  const a = read('src/magic/army.js'), l = read('src/online/looks.js');
+  assert.match(a, /sk\.pool \|\|= poolAt\(sk\.pos\.x, sk\.pos\.z, 1\.1 \* \(sk\.R\.h \/ 1\.9\)\); sk\.pool\.position\.set\(sk\.pos\.x, sk\.pos\.y \+ \.07, sk\.pos\.z\); sk\.g\.position\.y = sk\.pos\.y - sk\.R\.h \* \.5/);
+  assert.match(l, /eyes\(hasEffect\('exercito'\) && !online\.dead, dt\)/); assert.match(l, /head\.add\(g\); eyeRig = \{ bone: head, g \}/);
+  assert.match(l, /if \(eyeRig && eyeRig\.bone !== b\?\.Head\) \{ eyeRig\.g\.removeFromParent\(\); eyeRig = null; \}/); // herói trocou de corpo: os olhos são refeitos
+  assert.match(l, /dot\(_f\) > \.3/); // só de frente: a luz atravessa a viseira, não a nuca
+});

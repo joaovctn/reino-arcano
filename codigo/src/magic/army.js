@@ -169,7 +169,7 @@ export function sacrifice(owner, tag = 'army') {
   return n;
 }
 function blast(sk) {
-  const p = sk.pos.clone().setY(sk.pos.y + 1), c = COL.reaper; sparks(p, 30, c, 12, .6); sparks(p, 14, [3, 2.4, 3.6], 7, .4); dust(sk.pos.clone(), 10, 1.6, 2.6); decal('crack', sk.pos.clone(), 2.4, 2.2, '#b46bff');
+  const p = sk.pos.clone().setY(sk.pos.y + 1), c = COL.reaper; sparks(p, 30, c, 12, .6); decal('vortex', sk.pos.clone(), 2.6, .9, '#2a0f45'); // a sombra se abre no chão onde ele estoura sparks(p, 14, [3, 2.4, 3.6], 7, .4); dust(sk.pos.clone(), 10, 1.6, 2.6); decal('crack', sk.pos.clone(), 2.4, 2.2, '#b46bff');
   for (let i = 0; i < 10; i++) glow.add(p.x + rv(.5), p.y + rv(.6), p.z + rv(.5), rv(5), rand(2, 7), rv(5), rand(.5, .9), .3, .05, c, [.2, 0, .4], 1, 1, 0); // lascas de osso acesas
   if (!sk.ghost) sound.shockwave?.(); dismiss(sk);
 }
@@ -192,6 +192,8 @@ export function updateArmy(dt, mine, focus) {
       const Z = sk.sacr, q = Z.target.pos, dx = q.x - sk.pos.x, dz = q.z - sk.pos.z, d = Math.hypot(dx, dz), reach = (Z.target.radius || .9) + .6; Z.t += dt;
       if (d <= reach || Z.t >= SACR_MAX || !Z.target.alive && Z.t > .15) { blast(sk); continue; }
       const step = Math.min(d - reach * .8, SACR_SPEED * dt); sk.pos.x += dx / d * step; sk.pos.z += dz / d * step; sk.pos.y = groundY(sk.pos.x, sk.pos.z); sk.g.position.copy(sk.pos); sk.g.rotation.y = Math.atan2(dx, dz); sk.g.__glbAnim?.play('run', .08);
+      // corre afundado até a cintura numa poça que vai junto: o morto já é meio sombra quando chega
+      sk.pool ||= poolAt(sk.pos.x, sk.pos.z, 1.1 * (sk.R.h / 1.9)); sk.pool.position.set(sk.pos.x, sk.pos.y + .07, sk.pos.z); sk.g.position.y = sk.pos.y - sk.R.h * .5 * Math.min(1, Z.t / .15);
       glow.add(sk.pos.x + rv(.2), sk.pos.y + rand(.4, 1.6), sk.pos.z + rv(.2), rv(.5), rand(.5, 1.5), rv(.5), rand(.3, .5), .26, .04, COL.reaper, [.2, 0, .4], 1, 1, 0); continue;
     }
     if (sk.dying > 0) { sk.dying -= dt; if (sk.dying <= 0) dismiss(sk); else sink(sk); continue; } // ajoelha e afunda na sombra
