@@ -107,6 +107,7 @@ import { notesFrame, onNotes } from './notes.js';
 import { campFrame, onCamps } from './camp.js';
 import { deathLook, looksFrame } from './looks.js';
 import { chainCast, chainHintFrame } from './chain_hint.js';
+import { marksEvent, marksFrame, marksHurt } from './class_marks.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -229,7 +230,7 @@ function event(ev) {
     e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) { const w = Math.min(1, b / Math.max(1, (e.maxHp || e.hpMax || b * 20) * .12)); S.hitStop = Math.max(S.hitStop || 0, (c ? .06 : .035) + .06 * w); if (w > .5) S.shake = Math.max(S.shake, .3 * w); } // golpe que arranca um pedaço da vida pesa mais
     if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
   } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); if ((e.boss || e.worldBoss) && distXZ(e.pos, player) < 45) { S.hitStop = Math.max(S.hitStop || 0, .6); S.shake = Math.max(S.shake, .9); triggerFovPunch?.(5); } killMob(e); } // o último golpe no chefe passa devagar
-  else if (k === 'hurt') { stats.hurtT = .6; S.hurtK = Math.min(1, .22 + a / Math.max(1, stats.maxHp) * 3.2); /* golpe leve, borda leve: a tela não fica vermelha à toa */ stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
+  else if (k === 'hurt') { marksHurt(a); stats.hurtT = .6; S.hurtK = Math.min(1, .22 + a / Math.max(1, stats.maxHp) * 3.2); /* golpe leve, borda leve: a tela não fica vermelha à toa */ stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
   else if (k === 'heal') popNumber(V(player.x, groundY(player.x, player.z) + 2.5, player.z), `+${a}`, '#4ade80');
   else if (k === 'healed') { feed(`💚 ${a} curou você`); shockRing(V(player.x, groundY(player.x, player.z), player.z), [.6, 2.2, .6], 1, 5, .6, .25); sound.heal(); }
   else if (k === 'gold') { qolEvent(k, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.8, player.z), `+${a} 🪙`, '#fde047'); sound.pickup(); }
@@ -238,7 +239,7 @@ function event(ev) {
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.levelUp(); } }
   else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (ev[5] && o && distXZ(o.g.position, player) < 45) { const f = V(-Math.sin(c), 0, -Math.cos(c)), q = o.g.position.clone(); burstOut(Math.min(2, ev[5]), q, o.cls); chargeShow(b, ev[5], q, f, aimedSpot(q, f, mobs.values())); } }
   else if (k === 'lift' || k === 'lifted' || k === 'up') liftEvent(k, a, b);
-  else if (k === 'sign' || k === 'sacr' || k === 'part' || k === 'trap' || k === 'snap' || k === 'circle' || k === 'plague') signEvent(k, a, b, c, by, ev[5], others, mobs);
+  else if (k === 'sign' || k === 'sacr' || k === 'part' || k === 'trap' || k === 'snap' || k === 'circle' || k === 'plague') { signEvent(k, a, b, c, by, ev[5], others, mobs); marksEvent(k, a, b, c, by, ev[5], others, mobs); }
   else if (k === 'slip') { if (a === online.pid) { S.slowmo = Math.max(S.slowmo || 0, .5); banner(tr('⚡ ESQUIVA PERFEITA! 3 s de golpes críticos'), 2); sound.shield?.(); } else { const o = others.get(a); if (o && distXZ(o.g.position, player) < 40) popNumber(o.g.position.clone().setY(o.g.position.y + 2.6), '⚡', '#fde047'); } }
   else if (k === 'bond' || k === 'elo') eloEvent(k, a, b, c, by, ev[5]); else if (k === 'duo') eloEvent(k, e, b, c);
   else if (k === 'rise') { const t = others.get(a), p = others.get(b); if (t) feed(p ? `🤝 ${p.name} ${tr('levantou')} ${t.name}` : `🤝 ${tr('Você levantou')} ${t.name}`); }
@@ -401,7 +402,7 @@ export function updateOnline(dt) {
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · ${o.reborn ? '✦' + o.reborn + ' ' : ''}Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
-  looksFrame(dt, performance.now(), mobs); signFrame(performance.now()); chainHintFrame(); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
+  looksFrame(dt, performance.now(), mobs); marksFrame(dt); signFrame(performance.now()); chainHintFrame(); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
   tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }
