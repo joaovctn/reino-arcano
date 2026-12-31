@@ -10,3 +10,9 @@ const DULL = [1.1, .1, .02], ORANGE = [3.2, .95, .12], WHITE = [4.6, 3.3, 1.5];
 export const heatColor = v => v <= .5 ? lerp3(DULL, ORANGE, Math.max(0, v) / .5) : lerp3(ORANGE, WHITE, Math.min(1, (v - .5) / .5));
 /** Quanto a brasa aparece: nada com o ferro frio, e um salto quando a Vingança arma (para dar para ler sem olhar a barra). */
 export const heatGlow = v => v <= 0 ? 0 : Math.min(1, .18 + v * .6 + (v >= HEAT.min ? .22 : 0));
+
+// Arqueiro: o tiro de longe deixa um risco no ar. A grossura segue o bônus do servidor (Zone.Sign.cs: FarFrom, FarMax: +1% por metro além de 15, até 30%).
+export const FAR = { from: 15, max: .30 };
+export const farBonus = d => Math.max(0, Math.min(FAR.max, (d - FAR.from) * .01));
+/** Largura do risco (m) e quanto tempo ele fica no ar (s). Sem bônus, sem risco. */
+export const streakOf = d => { const b = farBonus(d); return b <= 0 ? null : { w: .05 + b / FAR.max * .17, life: .7 + b / FAR.max * 1.1 }; };

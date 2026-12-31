@@ -107,7 +107,7 @@ import { notesFrame, onNotes } from './notes.js';
 import { campFrame, onCamps } from './camp.js';
 import { deathLook, looksFrame } from './looks.js';
 import { chainCast, chainHintFrame } from './chain_hint.js';
-import { marksEvent, marksFrame, marksHurt } from './class_marks.js';
+import { marksEvent, marksFrame, marksHit, marksHurt } from './class_marks.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -227,7 +227,7 @@ function event(ev) {
     e.flinch = e.worldBoss ? .35 : 1; blow(e, by, c);
     if (c === 6) { e.flash = .5; sparks(e.pos.clone().add(V(0, e.height * .55, 0)), 5, [4, 4, 3], 4); } // o escudeiro aparou
     if (c === 6 || c === 7) { popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, 0)), c === 6 ? `🛡️ ${b}` : `${b} pelas costas!`, c === 6 ? '#93c5fd' : '#fde047'); if (c === 7) { e.flash = 1; sound.mobHit(e, e.pos, true); } return; }
-    e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) { const w = Math.min(1, b / Math.max(1, (e.maxHp || e.hpMax || b * 20) * .12)); S.hitStop = Math.max(S.hitStop || 0, (c ? .06 : .035) + .06 * w); if (w > .5) S.shake = Math.max(S.shake, .3 * w); } // golpe que arranca um pedaço da vida pesa mais
+    e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) { marksHit(e); const w = Math.min(1, b / Math.max(1, (e.maxHp || e.hpMax || b * 20) * .12)); S.hitStop = Math.max(S.hitStop || 0, (c ? .06 : .035) + .06 * w); if (w > .5) S.shake = Math.max(S.shake, .3 * w); } // golpe que arranca um pedaço da vida pesa mais
     if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
   } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); if ((e.boss || e.worldBoss) && distXZ(e.pos, player) < 45) { S.hitStop = Math.max(S.hitStop || 0, .6); S.shake = Math.max(S.shake, .9); triggerFovPunch?.(5); } killMob(e); } // o último golpe no chefe passa devagar
   else if (k === 'hurt') { marksHurt(a); stats.hurtT = .6; S.hurtK = Math.min(1, .22 + a / Math.max(1, stats.maxHp) * 3.2); /* golpe leve, borda leve: a tela não fica vermelha à toa */ stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
