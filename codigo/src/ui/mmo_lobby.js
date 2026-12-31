@@ -16,6 +16,7 @@ import { startOnline } from '../online/world.js';
 import { tr } from './i18n.js';
 import { armById } from '../meta/arms_calc.js';
 import { firstCode, legalLinks, openForgot, openMyAccount } from './account_panel.js';
+import { online } from '../online/state.js';
 // @imports-end
 // Fluxo: 1) Login & Senha da Conta -> 2) Salão dos Heróis 3D (até 4 slots) -> 3) Forja de Herói (Criar + Classe).
 
@@ -213,7 +214,7 @@ export function closeMmoLobby() {
 export function continueHero(cls) {
   const list = loadAccountRoster(), sel = list.find(c => c.id === meta.activeCharId && c.heroClass === cls) || list.find(c => c.heroClass === cls); if (!sel || !account.token) { openMmoLobby(account.token ? 'roster' : 'login'); return; }
   meta.activeCharId = sel.id; meta.heroName = sel.name; meta.activeTitle = sel.title || ''; selectHeroClass(cls, () => { gearLook?.(meta.eq || {}, meta.look || {}); refreshLiveStats?.(); }); saveMeta();
-  Promise.resolve(enterWorldCb?.(sel)).then(() => startOnline(cls)).then(ok => { if (!ok) openMmoLobby('roster'); }).finally(() => refreshClassSkillBar());
+  online.entering = true; /* o mundo já anda enquanto a conexão fecha: nada do jogo antigo (cartão do Livro) deve aparecer nesse intervalo */ Promise.resolve(enterWorldCb?.(sel)).then(() => startOnline(cls)).then(ok => { if (!ok) openMmoLobby('roster'); }).finally(() => { online.entering = false; refreshClassSkillBar(); });
 }
 export function openMmoLobby(startStep = 'login') {
   if (!lobbyEl) {
@@ -429,7 +430,7 @@ export function openMmoLobby(startStep = 'login') {
         });
         saveMeta();
         closeMmoLobby();
-        Promise.resolve(enterWorldCb?.(sel)).then(() => isOnline ? startOnline(sel.heroClass) : true).then(ok => { if (!ok) openMmoLobby(account.token ? 'roster' : 'login'); }).finally(() => refreshClassSkillBar());
+        online.entering = !!isOnline; Promise.resolve(enterWorldCb?.(sel)).then(() => isOnline ? startOnline(sel.heroClass) : true).then(ok => { if (!ok) openMmoLobby(account.token ? 'roster' : 'login'); }).finally(() => { online.entering = false; refreshClassSkillBar(); });
       };
       lobbyEl.querySelector('#lbenter').onclick = () => goIn(false);
       lobbyEl.querySelector('#lbonline').onclick = () => { if (!account.token) { loginErr = 'Entre com sua conta (ou crie uma) para jogar no mundo online.'; step = 'login'; render(); return; } goIn(true); };

@@ -4418,4 +4418,8 @@ export const EN2 = {
   'Foi lá que fundiram o sino, e é de lá que vinha a corda. A ponte não caiu: foi cortada por dentro. As janelas acesas são de quem ficou do outro lado para o badalo nunca mais voltar ao lugar.': 'That is where the bell was cast, and where the rope came from. The bridge did not fall: it was cut from the inside. The lit windows belong to those who stayed on the far side so the clapper never goes back to its place.',
   'Secou no dia em que riscaram o primeiro nome. A hidra que você matou era raiz dela. As pedras em volta não caem porque ainda esperam ser chamadas, e não sobrou ninguém que saiba o nome delas.': 'It withered the day the first name was struck out. The hydra you killed was one of its roots. The stones around it do not fall because they are still waiting to be called, and nobody is left who knows their names.',
   'A menor não existia quando eu era menino. A Íris diz que ela é feita das estrelas que faltavam, juntas num lugar só. Desde que Azhurel caiu, ela diminui um pouco a cada noite. Eu parei de contar.': 'The smaller one was not there when I was a boy. Íris says it is made of the missing stars, gathered in one place. Since Azhurel fell, it shrinks a little every night. I stopped counting.',
+  // v155
+  'Lance esta magia pela primeira vez.': 'Cast this spell for the first time.',
+  // v155b
+  'Cor do estandarte (toque para escolher):': 'Banner colour (tap to choose):',
 };

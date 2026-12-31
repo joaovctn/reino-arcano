@@ -46,3 +46,9 @@ test('v153.1: aura (exército, fogueira, círculo, mira firme) aparece sem conta
   assert.match(h, /aura = left < 0, end = aura \? Infinity/); assert.match(h, /if \(f\.aura\) \{ if \(f\.num\.textContent\) f\.num\.textContent = ''/);
   assert.match(css, /\.on-box\.on-dead \.on-deadbar\{bottom:-19px/); assert.match(css, /@media \(orientation:portrait\)\{#classskillbar \.cedit\{left:auto;right:calc\(-44px/);
 });
+test('v155: gaveta ✨ com nomes no celular, viagem sem texto cortado e Livro antigo calado no mundo online', () => {
+  const css = read('src/style.css'), book = read('src/meta/book.js');
+  assert.match(css, /body:not\(\.desktop\) #quickmore em\{display:-webkit-box;-webkit-line-clamp:2/); assert.match(css, /\.on-ov \.on-grid button\{white-space:normal/);
+  assert.match(book, /if \(online\.on \|\| online\.entering \|\| account\.token\) \{ B\.queue\.length = 0; return; \}/);
+  assert.match(book, /PAGES = \(\) => CAMERA_DISABLED \? BOOK\.filter\(e => !e\.cam\) : BOOK/); for (const id of ['hand', 'twohands', 'extras']) assert.match(book, new RegExp(`id: '${id}', cam: true`));
+});

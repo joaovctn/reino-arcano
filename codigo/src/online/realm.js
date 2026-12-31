@@ -118,7 +118,7 @@ export function onClan(c) { clan = c; redrawPanel(); }
 export function openClan() {
   if (!online.me) return; act('clan', 'info'); openPanel('🏰 Clã', b => {
     if (clan) { const h = mkEl('h4', '', `[${clan.tag}] ${clan.name}`); h.style.color = clan.color; b.append(h, el0(`🏆 ${clan.score} pontos · ${clan.members.length} membros`)); hallSection(b, clan); b.append(mkEl('h4', '', 'Membros')); for (const m of clan.members) b.append(line(m)); if (clan.owner) b.append(mkEl('p', 'on-empty', 'Convide pelo painel do Grupo.')); b.append(mkBtn('Sair do clã', () => { act('clan', 'leave'); setTimeout(() => act('clan', 'info'), 300); })); return; }
-    const tag = input('text', 'Sigla (2 a 4)', 4), name = input('text', 'Nome do clã', 24), col = input('color', ''); col.value = '#c89b3c'; b.append(el0(`Fundar custa ${online.cat.clanPrice} 🪙. Chefes, cripta e invasões dão pontos ao clã.`), tag, name, col, mkBtn('Fundar clã', () => { act('clan', 'create', tag.value, name.value, col.value); setTimeout(() => act('clan', 'info'), 400); }, 'on-main'));
+    const tag = input('text', 'Sigla (2 a 4)', 4), name = input('text', 'Nome do clã', 24), col = input('color', ''); col.value = '#c89b3c'; b.append(el0(`Fundar custa ${online.cat.clanPrice} 🪙. Chefes, cripta e invasões dão pontos ao clã.`), tag, name, el0('Cor do estandarte (toque para escolher):'), col, mkBtn('Fundar clã', () => { act('clan', 'create', tag.value, name.value, col.value); setTimeout(() => act('clan', 'info'), 400); }, 'on-main'));
   });
 }
 export function onRanks(p, c, a, pod) { ranks = { p, c, a: a || [], pod: pod || [] }; redrawPanel(); }

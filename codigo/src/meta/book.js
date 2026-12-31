@@ -15,6 +15,8 @@ import { RUNES, SPELL } from '../magic/spells.js';
 import { tr } from '../ui/i18n.js';
 import { online } from '../online/state.js';
 import { battle } from '../enemies/battle.js';
+import { CAMERA_DISABLED } from './mmo_core.js';
+import { account } from './account.js';
 // @imports-end
 // Cada entrada: capítulo, ícone, título, texto (como funciona + como usar no PC, toque e controle),
 // uma dica para quem ainda não descobriu, e o gatilho que a libera.
@@ -28,7 +30,7 @@ export const BOOK = [
   // ---------- Primeiros passos ----------
   T({ id: 'move', ch: 'Primeiros passos', icon: '🚶', title: 'Andar, olhar e esquivar', open: true,
     text: 'PC: WASD anda, Shift corre, Espaço pula, o mouse olha, Q esquiva rápido. Toque (sem câmera): o lado esquerdo é um joystick — para cima/baixo anda, para os lados vira a câmera; o lado direito lança magias com o dedo (veja "Magias com o dedo"). Controle: analógico esquerdo anda, direito olha, A pula, L3 esquiva. Com a mão: aponte o indicador para andar na direção dele.' }),
-  T({ id: 'hand', ch: 'Primeiros passos', icon: '✋', title: 'Magia com a mão', when: () => !!S.hand,
+  T({ id: 'hand', cam: true, ch: 'Primeiros passos', icon: '✋', title: 'Magia com a mão', when: () => !!S.hand,
     hint: 'Comece uma partida com a câmera ligada e mostre a mão.',
     text: 'A câmera reconhece gestos da sua mão. Cada gesto é uma magia (veja o Guia de gestos no menu). A linha no canto mostra qual gesto o jogo está vendo. Se um gesto falhar, use o Treino de gestos ou crie um gesto seu em "Meus gestos".' }),
   T({ id: 'hotbar', ch: 'Primeiros passos', icon: '🔢', title: 'Barra de magias e mana', open: true,
@@ -39,9 +41,9 @@ export const BOOK = [
     text: 'Na direita da tela: 🌟 Despertar, ⌛ Tempo, 🗿 Golem, 🐺 Lobo, 🗺️ Mapa e ⚗️ magias da Forja. Toque nelas no celular; no PC a letra no canto do botão é a tecla. Alguns só aparecem depois de aprendidos.' }),
   T({ id: 'pause', ch: 'Primeiros passos', icon: '⏸️', title: 'Pausa', open: true, text: 'Esc (ou ⏸️ na tela, Start no controle) pausa. Na pausa: retomar, recalibrar gestos, treino, Diário, Meus gestos, Forja e Varinha.' }),
   // ---------- Magias (liberadas na primeira vez que você lança) ----------
-  ...['slash', 'grab', 'meteor', 'wave', 'quake', 'tornado', 'storm', 'ice', 'shield', 'blink', 'roots', 'horizon'].map(id => T({ id: 'spell:' + id, ch: 'Magias', spell: id, hint: 'Lance esta magia pela primeira vez (veja o Guia de gestos).' })),
+  ...['slash', 'grab', 'meteor', 'wave', 'quake', 'tornado', 'storm', 'ice', 'shield', 'blink', 'roots', 'horizon'].map(id => T({ id: 'spell:' + id, ch: 'Magias', spell: id, hint: CAMERA_DISABLED ? 'Lance esta magia pela primeira vez.' : 'Lance esta magia pela primeira vez (veja o Guia de gestos).' })),
   ...['circle', 'triangle', 'zigzag', 'square', 'hourglass', 'golem'].map(id => T({ id: 'rune:' + id, ch: 'Magias', rune: id, hint: id === 'hourglass' || id === 'golem' ? 'Aprenda num Santuário Antigo (◆ no minimapa).' : 'Lance pela primeira vez: voz, tecla ou desenhe na tela.' })),
-  T({ id: 'twohands', ch: 'Magias', icon: '🙌', title: 'Magias de duas mãos', when: () => !!S.hand2,
+  T({ id: 'twohands', cam: true, ch: 'Magias', icon: '🙌', title: 'Magias de duas mãos', when: () => !!S.hand2,
     hint: 'Mostre as duas mãos para a câmera.',
     text: '👏 Bater palmas (palmas se aproximando rápido): Explosão arcana. 🫸🫷 Empurrar com as duas: Maremoto. 🤏🤏 Duas pinças, segurar e soltar: Corte do Horizonte. ✊✊ Dois punhos por meio segundo: Parar o tempo. ✋✋ Duas mãos abertas paradas: Despertar. O canto da tela mostra "✋✋" quando a câmera pega as duas.' }),
   T({ id: 'combos', ch: 'Magias', icon: '🔗', title: 'Combos e reações de elementos', when: () => (stats2.combos || 0) + (stats2.reactions || 0) > 0,
@@ -152,10 +154,12 @@ export const BOOK = [
     text: 'O Velho Ozan e a Capitã Lira, na vila, têm uma história para você, com uma escolha que muda a recompensa. Siga pelo Diário (.). Há também uma 5ª região no leste: o Deserto de Areia Rubra, com o Colosso das Areias.' }),
   T({ id: 'duel', ch: 'O mundo', icon: '⚔️', title: 'Duelo contra o computador', open: true,
     text: 'Menu → ⚔️ Duelo: melhor de 3 contra um mago rival (Aprendiz, Mestre ou Arquimago). Ele circula, desvia e levanta escudo quando você ataca. Antes de cada magia dele, o orbe do cajado brilha: raio rápido, bola de fogo que mira onde você vai estar e gelo que marca o chão e prende. Saia do lugar! A primeira vitória do dia em cada dificuldade dá cristais.' }),
-  T({ id: 'extras', ch: 'Controles', icon: '🛠️', title: 'Treino, gestos seus e varinha', open: true,
+  T({ id: 'extras', cam: true, ch: 'Controles', icon: '🛠️', title: 'Treino, gestos seus e varinha', open: true,
     text: 'Treino de gestos: mostra o quanto o jogo reconhece cada gesto e calibra para a sua mão. Meus gestos: invente um gesto e ligue a qualquer magia. Celular como varinha: leia o QR no PC; gire o celular para mirar, arraste para cortar. No celular sem câmera, a partida fica na horizontal. Configurações: visual Aventura, menos flashes, voz do mestre, jogar sem câmera, gravar melhores momentos. Vibração: botão na pausa.' })
 ];
 meta.book ??= [];
+// com a câmera desligada, as páginas que só falam de gesto, calibragem e varinha não aparecem (ensinariam o que não existe)
+export const PAGES = () => CAMERA_DISABLED ? BOOK.filter(e => !e.cam) : BOOK;
 const B = { t: 0, queue: [], showing: false };
 const have = id => meta.book.includes(id);
 export function learn(id) {
@@ -166,8 +170,9 @@ const titleOf = e => tr(e.spell ? `${SPELL[e.spell]?.icon} ${SPELL[e.spell]?.nam
 const textOf = e => tr(e.spell ? SPELL[e.spell]?.how : e.rune ? RUNES[e.rune]?.how : e.text); // traduz antes de encurtar o texto do cartão
 export function updateBook(dt) {
   if ((B.t -= dt) > 0) return; B.t = .5;
-  for (const e of BOOK) if (!have(e.id)) { if (e.open) { meta.book.push(e.id); continue; } if (S.playing && e.when?.()) learn(e.id); } // "open" entram em silêncio
-  if (!B.showing && B.queue.length && S.playing && !S.firstRun && !online.on && !battle.boss?.alive) showCard(B.queue.shift()); // na primeira aventura, os cartões esperam (não cobrem as instruções); no mundo online também, para não tapar convites; e na luta com chefe, para não tapar a vida dele
+  for (const e of PAGES()) if (!have(e.id)) { if (e.open) { meta.book.push(e.id); continue; } if (S.playing && e.when?.()) learn(e.id); } // "open" entram em silêncio
+  if (online.on || online.entering || account.token) { B.queue.length = 0; return; } // no mundo online o Livro não avisa nada: as páginas dele falam do jogo antigo
+  if (!B.showing && B.queue.length && S.playing && !S.firstRun && !battle.boss?.alive) showCard(B.queue.shift()); // na primeira aventura, os cartões esperam (não cobrem as instruções); no mundo online também, para não tapar convites; e na luta com chefe, para não tapar a vida dele
 }
 let card = null;
 function showCard(id) {
@@ -190,7 +195,7 @@ export function openBook() {
   let el = document.getElementById('bookov');
   if (!el) { el = document.createElement('div'); el.id = 'bookov'; document.body.appendChild(el); }
   el.style.cssText = 'position:fixed;inset:4vh 50% auto auto;transform:translateX(50%);z-index:79;width:min(600px,95vw);max-height:90vh;overflow:auto;padding:16px 18px;border-radius:16px;background:rgba(10,24,18,.96);border:1px solid #4ade80;color:#fff;font:14px/1.45 system-ui';
-  for (const e of BOOK) if (e.open && !have(e.id)) meta.book.push(e.id);
+  const BOOK = PAGES(); for (const e of BOOK) if (e.open && !have(e.id)) meta.book.push(e.id);
   const n = BOOK.filter(e => have(e.id)).length, chs = [...new Set(BOOK.map(e => e.ch))];
   el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;padding-right:48px"><b style="font-size:20px">📗 Livro do Aprendiz</b><span>${n} de ${BOOK.length}</span></div><div style="opacity:.75;margin:2px 0 8px">As páginas se abrem enquanto você joga. Cada descoberta dá 3 💎.</div>` +
     chs.map(ch => `<h3 style="margin:12px 0 4px;color:#86efac;font-size:14px;text-transform:uppercase;letter-spacing:.06em">${ch}</h3>` + BOOK.filter(e => e.ch === ch).map(e => have(e.id)
