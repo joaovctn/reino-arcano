@@ -330,7 +330,7 @@ const boneShot = (from, dir) => spawnClassProjectile({ pos: from, dir, speed: 62
 // o exército inteiro de uma vez: cada um com a sua função (magic/army.js)
 function raiseArmy(spots) {
   const v = techNow('raise_dead'), roles = ARMY, life = (35 + pasNow().boneLife) * (v.master ? 2 : 1); sacrifice(player, 'army'); // os mortos velhos correm para o monstro mais perto e explodem (o dano e a maldição são do servidor)
-  roles.forEach((role, i) => { const [x, z] = spots[i % spots.length]; later(.35 + i * .12, () => raise(role, x, z, { owner: player, hit: boneHit, shoot: boneShot, life, tag: 'army' })); });
+  roles.forEach((role, i) => { const [x, z] = spots[i % spots.length]; later(.15 + i * .1, () => raise(role, x, z, { owner: player, hit: boneHit, shoot: boneShot, life, tag: 'army' })); }); // a poça de sombra sai dos pés do mago, uma depois da outra
 }
 // o morto do pacto: um ceifador a mais, que não conta como exército
 function spawnAllySkeleton(x, z) { const old = armyOf(player).filter(a => a.tag === 'pact'); if (old.length >= 2) dismiss(old[0]); raise('reaper', x, z, { owner: player, hit: boneHit, life: 35 + pasNow().boneLife, tag: 'pact' }); }
@@ -610,7 +610,7 @@ export function castClassSkill(skillIdOrIndex, lv = 0) { // lv: nível da carga 
     for (const e of inFront(18 * (1 + lv * .05), .2)) { const dealt = dealClassDmg(e, 'soul_drain', .8, 4, 'shadow', '#c084fc'); totalHeal += dealt * (.35 + v.leech); if (v.master && dealt > 0) { classState.souls = Math.min(6, classState.souls + 1); classState.soulsT = 8; } decal('vortex', e.pos, (e.radius || 1) + 1.2, .9, '#7a2fd0'); for (let i = 0; i < 4; i++) spiritTo(e.pos.clone().add(V(rv(.5), (e.height || 2) * rand(.4, .9), rv(.5))), [2.5, .5, 3.4], i * .09); }
     totalHeal = Math.round(Math.min(totalHeal, (stats.maxHp || 100) * (v.leech ? .65 : .45))); if (totalHeal > 0) later(.6, () => { stats.hp = Math.min(stats.maxHp || 100, stats.hp + totalHeal); popNumber(V(player.x, gy + 2.4, player.z), `+${totalHeal} HP`, '#c084fc'); });
   } else if (skill.id === 'raise_dead') {
-    playMove('raise', 1.1); sound.raiseDead?.(pos);
+    playMove('command', 1.3); sound.raiseDead?.(pos); decal('vortex', pos, 2.2, 1.5, '#2a0f45'); // a mão livre sobe devagar, chamando; a sombra se abre aos pés dele
     const spots = [-1.8, -.6, .6, 1.8].map(i => [player.x + f.x * 3.5 + right.x * i * 2.2, player.z + f.z * 3.5 + right.z * i * 2.2]); for (const [sx, sz] of spots) decal('rune', V(sx, 0, sz), 1.9, 1.9, '#8b3fd6');
     raiseArmy(spots); banner('🛡️ Guardião · ⚔️ Ceifador · 🏹 Arqueiro · 💀 Xamã', 2.4);
   } else if (skill.id === 'abyss_pit') {

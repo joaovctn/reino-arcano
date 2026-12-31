@@ -7,7 +7,7 @@ test('o exército tem as quatro funções e os quatro nascem sempre', () => {
 });
 test('as peças ficam presas nos ossos e o arqueiro mira em vez de dar golpe de espada', () => {
   assert.match(army, /bone\.add\(obj\)/); for (const b of ['RightHand', 'LeftHand', 'LeftForeArm', 'Head', 'Spine2']) assert.ok(army.includes(b + '$'), b);
-  assert.match(army, /anim\.mixer\.update = d => \{ const r = up\(d\); aimPose\(sk\); return r; \}/); assert.match(army, /sk\.aim = \{ t: 0, rel: \.5/);
+  assert.match(army, /anim\.mixer\.update = d => \{ const r = up\(d\); if \(role === 'archer'\) aimPose\(sk\); kneelPose\(sk\); return r; \}/); // v158: o mesmo gancho leva a pose de joelho de todos assert.match(army, /sk\.aim = \{ t: 0, rel: \.5/);
 });
 test('os mortos obedecem ao alvo que o mago escolheu, e só os dele', () => { assert.match(cs, /updateArmy\(dt, player, tgt\.e\)/); assert.match(army, /sk\.owner === mine && focus\?\.alive/); });
 test('o exército do outro jogador aparece sem causar dano e some quando ele sai', () => {

@@ -94,12 +94,30 @@ function dress(sk, inst, anim) {
   else if (role === 'guard') { mount(g, RH, piece('sword', role), V(-.08, 0, 0), grip(-1, .8)); mount(g, LF, piece('shield', role), V(.16, .07, .03), basis(V(0, .85, .5), V(1, 0, 0))); mount(g, head, piece('helm', role), V(), new THREE.Quaternion()); }
   else if (role === 'archer') { sk.bow = piece('bow', role); mount(g, LH, sk.bow, V(.08, 0, 0), basis(V(.75, 0, .66), V(0, 1, 0))); sk.bowRest = sk.bow.quaternion.clone(); mount(g, back, piece('quiver', role), V(-.1, .02, -.17), basis(V(.4, 1, 0), V(0, 0, 1))); }
   else if (role === 'shaman') { mount(g, RH, piece('staff', role), V(-.08, 0, 0), grip(-1, 1.35)); mount(g, head, piece('horns', role), V(), new THREE.Quaternion()); }
-  sk.bones = { LA: B(/LeftArm$/), LF, RA: B(/RightArm$/), RF: B(/RightForeArm$/), LH };
+  sk.bones = { LA: B(/LeftArm$/), LF, RA: B(/RightArm$/), RF: B(/RightForeArm$/), LH, LU: B(/LeftUpLeg$/), LL: B(/LeftLeg$/), RU: B(/RightUpLeg$/), RL: B(/RightLeg$/), spine: B(/Spine$/), head };
   // a pose da mira entra DEPOIS da animação de cada quadro: é o único jeito de o arco não dar um golpe de espada
-  if (role === 'archer' && anim?.mixer) { const up = anim.mixer.update.bind(anim.mixer); anim.mixer.update = d => { const r = up(d); aimPose(sk); return r; }; }
+  if (anim?.mixer) { const up = anim.mixer.update.bind(anim.mixer); anim.mixer.update = d => { const r = up(d); if (role === 'archer') aimPose(sk); kneelPose(sk); return r; }; }
 }
 // aponta o osso (que cresce ao longo de +Y) para uma direção do mundo, misturando com a animação por "w"
 function point(bone, dir, w) { if (!bone) return; bone.parent.getWorldQuaternion(_p).invert(); _w.setFromUnitVectors(UP, _a.copy(dir).normalize()); bone.quaternion.slerp(_p.multiply(_w), w); }
+// Nascimento: uma poça de sombra sai dos pés do mago e desliza até o lugar; o morto sobe de dentro dela já de joelho, virado para o mago,
+// fica um instante de cabeça baixa e se levanta. (Antes ele saía da terra, em pé, com poeira.)
+export const BIRTH = { reach: .25, rise: .7, kneel: .35, stand: .3 }, BIRTH_T = BIRTH.reach + BIRTH.rise + BIRTH.kneel + BIRTH.stand, KNEEL_DROP = .25;
+const POOL = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), DOWN = V(0, -1, 0), ease = u => u * u * (3 - 2 * u);
+// um joelho no chão: a perna esquerda dobra na frente, a direita encosta o joelho; tronco e cabeça inclinam, o punho direito desce
+function kneelPose(sk) {
+  const w = sk.kneel, b = sk.bones; if (!(w > 0) || !b?.LU) return; const yaw = sk.g.rotation.y, d = V(Math.sin(yaw), 0, Math.cos(yaw)), D = (k, y) => V(d.x * k, y, d.z * k);
+  point(b.LU, D(1, -.12), w); point(b.LL, DOWN, w); point(b.RU, D(-.1, -1), w); point(b.RL, D(-1, -.08), w);
+  point(b.spine, D(.3, 1), w * .9); point(b.head, D(.75, .7), w); point(b.RA, D(.25, -1), w * .85); point(b.RF, D(.3, -1), w * .85);
+}
+function birth(sk, own, dt) {
+  const t = BIRTH_T - sk.rise, R = sk.R, a = Math.min(1, t / BIRTH.reach), u = Math.max(0, Math.min(1, (t - BIRTH.reach) / BIRTH.rise)), up = t - BIRTH.reach - BIRTH.rise - BIRTH.kneel;
+  sk.kneel = up <= 0 ? 1 : 1 - ease(Math.min(1, up / BIRTH.stand)); sk.g.visible = t >= BIRTH.reach;
+  sk.g.rotation.y = Math.atan2(own.x - sk.pos.x, own.z - sk.pos.z); sk.g.position.set(sk.pos.x, sk.pos.y - R.h * KNEEL_DROP * sk.kneel - R.h * .95 * (1 - u) ** 1.6, sk.pos.z); sk.g.__glbAnim?.play('idle', .1);
+  const p = sk.pool; if (p) { const e = ease(a), x = sk.from.x + (sk.pos.x - sk.from.x) * e, z = sk.from.z + (sk.pos.z - sk.from.z) * e; p.position.set(x, groundY(x, z) + .07, z); p.scale.setScalar((.4 + .9 * e) * (R.h / 1.9)); p.material.opacity = .88 * Math.min(1, sk.rise / .3); }
+  if (u > 0 && u < 1 && Math.random() < dt * 22) glow.add(sk.pos.x + rv(.5), sk.pos.y + .1, sk.pos.z + rv(.5), rv(.4), rand(.8, 2.2), rv(.4), rand(.4, .8), .2, .04, [.9, .25, 1.7], [.1, 0, .25], 1, 1, 0); // fiapos subindo da poça
+}
+const endBirth = sk => { sk.kneel = 0; sk.g.visible = true; sk.g.position.copy(sk.pos); if (sk.pool) { scene.remove(sk.pool); sk.pool.material.dispose(); sk.pool = null; } };
 function aimPose(sk) {
   const A = sk.aim, b = sk.bones; if (!b || !sk.bow) return; if (!A) { sk.bow.quaternion.copy(sk.bowRest); return; }
   const w = Math.min(1, A.t / .18, Math.max(0, (A.end - A.t) / .2)), k = Math.max(0, Math.min(1, (A.t - .15) / .3)) * (A.t > A.rel ? Math.max(0, 1 - (A.t - A.rel) / .08) : 1); if (w <= 0) { sk.bow.quaternion.copy(sk.bowRest); return; }
@@ -114,13 +132,13 @@ function aimPose(sk) {
 export function raise(role, x, z, { owner, hit = null, shoot = null, life = 35, ghost = false, tag = '' } = {}) {
   const R = ROLES[role] || ROLES.reaper, g = new THREE.Group(), y = groundY(x, z);
   const ring = new THREE.Mesh(RING, ringMat(ROLES[role] ? role : 'reaper', ghost)); ring.position.y = .08; ring.userData.__keepVisible = true; ring.userData.__glbShared = true;
-  const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: .9, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner && !a.sacr).length, aim: null, dying: 0 };
+  const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: BIRTH_T, kneel: 1, from: { x: owner?.x ?? x, z: owner?.z ?? z }, pool: null, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner && !a.sacr).length, aim: null, dying: 0 };
   g.add(ring); scene.add(g); attachGlbToGroup(g, 'mob_skeleton', { targetHeight: R.h, onReady: ({ inst, anim }) => dress(sk, inst, anim) });
-  g.position.set(x, y - 2, z); dust(V(x, y, z), 10, 1.2, 2.4); decal('rune', V(x, y, z), 1.3, 1.2, R.ring); // sai de dentro da terra, na cor da função
-  for (let i = 0; i < 12; i++) glow.add(x + rv(.6), y + .1, z + rv(.6), rv(1), rand(1, 4), rv(1), rand(.5, 1), .24, .04, [1.5, .4, 2.4], [.2, 0, .4], 1, 1, 0);
+  g.position.set(x, y - 3, z); g.visible = false; later(BIRTH.reach, () => decal('rune', V(x, y, z), 1.3, 1.2, R.ring)); // a runa da função acende quando a poça chega
+  sk.pool = new THREE.Mesh(POOL, new THREE.MeshBasicMaterial({ color: '#06020c', transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); sk.pool.userData.__keepVisible = true; sk.pool.renderOrder = 2; sk.pool.position.set(sk.from.x, groundY(sk.from.x, sk.from.z) + .07, sk.from.z); sk.pool.scale.setScalar(.4); scene.add(sk.pool);
   army.push(sk); return sk;
 }
-export function dismiss(sk) { const i = army.indexOf(sk); if (i >= 0) army.splice(i, 1); sk.g.__glbAnim?.dispose?.(); sk.g.traverse(o => { if (o.isMesh && !o.userData.__glbShared) { o.geometry?.dispose?.(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose?.()); } }); scene.remove(sk.g); }
+export function dismiss(sk) { const i = army.indexOf(sk); if (i >= 0) army.splice(i, 1); if (sk.pool) { scene.remove(sk.pool); sk.pool.material.dispose(); sk.pool = null; } sk.g.__glbAnim?.dispose?.(); sk.g.traverse(o => { if (o.isMesh && !o.userData.__glbShared) { o.geometry?.dispose?.(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose?.()); } }); scene.remove(sk.g); }
 /** Manda embora os mortos de um dono (ou só os de uma marca: 'army' é o exército, 'pact' os do pacto). */
 export function dismissOf(owner, tag = null) { for (const sk of army.filter(a => a.owner === owner && (tag === null || a.tag === tag))) dismiss(sk); }
 export const armyOf = owner => army.filter(a => a.owner === owner && !a.sacr);
@@ -165,7 +183,7 @@ export function updateArmy(dt, mine, focus) {
     }
     if (sk.dying > 0) { sk.dying -= dt; sk.g.position.y -= dt * .9; if (sk.dying <= 0) dismiss(sk); continue; } // desmancha e afunda
     if (sk.life <= 0 || !own) { sk.dying = 1.1; sk.aim = null; sk.g.__glbAnim?.play('die', .1, true); dust(sk.pos.clone(), 8, 1, 2); continue; }
-    if (sk.rise > 0) { sk.rise -= dt; sk.g.position.y = sk.pos.y - 2 * Math.max(0, sk.rise / .9) ** 1.5; continue; }
+    if (sk.rise > 0) { sk.rise -= dt; if (sk.rise > 0) birth(sk, own, dt); else endBirth(sk); continue; }
     const f = sk.owner === mine && focus?.alive && distXZ(own, focus.pos) < 45 ? focus : null;
     // cada função escolhe o alvo do seu jeito
     const target = sk.role === 'shaman' ? null : sk.role === 'guard' ? nearest(own, 13) || f : sk.role === 'archer' ? f || nearest(own, 22) : f || nearest(sk.pos, 28);
