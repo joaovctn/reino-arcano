@@ -41,7 +41,7 @@ import { clearSupreme, isSupreme, supremeFx, updateSupreme } from './supreme.js'
 import { lvl } from '../meta/progress.js';
 import { basicHit, classShow, isShown } from './class_show.js';
 import { SKY_LEGENDS, hasLegendShow, legendShow } from './legend_show.js';
-import { SUP2 } from './supreme2.js';
+import { SUP2, warmSup2 } from './supreme2.js';
 import { strikeShow } from './weapon_show.js';
 import { held } from './hold_cast.js';
 import { rideSwing, riding } from '../online/field.js';
@@ -744,6 +744,7 @@ function skillState(cls, sk, now) {
   const hit = pressed(sk.id) ? ' press' : '', rem = Math.max(0, ((classState.cooldowns[sk.id] || 0) - now) / 1000), on = buffLeft(sk.id), low = stats.mp < skillCost(sk), at = classState.cooldowns[sk.id] || 0, fresh = at > 0 && now >= at && now - at < 700, open = rem <= 0 && !low && battle.boss?.brokenT > 0;
   return { cls: (on > 0 ? 'on' : '') + (low ? ' low' : '') + (fresh ? ' fresh' : '') + (open ? ' exec' : '') + (chainHot(sk.id, now) ? ' chainhot' : '') + hit, over: (rem > .05 ? `<span class="l2-cd">${rem < 10 ? rem.toFixed(1) : Math.ceil(rem)}</span>` : '') + (on > 0 ? `<i class="l2-on">${Math.ceil(on)}</i>` : '') };
 }
+const sup2Warm = {};
 export function refreshClassSkillBar() {
   const el = ensureClassSkillBar();
   const cls = getActiveHeroClass();
@@ -794,6 +795,7 @@ export function refreshClassSkillBar() {
   const sup = cls.supreme && (online.on ? online.me?.lv || 1 : lvl.level || 1) >= 15 ? cls.supreme : null, sst = sup && skillState(cls, sup, now); // aparece no nível 15, trancada, para você ver o que vem
   const supBtn = sup ? `<button data-csk-id="${sup.id}"${kbd(8)} class="sup ${sst.cls}" title="${sup.name}: ${sup.desc}"><span>${sup.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPREMA</span>${sst.over}</button>` : '';
   const sp2 = cls.supreme2 && (online.on ? online.me?.lv || 1 : lvl.level || 1) >= 50 ? cls.supreme2 : null, st2 = sp2 && skillState(cls, sp2, now);
+  if (sp2 && !sup2Warm[sp2.id]) { sup2Warm[sp2.id] = 1; setTimeout(() => warmSup2(sp2.id), 5000); } // prepara o desenho da suprema 2 uns segundos depois de entrar, para o primeiro uso não travar
   const sup2Btn = sp2 ? `<button data-csk-id="${sp2.id}"${kbd(9)} class="sup two ${st2.cls}" title="${sp2.name}: ${sp2.desc}"><span>${sp2.icon}</span><span style="font-size:8px;color:#fde68a;margin-top:-2px">SUPR. 2</span>${st2.over}</button>` : '';
   const dodgeBtn = `<button data-cdodge="1"${kbd('Q')} title="Rolamento tático com invulnerabilidade" style="border:1.5px solid #38bdf8aa;background:linear-gradient(160deg,#0f2536,#0a101d)">
     <span>💨</span>

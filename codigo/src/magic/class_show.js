@@ -22,8 +22,8 @@ const spirit = c => new THREE.ShaderMaterial({ uniforms: { k: { value: 1 }, t: a
 const mesh = (geo, mat, x = 0, y = 0, z = 0, g = null) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g?.add(m); return m; };
 const bone = () => new THREE.MeshStandardMaterial({ color: '#8d8064', roughness: .8, emissive: '#2a0f45', emissiveIntensity: .45, transparent: true });
 // ---------- peças ----------
-export function skullParts(mat, eye) { // rosto para +Z, 1 m de altura: testa pesada, órbitas fundas e inclinadas, dentes compridos
-  const g = new THREE.Group(), dark = new THREE.MeshBasicMaterial({ color: '#040107', transparent: true });
+export function skullParts(mat, eye, dark = new THREE.MeshBasicMaterial({ color: '#040107', transparent: true })) { // rosto para +Z, 1 m de altura: testa pesada, órbitas fundas e inclinadas, dentes compridos
+  const g = new THREE.Group();
   mesh(new THREE.SphereGeometry(.42, 22, 16).scale(.86, .9, 1.2), mat, 0, .2, -.12, g); mesh(new THREE.CylinderGeometry(.27, .16, .42, 9).scale(1, 1, .8), mat, 0, -.17, .16, g); // caixa e focinho
   for (const s of [-1, 1]) {
     const o = mesh(new THREE.SphereGeometry(.12, 12, 8).scale(1.25, .72, .5), dark, s * .16, .07, .32, g); o.rotation.z = s * .42; const e = mesh(new THREE.SphereGeometry(.017, 8, 6).scale(2.2, .8, 1), eye, s * .145, .055, .385, g); e.rotation.z = s * .42;
