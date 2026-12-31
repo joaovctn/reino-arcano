@@ -19,7 +19,7 @@ const look = id => { if (EFFECTS[id]) return EFFECTS[id]; const e = online.cat?.
 let fx = [], strip = null;
 export const hasEffect = id => { const now = performance.now(); for (const f of fx) if (f.id === id && f.end > now) return true; return false; };
 export function onEffects(rows) {
-  const now = performance.now(), was = new Map(fx.map(f => [f.id, f])); fx = rows.map(([id, left, n]) => { const o = was.get(id), end = now + left * 1000, full = o && end <= o.end + 400 ? o.full : left * 1000; return { id, n, end, full: Math.max(1, full), at: o ? o.at : now, look: look(id) }; }).filter(f => f.look); draw();
+  const now = performance.now(), was = new Map(fx.map(f => [f.id, f])); fx = rows.map(([id, left, n]) => { const o = was.get(id), aura = left < 0, end = aura ? Infinity : now + left * 1000, full = aura ? 1 : o && end <= o.end + 400 ? o.full : left * 1000; /* left -1: aura, vale até o servidor tirar da lista, sem contagem */ return { id, n, end, aura, full: Math.max(1, full), at: o ? o.at : now, look: look(id) }; }).filter(f => f.look); draw();
 }
 function draw() {
   if (!strip) { strip = mkEl('div'); strip.id = 'onfx'; document.getElementById('bars').append(strip); } strip.replaceChildren();
@@ -28,7 +28,7 @@ function draw() {
 const short = s => s >= 60 ? `${Math.ceil(s / 60)}m` : s >= 9.95 ? `${Math.ceil(s)}` : s.toFixed(1);
 function tickEffects(now) {
   if (!fx.length) return; const n = fx.length; fx = fx.filter(f => f.end > now); if (fx.length !== n) draw();
-  for (const f of fx) { const s = (f.end - now) / 1000, t = short(s); if (f.num.textContent !== t) f.num.textContent = t; f.el.style.setProperty('--k', `${Math.max(0, Math.min(1, (f.end - now) / f.full)) * 360}deg`); f.el.classList.toggle('end', s < 2.5); }
+  for (const f of fx) { if (f.aura) { if (f.num.textContent) f.num.textContent = ''; f.el.style.setProperty('--k', '360deg'); continue; } const s = (f.end - now) / 1000, t = short(s); if (f.num.textContent !== t) f.num.textContent = t; f.el.style.setProperty('--k', `${Math.max(0, Math.min(1, (f.end - now) / f.full)) * 360}deg`); f.el.classList.toggle('end', s < 2.5); }
 }
 
 // ---------- o golpe que o chefe está preparando ----------

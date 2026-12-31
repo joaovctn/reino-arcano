@@ -805,3 +805,7 @@ body:has(.overlay:not([hidden])) #perfcard,body:has(.on-ov) #perfcard{display:no
 .so-chains{margin:8px 0 2px;padding:8px 10px;border-radius:10px;background:#fbbf2412;border:1px solid #fbbf2433;font-size:12.5px;line-height:1.5}.so-chains b{color:#fcd34d}.so-chains p{margin:2px 0}.so-chains small{opacity:.7;display:block;margin-bottom:4px}
 .on-untold{opacity:.6;font-style:italic}
 @media (orientation:landscape) and (max-height:540px){#skillorder .so-card{width:min(780px,100%);max-height:calc(100dvh - 12px);padding:10px 14px}#skillorder .so-list{grid-template-columns:1fr 1fr}#skillorder .so-chains{font-size:12px}}
+/* v153.1: a barra de renascer cobre até a borda de baixo do quadro (antes sobrava uma faixa onde o texto rolado aparecia por baixo dos botões) */
+.on-box.on-dead .on-deadbar{bottom:-19px;padding-bottom:20px;margin-bottom:-18px;z-index:2}
+/* v153.1: em pé a barra fica colada na borda esquerda, e o lápis (que mora à esquerda dela) saía da tela: passa para a direita da barra */
+@media (orientation:portrait){#classskillbar .cedit{left:auto;right:calc(-44px * var(--touchscale,1))}}

@@ -40,3 +40,9 @@ test('v153: eco só no mundo aberto, fogueira não devolve dentro da parede, ane
   const army = read('src/magic/army.js'); assert.match(army, /RINGS\[role \+ \(ghost \? '~' : ''\)\] \|\|=/); assert.ok(!/new THREE\.Mesh\(RING, new THREE\.MeshBasicMaterial/.test(army));
   const css = read('src/style.css'); assert.match(css, /max-width:720px\)\{#liftbtn,#bondbtn\.on\{bottom:176px\}\}/); assert.match(css, /max-height:370px\)\{body\.class-bar-active #dashbtn/);
 });
+test('v153.1: aura (exército, fogueira, círculo, mira firme) aparece sem contagem e sem piscar; barra de renascer e lápis em pé no lugar', () => {
+  const g = read('api/src/ReinoArcano.Api/World/Zone.Group.cs'), h = read('src/online/fight_hud.js'), css = read('src/style.css');
+  assert.match(g, /Auras = \["exercito", "fogueira", "circulo", "firme"\]/); assert.match(g, /e\.End >= AuraEnd \? -1 :/);
+  assert.match(h, /aura = left < 0, end = aura \? Infinity/); assert.match(h, /if \(f\.aura\) \{ if \(f\.num\.textContent\) f\.num\.textContent = ''/);
+  assert.match(css, /\.on-box\.on-dead \.on-deadbar\{bottom:-19px/); assert.match(css, /@media \(orientation:portrait\)\{#classskillbar \.cedit\{left:auto;right:calc\(-44px/);
+});

@@ -8,14 +8,16 @@ public partial class Zone
 {
     // ---------- efeitos ativos ----------
     // Só vai na foto quando muda: a tela conta o tempo sozinha entre uma mudança e outra.
+    /// <summary>Efeitos renovados a cada instante enquanto a condição vale (exército de pé, perto da fogueira, dentro do círculo, mira firme).</summary>
+    public static readonly HashSet<string> Auras = ["exercito", "fogueira", "circulo", "firme"]; public const double AuraEnd = 1e9;
     private object[][]? EffectRows(Player p)
     {
         List<(string Id, double End, int N)> now = [];
-        foreach (var (k, end) in p.Buffs) if (end > Now) now.Add((k, end, 0));
+        foreach (var (k, end) in p.Buffs) if (end > Now) now.Add((k, Auras.Contains(k) ? AuraEnd : end, 0)); // a aura vale enquanto a condição durar: vai uma vez só, sem contagem (antes era reenviada a cada 0,35 s e piscava na tela)
         if (p.LanceUntil > Now) now.Add(("lanca", p.LanceUntil, 0)); if (p.Riposte > Now) now.Add(("riposte", p.Riposte, 0)); if (p.SoulsT > Now && p.Souls > 0) now.Add(("almas", p.SoulsT, p.Souls));
         if (p.StunT > .05) now.Add(("stun", Now + p.StunT, 0)); if (p.SlowT > .05) now.Add(("slow", Now + p.SlowT, 0));
         if (p.FxSent is { } was && was.Count == now.Count && now.All(e => was.Any(w => w.Id == e.Id && w.N == e.N && Math.Abs(w.End - e.End) < .35))) return null;
-        p.FxSent = now; return now.OrderBy(e => e.End).Select(e => new object[] { e.Id, Math.Round(e.End - Now, 1), e.N }).ToArray();
+        p.FxSent = now; return now.OrderBy(e => e.End).Select(e => new object[] { e.Id, e.End >= AuraEnd ? -1 : Math.Round(e.End - Now, 1), e.N }).ToArray();
     }
 
     // ---------- medidor de dano do grupo ----------

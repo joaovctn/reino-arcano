@@ -43,4 +43,14 @@ public class WorldV146Tests
         (b.X, b.Z) = (2, 14); z.Tick(.1); z.Handle(b, new ActCmd("crypt", ["enter", "abismo:r"])); Assert.NotEqual(0, b.Inst); Assert.Contains(b.Ev, e => (string)e[0] == "abyss" && (string)e[1] == "floor" && (int)e[2] == baton.Floor);
         Assert.False(z.Docs.Batons.ContainsKey(1)); var best = b.C.Abyss; Clear(b); Assert.Equal(best, b.C.Abyss); Assert.False(z.Docs.Abyss.Any(r => r.Acc == 2)); // fora do placar
     }
+    [Fact] public void Aura_vai_uma_vez_so_e_sem_contagem()
+    {
+        // perto da fogueira o efeito é renovado a cada instante; a tela recebe uma vez (tempo -1: sem contagem) e de novo só quando ele acaba
+        var (z, a, _, _) = Trio(); z.Handle(a, new ActCmd("camp", ["light"])); a.Hp = 10; int sent = 0; double left = 0;
+        for (int i = 0; i < 40; i++) { z.Tick(.1); var v = System.Text.Json.JsonSerializer.SerializeToElement(z.View(a)); if (v.TryGetProperty("ef", out var ef) && ef.ValueKind == System.Text.Json.JsonValueKind.Array) foreach (var r in ef.EnumerateArray()) if (r[0].GetString() == "fogueira") { sent++; left = r[1].GetDouble(); } }
+        Assert.Equal(1, sent); Assert.Equal(-1, left);
+        (a.X, a.Z) = (60, 200); bool gone = false; for (int i = 0; i < 12; i++) { z.Tick(.1); var v = System.Text.Json.JsonSerializer.SerializeToElement(z.View(a)); if (v.TryGetProperty("ef", out var ef) && ef.ValueKind == System.Text.Json.JsonValueKind.Array && !ef.EnumerateArray().Any(r => r[0].GetString() == "fogueira")) gone = true; }
+        Assert.True(gone); // saiu de perto: a lista vem de novo, já sem a fogueira
+        foreach (var id in Zone.Auras) Assert.True(id is "exercito" or "fogueira" or "circulo" or "firme");
+    }
 }
