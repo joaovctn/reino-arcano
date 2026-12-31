@@ -54,7 +54,7 @@ import { pillarStrike } from '../world/dungeon2.js';
 import { exploreStrike } from '../world/explore29.js';
 import { HOLD_COST, HOLD_K } from './charge.js';
 import { chargeShow } from './charge_show.js';
-import { ARMY, army, armyOf, dismiss, dismissOf, raise, updateArmy } from './army.js';
+import { ARMY, army, armyOf, dismiss, dismissOf, raise, sacrifice, updateArmy } from './army.js';
 import { openSkillOrder, padOrder } from '../ui/skill_order.js';
 import { chainHot } from '../online/chain_hint.js';
 // @imports-end
@@ -329,7 +329,7 @@ const boneHit = target => dealClassDmg(target, 'raise_dead', .3 * pasNow().boneM
 const boneShot = (from, dir) => spawnClassProjectile({ pos: from, dir, speed: 62, color: '#d8d2b0', arrowVisual: true, size: 1, width: .18, trail: 2.4, life: .5, baseDmg: 0, ghost: true });
 // o exército inteiro de uma vez: cada um com a sua função (magic/army.js)
 function raiseArmy(spots) {
-  const v = techNow('raise_dead'), roles = ARMY, life = (35 + pasNow().boneLife) * (v.master ? 2 : 1); dismissOf(player, 'army');
+  const v = techNow('raise_dead'), roles = ARMY, life = (35 + pasNow().boneLife) * (v.master ? 2 : 1); sacrifice(player, 'army'); // os mortos velhos correm para o monstro mais perto e explodem (o dano e a maldição são do servidor)
   roles.forEach((role, i) => { const [x, z] = spots[i % spots.length]; later(.35 + i * .12, () => raise(role, x, z, { owner: player, hit: boneHit, shoot: boneShot, life, tag: 'army' })); });
 }
 // o morto do pacto: um ceifador a mais, que não conta como exército

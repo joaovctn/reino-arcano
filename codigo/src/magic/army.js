@@ -114,7 +114,7 @@ function aimPose(sk) {
 export function raise(role, x, z, { owner, hit = null, shoot = null, life = 35, ghost = false, tag = '' } = {}) {
   const R = ROLES[role] || ROLES.reaper, g = new THREE.Group(), y = groundY(x, z);
   const ring = new THREE.Mesh(RING, ringMat(ROLES[role] ? role : 'reaper', ghost)); ring.position.y = .08; ring.userData.__keepVisible = true; ring.userData.__glbShared = true;
-  const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: .9, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner).length, aim: null, dying: 0 };
+  const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: .9, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner && !a.sacr).length, aim: null, dying: 0 };
   g.add(ring); scene.add(g); attachGlbToGroup(g, 'mob_skeleton', { targetHeight: R.h, onReady: ({ inst, anim }) => dress(sk, inst, anim) });
   g.position.set(x, y - 2, z); dust(V(x, y, z), 10, 1.2, 2.4); decal('rune', V(x, y, z), 1.3, 1.2, R.ring); // sai de dentro da terra, na cor da função
   for (let i = 0; i < 12; i++) glow.add(x + rv(.6), y + .1, z + rv(.6), rv(1), rand(1, 4), rv(1), rand(.5, 1), .24, .04, [1.5, .4, 2.4], [.2, 0, .4], 1, 1, 0);
@@ -123,7 +123,26 @@ export function raise(role, x, z, { owner, hit = null, shoot = null, life = 35, 
 export function dismiss(sk) { const i = army.indexOf(sk); if (i >= 0) army.splice(i, 1); sk.g.__glbAnim?.dispose?.(); sk.g.traverse(o => { if (o.isMesh && !o.userData.__glbShared) { o.geometry?.dispose?.(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose?.()); } }); scene.remove(sk.g); }
 /** Manda embora os mortos de um dono (ou só os de uma marca: 'army' é o exército, 'pact' os do pacto). */
 export function dismissOf(owner, tag = null) { for (const sk of army.filter(a => a.owner === owner && (tag === null || a.tag === tag))) dismiss(sk); }
-export const armyOf = owner => army.filter(a => a.owner === owner);
+export const armyOf = owner => army.filter(a => a.owner === owner && !a.sacr);
+// Sacrifício: ao erguer um exército novo, os mortos velhos não somem. Cada um corre para o monstro mais perto e explode nele.
+// É o desenho do golpe que o servidor dá (Zone.Chain.cs, Sacrifice): mesma distância (16 m do mago). Sem monstro perto não há golpe, e eles só desmancham.
+export const SACR_R = 16, SACR_SPEED = 17, SACR_MAX = 1.2;
+/** Devolve quantos saíram correndo para explodir. */
+export function sacrifice(owner, tag = 'army') {
+  let n = 0;
+  for (const sk of army.filter(a => a.owner === owner && a.tag === tag && !a.sacr && a.dying <= 0)) {
+    if (sk.rise > 0) { dismiss(sk); continue; } // ainda saindo da terra: some sem cena
+    const target = nearest(sk.pos, 30, e => distXZ(owner, e.pos) <= SACR_R + (e.radius || .9));
+    if (!target) { sk.life = 0; continue; } // ninguém para acertar: desmancha como quando o tempo acaba
+    sk.sacr = { t: 0, target }; sk.aim = null; n++; sk.g.__glbAnim?.play('run', .08);
+  }
+  return n;
+}
+function blast(sk) {
+  const p = sk.pos.clone().setY(sk.pos.y + 1), c = COL.reaper; sparks(p, 30, c, 12, .6); sparks(p, 14, [3, 2.4, 3.6], 7, .4); dust(sk.pos.clone(), 10, 1.6, 2.6); decal('crack', sk.pos.clone(), 2.4, 2.2, '#b46bff');
+  for (let i = 0; i < 10; i++) glow.add(p.x + rv(.5), p.y + rv(.6), p.z + rv(.5), rv(5), rand(2, 7), rv(5), rand(.5, .9), .3, .05, c, [.2, 0, .4], 1, 1, 0); // lascas de osso acesas
+  if (!sk.ghost) sound.shockwave?.(); dismiss(sk);
+}
 
 function nearest(from, r, ok = null) { let best = null, bd = r; for (const e of enemies) { if (!e.alive || ok && !ok(e)) continue; const d = distXZ(from, e.pos); if (d < bd) { bd = d; best = e; } } return best; }
 const COL = { guard: [1.4, 2.2, 4], reaper: [2.6, .7, 4], archer: [2, 3.4, .6], shaman: [.5, 3, 2.6] };
@@ -138,6 +157,12 @@ function strikeFx(sk, target) {
 export function updateArmy(dt, mine, focus) {
   for (let i = army.length - 1; i >= 0; i--) {
     const sk = army[i], R = sk.R, own = sk.owner; sk.life -= dt; if (sk.atkCd > 0) sk.atkCd -= dt;
+    if (sk.sacr) { // corre reto para o alvo, deixando rastro roxo, e explode ao chegar (ou quando o tempo acaba, para não ficar correndo atrás de quem fugiu)
+      const Z = sk.sacr, q = Z.target.pos, dx = q.x - sk.pos.x, dz = q.z - sk.pos.z, d = Math.hypot(dx, dz), reach = (Z.target.radius || .9) + .6; Z.t += dt;
+      if (d <= reach || Z.t >= SACR_MAX || !Z.target.alive && Z.t > .15) { blast(sk); continue; }
+      const step = Math.min(d - reach * .8, SACR_SPEED * dt); sk.pos.x += dx / d * step; sk.pos.z += dz / d * step; sk.pos.y = groundY(sk.pos.x, sk.pos.z); sk.g.position.copy(sk.pos); sk.g.rotation.y = Math.atan2(dx, dz); sk.g.__glbAnim?.play('run', .08);
+      glow.add(sk.pos.x + rv(.2), sk.pos.y + rand(.4, 1.6), sk.pos.z + rv(.2), rv(.5), rand(.5, 1.5), rv(.5), rand(.3, .5), .26, .04, COL.reaper, [.2, 0, .4], 1, 1, 0); continue;
+    }
     if (sk.dying > 0) { sk.dying -= dt; sk.g.position.y -= dt * .9; if (sk.dying <= 0) dismiss(sk); continue; } // desmancha e afunda
     if (sk.life <= 0 || !own) { sk.dying = 1.1; sk.aim = null; sk.g.__glbAnim?.play('die', .1, true); dust(sk.pos.clone(), 8, 1, 2); continue; }
     if (sk.rise > 0) { sk.rise -= dt; sk.g.position.y = sk.pos.y - 2 * Math.max(0, sk.rise / .9) ** 1.5; continue; }
