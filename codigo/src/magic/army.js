@@ -103,7 +103,8 @@ function point(bone, dir, w) { if (!bone) return; bone.parent.getWorldQuaternion
 // Nascimento: uma poça de sombra sai dos pés do mago e desliza até o lugar; o morto sobe de dentro dela já de joelho, virado para o mago,
 // fica um instante de cabeça baixa e se levanta. (Antes ele saía da terra, em pé, com poeira.)
 export const BIRTH = { reach: .25, rise: .7, kneel: .35, stand: .3 }, BIRTH_T = BIRTH.reach + BIRTH.rise + BIRTH.kneel + BIRTH.stand, KNEEL_DROP = .25;
-const POOL = new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), DOWN = V(0, -1, 0), ease = u => u * u * (3 - 2 * u);
+// a poça: miolo fechado e borda que se desfaz (alfa por vértice), para não parecer um disco recortado
+const POOL = (() => { const g = mergeGeometries([new THREE.CircleGeometry(.7, 28), new THREE.RingGeometry(.7, 1, 28, 1)]), p = g.attributes.position, c = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { c[i * 4] = c[i * 4 + 1] = c[i * 4 + 2] = 1; c[i * 4 + 3] = Math.hypot(p.getX(i), p.getY(i)) > .85 ? 0 : 1; } g.setAttribute('color', new THREE.BufferAttribute(c, 4)); return g.rotateX(-Math.PI / 2); })(), DOWN = V(0, -1, 0), ease = u => u * u * (3 - 2 * u);
 // um joelho no chão: a perna esquerda dobra na frente, a direita encosta o joelho; tronco e cabeça inclinam, o punho direito desce
 function kneelPose(sk) {
   const w = sk.kneel, b = sk.bones; if (!(w > 0) || !b?.LU) return; const yaw = sk.g.rotation.y, d = V(Math.sin(yaw), 0, Math.cos(yaw)), D = (k, y) => V(d.x * k, y, d.z * k);
@@ -116,6 +117,17 @@ function birth(sk, own, dt) {
   sk.g.rotation.y = Math.atan2(own.x - sk.pos.x, own.z - sk.pos.z); sk.g.position.set(sk.pos.x, sk.pos.y - R.h * KNEEL_DROP * sk.kneel - R.h * .95 * (1 - u) ** 1.6, sk.pos.z); sk.g.__glbAnim?.play('idle', .1);
   const p = sk.pool; if (p) { const e = ease(a), x = sk.from.x + (sk.pos.x - sk.from.x) * e, z = sk.from.z + (sk.pos.z - sk.from.z) * e; p.position.set(x, groundY(x, z) + .07, z); p.scale.setScalar((.4 + .9 * e) * (R.h / 1.9)); p.material.opacity = .88 * Math.min(1, sk.rise / .3); }
   if (u > 0 && u < 1 && Math.random() < dt * 22) glow.add(sk.pos.x + rv(.5), sk.pos.y + .1, sk.pos.z + rv(.5), rv(.4), rand(.8, 2.2), rv(.4), rand(.4, .8), .2, .04, [.9, .25, 1.7], [.1, 0, .25], 1, 1, 0); // fiapos subindo da poça
+}
+function poolAt(x, z, s, op = .88) { const m = new THREE.Mesh(POOL, new THREE.MeshBasicMaterial({ color: '#06020c', transparent: true, opacity: op, vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.userData.__keepVisible = true; m.renderOrder = 2; m.position.set(x, groundY(x, z) + .07, z); m.scale.setScalar(s); scene.add(m); return m; }
+// Quando o tempo acaba, o morto não desaba: ajoelha e afunda de volta na sombra de onde veio.
+export const SINK_T = 1.1;
+function sink(sk) { const t = SINK_T - sk.dying, R = sk.R; sk.kneel = Math.min(1, t / .35); sk.g.position.y = sk.pos.y - R.h * KNEEL_DROP * sk.kneel - R.h * Math.max(0, (t - .3) / (SINK_T - .3)) ** 1.6; if (sk.pool) sk.pool.material.opacity = .88 * Math.min(1, t / .2, sk.dying / .25); }
+// O manto: enquanto o exército está de pé, a sombra do mago fica maior e mais escura aos pés dele. É o sinal de quem manda nos mortos.
+const mantles = new Map();
+function updateMantles(dt) {
+  const up = new Set(); for (const sk of army) if (sk.owner && sk.tag === 'army' && !sk.sacr && sk.dying <= 0) up.add(sk.owner);
+  for (const o of up) if (!mantles.has(o)) mantles.set(o, poolAt(o.x, o.z, 1.6, 0));
+  for (const [o, m] of mantles) { const on = up.has(o); m.material.opacity = Math.max(0, Math.min(.45, m.material.opacity + (on ? dt : -dt) * 1.2)); m.position.set(o.x, groundY(o.x, o.z) + .05, o.z); if (!on && m.material.opacity <= 0) { scene.remove(m); m.material.dispose(); mantles.delete(o); } }
 }
 const endBirth = sk => { sk.kneel = 0; sk.g.visible = true; sk.g.position.copy(sk.pos); if (sk.pool) { scene.remove(sk.pool); sk.pool.material.dispose(); sk.pool = null; } };
 function aimPose(sk) {
@@ -135,7 +147,7 @@ export function raise(role, x, z, { owner, hit = null, shoot = null, life = 35, 
   const sk = { g, pos: V(x, y, z), role, R, life, atkCd: .9, rise: BIRTH_T, kneel: 1, from: { x: owner?.x ?? x, z: owner?.z ?? z }, pool: null, owner, hit, shoot, ghost, tag, slot: army.filter(a => a.owner === owner && !a.sacr).length, aim: null, dying: 0 };
   g.add(ring); scene.add(g); attachGlbToGroup(g, 'mob_skeleton', { targetHeight: R.h, onReady: ({ inst, anim }) => dress(sk, inst, anim) });
   g.position.set(x, y - 3, z); g.visible = false; later(BIRTH.reach, () => decal('rune', V(x, y, z), 1.3, 1.2, R.ring)); // a runa da função acende quando a poça chega
-  sk.pool = new THREE.Mesh(POOL, new THREE.MeshBasicMaterial({ color: '#06020c', transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); sk.pool.userData.__keepVisible = true; sk.pool.renderOrder = 2; sk.pool.position.set(sk.from.x, groundY(sk.from.x, sk.from.z) + .07, sk.from.z); sk.pool.scale.setScalar(.4); scene.add(sk.pool);
+  sk.pool = poolAt(sk.from.x, sk.from.z, .4);
   army.push(sk); return sk;
 }
 export function dismiss(sk) { const i = army.indexOf(sk); if (i >= 0) army.splice(i, 1); if (sk.pool) { scene.remove(sk.pool); sk.pool.material.dispose(); sk.pool = null; } sk.g.__glbAnim?.dispose?.(); sk.g.traverse(o => { if (o.isMesh && !o.userData.__glbShared) { o.geometry?.dispose?.(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose?.()); } }); scene.remove(sk.g); }
@@ -173,6 +185,7 @@ function strikeFx(sk, target) {
 }
 /** A cada quadro. focus: o alvo que o mago escolheu (só vale para os mortos dele). */
 export function updateArmy(dt, mine, focus) {
+  updateMantles(dt);
   for (let i = army.length - 1; i >= 0; i--) {
     const sk = army[i], R = sk.R, own = sk.owner; sk.life -= dt; if (sk.atkCd > 0) sk.atkCd -= dt;
     if (sk.sacr) { // corre reto para o alvo, deixando rastro roxo, e explode ao chegar (ou quando o tempo acaba, para não ficar correndo atrás de quem fugiu)
@@ -181,8 +194,8 @@ export function updateArmy(dt, mine, focus) {
       const step = Math.min(d - reach * .8, SACR_SPEED * dt); sk.pos.x += dx / d * step; sk.pos.z += dz / d * step; sk.pos.y = groundY(sk.pos.x, sk.pos.z); sk.g.position.copy(sk.pos); sk.g.rotation.y = Math.atan2(dx, dz); sk.g.__glbAnim?.play('run', .08);
       glow.add(sk.pos.x + rv(.2), sk.pos.y + rand(.4, 1.6), sk.pos.z + rv(.2), rv(.5), rand(.5, 1.5), rv(.5), rand(.3, .5), .26, .04, COL.reaper, [.2, 0, .4], 1, 1, 0); continue;
     }
-    if (sk.dying > 0) { sk.dying -= dt; sk.g.position.y -= dt * .9; if (sk.dying <= 0) dismiss(sk); continue; } // desmancha e afunda
-    if (sk.life <= 0 || !own) { sk.dying = 1.1; sk.aim = null; sk.g.__glbAnim?.play('die', .1, true); dust(sk.pos.clone(), 8, 1, 2); continue; }
+    if (sk.dying > 0) { sk.dying -= dt; if (sk.dying <= 0) dismiss(sk); else sink(sk); continue; } // ajoelha e afunda na sombra
+    if (sk.life <= 0 || !own) { sk.dying = SINK_T; sk.aim = null; sk.g.__glbAnim?.play('idle', .15); if (sk.rise > 0) endBirth(sk); sk.rise = 0; sk.pool ||= poolAt(sk.pos.x, sk.pos.z, 1.3 * (sk.R.h / 1.9), 0); continue; }
     if (sk.rise > 0) { sk.rise -= dt; if (sk.rise > 0) birth(sk, own, dt); else endBirth(sk); continue; }
     const f = sk.owner === mine && focus?.alive && distXZ(own, focus.pos) < 45 ? focus : null;
     // cada função escolhe o alvo do seu jeito
