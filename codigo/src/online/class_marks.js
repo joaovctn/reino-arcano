@@ -5,7 +5,7 @@ import { V, distXZ } from '../core/util.js';
 import { player, stats } from '../state.js';
 import { groundY } from '../world/buildings.js';
 import { heroAvatar } from '../core/assets3d.js';
-import { HEAT, heatColor, heatGlow, heatHit, heatNow, streakOf } from './marks_calc.js';
+import { HEAT, TRINITY_T, elemColor, heatColor, heatGlow, heatHit, heatNow, orbsAdd, orbsNow, streakOf } from './marks_calc.js';
 import { glow, sparks } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
 import { online } from './state.js';
@@ -13,6 +13,7 @@ import { decal } from '../fx/classfx.js';
 import { scene } from '../core/engine.js';
 import { softTarget } from '../magic/class_skills.js';
 import { hasEffect } from './fight_hud.js';
+import { setEyeGlow } from './looks.js';
 // @imports-end
 // Guerreiro: o ferro que esquenta. Só desenho: nenhuma regra muda aqui.
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), now = () => performance.now() / 1000;
@@ -90,12 +91,47 @@ function untrap(id) { const o = traps.get(id); if (!o) return; scene.remove(o.g)
 // Chuva Guiada: as flechas descem acompanhando o monstro marcado
 const rains = [];
 
+// ───────── Mago: as três cores ─────────
+// Três brasas giram em volta da mão do cajado. Cada elemento acertado acende uma, na cor dele; com as três, juntam-se numa só, branca: Sobrecarga pronta.
+let orbs = [], over = 0, lastColors = [], orbRig = null;
+const ORB_GEO = new THREE.SphereGeometry(1, 14, 10);
+// conta de luz: cheia no meio, sumindo na borda. Mistura normal (não soma luz): a cor do elemento se lê até contra neve ou céu claro
+const orbMat = () => { const m = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color('#667') }, k: { value: .5 } }, transparent: true, depthWrite: false,
+  vertexShader: 'varying vec3 n, v; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
+  fragmentShader: 'uniform vec3 c; uniform float k; varying vec3 n, v; void main(){ float f = max(dot(normalize(n), normalize(v)), 0.); gl_FragColor = vec4(mix(c, vec3(1.), pow(f, 6.) * .7), pow(f, 1.5) * k); }' }); m.color = m.uniforms.c.value; Object.defineProperty(m, 'opacity', { get: () => m.uniforms.k.value, set: x => { m.uniforms.k.value = x; } }); return m; };
+function trinity(on, dt) {
+  if (!orbRig) { if (!on) return; orbRig = { list: [0, 1, 2].map(() => { const m = new THREE.Mesh(ORB_GEO, orbMat()); m.userData.__keepVisible = true; m.renderOrder = 4; scene.add(m); return m; }), k: 0 }; }
+  if (!on) { for (const m of orbRig.list) { scene.remove(m); m.material.dispose(); } orbRig = null; setEyeGlow(null); return; }
+  const t = now(), lit = orbsNow(orbs, t); if (over > 0 && t > over) over = 0; const merged = over > 0; orbRig.k = Math.max(0, Math.min(1, orbRig.k + (merged ? dt * 2.5 : -dt * 4)));
+  const hand = heroAvatar()?.__armRig?.b?.RightHand, c = hand && heroAvatar().visible ? hand.getWorldPosition(_p) : _p.set(player.x, groundY(player.x, player.z) + 1.2, player.z), k = orbRig.k, r = .3 * (1 - k);
+  orbRig.list.forEach((m, i) => {
+    const o = lit[i], a = t * 2.2 + i * 2.094; m.position.set(c.x + Math.cos(a) * r, c.y + .12 + Math.sin(a * 1.3) * .06 * (1 - k) + k * .16, c.z + Math.sin(a) * r);
+    if (merged) { m.material.color.set('#ffffff'); m.material.opacity = .95; m.scale.setScalar((.05 + .04 * k) * (1 + .15 * Math.sin(t * 9))); if (Math.random() < dt * 5) glow.add(m.position.x, m.position.y, m.position.z, rv(.15), rand(.1, .5), rv(.15), rand(.25, .45), .07, .01, [3, 3, 3.4], [.3, .3, .5], 1, 1, 0); }
+    else if (o) { m.material.color.set(elemColor(o.e)); m.material.opacity = 1; m.scale.setScalar(.055); if (Math.random() < dt * 8) glow.add(m.position.x, m.position.y, m.position.z, rv(.1), rand(.1, .4), rv(.1), rand(.25, .45), .06, .01, [...m.material.color].map(x => x * 2.5), [0, 0, 0], 1, 1, 0); }
+    else { m.material.color.set('#55607a'); m.material.opacity = .5; m.scale.setScalar(.028); } // apagada: um ponto cinza, só para mostrar que o lugar existe
+  });
+  setEyeGlow(merged ? '#ffffff' : lit.length ? elemColor(lit[lit.length - 1].e) : null); // os olhos pegam a cor do último elemento
+  if (hasEffect('circulo') && Math.random() < dt * 14) glow.add(player.x + rv(.5), groundY(player.x, player.z) + .1, player.z + rv(.5), rv(.2), rand(.8, 2), rv(.2), rand(.5, .9), .08, .02, [1.8, 1.2, 3.4], [.2, .1, .5], 1, 1, 0); // dentro do círculo: a luz sobe dos pés
+}
+// O Círculo ganha um desenho que gira devagar por dentro do anel (seis arcos, no sentido contrário)
+const sigils = new Map();
+function sigil(id, x, z, life) {
+  unsigil(id); const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: '#c4b5fd', transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(4.05, 4.22, 10, 1, i / 6 * 6.283, .62).rotateX(-Math.PI / 2), mat); g.add(m); } for (let i = 0; i < 3; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.1, 8, 1, i / 3 * 6.283, 1.2).rotateX(-Math.PI / 2), mat); g.add(m); }
+  g.position.set(x, groundY(x, z) + .1, z); scene.add(g); sigils.set(id, { g, mat, until: now() + life });
+}
+function unsigil(id) { const o = sigils.get(id); if (!o) return; scene.remove(o.g); o.g.traverse(m => m.geometry?.dispose()); o.mat.dispose(); sigils.delete(id); }
+
 /** Avisos do servidor que mudam o desenho da classe. */
 export function marksEvent(k, a, b, c, d, e, others, mobs) {
   if (k === 'trap') return trap(a, b, c, d);
+  if (k === 'circle') return sigil(a, b, c, d);
   if (k === 'snap') { const o = traps.get(a); if (o) { if (b) o.snap = 0; else untrap(a); } return; }
   if (k !== 'sign') return; const foe = mobs.get(b), mine = c === online.pid;
   if (a === 'venge') { const o = mine ? null : others.get(c); if (mine) vent(me(), true); else if (o?.g) vent(o.g.position, false); }
+  else if (a === 'elem' && mine) { orbs = orbsAdd(orbs, d, b, now()); lastColors = orbs.map(o => elemColor(o.e)); }
+  else if (a === 'trinity' && mine) { over = now() + TRINITY_T; orbs = []; }
+  else if (a === 'over' && mine) { over = 0; if (foe) { const p = foe.pos.clone().setY(foe.pos.y + (foe.height || 2) * .6); for (const col of lastColors.length ? lastColors : ['#ffffff']) { const cc = new THREE.Color(col); sparks(p, 16, [cc.r * 4, cc.g * 4, cc.b * 4], 11, .6); } } } // a magia sai com as três cores misturadas
   else if (a === 'cover') { const o = others.get(b); if (o?.g) dome(o.g.position.clone()); }
   else if (a === 'covered') dome(me());
   else if (a === 'chain' && foe && d === 'guiada') rains.push({ foe, t: 0 });
@@ -105,10 +141,12 @@ export function marksFrame(dt) {
   const cls = online.me?.cls, dead = online.dead;
   if (cls === 'archer' || aimOn) steady(cls === 'archer' && !dead && hasEffect('firme'), dt);
   for (let i = streaks.length - 1; i >= 0; i--) { const o = streaks[i]; o.t += dt; const u = o.t / o.life; if (u >= 1) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); streaks.splice(i, 1); } else o.m.material.opacity = .8 * (1 - u) ** 1.5; }
+  if (cls === 'mage' || orbRig) trinity(cls === 'mage' && !dead, dt);
+  for (const [id, o] of sigils) { const left = o.until - now(); if (left <= 0) { unsigil(id); continue; } o.g.rotation.y = -now() * .35; o.mat.opacity = Math.min(1, left) * (.38 + .14 * Math.sin(now() * 3)); }
   for (const [id, o] of traps) { if (o.snap >= 0) { o.snap += dt; const u = Math.min(1, o.snap / .12); for (const m of o.g.children) if (m !== o.rope) { m.scale.y = .22 + .78 * u; m.rotation.x *= 1 - u * .6; m.rotation.z *= 1 - u * .6; } o.rope.scale.setScalar(2.5 - 1.9 * u); o.rope.position.y = .05 + .7 * u; if (o.snap > 1.4) untrap(id); } else if (now() > o.until) untrap(id); }
   for (let i = rains.length - 1; i >= 0; i--) { const o = rains[i]; o.t += dt; if (o.t > 1.3 || !o.foe?.pos) { rains.splice(i, 1); continue; } if (Math.random() < dt * 40) { const p = o.foe.pos, x = p.x + rv(1.6), z = p.z + rv(1.6); glow.add(x + 1.2, p.y + 9, z, -4, -30, 0, .3, .05, .5, [3, 2.6, 1.2], [1, .8, .3], 1, 0, 0); } }
   if (cls === 'warrior' || emberRig) embers(cls === 'warrior' && !dead ? heatNow(heat, now()) : 0, dt);
   if (steam > 0) { steam -= dt; if (!dead && Math.random() < dt * 26) glow.add(player.x + rv(.35), groundY(player.x, player.z) + rand(.9, 1.8), player.z + rv(.35), rv(.25), rand(.8, 1.8), rv(.25), rand(.7, 1.3), .1, .5, [.42, .42, .46], [.1, .1, .12], .55, .6, 0); } // vapor: a armadura esfria fumegando
   for (let i = domes.length - 1; i >= 0; i--) { const o = domes[i]; o.t += dt; const u = o.t / .5; if (u >= 1) { scene.remove(o.m); o.m.material.dispose(); domes.splice(i, 1); continue; } o.m.scale.setScalar(.6 + 1 * Math.min(1, u * 3)); o.m.material.uniforms.k.value = 1 - u * u; }
 }
-export const marksState = () => ({ heat: heatNow(heat, now()), embers: emberRig ? emberRig.list.filter(m => m.visible).length : 0, glow: emberRig?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), streaks: streaks.length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length });
+export const marksState = () => ({ heat: heatNow(heat, now()), embers: emberRig ? emberRig.list.filter(m => m.visible).length : 0, glow: emberRig?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), streaks: streaks.length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length, orbs: orbsNow(orbs, now()).map(o => o.e), over: over > 0, sigils: sigils.size });

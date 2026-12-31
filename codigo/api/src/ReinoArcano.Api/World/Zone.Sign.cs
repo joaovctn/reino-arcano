@@ -39,7 +39,7 @@ public partial class Zone
         if (p.C.Cls == "mage" && nth == 0 && Data.ElemOf(s.Id, fx) is { } e && !Active(p, "sobrecarga"))
         {
             p.Elems.RemoveAll(x => x.E == e || Now - x.T > TrinityT); p.Elems.Add((e, Now));
-            if (p.Elems.Count >= 3) { p.Elems.Clear(); p.Buffs["sobrecarga"] = Now + TrinityT; p.Say("sign", "trinity", 0, p.Id); } else p.Say("sign", "elem", p.Elems.Count, p.Id);
+            if (p.Elems.Count >= 3) { p.Elems.Clear(); p.Buffs["sobrecarga"] = Now + TrinityT; p.Say("sign", "trinity", 0, p.Id); } else p.Say("sign", "elem", p.Elems.Count, p.Id, e); // e: qual elemento entrou, para a tela acender a brasa da cor certa
         }
         return k;
     }

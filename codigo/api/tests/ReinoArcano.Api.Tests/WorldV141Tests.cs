@@ -71,4 +71,10 @@ public class WorldV141Tests
         m.Fx.Clear(); var with = Take(z, p, m); var (z2, p2, m2) = Hero("dark_mage"); var without = Take(z2, p2, m2); Assert.InRange(with / without, .72, .88);
         (z, p, m) = Hero("warrior"); Assert.False(z.ArmyUp(p));
     }
+    [Fact] public void Mago_recebe_qual_elemento_acendeu()
+    {
+        // v163: o aviso leva o elemento, para a tela acender a brasa da cor certa
+        var (z, p, m) = Hero("mage"); p.Ev.Clear(); Use(z, p, m, "meteor", 1); var e1 = p.Ev.Last(e => (string)e[0] == "sign" && (string)e[1] == "elem"); Assert.Equal(1, Convert.ToInt32(e1[2])); Assert.Equal(Data.ElemOf("meteor", null), (string)e1[4]);
+        p.Ev.Clear(); Use(z, p, m, "wave", 1); var e2 = p.Ev.Last(e => (string)e[0] == "sign" && (string)e[1] == "elem"); Assert.Equal(2, Convert.ToInt32(e2[2])); Assert.Equal(Data.ElemOf("wave", null), (string)e2[4]); Assert.NotEqual((string)e1[4], (string)e2[4]);
+    }
 }

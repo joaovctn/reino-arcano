@@ -16,3 +16,12 @@ export const FAR = { from: 15, max: .30 };
 export const farBonus = d => Math.max(0, Math.min(FAR.max, (d - FAR.from) * .01));
 /** Largura do risco (m) e quanto tempo ele fica no ar (s). Sem bônus, sem risco. */
 export const streakOf = d => { const b = farBonus(d); return b <= 0 ? null : { w: .05 + b / FAR.max * .17, life: .7 + b / FAR.max * 1.1 }; };
+
+// Mago: as três cores. Cada elemento acertado acende uma brasa; três diferentes em 8 s armam a Sobrecarga (Zone.Sign.cs: TrinityT).
+export const TRINITY_T = 8;
+export const ELEM_COLOR = { fogo: '#ff6a1a', gelo: '#9be3ff', agua: '#38bdf8', raio: '#fde047', terra: '#b07a45', vento: '#a7f3d0', veneno: '#84cc16', sombra: '#a855f7', luz: '#fff3c4', arcano: '#c4b5fd' };
+export const elemColor = e => ELEM_COLOR[e] || ELEM_COLOR.arcano;
+/** O servidor avisou: entrou o elemento `e` e agora são `count` acesos. Devolve a lista nova (mais velho primeiro), igual à dele. */
+export function orbsAdd(list, e, count, now) { const l = list.filter(o => o.e !== e && now - o.t <= TRINITY_T); l.push({ e, t: now }); return l.slice(Math.max(0, l.length - Math.max(1, count))); }
+/** As que ainda valem agora (a tela apaga sozinha aos 8 s; o servidor só limpa no próximo acerto). */
+export const orbsNow = (list, now) => list.filter(o => now - o.t <= TRINITY_T);
