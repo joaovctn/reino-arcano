@@ -58,12 +58,14 @@ function dome(pos) {
 
 // ───────── Arqueiro: o vento e o silêncio ─────────
 // Mira Firme: o ar em volta dele para (a poeira desce em círculo para os pés) e um fio de luz liga o arco ao alvo.
-const AIM = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)), new THREE.LineBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); AIM.frustumCulled = false; AIM.visible = false; AIM.userData.__keepVisible = true; let aimOn = false, aimK = 0;
+// duas fitas finas cruzadas (uma linha de 1 ponto some na tela do celular)
+const AIM_W = .022, AIM = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(36), 3)), new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); AIM.frustumCulled = false; AIM.visible = false; AIM.userData.__keepVisible = true; let aimOn = false, aimK = 0;
 function steady(on, dt) {
   if (!aimOn) { if (!on) return; scene.add(AIM); aimOn = true; }
-  const t = on ? softTarget(46, .8) : null; aimK = Math.max(0, Math.min(1, aimK + (t ? dt * 3 : -dt * 5))); AIM.visible = aimK > .02; AIM.material.opacity = aimK * (.4 + .15 * Math.sin(now() * 9));
+  const t = on ? softTarget(46, .8) : null; aimK = Math.max(0, Math.min(1, aimK + (t ? dt * 3 : -dt * 5))); AIM.visible = aimK > .02; AIM.material.opacity = aimK * (.55 + .2 * Math.sin(now() * 9));
   const gy = groundY(player.x, player.z);
-  if (t) { const p = AIM.geometry.attributes.position; p.setXYZ(0, player.x, gy + 1.35, player.z); p.setXYZ(1, t.pos.x, t.pos.y + (t.height || 1.6) * .6, t.pos.z); p.needsUpdate = true; }
+  if (t) { const p = AIM.geometry.attributes.position, ax = player.x, ay = gy + 1.35, az = player.z, bx = t.pos.x, by = t.pos.y + (t.height || 1.6) * .6, bz = t.pos.z, dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, sx = -dz / l * AIM_W, sz = dx / l * AIM_W; let i = 0;
+    for (const [ox, oy, oz] of [[sx, 0, sz], [0, AIM_W, 0]]) for (const [x, y, z, s] of [[ax, ay, az, -1], [ax, ay, az, 1], [bx, by, bz, 1], [ax, ay, az, -1], [bx, by, bz, 1], [bx, by, bz, -1]]) p.setXYZ(i++, x + ox * s, y + oy * s, z + oz * s); p.needsUpdate = true; }
   if (on && Math.random() < dt * 16) { const a = Math.random() * 6.283, r = rand(1.6, 2.4); glow.add(player.x + Math.cos(a) * r, gy + rand(.05, .5), player.z + Math.sin(a) * r, -Math.cos(a) * .9, -.12, -Math.sin(a) * .9, rand(.9, 1.4), .07, .02, [1.5, 1.35, .9], [.3, .28, .2], .8, .4, 0); } // poeira assentando em volta dele
   if (!on && aimK <= 0) { scene.remove(AIM); aimOn = false; }
 }
@@ -138,15 +140,23 @@ export function marksEvent(k, a, b, c, d, e, others, mobs) {
   else if (a === 'chain' && foe && (d === 'terremoto' || d === 'esmagar' || d === 'investida')) { decal('crack', foe.pos.clone(), 3.4, 3, '#ff6a1a'); for (let i = 0; i < 14; i++) glow.add(foe.pos.x + rv(1.6), foe.pos.y + .15, foe.pos.z + rv(1.6), rv(.6), rand(1.5, 4.5), rv(.6), rand(.5, 1), .16, .03, [4, 1.4, .25], [.6, .05, 0], 1, 1, 0); } // o chão racha em brasa, não só poeira
 }
 export function marksFrame(dt) {
-  const cls = online.me?.cls, dead = online.dead;
+  const cls = online.me?.cls, dead = online.dead; if (dead && (heat.v || orbs.length || over)) { heat = { v: 0, at: 0 }; orbs = []; over = 0; } // caiu: o ferro esfria e as brasas apagam
   if (cls === 'archer' || aimOn) steady(cls === 'archer' && !dead && hasEffect('firme'), dt);
   for (let i = streaks.length - 1; i >= 0; i--) { const o = streaks[i]; o.t += dt; const u = o.t / o.life; if (u >= 1) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); streaks.splice(i, 1); } else o.m.material.opacity = .8 * (1 - u) ** 1.5; }
   if (cls === 'mage' || orbRig) trinity(cls === 'mage' && !dead, dt);
   for (const [id, o] of sigils) { const left = o.until - now(); if (left <= 0) { unsigil(id); continue; } o.g.rotation.y = -now() * .35; o.mat.opacity = Math.min(1, left) * (.38 + .14 * Math.sin(now() * 3)); }
   for (const [id, o] of traps) { if (o.snap >= 0) { o.snap += dt; const u = Math.min(1, o.snap / .12); for (const m of o.g.children) if (m !== o.rope) { m.scale.y = .22 + .78 * u; m.rotation.x *= 1 - u * .6; m.rotation.z *= 1 - u * .6; } o.rope.scale.setScalar(2.5 - 1.9 * u); o.rope.position.y = .05 + .7 * u; if (o.snap > 1.4) untrap(id); } else if (now() > o.until) untrap(id); }
-  for (let i = rains.length - 1; i >= 0; i--) { const o = rains[i]; o.t += dt; if (o.t > 1.3 || !o.foe?.pos) { rains.splice(i, 1); continue; } if (Math.random() < dt * 40) { const p = o.foe.pos, x = p.x + rv(1.6), z = p.z + rv(1.6); glow.add(x + 1.2, p.y + 9, z, -4, -30, 0, .3, .05, .5, [3, 2.6, 1.2], [1, .8, .3], 1, 0, 0); } }
+  for (let i = rains.length - 1; i >= 0; i--) { const o = rains[i]; o.t += dt; if (o.t > 1.3 || !o.foe?.pos) { rains.splice(i, 1); continue; } o.next = (o.next ?? 0) - dt; if (o.next <= 0) { o.next = .11; const p = o.foe.pos, x = p.x + rv(1.5), z = p.z + rv(1.5); streak(V(x + 1.6, p.y + 11, z + .4), V(x, p.y + .1, z), .05, .28); sparks(V(x, p.y + .15, z), 3, [3, 2.6, 1.2], 3, .2); } /* cada flecha é um risco do céu até o pé do monstro, onde ele estiver agora */ }
   if (cls === 'warrior' || emberRig) embers(cls === 'warrior' && !dead ? heatNow(heat, now()) : 0, dt);
   if (steam > 0) { steam -= dt; if (!dead && Math.random() < dt * 26) glow.add(player.x + rv(.35), groundY(player.x, player.z) + rand(.9, 1.8), player.z + rv(.35), rv(.25), rand(.8, 1.8), rv(.25), rand(.7, 1.3), .1, .5, [.42, .42, .46], [.1, .1, .12], .55, .6, 0); } // vapor: a armadura esfria fumegando
   for (let i = domes.length - 1; i >= 0; i--) { const o = domes[i]; o.t += dt; const u = o.t / .5; if (u >= 1) { scene.remove(o.m); o.m.material.dispose(); domes.splice(i, 1); continue; } o.m.scale.setScalar(.6 + 1 * Math.min(1, u * 3)); o.m.material.uniforms.k.value = 1 - u * u; }
 }
-export const marksState = () => ({ heat: heatNow(heat, now()), embers: emberRig ? emberRig.list.filter(m => m.visible).length : 0, glow: emberRig?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), streaks: streaks.length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length, orbs: orbsNow(orbs, now()).map(o => o.e), over: over > 0, sigils: sigils.size });
+/** Saiu do mundo (ou trocou de personagem): nada do desenho de classe fica para trás na cena. */
+export function marksReset() {
+  heat = { v: 0, at: 0 }; steam = 0; if (emberRig) { for (const m of emberRig.list) m.removeFromParent(); emberRig.mat.dispose(); emberRig = null; }
+  for (const o of domes) { scene.remove(o.m); o.m.material.dispose(); } domes.length = 0;
+  if (aimOn) { scene.remove(AIM); aimOn = false; } aimK = 0; AIM.visible = false;
+  for (const o of streaks) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); } streaks.length = 0; for (const id of [...traps.keys()]) untrap(id); rains.length = 0;
+  orbs = []; over = 0; lastColors = []; if (orbRig) { for (const m of orbRig.list) { scene.remove(m); m.material.dispose(); } orbRig = null; } setEyeGlow(null); for (const id of [...sigils.keys()]) unsigil(id);
+}
+export const marksState = () => ({ heat: heatNow(heat, now()), embers: emberRig ? emberRig.list.filter(m => m.visible).length : 0, glow: emberRig?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), firme: hasEffect('firme'), alvo: !!softTarget(46, .8), streaks: streaks.length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length, orbs: orbsNow(orbs, now()).map(o => o.e), over: over > 0, sigils: sigils.size });

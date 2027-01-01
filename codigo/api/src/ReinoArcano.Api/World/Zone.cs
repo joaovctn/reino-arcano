@@ -483,7 +483,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     {
         dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; Venge(p, dmg); if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg); Tally(p, 0, dmg);
         if (p.Hp > 0 || Stubborn(p)) return;
-        Deaths++; p.Hp = 0; p.Dead = true; p.LiftT = 0; p.Lifting = 0; p.BondV = 0; p.StunT = 0; p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
+        Deaths++; p.Hp = 0; p.Dead = true; p.LiftT = 0; p.Lifting = 0; p.BondV = 0; p.StunT = 0; p.Venge = 0; p.Elems.Clear(); /* caiu: a Vingança e as brasas do Mago zeram junto com os efeitos (antes o valor ficava guardado sem o aviso na tela) */ p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
         Report(p, "dead", NameOf(m)); p.Say("dead", NameOf(m)); Grow(m, p); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });
     }
     private void Near(double x, double z, int inst, Action<Player> f) { foreach (var o in Players.Values) if (o.Inst == inst && Dist(o.X, o.Z, x, z) < Data.View) f(o); }

@@ -77,4 +77,10 @@ public class WorldV141Tests
         var (z, p, m) = Hero("mage"); p.Ev.Clear(); Use(z, p, m, "meteor", 1); var e1 = p.Ev.Last(e => (string)e[0] == "sign" && (string)e[1] == "elem"); Assert.Equal(1, Convert.ToInt32(e1[2])); Assert.Equal(Data.ElemOf("meteor", null), (string)e1[4]);
         p.Ev.Clear(); Use(z, p, m, "wave", 1); var e2 = p.Ev.Last(e => (string)e[0] == "sign" && (string)e[1] == "elem"); Assert.Equal(2, Convert.ToInt32(e2[2])); Assert.Equal(Data.ElemOf("wave", null), (string)e2[4]); Assert.NotEqual((string)e1[4], (string)e2[4]);
     }
+    [Fact] public void Cair_zera_a_vinganca_e_as_brasas()
+    {
+        var wound = typeof(Zone).GetMethod("Wound", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        var (z, w, mob) = Hero("warrior"); w.Venge = .8; w.Buffs["vinganca"] = z.Now + 10; w.InvulnT = 0; wound.Invoke(z, [w, 1e9, mob, "golpe"]); Assert.True(w.Dead); Assert.Equal(0, w.Venge); Assert.False(w.Buffs.ContainsKey("vinganca"));
+        var (z2, m, mob2) = Hero("mage"); Use(z2, m, mob2, "meteor", 1); Assert.NotEmpty(m.Elems); m.InvulnT = 0; wound.Invoke(z2, [m, 1e9, mob2, "golpe"]); Assert.True(m.Dead); Assert.Empty(m.Elems);
+    }
 }

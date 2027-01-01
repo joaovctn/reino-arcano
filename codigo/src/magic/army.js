@@ -152,6 +152,8 @@ export function raise(role, x, z, { owner, hit = null, shoot = null, life = 35, 
 }
 export function dismiss(sk) { const i = army.indexOf(sk); if (i >= 0) army.splice(i, 1); if (sk.pool) { scene.remove(sk.pool); sk.pool.material.dispose(); sk.pool = null; } sk.g.__glbAnim?.dispose?.(); sk.g.traverse(o => { if (o.isMesh && !o.userData.__glbShared) { o.geometry?.dispose?.(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m?.dispose?.()); } }); scene.remove(sk.g); }
 /** Manda embora os mortos de um dono (ou só os de uma marca: 'army' é o exército, 'pact' os do pacto). */
+/** Saiu do mundo: nenhum morto, poça ou manto fica na cena. */
+export function dismissAll() { for (const sk of [...army]) dismiss(sk); for (const m of mantles.values()) { scene.remove(m); m.material.dispose(); } mantles.clear(); }
 export function dismissOf(owner, tag = null) { for (const sk of army.filter(a => a.owner === owner && (tag === null || a.tag === tag))) dismiss(sk); }
 export const armyOf = owner => army.filter(a => a.owner === owner && !a.sacr);
 // Sacrifício: ao erguer um exército novo, os mortos velhos não somem. Cada um corre para o monstro mais perto e explode nele.

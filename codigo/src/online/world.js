@@ -102,12 +102,12 @@ import { chargeShow } from '../magic/charge_show.js';
 import { liftEvent, liftNear } from './lift.js';
 import { eloEvent, eloFrame } from './elo.js';
 import { signEvent, signFrame } from './sign.js';
-import { ARMY, dismissOf, raise, sacrifice } from '../magic/army.js';
+import { ARMY, dismissAll, dismissOf, raise, sacrifice } from '../magic/army.js';
 import { notesFrame, onNotes } from './notes.js';
 import { campFrame, onCamps } from './camp.js';
 import { deathLook, looksFrame } from './looks.js';
-import { chainCast, chainHintFrame } from './chain_hint.js';
-import { marksEvent, marksFrame, marksHit, marksHurt } from './class_marks.js';
+import { chainCast, chainHintFrame, chainReset } from './chain_hint.js';
+import { marksEvent, marksFrame, marksHit, marksHurt, marksReset } from './class_marks.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -165,7 +165,7 @@ async function enter(quiet = false) {
 export function stopOnline() { leaving = true; online.lost = 0; const h = hub; hub = null; if (online.on || h) { online.on = false; online.me = null; online.eq3d = null; online.dead = false; clearWorld(); hideOnlineUi(); mission.marker = null; if (mmoMount.on) dismountMmoMount(); } if (h) Promise.race([h.state === 'Connected' ? h.invoke('Bye') : 0, new Promise(f => setTimeout(f, 800))]).catch(() => { /* API antiga: não conhece a despedida */ }).finally(() => h.stop().catch(() => { /* já caiu */ })); }
 function endOnline(msg) { stopOnline(); setOnlineStatus(''); if (S.playing) onlineLobby?.(); fail(msg); }
 let onlineLobby = null; export function onOnlineEnd(fn) { onlineLobby = fn; }
-function clearWorld() { clearMechFx(); dropFightHud(); dropRegions(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
+function clearWorld() { clearMechFx(); dropFightHud(); marksReset(); dismissAll(); chainReset(); dropRegions(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
 const call = (m, ...a) => { if (hub?.state === 'Connected') hub.send(m, ...a).catch(() => { /* a próxima foto corrige */ }); };
 
 // ---------- o que o combate avisa ----------
