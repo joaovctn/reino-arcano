@@ -109,6 +109,8 @@ import { deathLook, looksFrame } from './looks.js';
 import { chainCast, chainHintFrame, chainReset } from './chain_hint.js';
 import { marksDrop, marksEvent, marksFrame, marksHit, marksHurt, marksOthers, marksReset } from './class_marks.js';
 import { warmSup2 } from '../magic/supreme2.js';
+import { isPrep, kinClear, kinOf, kinSet } from './kin_calc.js';
+import { kinGone, onKin } from './kin.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -191,9 +193,9 @@ function snapshot(d) {
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
   onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; if (d.ef) onEffects(d.ef); if (d.mt) onMeter(d.mt); online.run = d.run; online.vale = d.vale; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.pd = d.pd; online.cart = d.cart; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
-  const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); if (st === 3 && e.rawSt !== 3 && !e.hop) { strikeCue(e); warnSwing(e); if (!d.ev.some(v => v[0] === 'tele' || v[0] === 'mech')) bossSwing(e); } e.rawSt = st; e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
+  const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); if (st === 3 && e.rawSt !== 3 && !e.hop && !d.ev.some(v => v[0] === 'kin' && v[1] === id && isPrep(v[2]))) { strikeCue(e); warnSwing(e); if (!d.ev.some(v => v[0] === 'tele' || v[0] === 'mech')) bossSwing(e); } e.rawSt = st; e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
   for (const ev of d.ev) try { if (online.me?.inst) { if (ev[0] === 'inv' || ev[0] === 'hunt' && ev[1] !== 'win') continue; S.hush = AFAR.has(ev[0]); } event(ev); } catch (e) { console.warn('[online]', ev[0], e); } finally { S.hush = false; }
-  for (const [id, e] of mobs) if (!seen.has(id)) { mobs.delete(id); e.guardDome?.end(false); e.guardDome = null; if (e.alive) { e.alive = false; e.gone = true; scene.remove(e.g); } }
+  for (const [id, e] of mobs) if (!seen.has(id)) { mobs.delete(id); e.guardDome?.end(false); e.guardDome = null; kinGone(e); if (e.alive) { e.alive = false; e.gone = true; scene.remove(e.g); } }
   const ps = new Set(); for (const [id, x, z, r, hp, st, mk] of d.p) { const o = others.get(id); ps.add(id); if (o) { pushSample(o.buf, { t: now, x, z, r, st }); o.hp = hp; o.mark = mk || ''; } }
   for (const [id, o] of others) if (!ps.has(id)) { dismissOf(o.g.position); dropOther(o); others.delete(id); }
 }
@@ -206,6 +208,7 @@ function addMob([id, sp, name, lv, scale, passive, pid, job]) {
   if (old) { e.pos.copy(old.pos); e.buf = old.buf; e.g.position.copy(old.g.position); } if (job === 'rancor') { e.grudge = true; e.elite = 'rancor'; }
   if (job === 'presa') { e.prey = true; e.elite = 'presa'; e.affix = online.hunt?.af || []; } // presa da caçada
   if (job && JOBS[job]) dressJob(e, job); // curandeiro, escudeiro ou atirador
+  e.kin = kinOf(job); // família (v166): o ícone ao lado do nome
   e.g.visible = false; mobs.set(id, e); moonlit(e.g);
 }
 const lastBy = new Map(); // quem acertou cada monstro por último: decide como o corpo cai
@@ -230,7 +233,7 @@ function event(ev) {
     if (c === 6 || c === 7) { popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, 0)), c === 6 ? `🛡️ ${b}` : `${b} pelas costas!`, c === 6 ? '#93c5fd' : '#fde047'); if (c === 7) { e.flash = 1; sound.mobHit(e, e.pos, true); } return; }
     e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) { marksHit(e); const w = Math.min(1, b / Math.max(1, (e.maxHp || e.hpMax || b * 20) * .12)); S.hitStop = Math.max(S.hitStop || 0, (c ? .06 : .035) + .06 * w); if (w > .5) S.shake = Math.max(S.shake, .3 * w); } // golpe que arranca um pedaço da vida pesa mais
     if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
-  } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); if ((e.boss || e.worldBoss) && distXZ(e.pos, player) < 45) { S.hitStop = Math.max(S.hitStop || 0, .6); S.shake = Math.max(S.shake, .9); triggerFovPunch?.(5); } killMob(e); } // o último golpe no chefe passa devagar
+  } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); if ((e.boss || e.worldBoss) && distXZ(e.pos, player) < 45) { S.hitStop = Math.max(S.hitStop || 0, .6); S.shake = Math.max(S.shake, .9); triggerFovPunch?.(5); } kinGone(e); killMob(e); } // o último golpe no chefe passa devagar
   else if (k === 'hurt') { marksHurt(a); stats.hurtT = .6; S.hurtK = Math.min(1, .22 + a / Math.max(1, stats.maxHp) * 3.2); /* golpe leve, borda leve: a tela não fica vermelha à toa */ stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
   else if (k === 'heal') popNumber(V(player.x, groundY(player.x, player.z) + 2.5, player.z), `+${a}`, '#4ade80');
   else if (k === 'healed') { feed(`💚 ${a} curou você`); shockRing(V(player.x, groundY(player.x, player.z), player.z), [.6, 2.2, .6], 1, 5, .6, .25); sound.heal(); }
@@ -250,9 +253,10 @@ function event(ev) {
   else if (k === 'ready') onReady(a, b, c, by); else if (k === 'place') onPlace(a, b); else if (k === 'region') onRegionDone(a, b, c); else if (k === 'tele') { warnArea(a, b, c, by); castSlam(a, b, by); const p = V(a, groundY(a, b), b); fillRing(a, b, c, by, '#e0452a'); later(by, () => { decal('crack', p, c, 3, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.2, .5, .3); dust(p, 18, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, .9); }); }
   else if (k === 'leap' && e) { const [, , lx, lz, r, wind, air, up] = ev, p = V(lx, groundY(lx, lz), lz); e.hop = { t: -(DELAY / 1000), wind, air, up }; decal('mark', p, r, wind + air + .1, '#ff6a2a'); sound.mobSwing(e, e.pos); later(wind + air, () => { dust(p, 8, 1.8, 3); decal('crack', p, r * .9, 1.2, '#7a4a2a'); }); }
   else if (k === 'shot' && e) { const [, , x, z, fly, kind] = ev; warnShot(e, x, z, fly); enemyShot(e, V(x, groundY(x, z) + 1.2, z), fly, kind); }
-  else if (k === 'mcast' && e) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), '✚ curando…', '#86efac'); decal('rune', V(e.pos.x, 0, e.pos.z), 1.8, b, '#3ddc7a'); }
+  else if (k === 'kin') onKin(ev, e, id => others.get(id)?.g.position);
+  else if (k === 'mcast' && e) { kinSet(e, 'cura', b, performance.now()); popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), '✚ curando…', '#86efac'); decal('rune', V(e.pos.x, 0, e.pos.z), 1.8, b, '#3ddc7a'); }
   else if (k === 'mheal' && e) { const h = mobs.get(b); if (h) { popNumber(h.pos.clone().add(V(0, h.height + .5, 0)), `+${c}`, '#4ade80'); for (let i = 0; i < 14; i++) { const p = e.pos.clone().lerp(h.pos, i / 14); glow.add(p.x, p.y + 1.4, p.z, 0, .8, 0, .6, .5, .08, [.8, 3.4, 1.3], [.1, .8, .3], 1, 0, 0); } sound.heal(e.pos); } }
-  else if (k === 'mcut' && e) popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'cura interrompida!', '#fde047');
+  else if (k === 'mcut' && e) { kinClear(e); popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'cura interrompida!', '#fde047'); }
   else if (k === 'break' && e) { e.shieldBroken = true; if (e.jobProp) { e.g.remove(e.jobProp); e.jobProp = null; } popNumber(e.pos.clone().add(V(0, e.height + .6, 0)), 'ESCUDO PARTIDO!', '#fde047'); sparks(e.pos.clone().add(V(0, 1.4, 0)), 26, [5, 4.4, 2.4], 9); sound.crumble(e.pos); }
   else if (k === 'ring') { const [, x, z, r0, r1, fuse, safe] = ev; dangerRing(x, z, r0, r1, fuse, { safe: !!safe }); }
   else if (k === 'mech') onMech(e, b, c);

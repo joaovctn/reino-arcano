@@ -31,6 +31,8 @@ function ringGeo(cx, cz, r0, r1, seg = 56) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }
 function put(g, dur, tick) { scene.add(g); const z = { g, t: 0, dur, tick }; zones.push(z); return z; }
+// tira um aviso do chão antes da hora, sem o estouro (o golpe foi cancelado)
+export function endZone(z) { const i = zones.indexOf(z); if (i < 0) return; zones.splice(i, 1); drop(z); }
 export function clearMechFx() { for (const z of zones) drop(z); zones.length = 0; }
 function drop(z) { scene.remove(z.g); z.g.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); }
 export function tickMechFx(dt) {

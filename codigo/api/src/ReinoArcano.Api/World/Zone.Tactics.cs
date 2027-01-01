@@ -18,7 +18,7 @@ public partial class Zone
         var fast = ox * ox + oz * oz > 9 && p.Vx * p.Vx + p.Vz * p.Vz > 9; p.Turn += ((fast ? Math.Atan2(ox * p.Vz - oz * p.Vx, ox * p.Vx + oz * p.Vz) / dt : 0) - p.Turn) * .12; if (p.Dead) p.Vx = p.Vz = 0;
     }
     private static void GiveJob(Mob m, string? job) { if (job is null) return; var j = Tactics.Jobs[job]; m.Job = job; m.MaxHp = Math.Round(m.MaxHp * j.Hp); m.Hp = m.MaxHp; m.Dmg *= j.Dmg; }
-    private static void ResetTactics(Mob m) { ResetPoise(m); m.HornHp = m.ShellHp = 0; m.HornOff = m.ShellOff = false; m.ChainOf = null; m.Leap = null; m.CastT = m.ShotT = m.CastHit = m.GuardHit = 0; m.CastOn = null; m.Broken = false; m.Mech = null; m.MechCd = Tactics.MechFirst; m.JobT = 2; }
+    private static void ResetTactics(Mob m) { ResetPoise(m); m.HornHp = m.ShellHp = 0; m.HornOff = m.ShellOff = false; m.ChainOf = null; m.Leap = null; m.CastT = m.ShotT = m.CastHit = m.GuardHit = 0; m.CastOn = null; m.Broken = false; m.Mech = null; m.MechCd = Tactics.MechFirst; m.JobT = 2; ResetKin(m); }
 
     // ---------- salto e investida ----------
     private bool TryLeap(Mob m, Player t, double dist)
@@ -62,7 +62,7 @@ public partial class Zone
         m.Yaw = Math.Atan2(t.X - m.X, t.Z - m.Z); m.State = 2; var clear = m.Inst != 0 || Walls.Clear(m.X, m.Z, t.X, t.Z);
         if (clear && dist < Tactics.ShotFar + 4 && m.AtkCd <= 0) { m.ShotT = Tactics.ShotWind; m.State = 3; return true; }
         if (!clear || dist > Tactics.ShotFar) { Step(m, t.X, t.Z, sp, dt); return true; }
-        if (dist < Tactics.ShotNear) { var k2 = 6 / Math.Max(dist, .1); double bx = m.X + (m.X - t.X) * k2, bz = m.Z + (m.Z - t.Z) * k2; if ((m.Inst != 0 || Walls.Clear(m.X, m.Z, bx, bz)) && bx * bx + bz * bz > Data.SafeR * Data.SafeR && Dist(bx, bz, m.HomeX, m.HomeZ) < m.S.LeashR - 4) Step(m, bx, bz, sp * .9, dt); m.Yaw = Math.Atan2(t.X - m.X, t.Z - m.Z); }
+        if (dist < Tactics.ShotNear) { var k2 = 6 / Math.Max(dist, .1); double bx = m.X + (m.X - t.X) * k2, bz = m.Z + (m.Z - t.Z) * k2; if ((m.Inst != 0 || Walls.Clear(m.X, m.Z, bx, bz)) && bx * bx + bz * bz > Data.SafeR * Data.SafeR && Dist(bx, bz, m.HomeX, m.HomeZ) < m.S.LeashR - 4) { double fx = m.X, fz = m.Z; Step(m, bx, bz, sp * .9, dt); Fled(m, t, Dist(fx, fz, m.X, m.Z)); } m.Yaw = Math.Atan2(t.X - m.X, t.Z - m.Z); }
         return true;
     }
     private void TickShots(double dt)
@@ -76,10 +76,10 @@ public partial class Zone
     // o escudo apara de frente; pelas costas dói mais. O que ele aparou vai rachando o escudo
     private double Guard(Player p, Mob m, Skill s, double dmg, out int mark)
     {
-        mark = 0; if (m.Job != "escudeiro" || m.Broken || m.StunT > 0) return dmg;
+        mark = 0; if (m.Job != "escudeiro" || m.Broken || m.StunT > 0 || GuardOpen(m)) return dmg; var heavy = m.Kin is not null && !KinOff && Big(s) ? 2 : 1; // com assinatura, o golpe forte racha o escudo em dobro
         if (Math.Abs(Math.IEEERemainder(Math.Atan2(p.X - m.X, p.Z - m.Z) - m.Yaw, Math.Tau)) >= Tactics.GuardFront) { mark = 7; return dmg * Tactics.GuardBack; }
         if (Data.Piercers.Contains(s.Id)) { m.GuardHit += dmg; if (m.GuardHit >= m.MaxHp * Tactics.GuardBreak) { m.Broken = true; m.StunT = Math.Max(m.StunT, Tactics.GuardStun); Near(m.X, m.Z, m.Inst, o => o.Say("break", m.Id)); } return dmg; } // ponta de flecha e lança passam pelo escudo e ainda o racham
-        var k = s.Targets >= 9 || Data.FromAbove.Contains(s.Id) ? Tactics.GuardArea : Tactics.GuardBlock; mark = 6; m.GuardHit += dmg * (1 - k); if (m.GuardHit < m.MaxHp * Tactics.GuardBreak) return dmg * k;
+        var k = s.Targets >= 9 || Data.FromAbove.Contains(s.Id) ? Tactics.GuardArea : Tactics.GuardBlock; mark = 6; m.GuardHit += dmg * (1 - k) * heavy; if (m.GuardHit < m.MaxHp * Tactics.GuardBreak) return dmg * k;
         m.Broken = true; m.StunT = Math.Max(m.StunT, Tactics.GuardStun); Near(m.X, m.Z, m.Inst, o => o.Say("break", m.Id)); return dmg * k;
     }
 

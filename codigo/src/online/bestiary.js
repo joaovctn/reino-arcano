@@ -4,6 +4,7 @@ import { online } from './state.js';
 import { mkEl, openPanel } from './ui.js';
 import { toast } from '../meta/achievements.js';
 import { sound } from '../core/audio.js';
+import { KINS, kinsOfMob } from './kin_calc.js';
 // @imports-end
 const BONUS = ['', '+2%', '+4%', '+6%', '+10%'];
 // três trechos por criatura: abrem no 1º, no 2º e no 3º marco
@@ -41,14 +42,18 @@ export const LORE = {
   serpe_heart: ['🫀', 'Ysgarth morreu há cem anos. Ninguém contou a ele.', 'A cicatriz é da mordida de Azhurel. Ele mastigou tudo, menos isto.', 'Bate no ritmo de quem está ouvindo. Preste atenção no seu.']
 };
 const mobOf = id => { const m = online.cat.mobs.find(o => o.id === id); return m ? [m.name, m.lv] : ({ minotaur: ['Minotauro de Tarkan', 14], night_stalker: ['Espreitador', 20], hanged: ['A Enforcada', 22], hunger_moon: ['Fome da Lua', 24], marrow_worm: ['Verme de Tutano', 70], rib_warden: ['Costela-Viva', 72], clot: ['Coágulo', 70], serpe_heart: ['Coração de Ysgarth', 74] })[id] || null; };
+// v166: como cada família luta e qual é a resposta (textos em kin_calc.js; quem é de qual família vem do servidor)
+function kinRow(k) { const K = KINS[k], p = mkEl('p', 'on-kin'); p.style.borderColor = K.color; p.append(mkEl('b', '', `${K.icon} ${K.name}`), mkEl('span', '', K.does), mkEl('i', '', K.answer)); return p; }
+function kinTags(id) { const l = kinsOfMob(online.cat, id); if (!l.length) return null; const p = mkEl('p', 'on-kins'); p.append(mkEl('span', '', 'Luta como:')); for (const k of l) { const b = mkEl('b', '', `${KINS[k].icon} ${KINS[k].name}`); b.style.color = KINS[k].color; p.append(b); } return p; }
 export const beastRank = (n, at) => { let r = 0; while (r < at.length && n >= at[r]) r++; return r; };
 export function openBeasts() {
   if (!online.me) return; openPanel('📖 Bestiário', b => {
     const at = online.cat.beastAt || [], seen = online.me.beast || {}, all = Object.keys(LORE).filter(mobOf), got = all.filter(id => seen[id]);
     b.append(mkEl('p', 'on-sum', `${got.length} de ${all.length} criaturas conhecidas. Cada marco dá mais dano contra ela, para sempre.`));
+    if (online.cat.mobs.some(m => m.kin?.length)) { const box = mkEl('details', 'on-kinbox'); box.append(mkEl('summary', '', '⚔️ Como cada família luta (e como responder)')); for (const k of Object.keys(KINS)) box.append(kinRow(k)); b.append(box); }
     for (const id of all) {
       const n = seen[id] || 0, r = beastRank(n, at), [icon, ...txt] = LORE[id], [name, lv] = mobOf(id), row = mkEl('div', `on-item on-beast${n ? '' : ' off'}`), t = mkEl('div', 'on-it');
-      t.append(mkEl('b', '', n ? `${icon} ${name}` : '❔ ???'), mkEl('small', '', `Nível ${lv} · ${n} abatidos${r ? ` · ${BONUS[r]} de dano contra ela` : ''}`)); for (let i = 0; i < Math.min(3, r); i++) t.append(mkEl('p', 'on-lore', txt[i]));
+      t.append(mkEl('b', '', n ? `${icon} ${name}` : '❔ ???'), mkEl('small', '', `Nível ${lv} · ${n} abatidos${r ? ` · ${BONUS[r]} de dano contra ela` : ''}`)); { const tags = n ? kinTags(id) : null; if (tags) t.append(tags); } for (let i = 0; i < Math.min(3, r); i++) t.append(mkEl('p', 'on-lore', txt[i]));
       if (r < at.length) { const bar = mkEl('div', 'tr-bar'), f = mkEl('i'), from = at[r - 1] || 0; f.style.width = `${Math.min(100, (n - from) / (at[r] - from) * 100)}%`; bar.append(f, mkEl('span', '', `${n} / ${at[r]} → ${BONUS[r + 1]}`)); t.append(bar); } row.append(t); b.append(row);
     }
   });

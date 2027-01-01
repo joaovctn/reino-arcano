@@ -101,6 +101,7 @@ import { closeWindow, topWindow } from './pc_keys.js';
 import { view } from '../core/util.js';
 import { startPerfReport } from './perf_report.js';
 import { startBench } from './perf_bench.js';
+import { KINS, guardDown, kinBadge } from '../online/kin_calc.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -745,7 +746,7 @@ function drawOverlay(dt) {
   //   💧 molhado (raio dá choque em cadeia) · ❄️ congelado (fogo faz vapor) · 🔥 queimando · ⚡ eletrizado · 🥶 esfriando
   g2d.save(); g2d.font = '16px system-ui'; g2d.textAlign = 'center';
   const myLv = online.on ? online.me?.lv || 1 : meta.lvl?.level || 1;
-  const plates = []; for (const e of [...enemies].sort((a, b) => plateRank(a, distXZ(a.pos, player)) - plateRank(b, distXZ(b.pos, player)))) {
+  const kinNow = performance.now(); const plates = []; for (const e of [...enemies].sort((a, b) => plateRank(a, distXZ(a.pos, player)) - plateRank(b, distXZ(b.pos, player)))) {
     const distE = distXZ(e.pos, player);
     if (!e.alive || e.cloak || distE > (e.elite || e.worldBoss ? 90 : 48)) continue;
     let plate = null; // placa desenhada? então os ícones ficam logo acima dela, sem cobrir o nome
@@ -757,7 +758,7 @@ function drawOverlay(dt) {
         const diff = targetDifficulty(mLv, myLv);
         const label = e.mmoName || e.eliteName || e.nemesisName || e.label || e.type;
         const prefix = e.raidGroupBoss ? '☠️ [RAIDE] ' : (e.raidGroupMob ? '⚔️ [GRUPO] ' : (e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '')));
-        const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : e.grudge ? '😈 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : jobI.icon) + ' ' : ''}[Nv ${mLv}] ${label}`;
+        const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : e.grudge ? '😈 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : guardDown(e, kinNow) ? '🔓' : jobI.icon) + ' ' : KINS[e.kin] ? KINS[e.kin].icon + ' ' : ''}[Nv ${mLv}] ${label}`;
         g2d.font = (e.worldBoss || e.raidGroupBoss) ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
         const tw = Math.min(220, g2d.measureText(tag).width + 10);
         const named = freePlate(plates, topS.x - tw / 2, topS.y - 20, tw, 15); // num bando, o nome de quem está mais perto ganha o lugar; os outros ficam com o ícone e a barra
@@ -777,6 +778,8 @@ function drawOverlay(dt) {
       }
     }
     const ic = fxIcons(e); // efeitos que estão valendo agora (enemies/status_calc.js)
+    const kb = plate && e.online ? kinBadge(e, kinNow) : null; // família (v166): o que ele está preparando, com a barra do tempo que falta
+    if (kb) { const ky = plate.y - (ic ? 44 : 28); g2d.font = '17px system-ui'; g2d.fillText(kb.icon, plate.x, ky); if (kb.frac >= 0) { g2d.fillStyle = 'rgba(0,0,0,.75)'; g2d.fillRect(plate.x - 19, ky + 3, 38, 5); g2d.fillStyle = kb.color; g2d.fillRect(plate.x - 18, ky + 4, 36 * kb.frac, 3); } g2d.font = '16px system-ui'; }
     if (!ic) continue;
     if (plate) { g2d.font = '13px system-ui'; g2d.fillText(ic, plate.x, plate.y - 25); g2d.font = '16px system-ui'; continue; }
     const s = toScreen(e.pos.clone().setY(e.pos.y + e.height + 1.15)); if (s.front) g2d.fillText(ic, s.x, s.y);
