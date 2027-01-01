@@ -22,7 +22,7 @@ test('v159: Erguer Mortos sem mãos de osso nem lápides; o morto afunda na somb
 test('v160: sacrifício corre dentro da sombra; olhos do mago acendem com o exército de pé, presos no osso da cabeça', () => {
   const a = read('src/magic/army.js'), l = read('src/online/looks.js');
   assert.match(a, /sk\.pool \|\|= poolAt\(sk\.pos\.x, sk\.pos\.z, 1\.1 \* \(sk\.R\.h \/ 1\.9\)\); sk\.pool\.position\.set\(sk\.pos\.x, sk\.pos\.y \+ \.07, sk\.pos\.z\); sk\.g\.position\.y = sk\.pos\.y - sk\.R\.h \* \.5/);
-  assert.match(l, /const army = hasEffect\('exercito'\); eyes\(\(army \|\| !!eyeAsk\) && !online\.dead, dt, army \? '#8a2be2'/); // v163: o Mago também pede olhos, na cor do elemento assert.match(l, /head\.add\(g\); eyeRig = \{ bone: head, g \}/);
-  assert.match(l, /if \(eyeRig && eyeRig\.bone !== b\?\.Head\) \{ eyeRig\.g\.removeFromParent\(\); eyeRig = null; \}/); // herói trocou de corpo: os olhos são refeitos
+  assert.match(l, /const army = hasEffect\('exercito'\); eyesOf\(heroEyes, heroAvatar\(\), \(army \|\| !!eyeAsk\) && !online\.dead, dt, army \? '#8a2be2'/); // v163: o Mago também pede olhos, na cor do elemento assert.match(l, /head\.add\(g\); st\.rig = \{ bone: head, g, halo \}/);
+  assert.match(l, /if \(st\.rig && st\.rig\.bone !== b\?\.Head\) eyesDrop\(st\);/); // herói trocou de corpo: os olhos são refeitos
   assert.match(l, /dot\(_f\) > \.3/); // só de frente: a luz atravessa a viseira, não a nuca
 });

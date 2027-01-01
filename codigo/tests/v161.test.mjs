@@ -20,6 +20,6 @@ test('v161: os desenhos do Guerreiro estão ligados nos avisos certos', () => {
   assert.match(w, /else if \(k === 'hurt'\) \{ marksHurt\(a\);/); assert.match(w, /marksEvent\(k, a, b, c, by, ev\[5\], others, mobs\)/); assert.match(w, /marksFrame\(dt\)/);
   assert.match(m, /if \(a === 'venge'\) \{[^\n]*vent\(me\(\), true\)/); assert.match(m, /else if \(a === 'cover'\)[^\n]*dome\(/); assert.match(m, /else if \(a === 'covered'\) dome\(me\(\)\)/);
   assert.match(m, /d === 'terremoto' \|\| d === 'esmagar' \|\| d === 'investida'/);
-  assert.match(m, /if \(emberRig && emberRig\.root !== b\?\.Spine2\)/); // herói trocou de corpo: a brasa é refeita
+  assert.match(m, /if \(st\.ember && st\.ember\.root !== b\?\.Spine2\)/); // herói trocou de corpo: a brasa é refeita
   assert.match(m, /if \(online\.me\?\.cls === 'warrior'\) heat = heatHit/); // as outras classes não esquentam
 });

@@ -503,7 +503,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
         {
             if (o == p || o.Inst != p.Inst || Dist(o.X, o.Z, p.X, p.Z) > Data.View) continue;
             seenP.Add(o.Id); if (p.KnownP.GetValueOrDefault(o.Id) != o.Ver) { p.KnownP[o.Id] = o.Ver; who.Add([o.Id, o.Name, o.C.Cls, o.C.Level, Data.ArmId(o.C), Looks(o.C).ToArray(), o.Brain is not null ? "MERC" : ClanOf(o.Account)?.Tag ?? "", o.Mounted ? Data.MountOf(o.C)?.Id ?? "warhorse" : "", TitleOf(o.C), o.C.Spec, o.C.Pet, o.C.Reborn]); }
-            ps.Add([o.Id, Math.Round(o.X, 2), Math.Round(o.Z, 2), Math.Round(o.Yaw, 2), Math.Round(o.Hp / o.C.MaxHp, 2), o.Dead ? 2 : o.Moving > 0 ? 1 : 0]);
+            { var st = o.Dead ? 2 : o.Moving > 0 ? 1 : 0; var mk = Lit(o); ps.Add(mk is null ? [o.Id, Math.Round(o.X, 2), Math.Round(o.Z, 2), Math.Round(o.Yaw, 2), Math.Round(o.Hp / o.C.MaxHp, 2), st] : [o.Id, Math.Round(o.X, 2), Math.Round(o.Z, 2), Math.Round(o.Yaw, 2), Math.Round(o.Hp / o.C.MaxHp, 2), st, mk]); }
         }
         foreach (var k in p.KnownP.Keys.Where(k => !seenP.Contains(k)).ToArray()) p.KnownP.Remove(k);
         foreach (var m in Mobs)

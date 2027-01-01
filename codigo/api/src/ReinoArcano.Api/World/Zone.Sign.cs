@@ -11,6 +11,18 @@ public partial class Zone
     public const double VengeGain = 2.5, VengeMin = .25, VengeKeep = 10, CoverR = 7, CoverShare = .4;
     public const double SteadyS = 1, SteadyMul = 1.25, FarFrom = 15, FarMax = .30;
     public const double TrapR = 3, TrapT = 20, TrapMult = 1.6; public const int TrapMax = 2;
+    /// <summary>O que está aceso neste jogador, para os outros desenharem: calor do Guerreiro (h0..h9), elementos do Mago (e + lista) ou Sobrecarga (o), exército do Mago das Trevas (a). Nulo quando não há nada (a linha dele vai sem o campo).</summary>
+    internal string? Lit(Player o)
+    {
+        if (o.Dead) return null;
+        switch (o.C.Cls)
+        {
+            case "warrior": return o.Venge > 0 && Now - o.VengeAt <= VengeKeep ? "h" + (int)Math.Floor(o.Venge * 9 + .5) : null;
+            case "mage": if (Active(o, "sobrecarga")) return "o"; var l = o.Elems.Where(x => Now - x.T <= TrinityT).Select(x => x.E).ToList(); return l.Count > 0 ? "e" + string.Join(",", l) : null;
+            case "dark_mage": return Active(o, "exercito") ? "a" : null;
+            default: return null;
+        }
+    }
     public const double TrinityT = 8, OverMul = 1.6, CircleR = 6, CircleT = 8, CircleOwn = 1.25, CircleAlly = 1.10;
     public const double BloodPerMana = .004, BloodFloor = .2, BloodMul = 1.2, PlagueR = 10, PlagueMult = 1.2;
     private int trapSeq;

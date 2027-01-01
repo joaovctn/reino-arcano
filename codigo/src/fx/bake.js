@@ -8,7 +8,7 @@ export function bakeGroup(root, loose = []) {
   root.updateMatrixWorld(true);
   const nodes = new Set([root, ...loose]), owner = o => { for (let p = o.parent; p; p = p.parent) if (nodes.has(p)) return p; return null; }, buckets = new Map(), dead = [], M = new THREE.Matrix4();
   root.traverse(o => {
-    if (!o.isMesh || Array.isArray(o.material)) return; const n = owner(o); if (!n) return;
+    if (!o.isMesh || Array.isArray(o.material) || o.userData.loose) return; const n = owner(o); if (!n) return; // userData.loose: malha que se mexe sozinha (o coração do titã), fica como está
     const key = n.uuid + '|' + o.material.uuid + '|' + (o.castShadow ? 1 : 0); let b = buckets.get(key); if (!b) buckets.set(key, b = { n, mat: o.material, cast: o.castShadow, geos: [] });
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(M.copy(n.matrixWorld).invert().multiply(o.matrixWorld)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k); g.morphAttributes = {};
     b.geos.push(g); dead.push(o);

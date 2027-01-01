@@ -83,4 +83,15 @@ public class WorldV141Tests
         var (z, w, mob) = Hero("warrior"); w.Venge = .8; w.Buffs["vinganca"] = z.Now + 10; w.InvulnT = 0; wound.Invoke(z, [w, 1e9, mob, "golpe"]); Assert.True(w.Dead); Assert.Equal(0, w.Venge); Assert.False(w.Buffs.ContainsKey("vinganca"));
         var (z2, m, mob2) = Hero("mage"); Use(z2, m, mob2, "meteor", 1); Assert.NotEmpty(m.Elems); m.InvulnT = 0; wound.Invoke(z2, [m, 1e9, mob2, "golpe"]); Assert.True(m.Dead); Assert.Empty(m.Elems);
     }
+    [Fact] public void Os_outros_recebem_a_marca_do_que_esta_aceso()
+    {
+        // v165: junto com a posição de cada jogador vai uma marca curta (calor, elementos, exército). Sem nada aceso a linha vai sem o campo.
+        var (z, w, _) = Hero("warrior"); Assert.Null(z.Lit(w)); w.Venge = .5; w.VengeAt = z.Now; Assert.Equal("h5", z.Lit(w)); w.VengeAt = z.Now - 11; Assert.Null(z.Lit(w)); w.VengeAt = z.Now; w.Dead = true; Assert.Null(z.Lit(w));
+        var (z2, m, mob) = Hero("mage"); Use(z2, m, mob, "meteor", 1); Use(z2, m, mob, "wave", 1); Assert.Equal("e" + Data.ElemOf("meteor", null) + "," + Data.ElemOf("wave", null), z2.Lit(m)); m.Buffs["sobrecarga"] = z2.Now + 5; Assert.Equal("o", z2.Lit(m));
+        var (z3, d, _) = Hero("dark_mage"); Assert.Null(z3.Lit(d)); d.Buffs["exercito"] = z3.Now + 1; Assert.Equal("a", z3.Lit(d));
+        // na foto de quem está perto: 6 campos sem marca, 7 com
+        var c2 = Character.FromJson(null, "warrior"); c2.Level = 30; var o = new Player(2, 2, "Outro", c2); z3.Join(o); (o.X, o.Z) = (d.X + 2, d.Z); z3.Tick(.1);
+        System.Text.Json.JsonElement RowOf(Player who, int id) => System.Text.Json.JsonSerializer.SerializeToElement(z3.View(who)).GetProperty("p").EnumerateArray().First(r => r[0].GetInt32() == id);
+        Assert.Equal(7, RowOf(o, d.Id).GetArrayLength()); Assert.Equal("a", RowOf(o, d.Id)[6].GetString()); Assert.Equal(6, RowOf(d, o.Id).GetArrayLength());
+    }
 }

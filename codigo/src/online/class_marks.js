@@ -13,14 +13,14 @@ import { decal } from '../fx/classfx.js';
 import { scene } from '../core/engine.js';
 import { softTarget } from '../magic/class_skills.js';
 import { hasEffect } from './fight_hud.js';
-import { setEyeGlow } from './looks.js';
+import { eyesDrop, eyesOf, setEyeGlow } from './looks.js';
 // @imports-end
 // Guerreiro: o ferro que esquenta. Só desenho: nenhuma regra muda aqui.
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), now = () => performance.now() / 1000;
 const me = () => V(player.x, groundY(player.x, player.z), player.z);
 
 // ───────── Guerreiro ─────────
-let heat = { v: 0, at: 0 }, steam = 0, emberRig = null;
+let heat = { v: 0, at: 0 }, steam = 0; const mineMk = { ember: null, orb: null }; // o que está preso no corpo do herói; cada outro jogador tem o seu em o.mk
 // brasa por dentro da armadura: uma mancha de luz presa no osso, forte no meio e sumindo na borda (não vira uma bola recortada)
 const EMBER_GEO = new THREE.SphereGeometry(1, 16, 12);
 const emberMat = () => new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color() }, k: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -28,18 +28,19 @@ const emberMat = () => new THREE.ShaderMaterial({ uniforms: { c: { value: new TH
   fragmentShader: 'uniform vec3 c; uniform float k; varying vec3 n, v; void main(){ float f = pow(max(dot(normalize(n), normalize(v)), 0.), 2.4); gl_FragColor = vec4(c * f * k, 1.); }' });
 // peito e os dois ombros. [osso, raio x/y/z em metros, quanto sobe do osso]
 const EMBERS = [['Spine2', [.27, .36, .22], -.17], ['LeftArm', [.13, .13, .13], 0], ['RightArm', [.13, .13, .13], 0]];
-function embers(v, dt) {
-  const a = heroAvatar(), b = a?.__armRig?.b; if (emberRig && emberRig.root !== b?.Spine2) { for (const m of emberRig.list) m.removeFromParent(); emberRig.mat.dispose(); emberRig = null; }
-  const k = heatGlow(v); if (!(k > 0) || !a?.visible || !b?.Spine2 || !b.Head) { if (emberRig) for (const m of emberRig.list) m.visible = false; return; }
-  if (!emberRig) {
+function embers(st, a, v, dt) {
+  const b = a?.__armRig?.b; if (st.ember && st.ember.root !== b?.Spine2) { for (const m of st.ember.list) m.removeFromParent(); st.ember.mat.dispose(); st.ember = null; }
+  const k = heatGlow(v); if (!(k > 0) || !a?.visible || !b?.Spine2 || !b.Head) { if (st.ember) for (const m of st.ember.list) m.visible = false; return; }
+  if (!st.ember) {
     a.updateMatrixWorld(true); const mat = emberMat(), list = [], size = _p.setFromMatrixPosition(b.Head.matrixWorld).distanceTo(_s.setFromMatrixPosition(b.Hips.matrixWorld)) / .56; // escala do herói (cabeça a quadril)
     for (const [bone, r, up] of EMBERS) { const B = b[bone]; if (!B) continue; const ws = B.getWorldScale(_s).x || 1, m = new THREE.Mesh(EMBER_GEO, mat), p = _p.setFromMatrixPosition(B.matrixWorld); p.y += up * size; m.position.copy(B.worldToLocal(p)); m.scale.set(r[0], r[1], r[2]).multiplyScalar(size / ws); m.userData.__keepVisible = true; m.userData.__glbShared = true; m.renderOrder = 4; B.add(m); list.push(m); }
-    emberRig = { root: b.Spine2, list, mat };
+    st.ember = { root: b.Spine2, list, mat };
   }
-  const pulse = v >= HEAT.min ? 1 + .18 * Math.sin(now() * 7) : 1; emberRig.mat.uniforms.c.value.setRGB(...heatColor(v).map(x => x / 4.6)); emberRig.mat.uniforms.k.value = k * 1.05 * pulse; for (const m of emberRig.list) m.visible = true;
+  const pulse = v >= HEAT.min ? 1 + .18 * Math.sin(now() * 7) : 1; st.ember.mat.uniforms.c.value.setRGB(...heatColor(v).map(x => x / 4.6)); st.ember.mat.uniforms.k.value = k * 1.05 * pulse; for (const m of st.ember.list) m.visible = true;
   // fagulhas sobem dos ombros: poucas com o ferro morno, muitas com ele em brasa
-  if (Math.random() < dt * (3 + v * 16)) { const m = emberRig.list[1 + (Math.random() < .5 ? 0 : 1)] || emberRig.list[0]; m.getWorldPosition(_p); glow.add(_p.x + rv(.12), _p.y + rand(0, .15), _p.z + rv(.12), rv(.35), rand(.7, 1.9), rv(.35), rand(.4, .8), .09, .015, heatColor(v), [.5, .05, 0], 1, 1, 0); }
+  if (Math.random() < dt * (3 + v * 16)) { const m = st.ember.list[1 + (Math.random() < .5 ? 0 : 1)] || st.ember.list[0]; m.getWorldPosition(_p); glow.add(_p.x + rv(.12), _p.y + rand(0, .15), _p.z + rv(.12), rv(.35), rand(.7, 1.9), rv(.35), rand(.4, .8), .09, .015, heatColor(v), [.5, .05, 0], 1, 1, 0); }
 }
+const emberDrop = st => { if (!st.ember) return; for (const m of st.ember.list) m.removeFromParent(); st.ember.mat.dispose(); st.ember = null; };
 /** Levei um golpe: o ferro esquenta (só o Guerreiro). */
 export function marksHurt(dmg) { if (online.me?.cls === 'warrior') heat = heatHit(heat, dmg, stats.maxHp, now()); }
 // soltar a Vingança: o calor sai de uma vez, o chão racha em brasa e a armadura fica fumegando
@@ -95,26 +96,47 @@ const rains = [];
 
 // ───────── Mago: as três cores ─────────
 // Três brasas giram em volta da mão do cajado. Cada elemento acertado acende uma, na cor dele; com as três, juntam-se numa só, branca: Sobrecarga pronta.
-let orbs = [], over = 0, lastColors = [], orbRig = null;
+let orbs = [], over = 0, lastColors = [];
 const ORB_GEO = new THREE.SphereGeometry(1, 14, 10);
 // conta de luz: cheia no meio, sumindo na borda. Mistura normal (não soma luz): a cor do elemento se lê até contra neve ou céu claro
 const orbMat = () => { const m = new THREE.ShaderMaterial({ uniforms: { c: { value: new THREE.Color('#667') }, k: { value: .5 } }, transparent: true, depthWrite: false,
   vertexShader: 'varying vec3 n, v; void main(){ vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
   fragmentShader: 'uniform vec3 c; uniform float k; varying vec3 n, v; void main(){ float f = max(dot(normalize(n), normalize(v)), 0.); gl_FragColor = vec4(mix(c, vec3(1.), pow(f, 6.) * .7), pow(f, 1.5) * k); }' }); m.color = m.uniforms.c.value; Object.defineProperty(m, 'opacity', { get: () => m.uniforms.k.value, set: x => { m.uniforms.k.value = x; } }); return m; };
-function trinity(on, dt) {
-  if (!orbRig) { if (!on) return; orbRig = { list: [0, 1, 2].map(() => { const m = new THREE.Mesh(ORB_GEO, orbMat()); m.userData.__keepVisible = true; m.renderOrder = 4; scene.add(m); return m; }), k: 0 }; }
-  if (!on) { for (const m of orbRig.list) { scene.remove(m); m.material.dispose(); } orbRig = null; setEyeGlow(null); return; }
-  const t = now(), lit = orbsNow(orbs, t); if (over > 0 && t > over) over = 0; const merged = over > 0; orbRig.k = Math.max(0, Math.min(1, orbRig.k + (merged ? dt * 2.5 : -dt * 4)));
-  const hand = heroAvatar()?.__armRig?.b?.RightHand, c = hand && heroAvatar().visible ? hand.getWorldPosition(_p) : _p.set(player.x, groundY(player.x, player.z) + 1.2, player.z), k = orbRig.k, r = .3 * (1 - k);
-  orbRig.list.forEach((m, i) => {
-    const o = lit[i], a = t * 2.2 + i * 2.094; m.position.set(c.x + Math.cos(a) * r, c.y + .12 + Math.sin(a * 1.3) * .06 * (1 - k) + k * .16, c.z + Math.sin(a) * r);
+const orbDrop = st => { if (!st.orb) return; for (const m of st.orb.list) { scene.remove(m); m.material.dispose(); } st.orb = null; };
+/** Desenha as três brasas em volta da mão de um corpo. lit: elementos acesos (até 3); merged: Sobrecarga pronta. */
+function orbsDraw(st, a, fx, fz, lit, merged, on, dt) {
+  if (!st.orb) { if (!on) return; st.orb = { list: [0, 1, 2].map(() => { const m = new THREE.Mesh(ORB_GEO, orbMat()); m.userData.__keepVisible = true; m.renderOrder = 4; scene.add(m); return m; }), k: 0 }; }
+  if (!on) return orbDrop(st);
+  const t = now(), R = st.orb; R.k = Math.max(0, Math.min(1, R.k + (merged ? dt * 2.5 : -dt * 4)));
+  const hand = a?.__armRig?.b?.RightHand, c = hand && a.visible ? hand.getWorldPosition(_p) : _p.set(fx, groundY(fx, fz) + 1.2, fz), k = R.k, r = .3 * (1 - k);
+  R.list.forEach((m, i) => {
+    const e = lit[i], ang = t * 2.2 + i * 2.094; m.position.set(c.x + Math.cos(ang) * r, c.y + .12 + Math.sin(ang * 1.3) * .06 * (1 - k) + k * .16, c.z + Math.sin(ang) * r);
     if (merged) { m.material.color.set('#ffffff'); m.material.opacity = .95; m.scale.setScalar((.05 + .04 * k) * (1 + .15 * Math.sin(t * 9))); if (Math.random() < dt * 5) glow.add(m.position.x, m.position.y, m.position.z, rv(.15), rand(.1, .5), rv(.15), rand(.25, .45), .07, .01, [3, 3, 3.4], [.3, .3, .5], 1, 1, 0); }
-    else if (o) { m.material.color.set(elemColor(o.e)); m.material.opacity = 1; m.scale.setScalar(.055); if (Math.random() < dt * 8) glow.add(m.position.x, m.position.y, m.position.z, rv(.1), rand(.1, .4), rv(.1), rand(.25, .45), .06, .01, [...m.material.color].map(x => x * 2.5), [0, 0, 0], 1, 1, 0); }
+    else if (e) { m.material.color.set(elemColor(e)); m.material.opacity = 1; m.scale.setScalar(.055); if (Math.random() < dt * 8) glow.add(m.position.x, m.position.y, m.position.z, rv(.1), rand(.1, .4), rv(.1), rand(.25, .45), .06, .01, [...m.material.color].map(x => x * 2.5), [0, 0, 0], 1, 1, 0); }
     else { m.material.color.set('#55607a'); m.material.opacity = .5; m.scale.setScalar(.028); } // apagada: um ponto cinza, só para mostrar que o lugar existe
   });
-  setEyeGlow(merged ? '#ffffff' : lit.length ? elemColor(lit[lit.length - 1].e) : null); // os olhos pegam a cor do último elemento
+}
+function trinity(on, dt) {
+  if (!on) { if (mineMk.orb) { orbDrop(mineMk); setEyeGlow(null); } return; }
+  const t = now(), lit = orbsNow(orbs, t).map(o => o.e); if (over > 0 && t > over) over = 0; const merged = over > 0;
+  orbsDraw(mineMk, heroAvatar(), player.x, player.z, lit, merged, true, dt);
+  setEyeGlow(merged ? '#ffffff' : lit.length ? elemColor(lit[lit.length - 1]) : null); // os olhos pegam a cor do último elemento
   if (hasEffect('circulo') && Math.random() < dt * 14) glow.add(player.x + rv(.5), groundY(player.x, player.z) + .1, player.z + rv(.5), rv(.2), rand(.8, 2), rv(.2), rand(.5, .9), .08, .02, [1.8, 1.2, 3.4], [.2, .1, .5], 1, 1, 0); // dentro do círculo: a luz sobe dos pés
 }
+// Os outros jogadores: o servidor manda, junto com a posição de cada um, uma marca curta do que está aceso nele (Zone.Sign.cs, Lit):
+// 'h0'..'h9' calor do Guerreiro, 'e' + elementos do Mago, 'o' Sobrecarga pronta, 'a' exército de pé do Mago das Trevas.
+export function parseMark(mk) { const s = String(mk || ''), k = s[0]; return k === 'h' ? { heat: Math.min(1, (+s.slice(1) || 0) / 9) } : k === 'e' ? { lit: s.slice(1).split(',').filter(Boolean).slice(-3) } : k === 'o' ? { over: true } : k === 'a' ? { army: true } : {}; }
+export function marksOthers(others, dt) {
+  for (const o of others.values()) {
+    if (!o.mark && !o.mk) continue; const M = parseMark(o.g.visible ? o.mark : ''), st = o.mk ||= { ember: null, orb: null, eyes: { rig: null } };
+    if (M.heat > 0 || st.ember) embers(st, o.g, M.heat || 0, dt);
+    const mage = !!(M.lit?.length || M.over); if (mage || st.orb) orbsDraw(st, o.g, o.g.position.x, o.g.position.z, M.lit || [], !!M.over, mage, dt);
+    const eye = M.army ? '#8a2be2' : M.over ? '#ffffff' : M.lit?.length ? elemColor(M.lit[M.lit.length - 1]) : null; if (eye || st.eyes.rig) eyesOf(st.eyes, o.g, !!eye, dt, eye || undefined);
+    if (!o.mark && !st.ember?.list.some(m => m.visible) && !st.orb) { emberDrop(st); eyesDrop(st.eyes); o.mk = null; }
+  }
+}
+/** Um outro jogador saiu de perto: o que estava solto na cena por causa dele vai junto. */
+export function marksDrop(o) { if (!o.mk) return; emberDrop(o.mk); orbDrop(o.mk); eyesDrop(o.mk.eyes); o.mk = null; }
 // O Círculo ganha um desenho que gira devagar por dentro do anel (seis arcos, no sentido contrário)
 const sigils = new Map();
 function sigil(id, x, z, life) {
@@ -143,20 +165,20 @@ export function marksFrame(dt) {
   const cls = online.me?.cls, dead = online.dead; if (dead && (heat.v || orbs.length || over)) { heat = { v: 0, at: 0 }; orbs = []; over = 0; } // caiu: o ferro esfria e as brasas apagam
   if (cls === 'archer' || aimOn) steady(cls === 'archer' && !dead && hasEffect('firme'), dt);
   for (let i = streaks.length - 1; i >= 0; i--) { const o = streaks[i]; o.t += dt; const u = o.t / o.life; if (u >= 1) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); streaks.splice(i, 1); } else o.m.material.opacity = .8 * (1 - u) ** 1.5; }
-  if (cls === 'mage' || orbRig) trinity(cls === 'mage' && !dead, dt);
+  if (cls === 'mage' || mineMk.orb) trinity(cls === 'mage' && !dead, dt);
   for (const [id, o] of sigils) { const left = o.until - now(); if (left <= 0) { unsigil(id); continue; } o.g.rotation.y = -now() * .35; o.mat.opacity = Math.min(1, left) * (.38 + .14 * Math.sin(now() * 3)); }
   for (const [id, o] of traps) { if (o.snap >= 0) { o.snap += dt; const u = Math.min(1, o.snap / .12); for (const m of o.g.children) if (m !== o.rope) { m.scale.y = .22 + .78 * u; m.rotation.x *= 1 - u * .6; m.rotation.z *= 1 - u * .6; } o.rope.scale.setScalar(2.5 - 1.9 * u); o.rope.position.y = .05 + .7 * u; if (o.snap > 1.4) untrap(id); } else if (now() > o.until) untrap(id); }
   for (let i = rains.length - 1; i >= 0; i--) { const o = rains[i]; o.t += dt; if (o.t > 1.3 || !o.foe?.pos) { rains.splice(i, 1); continue; } o.next = (o.next ?? 0) - dt; if (o.next <= 0) { o.next = .11; const p = o.foe.pos, x = p.x + rv(1.5), z = p.z + rv(1.5); streak(V(x + 1.6, p.y + 11, z + .4), V(x, p.y + .1, z), .05, .28); sparks(V(x, p.y + .15, z), 3, [3, 2.6, 1.2], 3, .2); } /* cada flecha é um risco do céu até o pé do monstro, onde ele estiver agora */ }
-  if (cls === 'warrior' || emberRig) embers(cls === 'warrior' && !dead ? heatNow(heat, now()) : 0, dt);
+  if (cls === 'warrior' || mineMk.ember) embers(mineMk, heroAvatar(), cls === 'warrior' && !dead ? heatNow(heat, now()) : 0, dt);
   if (steam > 0) { steam -= dt; if (!dead && Math.random() < dt * 26) glow.add(player.x + rv(.35), groundY(player.x, player.z) + rand(.9, 1.8), player.z + rv(.35), rv(.25), rand(.8, 1.8), rv(.25), rand(.7, 1.3), .1, .5, [.42, .42, .46], [.1, .1, .12], .55, .6, 0); } // vapor: a armadura esfria fumegando
   for (let i = domes.length - 1; i >= 0; i--) { const o = domes[i]; o.t += dt; const u = o.t / .5; if (u >= 1) { scene.remove(o.m); o.m.material.dispose(); domes.splice(i, 1); continue; } o.m.scale.setScalar(.6 + 1 * Math.min(1, u * 3)); o.m.material.uniforms.k.value = 1 - u * u; }
 }
 /** Saiu do mundo (ou trocou de personagem): nada do desenho de classe fica para trás na cena. */
 export function marksReset() {
-  heat = { v: 0, at: 0 }; steam = 0; if (emberRig) { for (const m of emberRig.list) m.removeFromParent(); emberRig.mat.dispose(); emberRig = null; }
+  heat = { v: 0, at: 0 }; steam = 0; emberDrop(mineMk);
   for (const o of domes) { scene.remove(o.m); o.m.material.dispose(); } domes.length = 0;
   if (aimOn) { scene.remove(AIM); aimOn = false; } aimK = 0; AIM.visible = false;
   for (const o of streaks) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); } streaks.length = 0; for (const id of [...traps.keys()]) untrap(id); rains.length = 0;
-  orbs = []; over = 0; lastColors = []; if (orbRig) { for (const m of orbRig.list) { scene.remove(m); m.material.dispose(); } orbRig = null; } setEyeGlow(null); for (const id of [...sigils.keys()]) unsigil(id);
+  orbs = []; over = 0; lastColors = []; orbDrop(mineMk); setEyeGlow(null); for (const id of [...sigils.keys()]) unsigil(id);
 }
-export const marksState = () => ({ heat: heatNow(heat, now()), embers: emberRig ? emberRig.list.filter(m => m.visible).length : 0, glow: emberRig?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), firme: hasEffect('firme'), alvo: !!softTarget(46, .8), streaks: streaks.length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length, orbs: orbsNow(orbs, now()).map(o => o.e), over: over > 0, sigils: sigils.size });
+export const marksState = () => ({ heat: heatNow(heat, now()), embers: mineMk.ember ? mineMk.ember.list.filter(m => m.visible).length : 0, glow: mineMk.ember?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), firme: hasEffect('firme'), alvo: !!softTarget(46, .8), streaks: streaks.length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length, orbs: orbsNow(orbs, now()).map(o => o.e), over: over > 0, sigils: sigils.size });

@@ -56,26 +56,28 @@ export function looksFrame(dt, now, mobs) {
   const on = hasEffect('vinganca') ? 'vinganca' : hasEffect('sobrecarga') ? 'sobrecarga' : hasEffect('perfeita') ? 'perfeita' : eloState().v >= 100 ? 'elo' : null;
   if (on && !online.dead && Math.random() < dt * 22) { const [c0, c1] = AURA[on], a = now / 260 + Math.random() * 6.28, rr = on === 'elo' ? .9 : rand(.3, .7), y = groundY(player.x, player.z); glow.add(player.x + Math.cos(a) * rr, y + (on === 'elo' ? .15 : rand(.2, 1.9)), player.z + Math.sin(a) * rr, Math.cos(a) * .3, on === 'elo' ? rand(.6, 1.4) : rand(1, 2.4), Math.sin(a) * .3, rand(.4, .8), .18, .03, c0, c1, 1, 1, 0); }
   // exército de pé: os olhos do Mago das Trevas acendem (dois pontos de luz presos no osso da cabeça, com um fio de rastro quando ele anda)
-  const army = hasEffect('exercito'); eyes((army || !!eyeAsk) && !online.dead, dt, army ? '#8a2be2' : eyeAsk || undefined);
+  const army = hasEffect('exercito'); eyesOf(heroEyes, heroAvatar(), (army || !!eyeAsk) && !online.dead, dt, army ? '#8a2be2' : eyeAsk || undefined);
 }
 const _h = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3();
 export const EYE = { fwd: .14, up: .13, side: .03 }; // medidos do osso da cabeça do herói: frente do rosto, altura e meia distância entre os olhos (em metros, herói de 1,86 m)
 const EYE_GEO = new THREE.SphereGeometry(1, 10, 8), EYE_CORE = new THREE.MeshBasicMaterial({ color: '#ecd2ff', toneMapped: false, depthTest: false, transparent: true }), EYE_HALO = new THREE.MeshBasicMaterial({ color: '#8a2be2', transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
-let eyeRig = null; // { bone, g }: os dois olhos ficam presos no osso da cabeça (não atrasam quando ele corre) e são refeitos se o herói trocar de corpo
+const heroEyes = { rig: null }; // rig = { bone, g, halo }: os dois olhos ficam presos no osso da cabeça (não atrasam quando ele corre) e são refeitos se o herói trocar de corpo
 let eyeAsk = null; /** Outra classe pede olhos acesos (cor), ou null para apagar. O exército do Mago das Trevas tem a vez dele. */
 export function setEyeGlow(color) { eyeAsk = color; }
-function eyes(on, dt, color = '#8a2be2') {
-  const a = heroAvatar(), b = a?.__armRig?.b; if (eyeRig && eyeRig.bone !== b?.Head) { eyeRig.g.removeFromParent(); eyeRig = null; }
-  if (!on || !a?.visible || !b?.Head || !b.headfront) { if (eyeRig) eyeRig.g.visible = false; return; }
-  if (!eyeRig) {
-    a.updateMatrixWorld(true); const head = b.Head, top = head.children.find(c => /HeadTop/.test(c.name)), g = new THREE.Group();
+/** Olhos acesos em qualquer corpo (o herói ou outro jogador). `st` guarda o que foi preso nos ossos daquele corpo. */
+export function eyesOf(st, a, on, dt, color = '#8a2be2') {
+  const b = a?.__armRig?.b; if (st.rig && st.rig.bone !== b?.Head) eyesDrop(st);
+  if (!on || !a?.visible || !b?.Head || !b.headfront) { if (st.rig) st.rig.g.visible = false; return; }
+  if (!st.rig) {
+    a.updateMatrixWorld(true); const head = b.Head, top = head.children.find(c => /HeadTop/.test(c.name)), g = new THREE.Group(), halo = EYE_HALO.clone();
     _h.setFromMatrixPosition(head.matrixWorld); _f.setFromMatrixPosition(b.headfront.matrixWorld).sub(_h); const k = _f.length() / .2; if (!(k > .2)) return; // k: escala do herói
     if (top) _u.setFromMatrixPosition(top.matrixWorld).sub(_h).normalize(); else _u.set(0, 1, 0); _f.addScaledVector(_u, -_f.dot(_u)).normalize(); _l.crossVectors(_u, _f).normalize(); const ws = head.getWorldScale(_s).x || 1;
-    for (const s of [-1, 1]) { const p = new THREE.Vector3().copy(_h).addScaledVector(_f, EYE.fwd * k).addScaledVector(_u, EYE.up * k).addScaledVector(_l, EYE.side * s * k); head.worldToLocal(p); for (const [mat, r] of [[EYE_HALO, .017], [EYE_CORE, .007]]) { const m = new THREE.Mesh(EYE_GEO, mat); m.position.copy(p); m.scale.setScalar(r * k / ws); m.userData.__keepVisible = true; m.userData.__glbShared = true; m.renderOrder = mat === EYE_CORE ? 51 : 50; g.add(m); } }
-    head.add(g); eyeRig = { bone: head, g };
+    for (const s of [-1, 1]) { const p = new THREE.Vector3().copy(_h).addScaledVector(_f, EYE.fwd * k).addScaledVector(_u, EYE.up * k).addScaledVector(_l, EYE.side * s * k); head.worldToLocal(p); for (const [mat, r] of [[halo, .017], [EYE_CORE, .007]]) { const m = new THREE.Mesh(EYE_GEO, mat); m.position.copy(p); m.scale.setScalar(r * k / ws); m.userData.__keepVisible = true; m.userData.__glbShared = true; m.renderOrder = mat === EYE_CORE ? 51 : 50; g.add(m); } }
+    head.add(g); st.rig = { bone: head, g, halo };
   }
   // a luz atravessa a viseira do elmo (senão sumia atrás dela), então só aparece para quem olha o rosto de frente: de costas não vaza pela nuca
-  b.Head.getWorldPosition(_h); b.headfront.getWorldPosition(_f).sub(_h).normalize(); eyeRig.g.visible = _u.copy(camera.position).sub(_h).normalize().dot(_f) > .3; EYE_HALO.color.set(color);
-  if (Math.random() < dt * 7) { eyeRig.g.children[Math.random() < .5 ? 1 : 3].getWorldPosition(_h); glow.add(_h.x, _h.y, _h.z, rv(.05), rand(.15, .4), rv(.05), rand(.3, .5), .05, .01, [2, .6, 3.4], [.2, 0, .5], 1, 1, 0); } // um fiapo de luz sobe de vez em quando
+  b.Head.getWorldPosition(_h); b.headfront.getWorldPosition(_f).sub(_h).normalize(); st.rig.g.visible = _u.copy(camera.position).sub(_h).normalize().dot(_f) > .3; st.rig.halo.color.set(color);
+  if (Math.random() < dt * 7) { st.rig.g.children[Math.random() < .5 ? 1 : 3].getWorldPosition(_h); glow.add(_h.x, _h.y, _h.z, rv(.05), rand(.15, .4), rv(.05), rand(.3, .5), .05, .01, [2, .6, 3.4], [.2, 0, .5], 1, 1, 0); } // um fiapo de luz sobe de vez em quando
 }
+export function eyesDrop(st) { if (!st.rig) return; st.rig.g.removeFromParent(); st.rig.halo.dispose(); st.rig = null; }
 export const looksState = () => ({ ends: ends.length, debris: debris.length, broken: [...broken] });
