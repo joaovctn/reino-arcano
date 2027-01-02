@@ -103,6 +103,7 @@ import { startPerfReport } from './perf_report.js';
 import { startBench } from './perf_bench.js';
 import { KINS, guardDown, kinBadge } from '../online/kin_calc.js';
 import { threatOf } from '../online/threat_calc.js';
+import { riskRings } from '../online/risk.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -509,6 +510,7 @@ function drawMap(dt) {
     if (l > R) { ax *= R / l; az *= R / l; }
     g.fillStyle = a.color; g.font = 'bold 16px system-ui'; g.textAlign = 'center'; g.fillText('◆', W / 2 + ax, W / 2 + az + 6);
   }
+  for (const a of riskRings()) { const ax = (a.x - player.x) * k, az = (a.z - player.z) * k; if (Math.hypot(ax, az) > W / 2 + a.r * k) continue; g.save(); g.fillStyle = 'rgba(239,68,68,.14)'; g.strokeStyle = '#ef4444'; g.lineWidth = 2; g.setLineDash([5, 4]); g.beginPath(); g.arc(W / 2 + ax, W / 2 + az, a.r * k, 0, 7); g.fill(); g.stroke(); g.restore(); } // v170: borda da terra de risco
   for (const q of mapMarks()) { // marcações do grupo, destino e caçada
     let ax = (q.x - player.x) * k, az = (q.z - player.z) * k; const l = Math.hypot(ax, az), R = W / 2 - 10; if (q.r && l < R + q.r * k) { g.fillStyle = 'rgba(249,115,22,.22)'; g.strokeStyle = '#f97316'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2 + ax, W / 2 + az, q.r * k, 0, 7); g.fill(); g.stroke(); }
     if (l > R) { ax *= R / l; az *= R / l; } g.fillStyle = q.color; g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.fillText(q.icon, W / 2 + ax, W / 2 + az + 5);

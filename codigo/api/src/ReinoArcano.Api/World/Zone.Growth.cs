@@ -77,7 +77,7 @@ public partial class Zone
             case "arena": ArenaAct(p, A(0), N(1)); break;
             case "choose": Choose2(p, A(0), A(1)); break;
             case "friend": FriendAct(p, A(0), N(1)); break;
-            case "camp": CampAct(p, A(0)); break;
+            case "camp": CampAct(p, A(0)); break; case "risk": RiskAct(p, A(0), N(1)); break;
             case "note": NoteAct(p, A(0), A(1)); break; case "gift": Gift(p, N(0), A(1)); break;
             case "gather": Gather(p, N(0)); break;
             case "craft": Craft(p, A(0)); break; case "repair": Repair(p); break;

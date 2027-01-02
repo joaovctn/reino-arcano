@@ -14,7 +14,7 @@ public partial class Zone
     private readonly Dictionary<string, double> packFell = []; // quando caiu o último de cada bando (dois juntos abalam em vez de enfurecer)
 
     /// <summary>0 = nada (herói novo demais, mercenário, eco, ou monstro com rancor: esse já tem o sistema dele) · 1 = brando · 2 = cheio.</summary>
-    public int KinLevel(Mob m, Player? t) => KinOff || m.Kin is null || m.Rank > 0 || t is null || t.Brain is not null || t.Echo is not null || t.C.Level < Data.KinOffLv ? 0 : m.Lv < Data.KinMobLv || t.C.Level < Data.KinHeroLv ? 1 : 2;
+    public int KinLevel(Mob m, Player? t) => KinOff || m.Kin is null || m.Rank > 0 || t is null || t.Brain is not null || t.Echo is not null || t.C.Level < Data.KinOffLv ? 0 : m.Risk is not null ? 2 : m.Lv < Data.KinMobLv || t.C.Level < Data.KinHeroLv ? 1 : 2; // v170: em terra de risco a assinatura vale sempre em força total
     // o primeiro especial vem cedo (as lutas são curtas), escalonado para o bando não armar tudo junto; o relógio só anda em luta
     private static void FirstKin(Mob m) { m.KinCd = Data.BruteFirst + m.Id % 4 * .5; m.ZoneCd = Data.ZoneFirst + m.Id % 3 * .7; }
     private static void KinClock(Mob m, double dt) { if (m.Kin is null) return; if (m.State is 2 or 3) { m.KinCd -= dt; m.ZoneCd -= dt; } else if (m.State != 4) FirstKin(m); }

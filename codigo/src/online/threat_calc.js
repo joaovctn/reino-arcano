@@ -24,7 +24,7 @@ export function regionThreat(lv, myLv, cat) { if (!lv || lv.length < 2) return n
 export const forYou = th => th.tier === 2 ? th.label : th.label + ' para você';
 export const lvRange = lv => lv[0] === lv[1] ? `nível ${lv[0]}` : `níveis ${lv[0]}–${lv[1]}`;
 // onde escrever a faixa de cada região no mapa grande (coordenadas do mundo; o céu tem mapa próprio)
-export const REGION_SPOT = { campos: [0, -150], fronteira: [480, -330], picos: [-540, -560], pantano: [640, 700] };
+export const REGION_SPOT = { campos: [0, -150], fronteira: [480, -330], picos: [-540, -560], pantano: [640, 560] }; // v170: o do Pântano subiu para não ficar em cima da terra de risco (a Ronda, em 842, 728)
 // ficha do alvo: qual monstro mostrar. Quem eu acertei há pouco ganha de quem só está na mira; o que está longe ou morto sai.
 export const FOCUS_HIT_MS = 6000, FOCUS_AIM_PX = 90, FOCUS_RANGE = 46;
 export function pickFocus(list, hit, now) {

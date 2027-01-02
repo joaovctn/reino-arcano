@@ -3,12 +3,14 @@ namespace ReinoArcano.Api.World;
 // v169: materiais de monstro, núcleos de chefe, receitas de topo e durabilidade valendo na simulação (regras e números em WorldData.Forja.cs).
 public partial class Zone
 {
-    // ---------- GANCHO DA PARTE 5 (terra de risco) ----------
-    // TODO material entra na mochila do herói por AQUI, e só por aqui: coleta, queda de monstro, núcleo de chefe, baú, missão, reciclagem,
-    // correio. Quem precisar contar "o que foi coletado nesta incursão" intercepta neste ponto (p diz onde o herói está). Devolve quanto entrou de fato.
-    private int AddMat(Player p, string k, int n)
+    // ---------- a ÚNICA entrada de material ----------
+    // TODO material chega ao herói por AQUI, e só por aqui: coleta, queda de monstro, núcleo de chefe, baú, missão, reciclagem, correio.
+    // field = apanhado no campo (queda de monstro, ponto de coleta): com a incursão aberta em terra de risco (v170, Zone.Risk.cs) vai para a
+    // SACOLA DE RISCO em vez da mochila. Prêmio de missão, correio e reciclagem nunca ficam em risco. O limite de 999 conta mochila + sacola. Devolve quanto entrou de fato.
+    private int AddMat(Player p, string k, int n, bool field = false)
     {
-        if (n <= 0 || !Data.Mats.ContainsKey(k)) return 0; var c = p.C; var had = c.Mats.GetValueOrDefault(k); var now = Math.Min(Data.MatMax, had + n); c.Mats[k] = now; p.Dirty = true; return now - had;
+        if (n <= 0 || !Data.Mats.ContainsKey(k)) return 0; var c = p.C; int safe = c.Mats.GetValueOrDefault(k), risk = c.RiskMats.GetValueOrDefault(k), got = Math.Min(n, Data.MatMax - safe - risk); p.Dirty = true; if (got <= 0) return 0;
+        if (field && RiskOpen(p)) { c.RiskMats[k] = risk + got; SendMe(p); } else c.Mats[k] = safe + got; return got;
     }
 
     // ---------- GANCHO DA PARTE 6 (PvP nivelado) ----------
@@ -28,12 +30,14 @@ public partial class Zone
         if (!m.Boss) WearUse(p, m); if (m.Inst != 0) return;
         if (big) { if (m.Camp.Id != "mundial") Core(p, m.Camp.Id); return; } // o Titã entrega o dele em TitanFell, para todos os que ajudaram
         if (m.Boss) return;
-        if (Data.MatOf.TryGetValue(m.S.Id, out var mat) && rng.NextDouble() < Data.MatChance) { AddMat(p, mat, 1); p.Say("gather", "done", mat, 1); }
+        var ra = RiskKill(p, m); // v170: em terra de risco, com a incursão aberta, a família rende o dobro e há o material que só existe ali
+        if (Data.MatOf.TryGetValue(m.S.Id, out var mat) && rng.NextDouble() < (ra is null ? Data.MatChance : Data.RiskMatChance)) { AddMat(p, mat, 1, true); p.Say("gather", "done", mat, 1); }
+        if (ra is not null && rng.NextDouble() < Data.RiskOnlyChance) { AddMat(p, ra.Mat, 1, true); p.Say("gather", "done", ra.Mat, 1); }
     }
     /// <summary>O núcleo do chefe: um para cada vencedor, sempre.</summary>
-    private void Core(Player p, string camp) { if (!Data.CoreOf.TryGetValue(camp, out var core) || p.Brain is not null) return; AddMat(p, core, 1); p.Say("gather", "done", core, 1); }
+    private void Core(Player p, string camp) { if (!Data.CoreOf.TryGetValue(camp, out var core) || p.Brain is not null) return; AddMat(p, core, 1, true); p.Say("gather", "done", core, 1); }
     /// <summary>No lugar de uma peça de topo pronta: um punhado do material da região dela.</summary>
-    private void TopBits(Player p, string item, int n) { var mat = Data.TopOf[item].Main; AddMat(p, mat, n); p.Say("gather", "done", mat, n); p.Dirty = true; }
+    private void TopBits(Player p, string item, int n) { var mat = Data.TopOf[item].Main; AddMat(p, mat, n, true); p.Say("gather", "done", mat, n); p.Dirty = true; }
 
     // ---------- desgaste ----------
     private void WearPiece(Player p, BagItem b, int n, ref bool broke)

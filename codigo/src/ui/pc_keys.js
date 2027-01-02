@@ -30,6 +30,7 @@ import { tr } from './i18n.js';
 import { SPELLS } from '../magic/spells.js';
 import { isLocked } from '../meta/grimoire.js';
 import { MOBILE } from '../config.js';
+import { riskNearest } from '../online/risk.js';
 // @imports-end
 // Regras puras em core/keymap.js. Aqui só a ligação com as telas; o player.js chama pcKey/pcMouse.
 const $w = id => document.getElementById(id), clsId = () => getActiveHeroClass().id;
@@ -51,7 +52,7 @@ export function closeWindow() {
 }
 const DO = {
   bag: () => openBag(), skills: () => openTreeWin(), quests: () => openQuests(), map: () => toggleBigMap(), worlds: () => openTravel(), realm: () => online.on ? openRealmMenu() : openQuests(), arsenal: () => openArsenal(), slots: () => openHotbarEditor(), more: () => toggleDrawer(true), help: () => openKeys(),
-  use: () => { if (!interactNearestTownNpc() && !gatherNearest()) banner('Chegue perto de alguém ou de algo para coletar', 1.6); },
+  use: () => { if (!interactNearestTownNpc() && !gatherNearest() && !riskNearest()) banner('Chegue perto de alguém ou de algo para coletar', 1.6); },
   mount: () => { if (online.on) toggleMmoMount(); else toggleMount(); },
   pet: () => { if (online.on) petAttack(); else togglePet(); },
   roll: () => { if (clsId() === 'mage') $w('dashbtn')?.click(); else triggerDodgeRoll(); },

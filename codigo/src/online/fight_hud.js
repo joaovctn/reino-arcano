@@ -15,8 +15,12 @@ const act = (...a) => online.act('Act', a[0], a.slice(1).map(String));
 export const EFFECTS = {
   rage: ['🔥', '+20% de dano', 1], wall: ['🛡️', 'Muralha: muito menos dano', 1], eagle: ['🦅', '+45% de crítico', 1], gust: ['💨', 'Flechas mais rápidas', 1], oath: ['🩸', 'Pacto: +25% de dano', 1], sombra: ['🌑', '+40% de crítico', 1], perfeita: ['⚡', 'Esquiva perfeita: todo golpe é crítico', 1], vinganca: ['⚔️', 'Vingança: a próxima técnica devolve o que você aguentou', 1], firme: ['🎯', 'Mira firme: parado, a técnica é crítica e 25% mais forte', 1], sobrecarga: ['✨', 'Sobrecarga: a próxima magia forte sai 60% maior', 1], circulo: ['🔮', 'Círculo arcano: mais dano enquanto pisa nele', 1], fogueira: ['🔥', 'Fogueira: vida e mana voltando', 1], exercito: ['💀', 'Exército de pé: o Guardião fica com 20% do dano', 1], ward: ['🔰', 'Escudo: menos dano', 1],
   lanca: ['🐎', 'Lança em riste', 1], riposte: ['⚔️', 'Contragolpe pronto', 1], almas: ['👻', 'Almas: mais dano', 1], stun: ['💫', 'Atordoado', 0], slow: ['🐌', 'Mais lento', 0], firmeza: ['🧱', 'Firmeza: o próximo atordoamento ou prisão dura metade', 1],
-  gasto: ['🔧', 'Equipamento gasto: conserte na Forja', 0], quebrado: ['💥', 'Peça quebrada: vale metade até consertar na Forja', 0]
+  gasto: ['🔧', 'Equipamento gasto: conserte na Forja', 0], quebrado: ['💥', 'Peça quebrada: vale metade até consertar na Forja', 0],
+  risco: ['⚠️', 'Terra de risco: o que você apanhar aqui fica em risco até sair a pé', 0], espolio: ['💰', 'Seu espólio está no chão: volte e pegue antes de o tempo acabar', 0]
 };
+// v170: efeito com um texto que FICA ao lado do ícone (id → função que devolve [tela larga, celular] ou null). Quem registra é o dono do efeito (risk.js).
+export const fxLabel = {};
+function keepLabel(f) { const t = fxLabel[f.id]?.(); if (!t) { f.keep?.remove(); f.keep = null; f.keepT = ''; return; } const k = t.join('|'); if (f.keepT === k && f.keep?.isConnected) return; f.keepT = k; f.keep ??= mkEl('small', 'keep'); f.keep.replaceChildren(mkEl('span', 'w', t[0]), mkEl('span', 'n', t[1])); if (!f.keep.isConnected) f.el.append(f.keep); }
 const look = id => { if (EFFECTS[id]) return EFFECTS[id]; const e = online.cat?.elixirs?.find(x => x.id === id); return e ? [e.icon, tr(e.text), 1] : null; };
 let fx = [], strip = null;
 export const hasEffect = id => { const now = performance.now(); for (const f of fx) if (f.id === id && f.end > now) return true; return false; };
@@ -25,12 +29,12 @@ export function onEffects(rows) {
 }
 function draw() {
   if (!strip) { strip = mkEl('div'); strip.id = 'onfx'; document.getElementById('bars').append(strip); } strip.replaceChildren();
-  for (const f of fx) { const [ic, t0, good] = f.look, text = f.id === 'firmeza' ? tr(firmText(f.n, online.cat)) : t0, c = mkEl('span', `fx${good ? '' : ' bad'}`), i = mkEl('i', '', ic); f.el = c; f.num = mkEl('b', '', ''); c.append(i, f.num); if (f.n > 1) c.append(mkEl('em', '', `×${f.n}`)); if (performance.now() - f.at < 1700) { const t = mkEl('small', '', text); c.append(t); setTimeout(() => t.remove(), Math.max(50, 1700 - (performance.now() - f.at))); } strip.append(c); }
+  for (const f of fx) { const [ic, t0, good] = f.look, text = f.id === 'firmeza' ? tr(firmText(f.n, online.cat)) : t0, c = mkEl('span', `fx${good ? '' : ' bad'}`), i = mkEl('i', '', ic); f.el = c; f.num = mkEl('b', '', ''); c.append(i, f.num); if (f.n > 1) c.append(mkEl('em', '', `×${f.n}`)); c.dataset.fx = f.id; f.keep = null; if (fxLabel[f.id]) keepLabel(f); else if (performance.now() - f.at < 1700) { const t = mkEl('small', '', text); c.append(t); setTimeout(() => t.remove(), Math.max(50, 1700 - (performance.now() - f.at))); } strip.append(c); }
 }
 const short = s => s >= 60 ? `${Math.ceil(s / 60)}m` : s >= 9.95 ? `${Math.ceil(s)}` : s.toFixed(1);
 function tickEffects(now) {
   if (!fx.length) return; const n = fx.length; fx = fx.filter(f => f.end > now); if (fx.length !== n) draw();
-  for (const f of fx) { if (f.aura) { if (f.num.textContent) f.num.textContent = ''; f.el.style.setProperty('--k', '360deg'); continue; } const s = (f.end - now) / 1000, t = short(s); if (f.num.textContent !== t) f.num.textContent = t; f.el.style.setProperty('--k', `${Math.max(0, Math.min(1, (f.end - now) / f.full)) * 360}deg`); f.el.classList.toggle('end', s < 2.5); }
+  for (const f of fx) { if (fxLabel[f.id]) keepLabel(f); if (f.aura) { if (f.num.textContent) f.num.textContent = ''; f.el.style.setProperty('--k', '360deg'); continue; } const s = (f.end - now) / 1000, t = short(s); if (f.num.textContent !== t) f.num.textContent = t; f.el.style.setProperty('--k', `${Math.max(0, Math.min(1, (f.end - now) / f.full)) * 360}deg`); f.el.classList.toggle('end', s < 2.5); }
 }
 
 // ---------- o golpe que o chefe está preparando ----------

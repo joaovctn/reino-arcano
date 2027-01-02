@@ -860,3 +860,15 @@ small.it-dur.low{color:#fbbf24;opacity:1!important}small.it-dur.broke{color:#f87
 @media (max-height:500px){.on-fj .on-head{padding:6px 12px}.on-fj .on-body{padding:6px 10px 10px}.fj-fix{padding:5px 9px;margin-bottom:5px}.fj-fix .on-it small{font-size:10.5px}.on-fj .on-tabs button{min-height:34px}.fj-rec{padding:4px 8px 6px;margin:4px 0}}
 /* v169: no computador a placa "Falar com…" ficava em cima da fileira de efeitos (#onfx); com o aviso de equipamento gasto, que não tem tempo para acabar, isso passou a aparecer na praça. Com efeito na tela, a placa sobe. */
 @media (min-height:501px){body:has(#onfx .fx) #npcprompt{transform:translate(-50%,-42px)}}
+/* v170: terra de risco. O aviso permanente é um texto ao lado do ⚠️ na fileira de efeitos (#onfx): largo no computador, curto no celular deitado. */
+#onfx small.keep{color:#fecaca}#onfx .keep .n{display:none}
+@media (orientation:landscape) and (max-height:500px),(max-width:640px){#onfx .keep .w{display:none}#onfx .keep .n{display:inline}}
+.on-region.on-risk{animation-duration:5.2s;max-width:min(92vw,540px);box-sizing:border-box;background:linear-gradient(90deg,#0000,#1c0609eb 20% 80%,#0000)}.on-risk .rk-h{display:grid;justify-items:center;gap:4px}.on-risk .rk-tag{opacity:1;color:#fca5a5;font:700 12px system-ui;letter-spacing:.1em;text-transform:uppercase}.on-risk .rk-name{color:#fecaca}.on-risk .rk-red{opacity:1;color:#f87171;font-weight:700}
+/* celular deitado: uma tira de duas linhas uma coluna estreita embaixo da bússola, que termina antes dos botões de foto e de clipe */
+@media (orientation:landscape) and (max-height:500px){.on-region.on-risk{top:52px;width:min(31vw,270px);min-width:0;max-width:none;padding:3px 16px 4px;gap:1px;background:#1c0609e6;border-radius:8px}.on-risk .rk-h{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 7px}.on-risk .rk-tag{font-size:10px}.on-region.on-risk .rk-name{font:700 14.5px Georgia,serif}.on-risk .on-reglv,.on-risk .on-reglv b{font-size:11.5px}.on-region.on-risk small{font-size:11px;line-height:1.2}}
+body:has(.on-gather:not([hidden])) .on-risk{display:none}/* o botão de coletar/pegar aparece no mesmo lugar: o cartão sai da frente */
+.on-riskdead{display:grid;gap:3px;margin:10px 0 4px;padding:9px 12px;border:1px solid #ef444499;border-radius:10px;background:#2a0d1080;text-align:left;font:500 13.5px system-ui;color:#f3e8d2}.on-riskdead b{color:#fca5a5;font:700 13px system-ui;letter-spacing:.04em}.on-riskdead small{opacity:.8;font-size:12px}
+.on-gather.on-riskbtn{border-color:#ef8a4a;color:#ffe3a3}
+/* no computador o botão de coletar/pegar ficava encostado na fileira de efeitos; com efeito na tela (o ⚠️ nunca sai lá dentro), ele sobe, como a placa "Falar com…" da v169 */
+@media (min-height:501px){body:has(#onfx .fx) .on-gather{transform:translate(-50%,-42px)}}
+.on-riskline{color:#fecaca}

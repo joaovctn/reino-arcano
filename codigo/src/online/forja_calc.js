@@ -36,7 +36,7 @@ export function matWhere(id, cat, myLv) {
   // cada espécie vem pronta do servidor: [id, nome, nível de, nível até, região]; nível 0 = acompanha o meu (monstros da noite)
   for (const [, name, lv, lvTo, reg] of s.from || []) {
     const th = lv ? threatOf(lv, myLv, cat) : threatOf(myLv, myLv, cat);
-    out.push({ boss: false, name, lv, lvTo, region: regionName(reg, cat), hint: reg ? '' : s.hint || '', color: th.color, sym: th.sym });
+    out.push({ boss: false, name, lv, lvTo, region: s.area || regionName(reg, cat), hint: reg ? '' : s.hint || '', color: th.color, sym: th.sym }); // v170: material de terra de risco diz a ÁREA, não a região inteira
   }
   return out;
 }

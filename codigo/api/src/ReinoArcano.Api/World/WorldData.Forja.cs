@@ -1,10 +1,10 @@
 namespace ReinoArcano.Api.World;
 
 /// <summary>De onde vem um material. From = espécies de monstro comum que o deixam cair · Boss = acampamento do chefe (núcleo) · Hint = texto de "onde" quando não há acampamento fixo.
-/// Risk = só existe em terra de risco (GANCHO DA PARTE 5: hoje ninguém é; quem marcar um material aqui não precisa mexer em mais nada para a tela avisar).</summary>
+/// Risk = só existe em terra de risco (v170, WorldData.Risk.cs): não entra em MatOf, cai pela regra de lá (Zone.MatDrop) e a tela da Forja avisa sozinha.</summary>
 public record MatDef(string Id, string Name, string Icon, string[] From, string? Boss = null, string? Hint = null, bool Risk = false);
 /// <summary>Família de topo: a arma e a couraça dela só saem da Forja. Main = material da região dela · Second = material de outra região · Core = núcleo de chefe.</summary>
-public record TopFam(string Id, string Weapon, string Armor, string Main, string Second, string Core);
+public record TopFam(string Id, string Weapon, string Armor, string Main, string Second, string Core, string? Risk = null); // Risk (v170): material que só cai na terra de risco da faixa
 
 // v169: item forte se fabrica; item gasta e quebra.
 //
@@ -12,6 +12,7 @@ public record TopFam(string Id, string Weapon, string Armor, string Main, string
 // São as duas peças que mais pesam em cada faixa de nível. Elas NÃO caem mais prontas nem saem de baú, caçada ou missão: saem só da Forja.
 // Luvas, mantos, calças e botas das mesmas famílias continuam caindo como sempre, e tudo abaixo do nível 16 também: ninguém fica sem roupa.
 // Receita de topo = material da região (TopMain) + material de OUTRA região (TopSecond) + 1 núcleo de chefe + ouro (metade do preço da peça).
+// v170: as três famílias que têm terra de risco na faixa (real, alturas, ultimo_ceu) pedem também TopRisk (12) do material que só cai lá.
 //
 // DE ONDE VÊM: monstro comum do mundo aberto deixa o material da família dele (MatChance por abate, para cada um que ganhou o abate);
 // o chefe da região deixa 1 núcleo para cada vencedor, sempre. Onde ANTES cairia uma peça de topo pronta (caçada, baú da semana, abismo,
@@ -38,12 +39,16 @@ public static partial class Data
         new("nucleo_glacius", "núcleo de Glacius", "💠", [], "glacius"), new("nucleo_morvane", "núcleo de Morvane", "🟢", [], "morvane"), new("nucleo_azhurel", "núcleo de Azhurel", "🌌", [], "azhurel"),
         new("nucleo_lua", "núcleo da Lua Faminta", "🌕", ["hunger_moon"], "noite", "A Fome da Lua aparece de vez em quando, à noite, no mundo aberto"),
         new("nucleo_tita", "núcleo do Titã", "🔩", ["minotaur"], "mundial", "Astério, o Titã de Ferro: o chefe mundial, que volta ao reino de tempos em tempos"),
+        // v170: só em terra de risco (a espécie continua deixando o material da família dela; este é um sorteio a mais, lá dentro)
+        new("mascara", "máscara sem rosto", "🎭", ["kingsguard"], Hint: "Só na Ronda dos Afogados, terra de risco do Pântano", Risk: true),
+        new("ovo", "ovo de serpe", "🥚", ["high_wyvern"], Hint: "Só no Degrau das Serpes, terra de risco do Céu Partido", Risk: true),
+        new("aureola", "auréola partida", "💫", ["broken_seraph", "star_eater", "hollow_giant"], Hint: "Só na Ilha do Coro Mudo, terra de risco do Céu Partido", Risk: true),
     ];
     private static MatDef[]? matDefs; private static Dictionary<string, MatDef>? matDef; private static Dictionary<string, string>? matOf, coreOf;
     public static Dictionary<string, MatDef> MatDef => matDef ??= MatDefs.ToDictionary(m => m.Id);
     public static bool IsCore(string mat) => MatDef.TryGetValue(mat, out var d) && d.Boss is not null;
     /// <summary>Espécie de monstro comum → material que ela deixa.</summary>
-    public static Dictionary<string, string> MatOf => matOf ??= MatDefs.Where(m => m.Boss is null).SelectMany(m => m.From.Select(s => (s, m.Id))).ToDictionary(x => x.s, x => x.Id);
+    public static Dictionary<string, string> MatOf => matOf ??= MatDefs.Where(m => m.Boss is null && !m.Risk).SelectMany(m => m.From.Select(s => (s, m.Id))).ToDictionary(x => x.s, x => x.Id);
     /// <summary>Acampamento do chefe → núcleo.</summary>
     public static Dictionary<string, string> CoreOf => coreOf ??= MatDefs.Where(m => m.Boss is not null).ToDictionary(m => m.Boss!, m => m.Id);
     public const double MatChance = .30;
@@ -53,21 +58,22 @@ public static partial class Data
     [
         new("troll", "arma_gelo", "couraca_troll", "gelo", "estilhaco", "nucleo_glacius"),
         new("meianoite", "arma_meianoite", "couraca_meianoite", "breu", "gelo", "nucleo_lua"),
-        new("real", "lamina_vazia", "couraca_real", "lodo", "gelo", "nucleo_morvane"),
+        new("real", "lamina_vazia", "couraca_real", "lodo", "gelo", "nucleo_morvane", "mascara"),
         new("tempestade", "arma_tempestade", "couraca_tempestade", "pelo", "lodo", "nucleo_tita"),
         new("ceu_partido", "arma_ceu_partido", "couraca_ceu_partido", "lasca", "pelo", "nucleo_tita"),
-        new("alturas", "arma_alturas", "couraca_alturas", "escama", "lasca", "nucleo_tita"),
+        new("alturas", "arma_alturas", "couraca_alturas", "escama", "lasca", "nucleo_tita", "ovo"),
         new("fome_lua", "arma_fome_lua", "couraca_fome_lua", "breu", "escama", "nucleo_lua"),
         new("cinzas", "arma_cinzas", "couraca_cinzas", "cinza", "escama", "nucleo_tita"),
-        new("ultimo_ceu", "arma_ultimo_ceu", "couraca_ultimo_ceu", "poeira", "cinza", "nucleo_azhurel"),
+        new("ultimo_ceu", "arma_ultimo_ceu", "couraca_ultimo_ceu", "poeira", "cinza", "nucleo_azhurel", "aureola"),
     ];
     private static TopFam[]? topFams; private static Dictionary<string, TopFam>? topOf;
     /// <summary>Peça de topo → família dela. Fora daqui, nada é "de topo".</summary>
     public static Dictionary<string, TopFam> TopOf => topOf ??= TopFams.SelectMany(f => new[] { (f.Weapon, f), (f.Armor, f) }).ToDictionary(x => x.Item1, x => x.f);
     public static bool IsTop(string? id) => id is not null && TopOf.ContainsKey(id);
-    public const int TopMinLv = 16, TopMain = 60, TopSecond = 20, TopCore = 1, TopLootMats = 10, TopQuestMats = 20, TopPts = 20;
+    public const int TopMinLv = 16, TopMain = 60, TopSecond = 20, TopCore = 1, TopLootMats = 10, TopQuestMats = 20, TopPts = 20, TopRisk = 12;
     public static int TopGold(Item i) => i.Price / 2;
-    private static Recipe[] TopRecipes => TopFams.SelectMany(f => new[] { f.Weapon, f.Armor }.Select(id => new Recipe(id, "", "", new() { [f.Main] = TopMain, [f.Second] = TopSecond, [f.Core] = TopCore }, TopGold(Items[id]), id) { Job = "ferreiro", Need = 1, Pts = TopPts, Top = true })).ToArray();
+    private static Recipe[] TopRecipes => TopFams.SelectMany(f => new[] { f.Weapon, f.Armor }.Select(id => new Recipe(id, "", "", TopCost(f), TopGold(Items[id]), id) { Job = "ferreiro", Need = 1, Pts = TopPts, Top = true })).ToArray();
+    private static Dictionary<string, int> TopCost(TopFam f) { var c = new Dictionary<string, int> { [f.Main] = TopMain, [f.Second] = TopSecond, [f.Core] = TopCore }; if (f.Risk is not null) c[f.Risk] = TopRisk; return c; }
     private static Recipe[]? recipes;
     /// <summary>Todas as receitas: as da oficina de sempre e as de topo. Propriedade: as de topo leem Items, que só existe depois de a classe iniciar.</summary>
     public static Recipe[] Recipes => recipes ??= [.. BaseRecipes, .. TopRecipes];
@@ -95,9 +101,9 @@ public static partial class Data
     public static object ForjaCatalog() => new
     {
         main = TopMain, second = TopSecond, core = TopCore, minLv = TopMinLv, chance = MatChance, loot = TopLootMats,
-        fams = TopFams.Select(f => new { f.Id, f.Weapon, f.Armor, f.Main, f.Second, f.Core }),
+        fams = TopFams.Select(f => new { f.Id, f.Weapon, f.Armor, f.Main, f.Second, f.Core, f.Risk }), risk = TopRisk,
         dur = new { max = DurMax, death = DurDeath, low = DurLow, freeLv = DurFreeLv, brokenK = DurBrokenK, rate = RepairRate, topStep = DurTopStep },
         // de onde vem cada material: espécies (com a região onde moram) e, para núcleo, o chefe
-        src = MatDefs.ToDictionary(m => m.Id, m => new { from = m.From.Select(s => new object?[] { s, MobById[s].Name, LvOfMob(s)[0], LvOfMob(s)[1], RegionOfMob(s) }), boss = m.Boss, bossName = Camps.FirstOrDefault(c => c.Id == m.Boss && c.BossName is not null)?.BossName, bossLv = Camps.FirstOrDefault(c => c.Id == m.Boss && c.BossName is not null)?.Lv ?? 0, bossAt = Camps.FirstOrDefault(c => c.Id == m.Boss && c.BossName is not null) is { } bc ? RegionOf(bc.X, bc.Z) : null, hint = m.Hint, risk = m.Risk }),
+        src = MatDefs.ToDictionary(m => m.Id, m => new { from = m.From.Select(s => new object?[] { s, MobById[s].Name, LvOfMob(s)[0], LvOfMob(s)[1], RegionOfMob(s) }), boss = m.Boss, bossName = Camps.FirstOrDefault(c => c.Id == m.Boss && c.BossName is not null)?.BossName, bossLv = Camps.FirstOrDefault(c => c.Id == m.Boss && c.BossName is not null)?.Lv ?? 0, bossAt = Camps.FirstOrDefault(c => c.Id == m.Boss && c.BossName is not null) is { } bc ? RegionOf(bc.X, bc.Z) : null, hint = m.Hint, risk = m.Risk, area = m.Risk ? RiskAreas.FirstOrDefault(r => r.Mat == m.Id)?.Name : null }),
     };
 }

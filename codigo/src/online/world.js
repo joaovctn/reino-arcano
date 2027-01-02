@@ -116,6 +116,7 @@ import { mstMerge, mstTune } from './maestria_calc.js';
 import { mstEvent } from './maestria.js';
 import { durEvent, repairEvent } from './forja.js';
 import { questMats } from './forja_calc.js';
+import { dropRisk, riskEvent, tickRisk } from './risk.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -173,7 +174,7 @@ async function enter(quiet = false) {
 export function stopOnline() { leaving = true; online.lost = 0; const h = hub; hub = null; if (online.on || h) { online.on = false; online.me = null; online.eq3d = null; online.dead = false; clearWorld(); hideOnlineUi(); mission.marker = null; if (mmoMount.on) dismountMmoMount(); } if (h) Promise.race([h.state === 'Connected' ? h.invoke('Bye') : 0, new Promise(f => setTimeout(f, 800))]).catch(() => { /* API antiga: não conhece a despedida */ }).finally(() => h.stop().catch(() => { /* já caiu */ })); }
 function endOnline(msg) { stopOnline(); setOnlineStatus(''); if (S.playing) onlineLobby?.(); fail(msg); }
 let onlineLobby = null; export function onOnlineEnd(fn) { onlineLobby = fn; }
-function clearWorld() { clearMechFx(); dropFightHud(); marksReset(); dismissAll(); chainReset(); dropRegions(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
+function clearWorld() { clearMechFx(); dropFightHud(); marksReset(); dismissAll(); chainReset(); dropRegions(); dropRisk(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
 const call = (m, ...a) => { if (hub?.state === 'Connected') hub.send(m, ...a).catch(() => { /* a próxima foto corrige */ }); };
 
 // ---------- o que o combate avisa ----------
@@ -301,6 +302,7 @@ function event(ev) {
   else if (k === 'slow') { player.slowT = Math.max(player.slowT || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'lento', '#93c5fd'); }
   else if (k === 'ach') onAch(a, b); else if (k === 'abyss') onAbyss(a, b, c, by, ev[5]); else if (k === 'rift') onRift(a, b, c);
   else if (k === 'charge') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position.clone(); if (p) chargeFx(p); }
+  else if (k === 'risk') riskEvent(a, b, c, by, ev[5], ev[6], ev[7]); /* v170: terra de risco (Zone.Risk.cs) */
   else if (k === 'dur') durEvent(a, b, c); else if (k === 'repair') repairEvent(a, b, c); /* v169: desgaste e conserto (Zone.Forja.cs) */
   else if (k === 'mst') mstEvent(a, b, c); // v168: subiu de maestria (Zone.MstGain)
   else if (k === 'resist') { const mine = b === online.pid, at = mine ? V(player.x, groundY(player.x, player.z) + 2.6, player.z) : e ? e.pos.clone().add(V(0, (e.height || 1.9) + .6, 0)) : null; if (at) popNumber(at, 'RESISTIU', mine ? '#86efac' : '#cbd5e1'); if (mine) sound.shield?.(); } // v167: controle em sequência entre jogadores (Zone.Daze)
@@ -417,7 +419,7 @@ export function updateOnline(dt) {
   }
   looksFrame(dt, performance.now(), mobs); marksFrame(dt); marksOthers(others, dt); signFrame(performance.now()); chainHintFrame(); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
-  tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
+  tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickRisk(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }
 export const onlineOthers = () => others;
 export const dropLink = () => hub?.connection?.transport?.webSocket?.close?.() ?? hub?.connection?.transport?._webSocket?.close?.(); // só para o teste: derruba a conexão como a internet derrubaria

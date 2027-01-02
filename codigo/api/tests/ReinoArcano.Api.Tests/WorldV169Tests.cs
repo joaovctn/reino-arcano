@@ -45,7 +45,7 @@ public class WorldV169Tests
             {
                 Assert.Equal(4, i.Rar); Assert.True(i.Lv >= Data.TopMinLv, i.Id); var r = Rec(i.Id); Assert.True(r.Top && r.Item == i.Id && r.Gold == i.Price / 2 && r.Gold > 0);
                 // material de duas regiões diferentes + um núcleo de chefe + ouro
-                Assert.Equal(3, r.Cost.Count); Assert.Equal(Data.TopMain, r.Cost[f.Main]); Assert.Equal(Data.TopSecond, r.Cost[f.Second]); Assert.Equal(1, r.Cost[f.Core]);
+                Assert.Equal(f.Risk is null ? 3 : 4, r.Cost.Count); /* v170: três famílias pedem também o material da terra de risco da faixa */ Assert.Equal(Data.TopMain, r.Cost[f.Main]); Assert.Equal(Data.TopSecond, r.Cost[f.Second]); Assert.Equal(1, r.Cost[f.Core]);
                 Assert.True(f.Main != f.Second && !Data.IsCore(f.Main) && !Data.IsCore(f.Second) && Data.IsCore(f.Core)); Assert.False(Data.MatDef[f.Main].From.Intersect(Data.MatDef[f.Second].From).Any());
             }
         }
@@ -53,7 +53,7 @@ public class WorldV169Tests
         foreach (var id in new[] { "luvas_basalto", "manto_nevasca", "manopla_real", "manto_real", "luvas_tempestade", "presa_hidra", "casco_lodo", "lamina_malakor", "coroa_krag", "arma_runica", "leg_urso", "dente_devorador", "arma_ysgarth", "lamina_mestre" }) Assert.False(Data.IsTop(id), id);
         Assert.False(Data.IsTop(null)); Assert.False(Data.IsTop("nao_existe"));
         // todo material novo existe no catálogo de materiais, vem de espécie que existe, e toda espécie tem um material só
-        foreach (var d in Data.MatDefs) { Assert.True(Data.Mats.ContainsKey(d.Id)); foreach (var s in d.From) Assert.True(Data.MobById.ContainsKey(s), s); Assert.False(d.Risk); }
+        foreach (var d in Data.MatDefs) { Assert.True(Data.Mats.ContainsKey(d.Id)); foreach (var s in d.From) Assert.True(Data.MobById.ContainsKey(s), s); Assert.Equal(Data.RiskAreas.Any(a => a.Mat == d.Id), d.Risk); } // v170: só é "de risco" o material de uma terra de risco
         foreach (var c in Data.CoreOf.Keys) Assert.True(c is "noite" or "mundial" || Data.Camps.Any(x => x.Id == c && x.BossName is not null), c);
         Assert.Equal(Data.Mats.Count, Data.Mats.Values.Select(m => m.Icon).Distinct().Count()); // ícones diferentes: empilham lado a lado sem confundir
         // as receitas antigas da oficina continuam todas lá

@@ -36,3 +36,5 @@ export function campFrame(now, dt) {
 /** A fogueira mais perto onde eu posso renascer (ou null). */
 export function campBack() { let best = null, bd = 250; const now = performance.now() / 1000; for (const r of rows) if (r.mine && r.until > now) { const d = Math.hypot(r.x - player.x, r.z - player.z); if (d < bd) { bd = d; best = { ...r, d: Math.round(d) }; } } return best; }
 export const campState = () => ({ fires: [...fires.keys()], rows });
+/** A MINHA fogueira acesa (ou null), com a distância até mim: é nela que se guarda o que está em risco (risk.js). */
+export function ownCamp() { const now = performance.now() / 1000, r = rows.find(q => q.id === online.pid && q.until > now); return r ? { ...r, d: Math.hypot(r.x - player.x, r.z - player.z) } : null; }

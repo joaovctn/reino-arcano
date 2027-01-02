@@ -9,6 +9,7 @@ public partial class Zone
     {
         if (!p.Dead || p.Inst != 0 || MatchOf(p) is not null) return; var price = NearPrice(p.C.Level);
         if (p.C.Gold < price) { p.Say("msg", "Ouro insuficiente."); return; }
+        if (Data.RiskAt(p.X, p.Z, Data.RiskHyst + 60) is not null) { p.Say("msg", "Em terra de risco não dá para renascer perto: volte a pé, ou renasça na sua fogueira."); return; } // v170: senão o ouro compraria a volta para cima do espólio
         for (int ring = 0; ring < 4; ring++) for (int i = 0; i < 16; i++)
         {
             var a = (i + ring * .5) * Math.Tau / 16; double r = 45 + ring * 14, x = p.X + Math.Cos(a) * r, z = p.Z + Math.Sin(a) * r;

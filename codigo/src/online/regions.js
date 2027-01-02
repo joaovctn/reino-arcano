@@ -8,6 +8,7 @@ import { tr } from '../ui/i18n.js';
 import { sound } from '../core/audio.js';
 import { toast } from '../meta/achievements.js';
 import { forYou, lvRange, regionThreat } from './threat_calc.js';
+import { riskAreas } from './risk_calc.js';
 // @imports-end
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), KINDS = [['p', '📍 Lugares'], ['m', '🐾 Criaturas · 20 de cada'], ['b', '👑 Chefes'], ['s', '🔮 Segredos'], ['q', '🧩 Enigmas']];
 let now = '', cardT = 0, waitT = 0, open = '';
@@ -16,7 +17,7 @@ export function openRegions(id = '') {
   if (!online.me?.reg) return; open = id || regionOf(player.x, player.z); openPanel('🧭 Diário das regiões', b => {
     const me = online.me, tabs = mkEl('div', 'on-tabs'); for (const r of online.cat.regions) tabs.append(mkBtn(`${r.icon} ${pctOf(r)}%`, () => { open = r.id; redrawPanel(); }, open === r.id ? 'on' : '')); b.append(tabs);
     const r = online.cat.regions.find(x => x.id === open), row = me.reg[open], done = new Set(row.done), pct = pctOf(r), bar = mkEl('span', 'on-jobbar'), f = mkEl('i'); f.style.width = `${pct}%`; bar.append(f);
-    b.append(mkEl('h4', '', `${r.icon} ${tr(r.name)} · ${pct}%`), bar); { const dl = dangerLine(r); if (dl) b.append(dl, mkEl('p', 'on-sum', 'A cor compara o nível dos monstros com o seu: ○ cinza quase não rende, ▽ verde rende menos, ◆ no seu nível rende cheio, ▲ laranja e ☠ vermelho rendem mais XP e ouro.')); } if (row.paid) b.append(mkEl('p', 'on-sum', `✔ ${tr('Completa. Você usa o título')} “${tr(r.title)}”`)); else { const x = mkBtn(pct < 100 ? `${tr('Prêmio')}: ${r.gold} 🪙 · 20 ✨ · 💎 · “${tr(r.title)}”` : 'Receber prêmio', () => act('region', r.id), pct < 100 ? '' : 'on-main'); x.disabled = pct < 100; b.append(x); }
+    b.append(mkEl('h4', '', `${r.icon} ${tr(r.name)} · ${pct}%`), bar); { const dl = dangerLine(r); if (dl) b.append(dl, mkEl('p', 'on-sum', 'A cor compara o nível dos monstros com o seu: ○ cinza quase não rende, ▽ verde rende menos, ◆ no seu nível rende cheio, ▲ laranja e ☠ vermelho rendem mais XP e ouro.')); } for (const a of riskAreas(online.cat)) if (a.region === r.id) b.append(mkEl('p', 'on-sum on-riskline', `⚠️ ${tr('Terra de risco')}: ${tr(a.name)} · ${tr(lvRange(a.lv))}. ${tr('O que você apanhar aqui fica em risco até sair a pé ou guardar na sua fogueira.')} ${tr('Se cair, a sacola fica no chão e você tem 5 minutos para buscar.').replace('5', Math.round((online.cat.risk.spoilSecs || 300) / 60))}`)); /* v170 */ if (row.paid) b.append(mkEl('p', 'on-sum', `✔ ${tr('Completa. Você usa o título')} “${tr(r.title)}”`)); else { const x = mkBtn(pct < 100 ? `${tr('Prêmio')}: ${r.gold} 🪙 · 20 ✨ · 💎 · “${tr(r.title)}”` : 'Receber prêmio', () => act('region', r.id), pct < 100 ? '' : 'on-main'); x.disabled = pct < 100; b.append(x); }
     for (const [k, name] of KINDS) { const g = r.goals.filter(q => q[0][0] === k); if (!g.length) continue; const box = mkEl('div', 'on-goals'); b.append(mkEl('h4', '', `${tr(name)} · ${g.filter(q => done.has(q[0])).length}/${g.length}`)); for (const [gid, text] of g) { const ok = done.has(gid), n = k === 'm' && !ok ? Math.min(20, me.beast?.[gid.slice(2)] || 0) : 0, hide = !ok && (k === 's' || k === 'q'); box.append(mkEl('span', ok ? 'ok' : '', `${ok ? '✔' : '·'} ${hide ? '???' : tr(text)}${n ? ` ${n}/20` : ''}`)); } b.append(box); }
   });
 }

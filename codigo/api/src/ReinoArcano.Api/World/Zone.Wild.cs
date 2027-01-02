@@ -31,7 +31,7 @@ public partial class Zone
     }
     private void NightReward(Player p, Mob m)
     {
-        if (m.Camp.Id != "noite") return; var moon = m.S.Id == "hunger_moon"; if (moon) { Deed(p, "fome_lua"); AddMat(p, "essencia", 3); p.Say("gather", "done", "essencia", 3); Core(p, "noite"); }
+        if (m.Camp.Id != "noite") return; var moon = m.S.Id == "hunger_moon"; if (moon) { Deed(p, "fome_lua"); AddMat(p, "essencia", 3, true); p.Say("gather", "done", "essencia", 3); Core(p, "noite"); }
         if (rng.NextDouble() < (moon ? .65 : m.S.Id == "hanged" ? .05 : .035) && m.Lv >= 20) { var pool = Data.NightLoot(p.C.Level); Loot(p, pool[rng.Next(pool.Length)]); }
     }
     private double NightEdge(Player p) => Data.Dark(Hour) ? SetV(p, "night") : 0;
@@ -65,7 +65,7 @@ public partial class Zone
     private void GrudgeReward(Player p, Mob m)
     {
         if (m.Rank == 0) return; var mine = m.Prey.Contains(p.Account); var gold = 90 * m.Lv * m.Rank / 2 + 200; p.C.Gold += gold; p.Say("gold", gold, m.Id); GiveXp(p, (int)(m.S.Xp * Scale(m.Lv, m.S.Id) * (3 + m.Rank) * (mine ? 1.5 : 1)));
-        var n = 1 + m.Rank + (mine ? 2 : 0); AddMat(p, "essencia", n); p.Say("gather", "done", "essencia", n); if (mine) Deed(p, "vinganca");
+        var n = 1 + m.Rank + (mine ? 2 : 0); AddMat(p, "essencia", n, true); p.Say("gather", "done", "essencia", n); if (mine) Deed(p, "vinganca");
         string[] pool = m.Lv >= 36 ? Data.SkyLoot(m.Lv) : m.Lv >= 17 ? ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"] : m.Lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : ["arma_ferro", "gibao_couro", "manto_lobo"]; var id = pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]);
         p.Say("grudge", "down", m.Title!, m.Rank, "", mine ? 1 : 0);
     }

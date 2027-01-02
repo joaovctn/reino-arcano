@@ -21,7 +21,7 @@ public partial class Zone
     public const double AwayMax = 45, AwayDuel = 12;
     public void Vanish(Player p)
     {
-        if (!Players.ContainsKey(p.Id)) return; p.AwayAt = Now; p.Ev.Clear(); p.HoldSk = ""; CancelTrade(p); if (p.Mounted) Mount(p, false);
+        if (!Players.ContainsKey(p.Id)) return; RiskVanish(p); p.AwayAt = Now; p.Ev.Clear(); p.HoldSk = ""; CancelTrade(p); if (p.Mounted) Mount(p, false);
         foreach (var o in p.Party?.Members ?? []) if (o != p) o.Say("sys", $"📶 {p.Name} perdeu a conexão. O lugar fica guardado.");
     }
     public void Back(Player p)

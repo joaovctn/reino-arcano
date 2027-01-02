@@ -20,7 +20,7 @@ public partial class Zone
             if (p.Dead || p.Inst != 0 || p.HurtT < .3 || nodeT[p.GatherN] > 0 || Dist(p.X, p.Z, n.X, n.Z) > 5.5) { p.GatherT = 0; p.Say("gather", "stop"); continue; } // apanhou, saiu ou outro chegou antes
             if ((p.GatherT -= dt) > 0) continue; p.GatherT = 0; nodeT[p.GatherN] = 55 + rng.NextDouble() * 30;
             var c = p.C; var lv = Data.Rank(c.Prof.GetValueOrDefault(n.Kind)); var got = 1 + (rng.NextDouble() < .15 + lv * .15 ? 1 : 0) + (lv >= 4 && rng.NextDouble() < .3 ? 1 : 0);
-            c.Prof[n.Kind] = c.Prof.GetValueOrDefault(n.Kind) + 1; AddMat(p, n.Kind, got); Advance(p, "mat:" + n.Kind, got); Trial(p, "mat:" + n.Kind, got); p.Say("gather", "done", n.Kind, got); if (Data.RankAt.Contains(c.Prof[n.Kind])) p.Say("msg", $"Você ficou melhor em colher {Data.Mats[n.Kind].Name}: nível {lv + 1}.");
+            c.Prof[n.Kind] = c.Prof.GetValueOrDefault(n.Kind) + 1; AddMat(p, n.Kind, got, true); Advance(p, "mat:" + n.Kind, got); Trial(p, "mat:" + n.Kind, got); p.Say("gather", "done", n.Kind, got); if (Data.RankAt.Contains(c.Prof[n.Kind])) p.Say("msg", $"Você ficou melhor em colher {Data.Mats[n.Kind].Name}: nível {lv + 1}.");
             GiveXp(p, 6 + c.Level * 3); p.Dirty = true; SendMe(p);
         }
         TickTitan(dt);

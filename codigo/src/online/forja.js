@@ -29,6 +29,7 @@ function repairBox(b) {
 function whereBox(c) {
   const box = mkEl('div', 'fj-where'); box.append(mkEl('b', '', `${c.icon} ${tr(c.name)} · ${c.miss > 0 ? `${tr('falta')} ${c.miss}` : tr('pronto')}${c.risk ? ` · ⚠️ ${tr('só em terra de risco')}` : ''}`));
   for (const w of c.where) { const [sym, name, lv, place] = whereParts(w), l = mkEl('small', '', `${sym} ${[name.startsWith('Chefe: ') ? `${tr('Chefe')}: ${tr(name.slice(7))}` : tr(name), tr(lv), tr(place)].filter(Boolean).join(' · ')}`); l.style.color = w.color; box.append(l); }
+  if (c.risk) box.append(mkEl('small', 'fj-warn', 'Só cai lá dentro, com a incursão aberta. O que você apanha lá fica em risco até sair a pé ou guardar na sua fogueira.'));
   return box;
 }
 function recipeCard(r, me) {
