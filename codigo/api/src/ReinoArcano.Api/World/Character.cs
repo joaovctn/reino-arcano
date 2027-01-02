@@ -42,6 +42,8 @@ public class Character
     public string Risk { get; set; } = ""; public Dictionary<string, int> RiskMats { get; set; } = []; public long RiskGold { get; set; } public Spoil? Spoil { get; set; } // v170 terra de risco: incursão aberta (id da área), a sacola de risco (fora de Mats e de Gold até guardar) e o espólio no chão
     public Dictionary<string, int> Mst { get; set; } = []; public Dictionary<string, string> MstPick { get; set; } = []; public int MstV { get; set; } // v168 maestria: pontos por trilha (tipo de arma ou "armor"), variação escolhida em cada marco ("arma:nível" → a|b) e versão da migração
 
+    public int Rest { get; set; } public long RestAt { get; set; } // v175 fôlego: pontos de XP de bônus que restam e o carimbo (relógio do servidor, em segundos) da última vez que o herói esteve no mundo; 0 = nunca carimbado
+
     public string ToJson() => JsonSerializer.Serialize(this);
 
     // Lê o que estava gravado e conserta o que não faz sentido (item que saiu do jogo, nível fora da faixa…).
@@ -51,7 +53,7 @@ public class Character
         try { c = string.IsNullOrWhiteSpace(json) ? new Character() : JsonSerializer.Deserialize<Character>(json) ?? new Character(); }
         catch (JsonException) { c = new Character(); }
         c.Cls = Data.Classes.ContainsKey(cls) ? cls : "warrior";
-        c.Level = Math.Clamp(c.Level, 1, Data.MaxLevel); c.Xp = Math.Max(0, c.Xp); c.Gold = Math.Max(0, c.Gold);
+        c.Level = Math.Clamp(c.Level, 1, Data.MaxLevel); c.Xp = Math.Max(0, c.Xp); c.Gold = Math.Max(0, c.Gold); c.Rest = Math.Clamp(c.Rest, 0, Data.RestCap(c.Level)); c.RestAt = Math.Max(0, c.RestAt);
         c.HpPots = Math.Clamp(c.HpPots, 0, Data.MaxPotions); c.MpPots = Math.Clamp(c.MpPots, 0, Data.MaxPotions);
         c.Bag = (c.Bag ?? []).Where(i => i is not null && Data.Items.ContainsKey(i.Id ?? "")).Take(Data.BagSize).ToList();
         c.Eq = (c.Eq ?? []).Where(e => e.Value is not null && Data.Items.TryGetValue(e.Value.Id ?? "", out var it) && it.Slot.ToString() == e.Key).ToDictionary(e => e.Key, e => e.Value);

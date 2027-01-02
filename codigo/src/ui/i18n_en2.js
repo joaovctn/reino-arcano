@@ -4785,4 +4785,8 @@ export const EN2 = {
   'Ímpeto: vigor, mana e maestria rendem +2% por ponto (até 5)': 'Momentum: stamina, mana and mastery gain +2% per point (up to 5)',
   'Ímpeto': 'Momentum',
   'Brecha e ímpeto: cada resposta certa abre uma brecha de 3 s, e a sua próxima técnica naquele monstro sai crítica e 50% mais forte. Brecha aproveitada, sequência fechada e abate sem apanhar sobem o ímpeto (⚡ até 5): +2% de vigor, mana e maestria por ponto. Apanhar forte ou 8 s sem lutar derruba.': 'Opening and momentum: every right answer opens a 3 s opening, and your next skill on that monster lands as a critical hit, 50% stronger. A used opening, a closed sequence and a kill without being hit raise your momentum (⚡ up to 5): +2% stamina, mana and mastery per point. A heavy hit or 8 s out of combat brings it down.',
+  // v175 fôlego
+  'descansado': 'rested',
+  'Você descansou: XP em dobro por um tempo.': 'You are rested: double XP for a while.',
+  'Ficar um tempo fora deixa o herói descansado: XP de abate em dobro até o fôlego acabar.': 'Time away leaves your hero rested: double kill XP until the rest runs out.',
 };

@@ -28,7 +28,7 @@ public partial class Zone
     }
     private void MstKilled(Player p, Mob m, bool big, bool prey)
     {
-        var pts = Data.MstKill[Data.ThreatOf(m.Lv - p.C.Level)] * (big ? Data.MstBoss : prey ? Data.MstPrey : 1); if (pts <= 0) return; pts = ImpMst(p, pts);
+        var pts = Data.MstKill[Data.ThreatOf(m.Lv - p.C.Level)] * (big ? Data.MstBoss : prey ? Data.MstPrey : 1); if (pts <= 0) return; pts = ImpMst(p, pts); if (Rested(p, m)) pts *= 2; /* v175 fôlego: roda ANTES do RestSpend do mesmo abate, que é quem paga */
         var arm = m.ArmBy.TryGetValue(p.Id, out var a) && Data.Arms.TryGetValue(a.Arm, out var d) && d.Cls == p.C.Cls ? a.Arm : Data.ArmId(p.C);
         MstGain(p, arm, pts); if (Data.ArmorWorn(p.C) >= Data.MstArmorMin) MstGain(p, Data.MstArmor, pts);
     }

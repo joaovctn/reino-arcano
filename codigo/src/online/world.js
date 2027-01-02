@@ -120,6 +120,7 @@ import { dropRisk, riskEvent, tickRisk } from './risk.js';
 import { leveledNote, onPvp } from './pvp.js';
 import { feelChain, feelFrame, feelGap, feelHit, feelKill, feelNow, feelRecoil, feelReset, feelWarm, hitNumber, traitShow } from './feel.js';
 import { elemOfSkill, lifeMax, modTrait, pathTrait } from './feel_calc.js';
+import { restLine } from './rest_calc.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -263,6 +264,7 @@ function event(ev) {
   else if (k === 'healed') { feed(`💚 ${a} curou você`); shockRing(V(player.x, groundY(player.x, player.z), player.z), [.6, 2.2, .6], 1, 5, .6, .25); sound.heal(); }
   else if (k === 'gold') { qolEvent(k, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.8, player.z), `+${a} 🪙`, '#fde047'); sound.pickup(); }
   else if (k === 'xp') { qolEvent(k, a); feedXp(a); }
+  else if (k === 'rest') feed(`💤 ${tr(restLine)}`); // v175: só chega quando o servidor pagou fôlego NOVO na entrada (Zone.RestIn)
   else if (k === 'loot') { qolEvent(k, a); lootFound(a); }
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.levelUp(); } }
   else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (o) { const tag = String(by || ''), mod = modTrait(ev[6]), L = o.last ||= { id: '', at: 0, elem: null, accent: null }; L.id = b; L.at = performance.now(); L.elem = elemOfSkill(b); L.accent = mod || pathTrait(tag[0] === 'a' || tag[0] === 'b' ? online.cat?.paths?.[b]?.find(x => x.key === tag[0]) : null); if (mod && distXZ(o.g.position, player) < 45) traitShow(mod, o.g.position.x, o.g.position.y, o.g.position.z, -Math.sin(c), -Math.cos(c)); } /* v173: o traço da variação de maestria do outro (ev[6] vem do servidor) */ if (ev[5] && o && distXZ(o.g.position, player) < 45) { const f = V(-Math.sin(c), 0, -Math.cos(c)), q = o.g.position.clone(); burstOut(Math.min(2, ev[5]), q, o.cls); chargeShow(b, ev[5], q, f, aimedSpot(q, f, mobs.values())); } }

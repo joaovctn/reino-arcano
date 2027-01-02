@@ -896,3 +896,9 @@ small.on-worth{display:block;font-weight:700;opacity:1!important}small.on-worth.
 @media (max-width:640px) and (orientation:portrait){#tgtframe.read{top:236px!important;bottom:auto!important;left:auto!important;right:10px!important;transform:none!important;max-width:min(230px,58vw)!important}}
 /* v173: prévia parada do traço visual (variação de maestria e caminho) */
 .trait{display:flex;align-items:center;gap:5px;font-style:normal;min-width:0;margin-top:1px}.trait-dot{flex:0 0 18px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 10px system-ui;font-style:normal;box-shadow:inset 0 0 0 1px #ffffff2e;text-shadow:0 0 2px #000,0 0 2px #000}.on-ov .trait .trait-txt,.trait .trait-txt{font-size:10px;color:#cbd5e1;font-weight:500;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+
+/* v175 fôlego: o trecho "descansado" da barra de XP (até onde o XP em dobro alcança) e o rótulo. Sem botão, sem tela: só cor e uma palavra. */
+#xpstrip #xpstriprest,#xpbar #xprest{display:none;position:absolute;top:0;height:100%;width:0;background:repeating-linear-gradient(90deg,#38bdf8cc 0 4px,#7dd3fc99 4px 8px);transition:none}
+#xpbar{position:relative}
+#xpstrip span[data-rest]:not([data-rest=""])::before{content:attr(data-rest) " · ";color:#7dd3fc}
+@media (orientation:landscape) and (max-height:500px){#xpstrip span[data-rest]:not([data-rest=""])::before{font-size:9.5px}#xpstrip span[data-rest]:not([data-rest=""])::after{content:"XP"}} /* deitado: "descansado · XP" cabe nos 108px que a v172 deixou; o "falta N" volta quando o fôlego acaba */

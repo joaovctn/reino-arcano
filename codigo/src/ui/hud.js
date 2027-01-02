@@ -107,6 +107,7 @@ import { riskRings } from '../online/risk.js';
 import { groundY } from '../world/buildings.js';
 import { numDodge } from '../online/feel_calc.js';
 import { feelNow } from '../online/feel.js';
+import { restLabel, restSpan } from '../online/rest_calc.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -596,6 +597,7 @@ export function updateHud(dt, now) {
     $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`;
     if ($('xpstripfill')) $('xpstripfill').style.width = (xfrac * 100).toFixed(1) + '%';
     if ($('xpstriptxt')) { const left = xneed > xpNow ? tr(`falta ${Math.ceil(xneed - xpNow)}`) : '', full = `Nv ${xpLv} · ${Math.floor(xpNow)} / ${xneed} XP` + (left ? ` · ${left}` : ''), x = $('xpstriptxt'); if (x.textContent !== full) { x.textContent = full; x.dataset.short = left ? `XP · ${left}` : `Nv ${xpLv}`; } } // v167: quanto falta, escrito · v172: deitado no celular vai só a versão curta (a longa passava por baixo dos botões ✏️ e ARMA)
+    { const rs = om ? restSpan(xpNow, xneed, om.rest) : null, on = !!rs; for (const id of ['xpstriprest', 'xprest']) { const e = $(id); if (!e) continue; const w = on ? `${(rs.from * 100).toFixed(1)}|${((rs.to - rs.from) * 100).toFixed(1)}` : ''; if (e.dataset.w !== w) { e.dataset.w = w; e.style.display = on ? 'block' : 'none'; if (on) { e.style.left = (rs.from * 100).toFixed(1) + '%'; e.style.width = ((rs.to - rs.from) * 100).toFixed(1) + '%'; } } } const x = $('xpstriptxt'); if (x) { const lab = on ? tr(restLabel) : ''; if ((x.dataset.rest || '') !== lab) x.dataset.rest = lab; } } // v175 fôlego: trecho de outra cor até onde o XP em dobro alcança, e o rótulo (style.css escreve o data-rest)
     if ($('uflv')) $('uflv').textContent = String(xpLv || 1);
     if ($('ufname')) {
       const gTag = meta.guild?.tag ? `[${meta.guild.tag}] ` : '';
