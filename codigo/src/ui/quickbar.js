@@ -48,6 +48,8 @@ import { openTalents } from '../online/talents.js';
 import { openBank, openFactions } from '../online/social2.js';
 import { openBeasts } from '../online/bestiary.js';
 import { openRaid } from '../online/raid.js';
+import { mstOn, mstPending } from '../online/maestria_calc.js';
+import { openMaestria } from '../online/maestria.js';
 // @imports-end
 // Só os ícones essenciais do MMORPG ficam na barra principal (sem nunca cobrir o Unit Frame ou o minimapa);
 // todos os poderes extras abrem na gaveta expansível ✨ (#quickmore).
@@ -81,6 +83,7 @@ const EXTRA_BTNS = [
   { id: 'arsenal', icon: '⚔️', name: 'Tipo de arma', show: () => true, go: () => openArsenal() },
   { id: 'swapchar', icon: '👥', name: 'Trocar de personagem', show: () => true, go: () => leaveTo('roster') },
   { id: 'classselect', icon: '🎭', name: 'Classe', show: () => !online.on, go: () => openClassSelectModal() },
+  { id: 'mastery', icon: '⚜️', name: 'Maestria', show: () => online.on && mstOn(online.cat), go: () => openMaestria() },
   { id: 'subclass', icon: '⚡', name: 'Especialização', show: () => true, go: () => online.on ? openTalents() : openSubclassModal() },
   { id: 'gems', icon: '💎', name: 'Gemas e forja', show: () => true, go: () => online.on ? openOnlineForge() : openGemsModal() },
   { id: 'vault', icon: '📦', name: 'Baú', show: () => true, go: () => online.on ? openBank() : openAccountVaultModal() },
@@ -170,5 +173,6 @@ export function updateQuickbar(dt) {
     n.hidden = !b.show();
     if (b.id === 'awaken') { n.classList.toggle('ready', awaken.meter >= 100 && awaken.t <= 0); n.classList.toggle('dim', awaken.meter < 100 && awaken.t <= 0); }
     if (b.id === 'wolf') n.classList.toggle('ready', wolf.on);
+    if (b.id === 'mastery') { const k = online.on ? mstPending(online.me, online.cat) : 0, more = el.querySelector('[data-q="more"]'); for (const x of [n, more]) if (x && x.dataset.n !== String(k)) { x.dataset.n = k; x.classList.toggle('pts', k > 0); } } // escolha de variação esperando: número dourado na gaveta e no botão
   }
 }

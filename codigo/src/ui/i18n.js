@@ -105,6 +105,8 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^Esta escolha abre no nível (\d+) de maestria\.$/, 'This choice opens at mastery level $1.'],
+  [/^Trocar de variação custa (\d+) de ouro\.$/, 'Swapping the variation costs $1 gold.'],
   [/^\+(\d+)% de XP e ouro$/, '+$1% XP and gold'],
   [/^(\d+)% do XP e do ouro$/, '$1% of the XP and gold'],
   [/^níveis (\d+)–(\d+)$/, 'levels $1–$2'],

@@ -112,6 +112,8 @@ import { warmSup2 } from '../magic/supreme2.js';
 import { isPrep, kinClear, kinOf, kinSet } from './kin_calc.js';
 import { kinGone, onKin } from './kin.js';
 import { noteHit } from '../ui/target.js';
+import { mstMerge, mstTune } from './maestria_calc.js';
+import { mstEvent } from './maestria.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -181,7 +183,7 @@ online.hit = (e, kind) => {
 };
 online.act = (m, ...a) => call(m, ...a);
 // caminho e forma mestre desta técnica: mudam a recarga, o custo e o desenho também na tela, não só no servidor
-online.tech = id => { const me = online.me, k = me?.path?.[id]; if (!k) return null; const p = online.cat?.paths?.[id]?.find(x => x.key === k); return p ? { ...p, master: techRank(me.uses[id], online.cat.rankAt) >= (online.cat.masterRank || 99) && !!online.cat.masters?.[id] } : null; };
+online.tech = id => { const me = online.me, k = me?.path?.[id], p = k ? online.cat?.paths?.[id]?.find(x => x.key === k) : null; return mstMerge(p ? { ...p, master: techRank(me.uses[id], online.cat.rankAt) >= (online.cat.masterRank || 99) && !!online.cat.masters?.[id] } : null, mstTune(me, online.cat, id)); }; // v168: a variação de maestria do tipo de arma na mão entra na mesma conta (recarga, custo, duração)
 online.legend = id => { const me = online.me; if (!me || me.place === 'arena') return null; for (const l of online.cat?.legends || []) if (l.skill === id && l.cls === me.cls && Object.values(me.eq).some(e => e[1] === l.perk)) return l; return null; };
 online.locked = id => { const me = online.me; if (me?.place === 'arena') return 0; /* no duelo as duas classes têm o kit inteiro */ const lv = online.cat?.open?.[id] || 1; return me && me.lv < lv && !(id in (me.uses || {})) ? lv : 0; }; // quem já usava a técnica continua com ela (mesma regra do servidor)
 online.mobOf = id => mobs.get(id);
@@ -297,6 +299,7 @@ function event(ev) {
   else if (k === 'slow') { player.slowT = Math.max(player.slowT || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'lento', '#93c5fd'); }
   else if (k === 'ach') onAch(a, b); else if (k === 'abyss') onAbyss(a, b, c, by, ev[5]); else if (k === 'rift') onRift(a, b, c);
   else if (k === 'charge') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position.clone(); if (p) chargeFx(p); }
+  else if (k === 'mst') mstEvent(a, b, c); // v168: subiu de maestria (Zone.MstGain)
   else if (k === 'resist') { const mine = b === online.pid, at = mine ? V(player.x, groundY(player.x, player.z) + 2.6, player.z) : e ? e.pos.clone().add(V(0, (e.height || 1.9) + .6, 0)) : null; if (at) popNumber(at, 'RESISTIU', mine ? '#86efac' : '#cbd5e1'); if (mine) sound.shield?.(); } // v167: controle em sequência entre jogadores (Zone.Daze)
   else if (k === 'stun') { player.rooted = Math.max(player.rooted || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'atordoado', '#fde68a'); S.shake = Math.max(S.shake, .6); }
   else if (k === 'seal') { const p = V(a, 0, b); decal('rune', p, 3.4, 1.4, '#4ade80'); sound.perk(); }

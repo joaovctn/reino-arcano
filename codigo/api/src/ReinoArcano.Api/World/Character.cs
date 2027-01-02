@@ -38,6 +38,7 @@ public class Character
     public List<string> Mounts { get; set; } = []; public string Mount { get; set; } = ""; public Dictionary<string, int[]> Rides { get; set; } = []; public int RideV { get; set; } public List<string> Ach { get; set; } = []; public int Abyss { get; set; } // montarias compradas, a escolhida, conquistas e o andar mais fundo
     public int BountyDay { get; set; } public int BountyDone { get; set; }
     public Dictionary<string, int> Tal { get; set; } = []; public string Spec { get; set; } = ""; public string Pet { get; set; } = ""; public int Reborn { get; set; } public List<Kit> Kits { get; set; } = []; public Dictionary<string, int> Jobs { get; set; } = []; public Dictionary<string, int> Elix { get; set; } = []; public int ValeDay { get; set; } public int ValePaid { get; set; } // talentos (pontos em cada um) e especialização
+    public Dictionary<string, int> Mst { get; set; } = []; public Dictionary<string, string> MstPick { get; set; } = []; public int MstV { get; set; } // v168 maestria: pontos por trilha (tipo de arma ou "armor"), variação escolhida em cada marco ("arma:nível" → a|b) e versão da migração
 
     public string ToJson() => JsonSerializer.Serialize(this);
 
@@ -71,6 +72,10 @@ public class Character
         c.Mats = (c.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MatMax));
         c.Prof = (c.Prof ?? []).Where(u => Data.Mats.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
         if (!Data.MobById.ContainsKey(c.BountyMob ?? "")) c.BountyMob = "";
+        // v168: maestria. Trilha de outra classe ou escolha sem o nível não carregam; quem já existia entra com um começo justo (uma vez só)
+        c.Mst = (c.Mst ?? []).Where(u => u.Key == Data.MstArmor || Data.Arms.TryGetValue(u.Key ?? "", out var ar) && ar.Cls == c.Cls).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, Data.MstTotal(Data.MstMax)));
+        if (c.MstV < 1) { c.MstV = 1; Data.MstMigrate(c); }
+        c.MstPick = (c.MstPick ?? []).Where(u => u.Value is "a" or "b" && Data.MstPickOk(c, u.Key ?? "")).ToDictionary(u => u.Key, u => u.Value);
         c.Quest = Math.Clamp(c.Quest, 0, Data.Quests.Length);
         if (!double.IsFinite(c.X) || !double.IsFinite(c.Z) || Math.Abs(c.X) > Data.Edge || Math.Abs(c.Z) > Data.Edge) { c.X = Data.SpawnX; c.Z = Data.SpawnZ; }
         return c;

@@ -87,7 +87,7 @@ public partial class Zone
         foreach (var p in w)
         {
             Elo(p); p.C.Elo += gain; p.C.ArenaW++; Deed(p, "arena"); if (p.C.ArenaDay != Day) { p.C.ArenaDay = Day; p.C.ArenaPaid = 0; }
-            if (p.C.ArenaPaid++ < 5) { var g = 40 + p.C.Level * 8; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .05)); ClanScore(p, 2); } // só as 5 primeiras do dia pagam: combinar vitórias não vira fazenda
+            if (p.C.ArenaPaid++ < 5) { var g = 40 + p.C.Level * 8; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .05)); ClanScore(p, 2); MstGain(p, Data.ArmId(p.C), Data.MstArenaWin); } // só as 5 primeiras do dia pagam: combinar vitórias não vira fazenda
             p.Say("msg", $"+{gain} de pontuação na arena. Total: {p.C.Elo}.");
         }
         foreach (var p in l) { Elo(p); p.C.Elo = Math.Max(100, p.C.Elo - gain); p.C.ArenaL++; p.Say("msg", $"-{gain} de pontuação na arena. Total: {p.C.Elo}."); }
