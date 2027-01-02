@@ -61,6 +61,8 @@ export function looksFrame(dt, now, mobs) {
 const _h = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3(), _l = new THREE.Vector3(), _s = new THREE.Vector3();
 export const EYE = { fwd: .14, up: .13, side: .03 }; // medidos do osso da cabeça do herói: frente do rosto, altura e meia distância entre os olhos (em metros, herói de 1,86 m)
 const EYE_GEO = new THREE.SphereGeometry(1, 10, 8), EYE_CORE = new THREE.MeshBasicMaterial({ color: '#ecd2ff', toneMapped: false, depthTest: false, transparent: true }), EYE_HALO = new THREE.MeshBasicMaterial({ color: '#8a2be2', transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
+/** v173: uma conta de olho pronta, para aquecer o shader dela ao entrar no mundo (online/feel.js). Antes ele era compilado no meio da luta, na primeira vez que os olhos acendiam. */
+export const eyeWarm = () => { const m = new THREE.Mesh(EYE_GEO, EYE_CORE); m.scale.setScalar(.01); m.frustumCulled = false; return m; };
 const heroEyes = { rig: null }; // rig = { bone, g, halo }: os dois olhos ficam presos no osso da cabeça (não atrasam quando ele corre) e são refeitos se o herói trocar de corpo
 let eyeAsk = null; /** Outra classe pede olhos acesos (cor), ou null para apagar. O exército do Mago das Trevas tem a vez dele. */
 export function setEyeGlow(color) { eyeAsk = color; }

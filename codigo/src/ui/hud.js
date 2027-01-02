@@ -98,12 +98,15 @@ import { openArsenal } from './arsenal.js';
 import { HOLD_K, HOLD_S, PEAK, chargeFrac, chargeLevel, maxLevel } from '../magic/charge.js';
 import { held } from '../magic/hold_cast.js';
 import { closeWindow, topWindow } from './pc_keys.js';
-import { view } from '../core/util.js';
+import { V, view } from '../core/util.js';
 import { startPerfReport } from './perf_report.js';
 import { startBench } from './perf_bench.js';
 import { KINS, guardDown, kinBadge } from '../online/kin_calc.js';
 import { threatOf } from '../online/threat_calc.js';
 import { riskRings } from '../online/risk.js';
+import { groundY } from '../world/buildings.js';
+import { numDodge } from '../online/feel_calc.js';
+import { feelNow } from '../online/feel.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -175,6 +178,7 @@ export function initMenus(actions) {
   $('map').style.pointerEvents = 'auto'; $('map').style.cursor = 'pointer';
   $('setadv').onchange = e => { settings.visual = e.target.checked ? 'aventura' : 'realista'; saveSettings(); };
   if ($('setpostfx')) $('setpostfx').onchange = e => { settings.postfx = e.target.value; saveSettings(); };
+  if ($('setfeel')) $('setfeel').onchange = e => { settings.feel = e.target.value; saveSettings(); }; // v173: pausa de impacto e tranco da câmera (online/feel.js)
   $('endmenu').onclick = () => { $('endov').hidden = true; actions.home(); };
   updateCrystals();
   $('closebook').onclick = () => $('grimoire').hidden = true;
@@ -419,6 +423,11 @@ export function gameOver() { S.playing = false; quitAction?.(); }
 // com uma janela aberta o aviso entra numa faixa DENTRO dela, abaixo do título: nada tapado
 function panelNote(body, text, t) { let n = body.parentElement.querySelector('.on-note'); if (!n) { n = document.createElement('div'); n.className = 'on-note'; n.setAttribute('role', 'status'); body.before(n); } n.textContent = text; clearTimeout(n.__t); n.__t = setTimeout(() => n.remove(), t * 1000); }
 export function banner(text, t = 2.5) { if (S.hush) return; const box = document.querySelector('.on-ov .on-box .on-body'); if (box) { panelNote(box, text, t); return; } $('banner').textContent = text; $('banner').style.opacity = 1; document.body.classList.add('bannering'); bannerT = t; }
+// v173: número de golpe com tamanho próprio (online/feel.js). Devolve a entrada: golpes seguidos no mesmo alvo ATUALIZAM este número em vez de criar outro.
+export function popDmg(x, y, z, value, color, size = 1) { if (nums.length >= 40) return null; const n = { p: V(x, y, z), value, color, t: 1, size, dodge: true }; nums.push(n); return n; }
+const _hb = { l: 0, r: 0, t: 0, b: 0 }, _hv = V();
+// a caixa do herói na tela (terceira pessoa): número de golpe que cairia em cima dele sobe para cima da cabeça
+function heroBox() { const gy = groundY(player.x, player.z) + (player.jump || 0); _hv.set(player.x, gy + 2.05, player.z).project(camera); if (_hv.z > 1 || _hv.z < -1) return null; const hx = (_hv.x + 1) / 2 * view.w, hy = (1 - _hv.y) / 2 * view.h; _hv.set(player.x, gy, player.z).project(camera); const fy = (1 - _hv.y) / 2 * view.h, w = (fy - hy) * .3; if (!(fy - hy > 24)) return null; _hb.l = hx - w; _hb.r = hx + w; _hb.t = hy; _hb.b = fy; return _hb; }
 export function popNumber(p, value, color) { if (nums.length < 40) nums.push({ p: p.clone(), value: typeof value === 'string' ? tr(value) : Math.round(value * 10) / 10, color, t: 1 }); } // desenhado no canvas: o tradutor da página não enxerga, então traduz aqui
 
 // ---------- cartas de melhoria ----------
@@ -878,9 +887,15 @@ function drawOverlay(dt) {
     g2d.beginPath(); g2d.arc(0, 0, r, -Math.PI / 2 - .35, -Math.PI / 2 + .35); g2d.stroke(); g2d.restore();
   }
   g2d.textAlign = 'center'; g2d.font = 'bold 18px system-ui';
+  let hb = null, hbOk = false;
   for (const n of nums) {
     n.t -= dt; n.p.y += dt * 1.5;
     const s = toScreen(n.p); if (!s.front) continue;
+    if (n.size) { // v173: tamanho pelo tipo e pela força do golpe; não cobre o herói
+      if (!hbOk) { hbOk = true; hb = settings.thirdPerson !== false && S.playing ? heroBox() : null; }
+      const px = Math.round(18 * n.size * (1 + .55 * Math.max(0, (n.t - .82) / .18))), y = numDodge(s.x, s.y, hb, px * .3 * String(n.value).length);
+      g2d.font = `900 ${px}px system-ui`; g2d.globalAlpha = Math.max(0, Math.min(1, n.t * 1.6)); g2d.fillStyle = '#000'; g2d.fillText(n.value, s.x + 2, y + 2); g2d.fillStyle = n.color; g2d.fillText(n.value, s.x, y); continue;
+    }
     // v25: o número "estoura" grande e assenta (pop), dano alto e avisos especiais saem maiores
     const big = typeof n.value === 'string' ? 1.25 : Math.min(1.8, 1 + (n.value || 0) / 25), pop = 1 + .7 * Math.max(0, (n.t - .82) / .18);
     g2d.font = `900 ${Math.round(18 * big * pop)}px system-ui`;
@@ -895,7 +910,7 @@ function drawOverlay(dt) {
 function syncSettings() {
   $('setmusic').value = settings.music; $('setsfx').value = settings.sfx; $('setsens').value = settings.sens; $('setmouse').value = settings.mouseSens; $('setgesture').value = settings.gestureSens ?? 1; $('vmouse').textContent = settings.mouseSens.toFixed(2) + '×'; $('vgesture').textContent = (settings.gestureSens ?? 1).toFixed(2) + 'x';
   $('settorch').checked = settings.torches === true; // v27: tochas (opcional)
-  $('setnocam').checked = !!settings.noCam; $('setadv').checked = settings.visual === 'aventura'; if ($('setpostfx')) $('setpostfx').value = settings.postfx || 'cinema'; $('setclips').checked = settings.autoClips !== false;
+  $('setnocam').checked = !!settings.noCam; $('setadv').checked = settings.visual === 'aventura'; if ($('setpostfx')) $('setpostfx').value = settings.postfx || 'cinema'; if ($('setfeel')) $('setfeel').value = feelNow(); $('setclips').checked = settings.autoClips !== false;
   $('setmblur').checked = settings.motionBlur !== false; $('sethudcalm').checked = settings.hudCalm !== false; $('setleft').checked = settings.left; $('setall').checked = !!settings.allSpells; $('setfps').checked = settings.fps; $('setfpcap').checked = settings.fpsCap === 30; $('setvoice').checked = !!voice.on; $('settouch').checked = !!settings.touch; $('settele').checked = settings.telemetry !== false; $('setcap').checked = !!settings.captions; $('setcalm').checked = !!settings.calm; $('setbig').checked = !!settings.bigText; $('sethc').checked = !!settings.highContrast; $('setinverty').checked = !!settings.invertY; $('setaimhelp').checked = settings.aimHelp !== false; $('setnpcvoice').checked = settings.npcVoice !== false;
   $('vmusic').textContent = Math.round(settings.music * 100) + '%'; $('vsfx').textContent = Math.round(settings.sfx * 100) + '%'; $('vsens').textContent = settings.sens.toFixed(2) + 'x';
   $('setuiscale').value = settings.uiScale ?? 1; $('vui').textContent = Math.round((settings.uiScale ?? 1) * 100) + '%';

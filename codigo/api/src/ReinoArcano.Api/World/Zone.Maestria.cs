@@ -12,6 +12,9 @@ public partial class Zone
     /// <summary>Todo bônus NUMÉRICO de maestria deste jogador, agora: 0 em luta nivelada. As variações (Tuned) não passam por aqui.</summary>
     public double MstNum(Player p, string key) => Data.MstBonus(p.C, key, MstLeveled(p));
     // dano de um golpe contra monstro: o bônus geral, mais o do golpe básico
+    /// <summary>v173: o molde de maestria que vale para esta técnica ("" quando nenhum), para os OUTROS jogadores verem o mesmo traço no lançamento.
+    /// Sai só da ficha e da tabela do servidor (12 ids fixos de MstMods): o cliente não manda nem escolhe este texto.</summary>
+    public static string CastTrait(Player p, string skill) => Data.MstModOf(p.C, skill)?.Id ?? "";
     private double MstDmg(Player p, Skill s) => 1 + MstNum(p, "dmg") + (s.Id.StartsWith("basic_") ? MstNum(p, "basic") : 0);
 
     // ---------- variações: o mesmo mecanismo dos caminhos (Evolved), aplicado no lançamento ----------

@@ -19,7 +19,7 @@ test('v161: os desenhos do Guerreiro estão ligados nos avisos certos', () => {
   const w = read('src/online/world.js'), m = read('src/online/class_marks.js');
   assert.match(w, /else if \(k === 'hurt'\) \{ marksHurt\(a\);/); assert.match(w, /marksEvent\(k, a, b, c, by, ev\[5\], others, mobs\)/); assert.match(w, /marksFrame\(dt\)/);
   assert.match(m, /if \(a === 'venge'\) \{[^\n]*vent\(me\(\), true\)/); assert.match(m, /else if \(a === 'cover'\)[^\n]*dome\(/); assert.match(m, /else if \(a === 'covered'\) dome\(me\(\)\)/);
-  assert.match(m, /d === 'terremoto' \|\| d === 'esmagar' \|\| d === 'investida'/);
+  { const fc = read('src/online/feel_calc.js'); for (const id of ['terremoto', 'esmagar', 'investida']) assert.match(fc, new RegExp(id + ": \\{ color: '#[0-9a-f]{6}', decal: '(crack|)'")); } // v173: o chão que racha nas sequências do Guerreiro passou para feel.js (feelChain), com as 12 sequências
   assert.match(m, /if \(st\.ember && st\.ember\.root !== b\?\.Spine2\)/); // herói trocou de corpo: a brasa é refeita
   assert.match(m, /if \(online\.me\?\.cls === 'warrior'\) heat = heatHit/); // as outras classes não esquentam
 });

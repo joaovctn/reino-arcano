@@ -71,17 +71,22 @@ function steady(on, dt) {
   if (!on && aimK <= 0) { scene.remove(AIM); aimOn = false; }
 }
 // Tiro longo: o risco da flecha fica no ar. Duas fitas cruzadas (aparece de qualquer ângulo), no máximo 5 ao mesmo tempo.
-const streaks = [], STREAK_MAT = () => new THREE.MeshBasicMaterial({ color: '#fff4c2', transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+// v173: piscina fixa. Antes cada risco criava (e depois descartava) uma geometria e um material por tiro; agora são 5 malhas montadas uma vez e reaproveitadas.
+const streaks = [], STREAK_N = 5, _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
+function streakSlot() {
+  if (streaks.length < STREAK_N) { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(36), 3).setUsage(THREE.DynamicDrawUsage)), m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff4c2', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; m.renderOrder = 4; m.visible = false; const o = { m, t: 0, life: 0, on: false }; streaks.push(o); return o; }
+  let o = streaks[0]; for (const q of streaks) { if (!q.on) return q; if (q.t / q.life > o.t / o.life) o = q; } return o; // todas em uso: a mais velha cede o lugar
+}
 function streak(a, b, w, life) {
-  while (streaks.length >= 5) { const o = streaks.shift(); scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); }
-  const d = b.clone().sub(a), len = d.length(); if (!(len > 1)) return; d.divideScalar(len); const side = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(w), up = new THREE.Vector3(0, w, 0), P = [];
-  for (const o of [side, up]) P.push(a.x - o.x, a.y - o.y, a.z - o.z, a.x + o.x, a.y + o.y, a.z + o.z, b.x + o.x * .25, b.y + o.y * .25, b.z + o.z * .25, a.x - o.x, a.y - o.y, a.z - o.z, b.x + o.x * .25, b.y + o.y * .25, b.z + o.z * .25, b.x - o.x * .25, b.y - o.y * .25, b.z - o.z * .25); // larga no arco, fina no alvo
-  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)), m = new THREE.Mesh(g, STREAK_MAT()); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); streaks.push({ m, t: 0, life });
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.hypot(dx, dy, dz); if (!(len > 1)) return; const o = streakSlot(), P = o.m.geometry.attributes.position, h = Math.hypot(dx, dz) || 1; let i = 0;
+  for (let k = 0; k < 2; k++) { const ox = k ? 0 : -dz / h * w, oy = k ? w : 0, oz = k ? 0 : dx / h * w; // duas fitas cruzadas; larga no arco, fina no alvo
+    P.setXYZ(i++, a.x - ox, a.y - oy, a.z - oz); P.setXYZ(i++, a.x + ox, a.y + oy, a.z + oz); P.setXYZ(i++, b.x + ox * .25, b.y + oy * .25, b.z + oz * .25); P.setXYZ(i++, a.x - ox, a.y - oy, a.z - oz); P.setXYZ(i++, b.x + ox * .25, b.y + oy * .25, b.z + oz * .25); P.setXYZ(i++, b.x - ox * .25, b.y - oy * .25, b.z - oz * .25); }
+  P.needsUpdate = true; o.t = 0; o.life = life; o.on = true; o.m.material.opacity = .8; o.m.visible = true; if (!o.m.parent) scene.add(o.m);
 }
 /** Acertei um monstro (só o meu golpe). O Arqueiro, de longe, deixa o risco. */
 export function marksHit(e) {
   if (online.me?.cls !== 'archer' || !e?.pos) return; const s = streakOf(distXZ(e.pos, player)); if (!s) return;
-  streak(V(player.x, groundY(player.x, player.z) + 1.35, player.z), V(e.pos.x, e.pos.y + (e.height || 1.6) * .6, e.pos.z), s.w, s.life);
+  streak(_sa.set(player.x, groundY(player.x, player.z) + 1.35, player.z), _sb.set(e.pos.x, e.pos.y + (e.height || 1.6) * .6, e.pos.z), s.w, s.life);
 }
 // Armadilha: estacas e corda escondidas no mato. Quando o monstro pisa, as estacas saltam e a corda fecha.
 const traps = new Map(), STAKE = new THREE.ConeGeometry(.09, 1.1, 5).translate(0, .55, 0), ROPE = new THREE.TorusGeometry(1, .025, 5, 28).rotateX(Math.PI / 2), WOOD = new THREE.MeshStandardMaterial({ color: '#4a3524', roughness: .9 }), HEMP = new THREE.MeshStandardMaterial({ color: '#8a7a52', roughness: 1 });
@@ -159,16 +164,16 @@ export function marksEvent(k, a, b, c, d, e, others, mobs) {
   else if (a === 'cover') { const o = others.get(b); if (o?.g) dome(o.g.position.clone()); }
   else if (a === 'covered') dome(me());
   else if (a === 'chain' && foe && d === 'guiada') rains.push({ foe, t: 0 });
-  else if (a === 'chain' && foe && (d === 'terremoto' || d === 'esmagar' || d === 'investida')) { decal('crack', foe.pos.clone(), 3.4, 3, '#ff6a1a'); for (let i = 0; i < 14; i++) glow.add(foe.pos.x + rv(1.6), foe.pos.y + .15, foe.pos.z + rv(1.6), rv(.6), rand(1.5, 4.5), rv(.6), rand(.5, 1), .16, .03, [4, 1.4, .25], [.6, .05, 0], 1, 1, 0); } // o chão racha em brasa, não só poeira
+  // v173: o chão que racha em brasa nas sequências do Guerreiro passou para online/feel.js (feelChain), que agora dá cara às 12 sequências
 }
 export function marksFrame(dt) {
   const cls = online.me?.cls, dead = online.dead; if (dead && (heat.v || orbs.length || over)) { heat = { v: 0, at: 0 }; orbs = []; over = 0; } // caiu: o ferro esfria e as brasas apagam
   if (cls === 'archer' || aimOn) steady(cls === 'archer' && !dead && hasEffect('firme'), dt);
-  for (let i = streaks.length - 1; i >= 0; i--) { const o = streaks[i]; o.t += dt; const u = o.t / o.life; if (u >= 1) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); streaks.splice(i, 1); } else o.m.material.opacity = .8 * (1 - u) ** 1.5; }
+  for (const o of streaks) { if (!o.on) continue; o.t += dt; const u = o.t / o.life; if (u >= 1) { o.on = false; o.m.visible = false; } else o.m.material.opacity = .8 * (1 - u) ** 1.5; }
   if (cls === 'mage' || mineMk.orb) trinity(cls === 'mage' && !dead, dt);
   for (const [id, o] of sigils) { const left = o.until - now(); if (left <= 0) { unsigil(id); continue; } o.g.rotation.y = -now() * .35; o.mat.opacity = Math.min(1, left) * (.38 + .14 * Math.sin(now() * 3)); }
   for (const [id, o] of traps) { if (o.snap >= 0) { o.snap += dt; const u = Math.min(1, o.snap / .12); for (const m of o.g.children) if (m !== o.rope) { m.scale.y = .22 + .78 * u; m.rotation.x *= 1 - u * .6; m.rotation.z *= 1 - u * .6; } o.rope.scale.setScalar(2.5 - 1.9 * u); o.rope.position.y = .05 + .7 * u; if (o.snap > 1.4) untrap(id); } else if (now() > o.until) untrap(id); }
-  for (let i = rains.length - 1; i >= 0; i--) { const o = rains[i]; o.t += dt; if (o.t > 1.3 || !o.foe?.pos) { rains.splice(i, 1); continue; } o.next = (o.next ?? 0) - dt; if (o.next <= 0) { o.next = .11; const p = o.foe.pos, x = p.x + rv(1.5), z = p.z + rv(1.5); streak(V(x + 1.6, p.y + 11, z + .4), V(x, p.y + .1, z), .05, .28); sparks(V(x, p.y + .15, z), 3, [3, 2.6, 1.2], 3, .2); } /* cada flecha é um risco do céu até o pé do monstro, onde ele estiver agora */ }
+  for (let i = rains.length - 1; i >= 0; i--) { const o = rains[i]; o.t += dt; if (o.t > 1.3 || !o.foe?.pos) { rains.splice(i, 1); continue; } o.next = (o.next ?? 0) - dt; if (o.next <= 0) { o.next = .11; const p = o.foe.pos, x = p.x + rv(1.5), z = p.z + rv(1.5); streak(_sa.set(x + 1.6, p.y + 11, z + .4), _sb.set(x, p.y + .1, z), .05, .28); sparks(V(x, p.y + .15, z), 3, [3, 2.6, 1.2], 3, .2); } /* cada flecha é um risco do céu até o pé do monstro, onde ele estiver agora */ }
   if (cls === 'warrior' || mineMk.ember) embers(mineMk, heroAvatar(), cls === 'warrior' && !dead ? heatNow(heat, now()) : 0, dt);
   if (steam > 0) { steam -= dt; if (!dead && Math.random() < dt * 26) glow.add(player.x + rv(.35), groundY(player.x, player.z) + rand(.9, 1.8), player.z + rv(.35), rv(.25), rand(.8, 1.8), rv(.25), rand(.7, 1.3), .1, .5, [.42, .42, .46], [.1, .1, .12], .55, .6, 0); } // vapor: a armadura esfria fumegando
   for (let i = domes.length - 1; i >= 0; i--) { const o = domes[i]; o.t += dt; const u = o.t / .5; if (u >= 1) { scene.remove(o.m); o.m.material.dispose(); domes.splice(i, 1); continue; } o.m.scale.setScalar(.6 + 1 * Math.min(1, u * 3)); o.m.material.uniforms.k.value = 1 - u * u; }
@@ -178,7 +183,7 @@ export function marksReset() {
   heat = { v: 0, at: 0 }; steam = 0; emberDrop(mineMk);
   for (const o of domes) { scene.remove(o.m); o.m.material.dispose(); } domes.length = 0;
   if (aimOn) { scene.remove(AIM); aimOn = false; } aimK = 0; AIM.visible = false;
-  for (const o of streaks) { scene.remove(o.m); o.m.geometry.dispose(); o.m.material.dispose(); } streaks.length = 0; for (const id of [...traps.keys()]) untrap(id); rains.length = 0;
+  for (const o of streaks) { o.on = false; o.m.visible = false; scene.remove(o.m); } /* a piscina fica montada: só sai da cena */ for (const id of [...traps.keys()]) untrap(id); rains.length = 0;
   orbs = []; over = 0; lastColors = []; orbDrop(mineMk); setEyeGlow(null); for (const id of [...sigils.keys()]) unsigil(id);
 }
-export const marksState = () => ({ heat: heatNow(heat, now()), embers: mineMk.ember ? mineMk.ember.list.filter(m => m.visible).length : 0, glow: mineMk.ember?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), firme: hasEffect('firme'), alvo: !!softTarget(46, .8), streaks: streaks.length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length, orbs: orbsNow(orbs, now()).map(o => o.e), over: over > 0, sigils: sigils.size });
+export const marksState = () => ({ heat: heatNow(heat, now()), embers: mineMk.ember ? mineMk.ember.list.filter(m => m.visible).length : 0, glow: mineMk.ember?.mat.uniforms.k.value || 0, steam, domes: domes.length, aim: +aimK.toFixed(2), firme: hasEffect('firme'), alvo: !!softTarget(46, .8), streaks: streaks.filter(o => o.on).length, traps: [...traps.entries()].map(([id, o]) => [id, o.snap >= 0 ? 'fechada' : 'armada']), rains: rains.length, orbs: orbsNow(orbs, now()).map(o => o.e), over: over > 0, sigils: sigils.size });

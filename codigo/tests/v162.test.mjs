@@ -13,5 +13,5 @@ test('v162: os desenhos do Arqueiro estão ligados nos avisos certos e se limpam
   const w = read('src/online/world.js'), m = read('src/online/class_marks.js');
   assert.match(w, /if \(mine\) \{ marksHit\(e\);/); assert.match(m, /if \(online\.me\?\.cls !== 'archer' \|\| !e\?\.pos\) return;/);
   assert.match(m, /steady\(cls === 'archer' && !dead && hasEffect\('firme'\), dt\)/); assert.match(m, /if \(k === 'trap'\) return trap\(a, b, c, d\);/); assert.match(m, /if \(b\) o\.snap = 0; else untrap\(a\);/);
-  assert.match(m, /while \(streaks\.length >= 5\)/); assert.match(m, /else if \(now\(\) > o\.until\) untrap\(id\)/); assert.match(m, /d === 'guiada'\) rains\.push/);
+  assert.match(m, /if \(streaks\.length < STREAK_N\)/); assert.match(m, /STREAK_N = 5/); /* v173: piscina fixa de 5 riscos, montada uma vez */ assert.match(m, /else if \(now\(\) > o\.until\) untrap\(id\)/); assert.match(m, /d === 'guiada'\) rains\.push/);
 });

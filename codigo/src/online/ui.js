@@ -30,11 +30,14 @@ import { campBack } from './camp.js';
 import { deathWear, questMats } from './forja_calc.js';
 import { riskDeathBox } from './risk.js';
 import { riskAreaAt } from './risk_calc.js';
+import { traitCss } from './feel_calc.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa', Legs: 'Calça', Boots: 'Botas' };
 let root = null, panel = null, statusEl = null, logT = 0, chatOpen = false;
 export const mkEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+// v173: prévia PARADA do traço visual de uma variação ou de um caminho (feel_calc.js): uma pastilha com a cor e o sinal, e o que se vai ver
+export function traitChip(t, label = true) { const e = mkEl('em', 'trait'), i = mkEl('i', 'trait-dot', t.icon); i.style.background = traitCss(t); i.style.color = t.color; e.append(i); if (label) e.append(mkEl('span', 'trait-txt', `${tr('Visual')}: ${tr(t.text || (t.subtle ? 'toque discreto de cor no acerto' : ''))}`)); e.dataset.trait = t.shape; return e; }
 export const mkBtn = (txt, fn, cls = '') => { const b = mkEl('button', cls, txt); b.onclick = e => { e.stopPropagation(); fn(); }; return b; };
 
 const chatBtn = () => { const b = mkBtn('💬', () => openChat(), 'on-chatbtn'); b.id = 'onchatbtn'; b.setAttribute('aria-label', 'Conversa'); return b; };

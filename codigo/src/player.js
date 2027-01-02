@@ -491,11 +491,11 @@ export function updatePlayer(dt) {
     // a câmera tem massa: fica um passo para trás na arrancada e filtra os solavancos do chão. Teleporte passa direto
     const lag = player.lag ||= { x: player.x, y: cy, z: player.z }, off = Math.hypot(player.x - lag.x, player.z - lag.z); if (off > 7 || settings.calm) { lag.x = player.x; lag.z = player.z; lag.y = cy; }
     const kh = 1 - Math.exp(-dt * 13), kv = 1 - Math.exp(-dt * (cy < lag.y ? 11 : 8)); lag.x += (player.x - lag.x) * kh; lag.z += (player.z - lag.z) * kh; lag.y += (cy - lag.y) * kv; if (Math.abs(cy - lag.y) > 4) lag.y = cy;
-    const dip = landDip(player.landT ?? 9, player.landK || 0) * (settings.calm ? 0 : .22), q = shakeAt(S.shake); camera.position.set(cx + lag.x - player.x + q[0] * .3, Math.max(minCamY, lag.y - dip + q[1] * .3), cz + lag.z - player.z);
+    const dip = landDip(player.landT ?? 9, player.landK || 0) * (settings.calm ? 0 : .22), q = shakeAt(S.shake); camera.position.set(cx + lag.x - player.x + q[0] * .3 + (S.joltX || 0), Math.max(minCamY, lag.y - dip + q[1] * .3), cz + lag.z - player.z + (S.joltZ || 0)); // v173: + tranco na direção do golpe (online/feel.js)
   } else {
     if (myAvatar) myAvatar.visible = false;
     const baseY = groundY(player.x, player.z) + 1.75 + player.jump + (player.fly || 0) + (player.ride || 0) + bob;
-    camera.position.set(player.x + rv(S.shake) * .3, Math.max(groundY(player.x, player.z) + 1.1, baseY + rv(S.shake) * .3), player.z);
+    camera.position.set(player.x + rv(S.shake) * .3 + (S.joltX || 0), Math.max(groundY(player.x, player.z) + 1.1, baseY + rv(S.shake) * .3), player.z + (S.joltZ || 0));
   }
   const K = player.kick, kv = K && !settings.calm ? Math.sin(Math.min(1, (K.t += dt) / .22) * Math.PI) * (1 - Math.min(1, K.t / .22)) * K.k : 0; if (K && K.t > .22) player.kick = null; // tranco curto na direção do corte
   if (!photoMode.on) camera.rotation.set(player.pitch + shakeAt(S.shake)[1] * .01 - kv * .012, yaw, player.roll + shakeAt(S.shake)[2] * .012 + kv * .016 * (K?.side || 0)); // no modo foto a rotação vem do lookAt da órbita

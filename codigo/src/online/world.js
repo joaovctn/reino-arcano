@@ -112,12 +112,14 @@ import { warmSup2 } from '../magic/supreme2.js';
 import { isPrep, kinClear, kinOf, kinSet } from './kin_calc.js';
 import { kinGone, onKin } from './kin.js';
 import { noteHit } from '../ui/target.js';
-import { mstMerge, mstTune } from './maestria_calc.js';
+import { mstMerge, mstModId, mstTune } from './maestria_calc.js';
 import { mstEvent } from './maestria.js';
 import { durEvent, repairEvent } from './forja.js';
 import { questMats } from './forja_calc.js';
 import { dropRisk, riskEvent, tickRisk } from './risk.js';
 import { leveledNote, onPvp } from './pvp.js';
+import { feelChain, feelFrame, feelHit, feelKill, feelNow, feelRecoil, feelReset, feelWarm, hitNumber, traitShow } from './feel.js';
+import { elemOfSkill, lifeMax, modTrait, pathTrait } from './feel_calc.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -170,16 +172,16 @@ async function enter(quiet = false) {
   if (!r || r.error) { early = null; if (quiet && !/suspensa|apagada/i.test(r?.error || '')) return false; endOnline(r?.error || 'O servidor recusou a entrada.'); return false; }
   resetMobsMmo(); clearEnemies(); clearWorld();
   online.pid = r.id; online.cat = { nodes: [], mats: {}, recipes: [], cols: [], ...r.cat, /* o site sobe antes da API: por alguns minutos o cliente novo fala com o servidor antigo */ items: Object.fromEntries(r.cat.items.map(i => [i.id, i])), quests: Object.fromEntries(r.cat.quests.map(q => [q.id, q])) };
-  Object.assign(player, { x: r.x, z: r.z, mx: 0, mz: 0, jump: 0, fly: 0 }); lastSent = null; online.dead = false; online.on = true; setTimeout(() => { if (online.on && online.me?.cls === 'mage') warmSup2('singularity'); }, 6000); /* as outras classes aquecem pela barra de técnicas */ if (online.lost) { online.lost = 0; if (r.back) banner('📶 De volta ao mesmo lugar', 2.2); } else qolStart(); lastSnap = performance.now(); setOnlineStatus(''); const q = early; early = null; for (const d of q) snapshot(d); return true;
+  Object.assign(player, { x: r.x, z: r.z, mx: 0, mz: 0, jump: 0, fly: 0 }); lastSent = null; online.dead = false; online.on = true; feelWarm(); setTimeout(() => { if (online.on && online.me?.cls === 'mage') warmSup2('singularity'); }, 6000); /* as outras classes aquecem pela barra de técnicas */ if (online.lost) { online.lost = 0; if (r.back) banner('📶 De volta ao mesmo lugar', 2.2); } else qolStart(); lastSnap = performance.now(); setOnlineStatus(''); const q = early; early = null; for (const d of q) snapshot(d); return true;
 }
 export function stopOnline() { leaving = true; online.lost = 0; const h = hub; hub = null; if (online.on || h) { online.on = false; online.me = null; online.eq3d = null; online.dead = false; clearWorld(); hideOnlineUi(); mission.marker = null; if (mmoMount.on) dismountMmoMount(); } if (h) Promise.race([h.state === 'Connected' ? h.invoke('Bye') : 0, new Promise(f => setTimeout(f, 800))]).catch(() => { /* API antiga: não conhece a despedida */ }).finally(() => h.stop().catch(() => { /* já caiu */ })); }
 function endOnline(msg) { stopOnline(); setOnlineStatus(''); if (S.playing) onlineLobby?.(); fail(msg); }
 let onlineLobby = null; export function onOnlineEnd(fn) { onlineLobby = fn; }
-function clearWorld() { clearMechFx(); dropFightHud(); marksReset(); dismissAll(); chainReset(); clearNotes(); clearCamps(); clearSigns(); clearLooks(); clearElo(); clearLift(); dropRegions(); dropRisk(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; kinGone(e); e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
+function clearWorld() { clearMechFx(); dropFightHud(); marksReset(); feelReset(); dismissAll(); chainReset(); clearNotes(); clearCamps(); clearSigns(); clearLooks(); clearElo(); clearLift(); dropRegions(); dropRisk(); dropBossShow(); for (const s of foeShots) freeShot(s.m); foeShots.length = 0; for (const e of mobs.values()) { e.guardDome?.end(false); e.guardDome = null; kinGone(e); e.alive = false; e.gone = true; e.g.__glbAnim?.dispose?.(); scene.remove(e.g); } mobs.clear(); for (const o of others.values()) dropOther(o); others.clear(); for (const c of corpses) { c.g.__glbAnim?.dispose?.(); scene.remove(c.g); } corpses.length = 0; hits.clear(); if (battle.boss?.online) battle.boss = null; }
 const call = (m, ...a) => { if (hub?.state === 'Connected') hub.send(m, ...a).catch(() => { /* a próxima foto corrige */ }); };
 
 // ---------- o que o combate avisa ----------
-online.cast = id => { if (online.dead || !hub) return; smashAhead(); const c = online.me?.cls === 'mage' ? mageSkill(id) : id; guideCast(c === 'storm' || String(c).startsWith('basic_')); chainCast(online.me?.cls, c); autoCast[c] = performance.now(); call('Cast', c, +player.yaw.toFixed(3)); };
+online.cast = id => { if (online.dead || !hub) return; smashAhead(); const c = online.me?.cls === 'mage' ? mageSkill(id) : id; guideCast(c === 'storm' || String(c).startsWith('basic_')); chainCast(online.me?.cls, c); autoCast[c] = performance.now(); myCast.id = c; myCast.at = autoCast[c]; { const t = modTrait(mstModId(online.me, online.cat, c)); if (t) traitShow(t, player.x, groundY(player.x, player.z), player.z, -Math.sin(player.yaw), -Math.cos(player.yaw)); } call('Cast', c, +player.yaw.toFixed(3)); };
 online.hit = (e, kind) => {
   if (online.dead || !e.netId) return;
   if (online.me?.cls === 'mage') { const s = { bolt: 'storm', ice: 'ice' }[kind], now = performance.now(); if (s && now - (autoCast[s] || 0) > 330) online.cast(s); } // raio e nevasca são canais: cada pulso é um lançamento
@@ -203,7 +205,8 @@ function snapshot(d) {
   if (online.dead && !d.dead) online.dead = false; // quem diz que você se levantou é o servidor (sem isto a tela de morte não saía)
   onSky(d.sky); online.count = d.on; stats.hp = d.hp; stats.mp = d.mp; raidSys.stamina = d.st; online.party = d.pt || []; if (d.ef) onEffects(d.ef); if (d.mt) onMeter(d.mt); online.run = d.run; online.vale = d.vale; online.inv = d.inv; online.titan = d.titan; online.hunt = d.hunt; online.gr = d.gr; online.rift = d.rift; online.pd = d.pd; online.cart = d.cart; online.nd = d.nd; online.arena = d.arena; online.city = (d.city || ',').split(',');
   for (const m of d.mobs) addMob(m); for (const w of d.who) addOther(w);
-  const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); if (st === 3 && e.rawSt !== 3 && !e.hop && !d.ev.some(v => v[0] === 'kin' && v[1] === id && isPrep(v[2]))) { strikeCue(e); warnSwing(e); if (!d.ev.some(v => v[0] === 'tele' || v[0] === 'mech')) bossSwing(e); } e.rawSt = st; e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
+  const seen = new Set(); for (const [id, x, z, r, hp, st, fx] of d.m) { const e = mobs.get(id); seen.add(id); if (!e) continue; pushSample(e.buf, { t: now, x, z, r, st }); if (st === 3 && e.rawSt !== 3 && !e.hop && !d.ev.some(v => v[0] === 'kin' && v[1] === id && isPrep(v[2]))) { strikeCue(e); warnSwing(e); if (!d.ev.some(v => v[0] === 'tele' || v[0] === 'mech')) bossSwing(e); } e.rawSt = st; e.drop = e.hp / e.maxHp - hp; e.hp = Math.max(.001, hp) * e.maxHp; e.fx = fx; }
+  lifeScale(d.ev); // v173: quanto da vida cada golpe deste pacote tirou (a tela só recebe a vida em fração)
   for (const ev of d.ev) try { if (online.me?.inst) { if (ev[0] === 'inv' || ev[0] === 'hunt' && ev[1] !== 'win') continue; S.hush = AFAR.has(ev[0]); } event(ev); } catch (e) { console.warn('[online]', ev[0], e); } finally { S.hush = false; }
   for (const [id, e] of mobs) if (!seen.has(id)) { mobs.delete(id); e.guardDome?.end(false); e.guardDome = null; kinGone(e); if (e.alive) { e.alive = false; e.gone = true; scene.remove(e.g); } }
   const ps = new Set(); for (const [id, x, z, r, hp, st, mk] of d.p) { const o = others.get(id); ps.add(id); if (o) { pushSample(o.buf, { t: now, x, z, r, st }); o.hp = hp; o.mark = mk || ''; } }
@@ -223,12 +226,26 @@ function addMob([id, sp, name, lv, scale, passive, pid, job]) {
 }
 const lastBy = new Map(); // quem acertou cada monstro por último: decide como o corpo cai
 function killMob(e) { e.guardDome?.end(false); e.guardDome = null; // a queda é só do navegador: recompensa, contagem e missão vêm do servidor
-  mobs.delete(e.netId); e.alive = false; e.gone = true; if (e.contactShadow) e.contactShadow.visible = false; sound.mobDie(e, e.pos); e.g.__glbAnim?.play('die', .12, true); const hit = lastBy.get(e.netId) || null; lastBy.delete(e.netId); const f = startFall(e, hit); deathBurst(e, f, hit?.crit); corpses.push({ g: e.g, t: 0, y: e.g.position.y, f }); dust(e.pos, 5, 1, 2); deathLook(e);
+  mobs.delete(e.netId); e.alive = false; e.gone = true; if (e.contactShadow) e.contactShadow.visible = false; sound.mobDie(e, e.pos); e.g.__glbAnim?.play('die', .12, true); const hit = lastBy.get(e.netId) || null; lastBy.delete(e.netId); const f = startFall(e, hit); deathBurst(e, f, hit?.crit); feelKill(e, hit); corpses.push({ g: e.g, t: 0, y: e.g.position.y, f }); dust(e.pos, 5, 1, 2); deathLook(e);
 }
-// anota o golpe: de onde veio, com que arma e para que lado
-function blow(e, by, crit) {
-  if (by === online.pid) { S.lastBlow = performance.now(); lastBy.set(e.netId, { x: player.x, z: player.z, cls: online.me?.cls, stance: online.me?.stance, crit: !!crit, side: (player.combo || 0) % 2 ? 1 : -1 }); return; }
-  const o = others.get(by); if (o) lastBy.set(e.netId, { x: o.g.position.x, z: o.g.position.z, cls: o.cls, stance: o.eq?.staff?.weaponStyle, crit: !!crit });
+// v173: a vida do monstro chega como fração (0..1) e o dano como número. Somando o dano do pacote e olhando quanto a fração caiu, a tela
+// descobre a vida cheia dele (e.realMax) sem o servidor mandar nada a mais. É o que dá a "fatia de vida tirada" da força do golpe.
+function lifeScale(evs) {
+  for (const v of evs) if (v[0] === 'dmg' && v[2] > 0) { const e = mobs.get(v[1]); if (e) e.acc = (e.acc || 0) + v[2]; }
+  for (const v of evs) if (v[0] === 'dmg') { const e = mobs.get(v[1]); if (!e || !e.acc) continue; if (e.drop >= .004) e.realMax = lifeMax(e.acc, e.drop, e.realMax); e.acc = 0; }
+}
+// anota o golpe: de onde veio, com que arma, para que lado e com que força (o abate usa isto: fx/deathfall.js e feelKill)
+function blow(e, by, crit, force = 0, who = null) {
+  if (by === online.pid) { S.lastBlow = performance.now(); lastBy.set(e.netId, { x: player.x, z: player.z, cls: online.me?.cls, stance: online.me?.stance, crit: !!crit, side: (player.combo || 0) % 2 ? 1 : -1, force, mine: true, from: null, elem: who?.elem }); return; }
+  const o = others.get(by); if (o) lastBy.set(e.netId, { x: o.g.position.x, z: o.g.position.z, cls: o.cls, stance: o.eq?.staff?.weaponStyle, crit: !!crit, force, mine: false, from: o.g.position, elem: who?.elem });
+}
+// quem bateu, para a assinatura do golpe: classe, de onde, o elemento da última técnica (Mago) e o traço da variação/caminho dela. Um objeto só, reaproveitado.
+const WHO = { id: 0, cls: '', from: null, elem: null, accent: null, skill: '' }, myCast = { id: '', at: 0 }; let accMe = null, accCat = null; const accMemo = new Map();
+function myAccent(id) { const me = online.me; if (me !== accMe || online.cat !== accCat) { accMe = me; accCat = online.cat; accMemo.clear(); } let t = accMemo.get(id); if (t === undefined) { const k = me?.path?.[id]; t = modTrait(mstModId(me, online.cat, id)) || pathTrait(k ? online.cat?.paths?.[id]?.find(x => x.key === k) : null); accMemo.set(id, t); } return t; }
+function whoHit(by) {
+  WHO.id = by; WHO.from = null; WHO.elem = null; WHO.accent = null; WHO.skill = ''; const now = performance.now();
+  if (by === online.pid) { WHO.cls = online.me?.cls || 'warrior'; if (myCast.id && now - myCast.at < 3500) { WHO.skill = myCast.id; WHO.elem = elemOfSkill(myCast.id); WHO.accent = myAccent(myCast.id); } return WHO; }
+  const o = others.get(by); WHO.cls = o?.cls || 'warrior'; WHO.from = o?.g.position || null; if (o?.last && now - o.last.at < 3500) { WHO.skill = o.last.id; WHO.elem = o.last.elem; WHO.accent = o.last.accent; } return WHO;
 }
 const ECHO_RING = new THREE.RingGeometry(.55, .8, 24).rotateX(-Math.PI / 2), ECHO_MAT = new THREE.MeshBasicMaterial({ color: '#8fd8ff', transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 const itemName = id => { const i = online.cat?.items[id]; return i ? `${i.icon} ${i.name}` : id; };
@@ -236,14 +253,11 @@ const AFAR = new Set(['night', 'grudge', 'rift', 'titan', 'hunt']); // lá dentr
 function event(ev) {
   const [k, a, b, c, by] = ev, e = mobs.get(a);
   if (k === 'dmg' && e) {
-    if (c === 2 || c === 3) { if (distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.7), e.height + .1, 0)), String(b), c === 2 ? '#fb923c' : '#a3d65a'); e.flash = Math.max(e.flash, .35); return; } // fogo e veneno: número pequeno, sem travar a tela
+    if (c === 2 || c === 3) { if (distXZ(e.pos, player) < 30) hitNumber(e, b, 'dot', 0, by === online.pid, c === 2 ? '#fb923c' : '#a3d65a'); e.flash = Math.max(e.flash, .35); return; } // fogo e veneno: número pequeno, sem travar a tela
     if (b <= 0) { popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), c === 9 ? 'esquivou' : c === 8 ? 'escudo' : 'recuando', '#94a3b8'); return; }
-    e.flinch = e.worldBoss ? .35 : 1; blow(e, by, c);
-    if (c === 6) { e.flash = .5; sparks(e.pos.clone().add(V(0, e.height * .55, 0)), 5, [4, 4, 3], 4); } // o escudeiro aparou
-    if (c === 6 || c === 7) { popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, 0)), c === 6 ? `🛡️ ${b}` : `${b} pelas costas!`, c === 6 ? '#93c5fd' : '#fde047'); if (c === 7) { e.flash = 1; sound.mobHit(e, e.pos, true); } return; }
-    e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) { marksHit(e); noteHit(e); const w = Math.min(1, b / Math.max(1, (e.maxHp || e.hpMax || b * 20) * .12)); S.hitStop = Math.max(S.hitStop || 0, (c ? .06 : .035) + .06 * w); if (w > .5) S.shake = Math.max(S.shake, .3 * w); } // golpe que arranca um pedaço da vida pesa mais
-    if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
-  } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); if ((e.boss || e.worldBoss) && distXZ(e.pos, player) < 45) { S.hitStop = Math.max(S.hitStop || 0, .6); S.shake = Math.max(S.shake, .9); triggerFovPunch?.(5); } kinGone(e); killMob(e); } // o último golpe no chefe passa devagar
+    const mine = by === online.pid, who = whoHit(by), force = feelHit(e, b, c, mine, who); blow(e, by, c === 1, force, who); // v173: um ponto só decide pausa, câmera, recuo, clarão, número, som e a assinatura da classe (online/feel.js)
+    if (c === 6) return; if (mine) { marksHit(e); noteHit(e); }
+  } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); if ((e.boss || e.worldBoss) && distXZ(e.pos, player) < 45) { S.shake = Math.max(S.shake, feelNow() === 'full' ? .9 : feelNow() === 'soft' ? .3 : 0); if (feelNow() === 'full') { S.hitStop = Math.max(S.hitStop || 0, .6); triggerFovPunch?.(5); } } kinGone(e); killMob(e); } // v173: o abate pesa pelo golpe (feelKill); o instante lento do abate de CHEFE continua (só no nível cheio do ajuste de impacto)
   else if (k === 'hurt') { marksHurt(a); stats.hurtT = .6; S.hurtK = Math.min(1, .22 + a / Math.max(1, stats.maxHp) * 3.2); /* golpe leve, borda leve: a tela não fica vermelha à toa */ stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
   else if (k === 'heal') popNumber(V(player.x, groundY(player.x, player.z) + 2.5, player.z), `+${a}`, '#4ade80');
   else if (k === 'healed') { feed(`💚 ${a} curou você`); shockRing(V(player.x, groundY(player.x, player.z), player.z), [.6, 2.2, .6], 1, 5, .6, .25); sound.heal(); }
@@ -251,9 +265,9 @@ function event(ev) {
   else if (k === 'xp') { qolEvent(k, a); feedXp(a); }
   else if (k === 'loot') { qolEvent(k, a); lootFound(a); }
   else if (k === 'lvl') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position; if (p) { decal('rune', p, 3.2, 2.2, '#e5b94c'); beam(p.clone(), [2.6, 2, .8], 16, 1.3, 1); } if (a === online.pid) { levelCard(b); banner(`⭐ Você alcançou o nível ${b}!`, 3); sound.levelUp(); } }
-  else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (ev[5] && o && distXZ(o.g.position, player) < 45) { const f = V(-Math.sin(c), 0, -Math.cos(c)), q = o.g.position.clone(); burstOut(Math.min(2, ev[5]), q, o.cls); chargeShow(b, ev[5], q, f, aimedSpot(q, f, mobs.values())); } }
+  else if (k === 'cast') { const o = others.get(a); remoteCast(o, b, c, by); if (o) { const tag = String(by || ''), mod = modTrait(ev[6]), L = o.last ||= { id: '', at: 0, elem: null, accent: null }; L.id = b; L.at = performance.now(); L.elem = elemOfSkill(b); L.accent = mod || pathTrait(tag[0] === 'a' || tag[0] === 'b' ? online.cat?.paths?.[b]?.find(x => x.key === tag[0]) : null); if (mod && distXZ(o.g.position, player) < 45) traitShow(mod, o.g.position.x, o.g.position.y, o.g.position.z, -Math.sin(c), -Math.cos(c)); } /* v173: o traço da variação de maestria do outro (ev[6] vem do servidor) */ if (ev[5] && o && distXZ(o.g.position, player) < 45) { const f = V(-Math.sin(c), 0, -Math.cos(c)), q = o.g.position.clone(); burstOut(Math.min(2, ev[5]), q, o.cls); chargeShow(b, ev[5], q, f, aimedSpot(q, f, mobs.values())); } }
   else if (k === 'lift' || k === 'lifted' || k === 'up') liftEvent(k, a, b);
-  else if (k === 'sign' || k === 'sacr' || k === 'part' || k === 'trap' || k === 'snap' || k === 'circle' || k === 'plague') { signEvent(k, a, b, c, by, ev[5], others, mobs); marksEvent(k, a, b, c, by, ev[5], others, mobs); }
+  else if (k === 'sign' || k === 'sacr' || k === 'part' || k === 'trap' || k === 'snap' || k === 'circle' || k === 'plague') { signEvent(k, a, b, c, by, ev[5], others, mobs); marksEvent(k, a, b, c, by, ev[5], others, mobs); if (k === 'sign' && a === 'chain') { const foe = mobs.get(b); if (foe) feelChain(by, foe, c, c === online.pid, whoHit(c)); } }
   else if (k === 'slip') { if (a === online.pid) { S.slowmo = Math.max(S.slowmo || 0, .5); banner(tr('⚡ ESQUIVA PERFEITA! 3 s de golpes críticos'), 2); sound.shield?.(); } else { const o = others.get(a); if (o && distXZ(o.g.position, player) < 40) popNumber(o.g.position.clone().setY(o.g.position.y + 2.6), '⚡', '#fde047'); } }
   else if (k === 'bond' || k === 'elo') eloEvent(k, a, b, c, by, ev[5]); else if (k === 'duo') eloEvent(k, e, b, c);
   else if (k === 'rise') { const t = others.get(a), p = others.get(b); if (t) feed(p ? `🤝 ${p.name} ${tr('levantou')} ${t.name}` : `🤝 ${tr('Você levantou')} ${t.name}`); }
@@ -380,12 +394,12 @@ function remoteCast(o, id, yaw, path) { // o golpe do amigo, resumido: movimento
 let nameT = 0; const _p = new THREE.Vector3();
 export function onlineMobTick(e, dt) {
   const s = sample(e.buf, performance.now() - DELAY); if (!s) return; if (!e.g.visible) { e.g.visible = true; e.pos.set(s.x, groundY(s.x, s.z), s.z); }
-  const vx = s.x - e.pos.x, vz = s.z - e.pos.z, v = Math.hypot(vx, vz) / Math.max(dt, .001); e.pos.set(s.x, groundY(s.x, s.z), s.z); let dr = Math.atan2(Math.sin(s.r - e.g.rotation.y), Math.cos(s.r - e.g.rotation.y)); e.g.rotation.y += dr * Math.min(1, dt * 12);
+  const vx = s.x - (e.pos.x - (e.kx || 0)), vz = s.z - (e.pos.z - (e.kz || 0)), v = Math.hypot(vx, vz) / Math.max(dt, .001); e.pos.set(s.x, groundY(s.x, s.z), s.z); if (e.rcA > 0) { const k = feelRecoil(e, dt); e.kx = e.rcX * k; e.kz = e.rcZ * k; e.pos.x += e.kx; e.pos.z += e.kz; } else if (e.kx || e.kz) e.kx = e.kz = 0; /* v173: o recuo do golpe é só do desenho; a velocidade da animação desconta ele */ let dr = Math.atan2(Math.sin(s.r - e.g.rotation.y), Math.cos(s.r - e.g.rotation.y)); e.g.rotation.y += dr * Math.min(1, dt * 12);
   e.spd = (e.spd || 0) + (v - (e.spd || 0)) * Math.min(1, dt * 8); if (s.st === 2 && e.was !== 2 && e.was !== 3) sound.mobAggro(e, e.pos); if (s.st === 3 && e.was !== 3) { e.swing = .7; sound.mobSwing(e, e.pos); } e.was = s.st; e.swing = Math.max(0, e.swing - dt);
   if (e.hop) { const h = e.hop; h.t += dt; const u = (h.t - h.wind) / h.air; if (u >= 1) e.hop = null; else if (u > 0) { if (h.up) e.pos.y += Math.sin(u * Math.PI) * 2; e.swing = Math.max(e.swing, .1); } } e.guardDome?.follow();
   e.g.userData.live?.(e, dt, performance.now() / 1000);
   if (e.swing > 0) e.g.__glbAnim?.play('attack'); else e.g.__glbAnim?.move(e.spd);
-  e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16; lensGuard(e.g, camera.position, e.height || 2); poiseTick(e, dt); mobLunge(e.g, e.swing > 0 ? 1 - e.swing / .7 : 0, e.boss || e.huge); // o corpo acusa o golpe
+  e.flinch = Math.max(0, (e.flinch || 0) - dt * 4.5); e.g.rotation.x = -Math.sin(e.flinch * Math.PI) * .16 * (e.flK ?? 1); lensGuard(e.g, camera.position, e.height || 2); poiseTick(e, dt); mobLunge(e.g, e.swing > 0 ? 1 - e.swing / .7 : 0, e.boss || e.huge); // o corpo acusa o golpe
 }
 // ---------- efeitos presos ao monstro: quem joga de outra classe precisa VER que dá para combinar ----------
 function showFx(e) { const f = e.fx, h = e.height || 2, r = e.radius || .7, x = e.pos.x + rv(r), z = e.pos.z + rv(r), y = e.pos.y + rand(.2, h); e.frozen = f & 1 ? .2 : 0; if (Math.random() > .5) return;
@@ -422,7 +436,7 @@ export function updateOnline(dt) {
     o.talkT -= dt; o.gestT = Math.max(0, (o.gestT || 0) - dt); if (labels || o.talkT > 5.9) { const l = `${o.gestT > 0 ? o.gest + ' ' : ''}${o.clan ? `[${o.clan}] ` : ''}${o.name} · ${o.reborn ? '✦' + o.reborn + ' ' : ''}Nv ${o.lv}${o.title ? `\n${tr(o.title)}` : ''}${o.talkT > 0 ? `\n“${o.talk}”` : ''}`; if (l !== o.label) o.tag.textContent = o.label = l; }
     const q = toScreen(_p.set(s.x, g.position.y + 2.35, s.z)), near = distXZ(g.position, player) < 45 && !((online.arena || online.vale) && [...mobs.values()].some(m => m.rival === o.id)); o.tag.style.display = q.front && near ? 'block' : 'none'; if (near) o.tag.style.transform = `translate(${q.x}px,${q.y}px) translate(-50%,-100%)`;
   }
-  looksFrame(dt, performance.now(), mobs); marksFrame(dt); marksOthers(others, dt); signFrame(performance.now()); chainHintFrame(); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
+  looksFrame(dt, performance.now(), mobs); marksFrame(dt); feelFrame(dt); marksOthers(others, dt); signFrame(performance.now()); chainHintFrame(); notesFrame(performance.now()); campFrame(performance.now(), dt); liftNear(fallen); eloFrame(!!fallen && !online.dead);
   let boss = null; for (const e of mobs.values()) if (e.worldBoss && e.alive && distXZ(e.pos, player) < 60) boss = e; if (boss) battle.boss = boss; else if (battle.boss?.online) battle.boss = null; tickBossShow(boss);
   tickSpecs(dt, others); tickReborn(dt, others); tickCompanions(dt, others); tickWild(dt); tickRuins(dt); tickAlley(dt); tickOnlineUi(dt); tickFightHud(); tickRegions(dt); tickRisk(dt); tickMoon(dt); if ((moonT -= dt) <= 0) { moonT = 1.2; for (const e of mobs.values()) { dressBody(e); moonlit(e.g); } } for (const e of mobs.values()) if (e.worldBoss || e.huge) tickBossWear(e, dt); tickValeHud(); tickHomeDoor(); tickDeeds(dt); tickGuide(dt);
 }

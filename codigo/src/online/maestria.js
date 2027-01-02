@@ -3,12 +3,13 @@
 import { online } from './state.js';
 import { lang, tr } from '../ui/i18n.js';
 import { skillName } from './world.js';
-import { feed, mkBtn, mkEl, openPanel, redrawPanel } from './ui.js';
+import { feed, mkBtn, mkEl, openPanel, redrawPanel, traitChip } from './ui.js';
 import { mstCards, mstOn, mstPending, mstUpText } from './maestria_calc.js';
 import { armById } from '../meta/arms_calc.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
 import { SPELL } from '../magic/spells.js';
+import { modTrait } from './feel_calc.js';
 // @imports-end
 // o próximo marco e as variações escolhidas. Só desenha o que o servidor mandou e pede a escolha por act(): Zone.Maestria.cs confere.
 const act = (...a) => online.act('Act', 'mst', a.map(String));
@@ -27,7 +28,7 @@ function card(c, me, cat) {
     const box = mkEl('div', `mst-ch${k.open ? '' : ' shut'}${k.open && !k.picked ? ' wait' : ''}`), two = mkEl('div', 'mst-two'); box.append(mkEl('b', 'mst-cht', `${k.open ? '' : '🔒 '}${tr('Nv')} ${k.at} · ${techName(k.skill)}`));
     for (const o of k.opts) {
       const id = `${c.id}:${k.at}:${o.key}`, is = k.picked === o.key, swap = !!k.picked && !is, x = mkBtn('', () => { if (swap && sure !== id) { sure = id; redrawPanel(); return; } sure = ''; act('pick', c.id, k.at, o.key); }, `mst-opt${is ? ' on' : ''}`);
-      x.append(mkEl('b', '', `${is ? '✔' : o.key === 'a' ? '◆' : '◇'} ${tr(o.name)}`), mkEl('small', '', o.text)); if (swap && k.open) x.append(mkEl('span', '', sure === id ? 'Toque de novo para confirmar' : `${tr('Trocar por')} ${cat.mst.swap} 🪙`));
+      x.append(mkEl('b', '', `${is ? '✔' : o.key === 'a' ? '◆' : '◇'} ${tr(o.name)}`), mkEl('small', '', o.text)); { const t = modTrait(o.id); if (t) x.append(traitChip(t)); } /* v173: o que esta variação muda no DESENHO da técnica */ if (swap && k.open) x.append(mkEl('span', '', sure === id ? 'Toque de novo para confirmar' : `${tr('Trocar por')} ${cat.mst.swap} 🪙`));
       x.disabled = !k.open || is || swap && me.gold < cat.mst.swap; two.append(x);
     }
     box.append(two); d.append(box);

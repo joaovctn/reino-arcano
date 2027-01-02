@@ -4759,4 +4759,25 @@ export const EN2 = {
   // v172: queda com a conexão fora
   'Você caiu enquanto estava sem conexão.': 'You fell while you were disconnected.',
   'Seu ouro e seus itens estão a salvo.': 'Your gold and items are safe.',
+  // v173: o golpe sentido
+  '💥 Impacto dos golpes': '💥 Hit impact',
+  'Cheio': 'Full',
+  'Suave (sem pausa, câmera quase parada)': 'Soft (no hit pause, camera nearly still)',
+  'Visual': 'Look',
+  'costas': 'back',
+  'golpe maior, brasa pesada': 'bigger strike, heavy embers',
+  'riscos finos e rápidos': 'thin, fast streaks',
+  'brilho contido, azul': 'restrained blue glow',
+  'fagulhas amarelas': 'yellow sparks',
+  'elos cinzentos no chão': 'grey links on the ground',
+  'estalo branco-dourado': 'white-gold snap',
+  'gotas que voltam a você': 'drops that flow back to you',
+  'fio vermelho que pinga': 'red dripping edge',
+  'três riscos abertos': 'three spread arcs',
+  'um ponto só, claro': 'a single bright point',
+  'anel que demora a apagar': 'a ring that lingers',
+  'anel que fecha de uma vez': 'a ring that snaps shut',
+  'toque discreto de cor no acerto': 'subtle tint on hit',
+  // v173b
+
 };

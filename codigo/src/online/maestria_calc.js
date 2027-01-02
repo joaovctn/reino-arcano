@@ -52,6 +52,12 @@ export function mstTune(me, cat, skill) {
   for (const v of r.vars[arm] || []) { const k = pick[`${arm}:${v.at}`]; if (v.skill === skill && k && lv >= v.at) { const d = r.mods[v[k]]; if (!d) break; return { cd: (d.cd ?? 1) * mark, cost: d.cost ?? 1, buffT: d.buffT || 0, name: d.name }; } }
   return mark < 1 ? { cd: mark, cost: 1, buffT: 0, name: '' } : null;
 }
+// v173: o id do molde que vale AGORA para esta técnica ('' quando nenhum): é o que decide o traço visual (feel_calc.js: MOD_TRAIT). Mesma conferência de mstTune.
+export function mstModId(me, cat, skill) {
+  const r = rule(cat), arm = me?.stance, pick = me?.mst?.pick; if (!r || !arm || !pick) return ''; const lv = mstLevel(me.mst.xp?.[arm], cat);
+  for (const v of r.vars[arm] || []) { const k = pick[`${arm}:${v.at}`]; if (v.skill === skill && k && lv >= v.at) return r.mods[v[k]] ? v[k] : ''; }
+  return '';
+}
 // junta o caminho da técnica (ou nada) com a variação de maestria: o formato é o de online.tech, que o resto do jogo já lê
 export function mstMerge(tech, tune) { if (!tune) return tech; const t = tech || { key: '', master: false }; return { ...t, cd: (t.cd || 1) * tune.cd, cost: (t.cost || 1) * tune.cost, buffT: (t.buffT || 0) + tune.buffT }; }
 // o aviso de subida: texto curto e, se o nível é um marco de bônus, o que ele deu

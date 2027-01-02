@@ -13,6 +13,7 @@ import { tr } from '../ui/i18n.js';
 import { dust, sparks } from '../fx/particles.js';
 import { sound } from '../core/audio.js';
 import { partLook } from './looks.js';
+import { feelWord } from './feel.js';
 // @imports-end
 // Armadilha do Arqueiro e círculo do Mago são um anel só cada (pouca tinta na tela: o celular agradece).
 // sequências: duas técnicas que já existiam, na ordem certa (Zone.Chain.cs)
@@ -35,8 +36,8 @@ export function signEvent(k, a, b, c, d, e, others, mobs) {
     const mine = c === online.pid, foe = mobs.get(b);
     if (a === 'venge' && foe) { pop(foe.pos, foe.height + 1.6, `⚔️ ${tr('VINGANÇA')}!`, '#fb923c'); sparks(foe.pos.clone().setY(foe.pos.y + foe.height * .6), 18, [4, 1.6, .4], 9, .5); if (mine) { S.shake = Math.max(S.shake, .5); sound.shockwave?.(); } }
     else if (a === 'over' && foe) { pop(foe.pos, foe.height + 1.6, `✨ ${tr('SOBRECARGA')}!`, '#c4b5fd'); sparks(foe.pos.clone().setY(foe.pos.y + foe.height * .6), 22, [2.4, 1.6, 4], 10, .6); if (mine) { S.shake = Math.max(S.shake, .5); sound.shockwave?.(); } }
-    else if (a === 'chain' && foe) { pop(foe.pos, foe.height + 2, `⛓️ ${tr(CHAIN_NAMES[d] || d)}!`, '#fbbf24'); sparks(foe.pos.clone().setY(foe.pos.y + foe.height * .6), 14, [4, 2.6, .5], 8, .45); if (mine) { S.shake = Math.max(S.shake, .4); once('chain', `⛓️ ${tr('Sequência: duas técnicas na ordem certa, no mesmo monstro, e a segunda sai mais forte. Cada classe tem três.')}`); } }
-    else if (a === 'steady' && foe && mine) pop(foe.pos, foe.height + 1.6, `🎯 ${tr('MIRA FIRME')}!`, '#fde047');
+    else if (a === 'chain' && foe) { if (mine) { /* v173: a palavra, a tinta e o acorde da sequência saem de online/feel.js (feelChain) */ once('chain', `⛓️ ${tr('Sequência: duas técnicas na ordem certa, no mesmo monstro, e a segunda sai mais forte. Cada classe tem três.')}`); } }
+    else if (a === 'steady' && foe && mine) feelWord(`🎯 ${tr('MIRA FIRME')}!`, '#fde047', foe.pos.x, foe.pos.y + foe.height + 1.75, foe.pos.z, c); // v173: mesma vez das palavras de destaque (1 a cada 0,6 s por herói): não empilha com o nome da sequência
     else if (a === 'trinity') { banner(`✨ ${tr('SOBRECARGA armada: a próxima magia forte sai 60% maior')}`, 2.6); sound.shield?.(); }
     else if (a === 'elem') { pop(me(), 2.6, `✨ ${b}/3`, '#c4b5fd'); once('trinity', `✨ ${tr('Mago: acerte três elementos diferentes em 8 s para armar a Sobrecarga')}`); }
     else if (a === 'blood') { pop(me(), 2.4, `🩸 -${b}`, '#f87171'); once('blood', `🩸 ${tr('Sem mana, o Mago das Trevas paga a magia com a própria vida, e ela sai 20% mais forte')}`); }

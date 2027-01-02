@@ -4,10 +4,11 @@ import { HERO_CLASSES, allSkills } from '../meta/classes_calc.js';
 import { online, techRank } from './state.js';
 import { MAGE_TEXT, MAGE_TREE, openSpellSlots } from '../ui/spell_slots.js';
 import { SPELL } from '../magic/spells.js';
-import { closePanel, mkBtn, mkEl, openPanel, redrawPanel } from './ui.js';
+import { closePanel, mkBtn, mkEl, openPanel, redrawPanel, traitChip } from './ui.js';
 import { drawPlans } from './frost.js';
 import { guideOpen } from './guide.js';
 import { openTalents, talentsLeft } from './talents.js';
+import { pathTrait } from './feel_calc.js';
 // @imports-end
 // Aqui só se mostra e se pede: quem conta os acertos, cobra o ouro e aplica o dano é o servidor (Zone.Growth.cs).
 let sel = null;
@@ -44,7 +45,7 @@ function detail(s) {
   d.append(mkEl('p', 'on-empty', t.next ? 'Sobe de nível quando você usa a habilidade em luta. Cada nível dá +5% de dano.' : 'Você já domina esta habilidade.'));
   if (paths.length) {
     d.append(mkEl('b', 'tr-sub', t.r < 2 ? '🔒 Caminho: abre no nível 2 da habilidade' : t.path ? 'Caminho escolhido' : 'Escolha um caminho')); const r = mkEl('div', 'on-paths tr-fork');
-    for (const p of paths) { const is = t.path === p.key, x = mkBtn('', () => online.act('Act', 'path', [s.id, p.key]), 'on-path' + (is ? ' on' : '')); x.append(mkEl('b', '', `${is ? '✔' : p.key === 'a' ? '◆' : '◇'} ${p.name}`), mkEl('small', '', p.text)); x.disabled = t.r < 2 || is; if (t.path && !is) x.append(mkEl('small', '', `Trocar: ${cat.swap} 🪙`)); r.append(x); } d.append(r);
+    for (const p of paths) { const is = t.path === p.key, x = mkBtn('', () => online.act('Act', 'path', [s.id, p.key]), 'on-path' + (is ? ' on' : '')); x.append(mkEl('b', '', `${is ? '✔' : p.key === 'a' ? '◆' : '◇'} ${p.name}`), mkEl('small', '', p.text)); { const t = pathTrait(p); if (t) x.append(traitChip(t)); } /* v173: a cor que este caminho deixa no acerto */ x.disabled = t.r < 2 || is; if (t.path && !is) x.append(mkEl('small', '', `Trocar: ${cat.swap} 🪙`)); r.append(x); } d.append(r);
   }
   if (M) { const x = mkEl('div', 'on-master' + (t.master ? ' on' : '')); x.append(mkEl('b', '', `${t.master ? '👑' : '♛'} ${M.name}`), mkEl('small', '', M.text), ...(t.master ? [] : [mkEl('small', '', `Forma mestre: nível ${cat.masterRank} da habilidade e um caminho escolhido.`)])); d.append(x); }
   if (online.me.cls === 'mage') { d.append(mkEl('p', 'on-empty', 'O caminho e a forma mestre também mudam o desenho da magia.')); if (s.id !== 'storm') d.append(mkBtn('✏️ Pôr num botão da tela', () => { closePanel(); openSpellSlots({ pick: s.id }); }, 'on-main')); }

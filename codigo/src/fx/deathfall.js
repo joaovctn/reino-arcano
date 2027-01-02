@@ -21,7 +21,7 @@ export function fallKind(cls, stance, boss) {
 }
 // hit: { x, z, cls, stance, crit, side } de quem deu o último golpe
 export function startFall(e, hit) {
-  const boss = e.boss || e.worldBoss || e.huge, F = FALLS[fallKind(hit?.cls, hit?.stance, boss)], k = (hit?.crit ? 1.35 : 1) / Math.max(1, Math.sqrt((e.radius || .6) / .6));
+  const boss = e.boss || e.worldBoss || e.huge, F = FALLS[fallKind(hit?.cls, hit?.stance, boss)], k = (hit?.crit ? 1.35 : 1) * (1 + .45 * (hit?.force || 0)) / Math.max(1, Math.sqrt((e.radius || .6) / .6)); // v173: golpe final mais forte arremessa mais longe
   const dx = hit ? e.pos.x - hit.x : rv(1), dz = hit ? e.pos.z - hit.z : rv(1), d = Math.hypot(dx, dz) || 1, nx = dx / d, nz = dz / d, s = (hit?.side || (Math.random() < .5 ? -1 : 1));
   const clip = !!e.g.__glbAnim?.actions?.die;
   if (e.plunge) { const px = e.plunge.x - e.pos.x, pz = e.plunge.z - e.pos.z, l = Math.hypot(px, pz) || 1; return { F: FALLS.heavy, nx: px / l, nz: pz / l, vx: px / l * 9, vz: pz / l * 9, vy: 4, h: 0, turn: 2, roll: 0, rollV: 6, clip, lie: 0, bounced: true, wither: false, yaw: e.g.rotation.y, puff: 9, abyss: e.g.position.y }; } // empurrado da ilha
