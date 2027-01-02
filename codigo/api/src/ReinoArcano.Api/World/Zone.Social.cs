@@ -21,7 +21,7 @@ public class WorldDocs
     public Dictionary<int, Dictionary<string, Ghost>> Ghosts { get; set; } = []; // lutas gravadas contra chefes (Zone.Ghost.cs)
     public Dictionary<int, Baton> Batons { get; set; } = []; // revezamento do Abismo (Zone.Abyss.cs)
     public List<Note> Notes { get; set; } = []; // recados fincados no mundo (Zone.Notes.cs)
-    public int BalSeason { get; set; } public Dictionary<string, double[]> Bal { get; set; } = []; public Dictionary<string, int[]> BalArms { get; set; } = []; // v171 balanço da temporada: por par de classes [partidas, vitórias da 1ª, segundos, vida tirada pela 1ª, pela 2ª, controle da 1ª, da 2ª] e por tipo de arma [partidas, vitórias]
+    public int FoeDay { get; set; } public Dictionary<string, int> Foes { get; set; } = []; /* v172: lutas de arena do dia por PAR de contas ("menor>maior"), com teto (Zone.PairsMax) */ public int BalSeason { get; set; } public Dictionary<string, double[]> Bal { get; set; } = []; public Dictionary<string, int[]> BalArms { get; set; } = []; // v171 balanço da temporada: por par de classes [partidas, vitórias da 1ª, segundos, vida tirada pela 1ª, pela 2ª, controle da 1ª, da 2ª] e por tipo de arma [partidas, vitórias]
     public Dictionary<string, int> Fallen { get; set; } = []; // quantas vezes o reino derrubou cada chefe: é o que faz a cidade crescer
     public string ToJson() => JsonSerializer.Serialize(this);
 }
@@ -79,7 +79,7 @@ public partial class Zone
     private static List<BagItem> Pick(Player p, List<string> ids) => p.C.Bag.Where(b => !b.Lock && ids.Contains(b.Uid)).ToList();
     private static void TradeShow(Trade t)
     {
-        object[] rows(Player p, List<string> ids) => Pick(p, ids).Select(b => new object[] { b.Uid, b.Id, b.Plus, b.Enc ?? [] }).ToArray();
+        object[] rows(Player p, List<string> ids) => Pick(p, ids).Select(b => new object[] { b.Uid, b.Id, b.Plus, b.Enc ?? [], DurPct(b) }).ToArray(); // v172: com a durabilidade em %
         t.A.Say("trade", "show", new { with = t.B.Name, mine = rows(t.A, t.ItemsA), theirs = rows(t.B, t.ItemsB), myGold = t.GoldA, theirGold = t.GoldB, myOk = t.OkA, theirOk = t.OkB });
         t.B.Say("trade", "show", new { with = t.A.Name, mine = rows(t.B, t.ItemsB), theirs = rows(t.A, t.ItemsA), myGold = t.GoldB, theirGold = t.GoldA, myOk = t.OkB, theirOk = t.OkA });
     }
@@ -120,7 +120,7 @@ public partial class Zone
         }
         MarketList(p);
     }
-    private void MarketList(Player p) => p.Say("market", Docs.Market.OrderByDescending(l => l.Id).Take(120).Select(l => new object[] { l.Id, l.Name, l.Item, l.Plus, l.Price, l.Acc == p.Account ? 1 : 0, l.Enc ?? [], l.By ?? "", l.End > 0 ? Math.Max(0, l.End - Clock) : -1, l.Bid, l.BidAcc == p.Account ? 1 : 0, l.Bid > 0 ? l.BidName : "", l.Buy, l.End > 0 ? NextBid(l) : 0 }).ToArray());
+    private void MarketList(Player p) => p.Say("market", Docs.Market.OrderByDescending(l => l.Id).Take(120).Select(l => new object[] { l.Id, l.Name, l.Item, l.Plus, l.Price, l.Acc == p.Account ? 1 : 0, l.Enc ?? [], l.By ?? "", l.End > 0 ? Math.Max(0, l.End - Clock) : -1, l.Bid, l.BidAcc == p.Account ? 1 : 0, l.Bid > 0 ? l.BidName : "", l.Buy, l.End > 0 ? NextBid(l) : 0, WearPct(l.Wear) }).ToArray()); // v172: o último campo é a durabilidade em % (100 = nova, 0 = quebrada)
 
     // ---------- clã e ranking ----------
     public Clan? ClanOf(int acc) => Docs.Clans.FirstOrDefault(c => c.Members.ContainsKey(acc));

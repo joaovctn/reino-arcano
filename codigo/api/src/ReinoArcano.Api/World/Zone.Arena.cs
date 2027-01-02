@@ -3,7 +3,7 @@ namespace ReinoArcano.Api.World;
 public class Match { public required int Inst; public required List<Player>[] Teams; public int[] Wins = [0, 0]; public int Round = 1, State; public double T = 5; public Dictionary<Player, Mob> Body = []; public string[] Names = ["", ""]; public double[] TeamElo = [1000, 1000]; public bool Paid; public bool Vale; public Flame[] Flames = []; public double[] Score = [0, 0]; public Dictionary<Player, double> Back = []; public Dictionary<Player, int> Kills = [], Falls = [], Lit = [];
     // v171: Ranked = só gente de verdade, de contas diferentes · K = quanto dos pontos vale para cada um (Data.RepeatK) · Rated = quem já teve o resultado lançado · Foes = contas do outro lado
     // Sides/Dmg/Cc/Secs: o que o balanço da temporada guarda de um 1 contra 1 (classe e tipo de arma de cada lado, fatia de vida tirada, segundos de controle, duração)
-    public bool Ranked; public Dictionary<Player, double> K = []; public HashSet<Player> Rated = []; public Dictionary<Player, int[]> Foes = []; public (string Cls, string Arm)[]? Sides; public double[] Dmg = [0, 0], Cc = [0, 0]; public double Secs; }
+    public bool Ranked; public Dictionary<Player, double> K = []; public HashSet<Player> Rated = []; public Dictionary<Player, int[]> Foes = []; public (string Cls, string Arm)[]? Sides; public double[] Dmg = [0, 0], Cc = [0, 0]; public double Secs; public bool Paired, Quit; } // v172: Paired = o par de contas já foi contado no dia · Quit = acabou por abandono
 
 // Arena: melhor de três, de 1 contra 1 até 3 contra 3. Cada lutador tem um "corpo" na lista de monstros,
 // então mira, recarga, alcance e efeitos passam pelas mesmas conferências do resto do mundo.
@@ -40,7 +40,7 @@ public partial class Zone
                 queue.Add(mine); foreach (var m in mine) { m.Say("msg", $"Na fila da arena ({mine.Count} contra {mine.Count})."); SendMe(m); } break;
             case "ask":
                 if (!Players.TryGetValue(id, out var o) || o == p || Muted(o.Account, p.Account) || TeamOf(p) is not { } a) return; if (o.Party is { } op) { if (op == p.Party) { p.Say("msg", "Vocês estão no mesmo grupo. Saia dele para duelar."); return; } o = op.Members[0]; }
-                if ((o.Party?.Members.Count ?? 1) != a.Count) { p.Say("msg", "Os times precisam ter o mesmo tamanho."); return; } o.ArenaFrom = p.Id; o.Say("invite", "arena", p.Id, $"{p.Name} ({a.Count} contra {a.Count})"); p.Say("msg", $"Desafio enviado para {o.Name}."); break;
+                if ((o.Party?.Members.Count ?? 1) != a.Count) { p.Say("msg", "Os times precisam ter o mesmo tamanho."); return; } o.ArenaFrom = p.Id; o.Say("invite", "arena", p.Id, $"{p.Name} ({a.Count} contra {a.Count})", a.Count == 1 ? WorthK(p, o) : -2); /* v172: o convite diz quanto a luta vale hoje (-2 = time: não informado) */ p.Say("msg", $"Desafio enviado para {o.Name}."); break;
             case "accept":
                 if (p.ArenaFrom != id || !Players.TryGetValue(id, out var c)) return; p.ArenaFrom = 0; if (TeamOf(p) is not { } b) return;
                 if (TeamOf(c, false) is not { } d || d.Count != b.Count || d.Intersect(b).Any()) { p.Say("msg", "O desafio não vale mais."); return; } StartMatch(d, b); break;
@@ -53,18 +53,33 @@ public partial class Zone
     // Fecha a temporada que ele jogou (título da liga, se lutou o bastante), guarda um terço da distância até 1000 e zera vitórias e derrotas.
     private double Elo(Player p)
     {
-        var c = p.C; if (c.Season == Season || Season == 0) return c.Elo;
+        var c = p.C; if (Season == 0 || !Data.SeasonAfter(Season, c.Season)) return c.Elo; // v172: relógio que recua não vira a temporada de novo
         if (c.Season >= Data.SeasonOld && Season < Data.SeasonOld) { c.Season = Season; p.Dirty = true; return c.Elo; } // carimbo do calendário antigo (ano e mês): o mês em curso continua na temporada nova, sem queda
         if (c.Season != 0 && p.Brain is null && c.ArenaW + c.ArenaL >= Data.SeasonMin && Data.DivisionOf(c.Elo) is { Title: not "" } d) { Deed(p, "liga_" + d.Id); p.Say("msg", $"A temporada acabou e você terminou na liga {d.Name}. Título novo: {d.Title}."); }
         c.Season = Season; c.Elo = Data.EloDrop(c.Elo); c.ArenaW = c.ArenaL = 0; p.Dirty = true; return c.Elo;
     }
     private static bool Real(Player p) => p.Brain is null && p.Echo is null;
+    // ---------- v172: anti-combinação por CONTA. A contagem de cada personagem (Character.ArenaFoes) zerava quando os DOIS lados trocavam de personagem;
+    // a do reino (Docs.Foes, chave "contaMenor>contaMaior") é uma só para o par, não importa com quais personagens lutem. Vale a menor das duas.
+    public const int PairsMax = 4000; // pares lembrados por dia: teto fixo (acima disto o par novo não é contado, como em PvpFoesMax)
+    private static string PairKey(int a, int b) => a < b ? $"{a}>{b}" : $"{b}>{a}";
+    private int PairN(int a, int b) => Docs.FoeDay == Day ? Docs.Foes.GetValueOrDefault(PairKey(a, b)) : 0;
+    private double PairK(int a, int b) { var n = PairN(a, b); return n < Data.PvpRepeat.Length ? Data.PvpRepeat[n] : 0; }
+    /// <summary>A partida valeu ponto: conta UMA luta para cada par de contas em lados opostos (uma vez por partida, no primeiro resultado lançado).</summary>
+    private void PairNote(Match m)
+    {
+        if (m.Paired) return; m.Paired = true; if (Docs.FoeDay != Day) { Docs.FoeDay = Day; Docs.Foes.Clear(); }
+        foreach (var k in m.Foes.SelectMany(u => u.Value.Select(f => PairKey(u.Key.Account, f))).Distinct().ToArray()) if (Docs.Foes.ContainsKey(k) || Docs.Foes.Count < PairsMax) Docs.Foes[k] = Docs.Foes.GetValueOrDefault(k) + 1;
+    }
+    /// <summary>Quanto uma luta entre estes dois vale HOJE, para a tela dizer ANTES (lista da Arena e convite): 1 cheio · 0,5 metade · 0 já lutaram demais · -1 amistosa (mesma conta ou robô).
+    /// É a mesma conta de StartMatch para 1 contra 1; em time, o servidor refaz com todos no início da partida.</summary>
+    private double WorthK(Player a, Player b) => !Real(a) || !Real(b) || a.Account == b.Account ? -1 : Math.Min(PairK(a.Account, b.Account), Math.Min(Data.RepeatK(a.C, Day, b.Account), Data.RepeatK(b.C, Day, a.Account)));
     private void StartMatch(List<Player> a, List<Player> b)
     {
         queue.RemoveAll(q => q.Any(m => a.Contains(m) || b.Contains(m))); foreach (var p in a.Concat(b)) DropValeQ(p); var m = new Match { Inst = ++instSeq, Teams = [a.ToList(), b.ToList()], Names = [string.Join(", ", a.Select(p => p.Name)), string.Join(", ", b.Select(p => p.Name))], TeamElo = [a.Average(Elo), b.Average(Elo)] }; matches[m.Inst] = m;
         // v171: vale ponto só entre gente de verdade e sem a mesma conta dos dois lados; contra a mesma conta, no mesmo dia, cada luta vale menos (Data.PvpRepeat)
         m.Ranked = a.Concat(b).All(Real) && !a.Any(x => b.Any(y => y.Account == x.Account)); if (a.Count == 1 && b.Count == 1) m.Sides = [(a[0].C.Cls, Data.ArmId(a[0].C)), (b[0].C.Cls, Data.ArmId(b[0].C))];
-        foreach (var (mine, foes) in new[] { (a, b), (b, a) }) foreach (var p in mine) { m.Foes[p] = [.. foes.Select(o => o.Account).Distinct()]; m.K[p] = m.Ranked ? m.Foes[p].Min(f => Data.RepeatK(p.C, Day, f)) : 0; }
+        foreach (var (mine, foes) in new[] { (a, b), (b, a) }) foreach (var p in mine) { m.Foes[p] = [.. foes.Select(o => o.Account).Distinct()]; m.K[p] = m.Ranked ? m.Foes[p].Min(f => Math.Min(Data.RepeatK(p.C, Day, f), PairK(p.Account, f))) : 0; }
         { var low = m.K.Values.Min(); foreach (var p in m.K.Keys.ToArray()) m.K[p] = low; } // a partida vale o MESMO para os dois lados (o menor): senão um personagem novo da mesma conta ganharia pontos de quem já não perde nenhum
         foreach (var p in a.Concat(b))
         {
@@ -78,10 +93,13 @@ public partial class Zone
         m.State = 0; m.T = 4;
         for (int t = 0; t < 2; t++) for (int i = 0; i < m.Teams[t].Count; i++)
         {
-            var p = m.Teams[t][i]; p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.X = ArenaX + (i - (m.Teams[t].Count - 1) / 2.0) * 5; p.Z = ArenaZ + (t == 0 ? -13 : 13); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = 0; p.StunT = p.SlowT = p.SlowImm = p.StunImm = 0; CcReset(p); p.SoulsT = 0;
-            p.Ready.Clear(); CalmBuffs(p); p.Windows.Clear(); var b = m.Body[p]; b.Hp = b.MaxHp; b.Fx.Clear(); b.X = p.X; b.Z = p.Z; p.Say("fix", p.X, p.Z, p.Yaw); p.Say("arena", "round", m.Round); SendMe(p);
+            var p = m.Teams[t][i]; p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.X = ArenaX + (i - (m.Teams[t].Count - 1) / 2.0) * 5; p.Z = ArenaZ + (t == 0 ? -13 : 13); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = 0; Unburden(p);
+            var b = m.Body[p]; b.Hp = b.MaxHp; b.Fx.Clear(); b.X = p.X; b.Z = p.Z; p.Say("fix", p.X, p.Z, p.Yaw); p.Say("arena", "round", m.Round); SendMe(p);
         }
     }
+    /// <summary>v172: PONTO ÚNICO do que o herói NÃO leva para dentro de uma partida (cada rodada da arena e a entrada do Vale): controle, recargas, efeitos
+    /// (menos elixir, que já não vale lá), lançamentos abertos e as Almas do Mago das Trevas. Efeito novo que venha "de fora" zera AQUI.</summary>
+    private void Unburden(Player p) { p.StunT = p.SlowT = p.SlowImm = p.StunImm = 0; CcReset(p); p.SoulsT = 0; p.Souls = 0; p.Ready.Clear(); CalmBuffs(p); p.Windows.Clear(); }
     private void TickArena(double dt)
     {
         foreach (var m in matches.Values.ToArray())
@@ -105,20 +123,21 @@ public partial class Zone
         if (!m.Rated.Add(p) || !Real(p)) return 0; var k = m.Ranked ? m.K.GetValueOrDefault(p) : 0;
         if (k <= 0) { p.Say("msg", m.Ranked ? "Vocês já se enfrentaram demais hoje: esta partida não vale pontos." : "Partida amistosa: não vale pontos."); return 0; }
         Elo(p); var c = p.C; var d = Math.Max(1, (int)Math.Round(pts * k)); if (won) { c.Elo = Math.Min(5000, c.Elo + d); c.ArenaW++; } else { d = Math.Min(d, c.Elo - Data.EloFloor); c.Elo -= d; c.ArenaL++; }
-        if (c.ArenaFoeDay != Day) { c.ArenaFoeDay = Day; c.ArenaFoes.Clear(); } foreach (var f in m.Foes.GetValueOrDefault(p) ?? []) if (c.ArenaFoes.ContainsKey(f) || c.ArenaFoes.Count < Data.PvpFoesMax) c.ArenaFoes[f] = c.ArenaFoes.GetValueOrDefault(f) + 1;
+        PairNote(m); if (c.ArenaFoeDay != Day) { c.ArenaFoeDay = Day; c.ArenaFoes.Clear(); } foreach (var f in m.Foes.GetValueOrDefault(p) ?? []) if (c.ArenaFoes.ContainsKey(f) || c.ArenaFoes.Count < Data.PvpFoesMax) c.ArenaFoes[f] = c.ArenaFoes.GetValueOrDefault(f) + 1;
         p.Say("msg", $"{(won ? "+" : "-")}{d} de pontuação na arena{(k < 1 ? " (luta repetida: vale menos)" : "")}. Total: {c.Elo}."); p.Dirty = true; return k;
     }
     private static int Gain(Match m, int win) => Data.EloGain(m.TeamElo[win], m.TeamElo[1 - win]);
     private void Pay(Match m, int win)
     {
         if (m.Paid) return; m.Paid = true; var w = m.Teams[win]; var l = m.Teams[1 - win]; if (w.Count == 0) return;
-        var gain = Gain(m, win); var counted = false;
+        var gain = Gain(m, win); var counted = false; var idle = m.Quit && m.Dmg[0] + m.Dmg[1] <= 0; // v172: o rival abandonou antes de qualquer dano trocado: os pontos seguem a regra, mas não há ouro, XP nem maestria (duas contas colhiam todo dia sem lutar)
         foreach (var p in w)
         {
             if (Rate(m, p, gain, true) <= 0) continue; counted = true; Deed(p, "arena"); if (p.C.ArenaDay != Day) { p.C.ArenaDay = Day; p.C.ArenaPaid = 0; }
+            if (idle) { p.Say("msg", "O rival saiu antes da luta: vitória sem ouro, XP nem maestria."); continue; }
             if (p.C.ArenaPaid++ < 5) { var g = 40 + p.C.Level * 8; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .05)); ClanScore(p, 2); MstGain(p, Data.ArmId(p.C), Data.MstArenaWin); } // só as 5 primeiras do dia pagam: combinar vitórias não vira fazenda
         }
-        foreach (var p in l) Rate(m, p, gain, false); if (counted) BalNote(m, win);
+        foreach (var p in l) Rate(m, p, gain, false); if (counted && !m.Quit) BalNote(m, win); // v172: abandono não entra nas médias do painel de balanço
         foreach (var p in w.Concat(l)) { p.Dirty = true; RankUp(p); SendMe(p); Checkpoint?.Invoke(p); }
         foreach (var o in Players.Values) o.Say("sys", $"Arena: {m.Names[win]} venceu {m.Names[1 - win]} por {m.Wins[win]} a {m.Wins[1 - win]}.");
     }
@@ -126,7 +145,7 @@ public partial class Zone
     private void Forfeit(Player p, Match m)
     {
         var t = m.Teams[0].Contains(p) ? 0 : 1; if (!m.Paid) { Rate(m, p, Gain(m, 1 - t), false); p.Dirty = true; RankUp(p); } // v171: sair no meio é derrota inteira (antes custava 16 pontos fixos, menos que perder de alguém mais fraco)
-        m.Teams[t].Remove(p); m.Body[p].Hp = 0; if (m.Teams[t].Count > 0 || m.Paid) return; m.Wins[1 - t] = 2; m.State = 2; m.T = 4; foreach (var o in m.Teams[1 - t]) o.Say("arena", "end", 1); Pay(m, 1 - t);
+        m.Teams[t].Remove(p); m.Body[p].Hp = 0; if (m.Teams[t].Count > 0 || m.Paid) return; m.Wins[1 - t] = 2; m.State = 2; m.T = 4; m.Quit = true; foreach (var o in m.Teams[1 - t]) o.Say("arena", "end", 1); Pay(m, 1 - t);
     }
     // quanto da vida do rival um golpe tira. v171: nível e equipamento NÃO contam (antes valiam até 20% a mais): o ataque do herói em partida é o de
     // Data.Leveled, igual para a classe inteira, e a conta usa sempre o degrau PvpLv de DuelK
@@ -169,7 +188,7 @@ public partial class Zone
         SendMe(p);
     }
     // só 1 contra 1 que valeu ponto entra na conta. As chaves são os pares de classe (10) e os tipos de arma (20): o tamanho é fixo, não cresce com o número de partidas
-    private void BalTurn() { if (Docs.BalSeason == Season) return; Docs.BalSeason = Season; Docs.Bal.Clear(); Docs.BalArms.Clear(); }
+    private void BalTurn() { if (!Data.SeasonAfter(Season, Docs.BalSeason)) return; Docs.BalSeason = Season; Docs.Bal.Clear(); Docs.BalArms.Clear(); }
     private void BalNote(Match m, int win)
     {
         if (!m.Ranked || m.Sides is not { } sd) return; BalTurn(); var key = Data.BalKey(sd[0].Cls, sd[1].Cls); var first = key.StartsWith(sd[0].Cls + ">") ? 0 : 1; // first: qual lado da partida é a primeira classe da chave

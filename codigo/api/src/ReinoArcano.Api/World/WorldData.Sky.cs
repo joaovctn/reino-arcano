@@ -76,9 +76,9 @@ public static partial class Data
     [
         new("vento", "O vento que sobe", "O livro do rei terminava num desenho: um anel de pedra na beira do lago, e um risco que sobe. O anel voltou a girar. Entre nele e derrube 12 lobisomens da tempestade.", "storm_wolf", 12, 42000, 12000, Chapter: 7, MinLv: 30),
         new("pedras", "Pedras que lembram", "Os golens lá de cima eram a muralha da primeira Valdória. Ainda obedecem à última ordem: ninguém desce. Quebre 12.", "sky_golem", 12, 90000, 18000, Chapter: 7, MinLv: 48),
-        new("asas", "O que come o vento", "As serpes não caçam por fome. Elas empurram alguma coisa para longe da ilha grande. Derrube 12 e descubra o quê.", "high_wyvern", 12, 170000, 26000, Chapter: 7, MinLv: 64),
+        new("asas", "O que come o vento", "As serpes não caçam por fome. Elas empurram alguma coisa para longe da ilha grande. Derrube 8 no Degrau das Serpes (terra de risco) e descubra o quê.", "high_wyvern", 8, 170000, 26000, Chapter: 7, MinLv: 64),
         new("cinzas", "Quem apagou as estrelas", "Onde os Senhores das Cinzas passam, a noite fica com um buraco. Conte os buracos. Derrube 12.", "ash_lord", 12, 290000, 36000, "manto_cinzas", 7, 80),
-        new("serafins", "Os que cantavam", "Havia um coro no céu. Azhurel arrancou o rosto de cada um para que não pudessem dizer o nome dele. Dê descanso a 10.", "broken_seraph", 10, 380000, 50000, "luvas_ultimo_ceu", 7, 95),
+        new("serafins", "Os que cantavam", "Havia um coro no céu. Azhurel arrancou o rosto de cada um para que não pudessem dizer o nome dele. Dê descanso a 7 na Ilha do Coro Mudo (terra de risco).", "broken_seraph", 7, 380000, 50000, "luvas_ultimo_ceu", 7, 95),
         new("azhurel", "O que engoliu o céu", "Ele está sentado na última pedra, de costas para o reino, comendo o que sobrou da noite. Leve gente. Leve muita gente. E não olhe para a boca.", "boss:azhurel", 1, 500000, 90000, "arma_ultimo_ceu", 7, 99),
     ];
     private static TitleDef[] SkyTitles => [new("ascendido", "o Ascendido", "Chegue ao nível 50", c => c.Level >= 50), new("centenario", "o Centésimo", "Chegue ao nível 100", c => c.Level >= 100), new("cala_ceu", "Quem Devolveu a Noite", "Derrube Azhurel", c => c.Deeds.GetValueOrDefault("azhurel") >= 1)];

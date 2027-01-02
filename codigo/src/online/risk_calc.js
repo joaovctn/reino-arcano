@@ -46,6 +46,8 @@ export function deathNote(fell, tr = s => s) {
   return lines;
 }
 // a frase de quando o servidor guarda (saiu a pé ou fogueira) ou devolve o espólio
+/** v172: pegou o espólio mas nem tudo coube (teto de 999 por material): o resto continua no chão. */
+export const leftText = (left, tr = s => s) => left > 0 ? `⚠️ ${tr('Não coube tudo')}: ${left} ${tr(left === 1 ? 'material continua no espólio' : 'materiais continuam no espólio')}.` : '';
 export function keptText(how, n, gold, tr = s => s) {
   const what = lootText(n, gold, tr); if (!what) return how === 'out' ? tr('Você saiu da terra de risco.') : '';
   return how === 'took' ? `💰 ${tr('Espólio recuperado')}: ${what}. ${tr('Ainda está em risco: saia a pé ou guarde na fogueira.')}` : `✅ ${tr(how === 'kept' ? 'Guardado na fogueira' : 'Guardado: agora é seu')}: ${what}.`;

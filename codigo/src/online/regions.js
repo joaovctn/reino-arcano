@@ -9,9 +9,12 @@ import { sound } from '../core/audio.js';
 import { toast } from '../meta/achievements.js';
 import { forYou, lvRange, regionThreat } from './threat_calc.js';
 import { riskAreas } from './risk_calc.js';
+import { guideUp } from './guide.js';
 // @imports-end
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), KINDS = [['p', '📍 Lugares'], ['m', '🐾 Criaturas · 20 de cada'], ['b', '👑 Chefes'], ['s', '🔮 Segredos'], ['q', '🧩 Enigmas']];
-let now = '', cardT = 0, waitT = 0, open = '';
+let now = '', cardT = 0, waitT = 0, open = '', held = null, tutEl = null;
+// v172: com o guia (ou o tutorial) na tela o cartão não aparece: espera na fila e sai depois
+const guiding = () => guideUp() || !!(tutEl ??= document.getElementById('tutorial')) && !tutEl.hidden;
 const pctOf = r => regionPct(r, online.me?.reg?.[r.id]);
 export function openRegions(id = '') {
   if (!online.me?.reg) return; open = id || regionOf(player.x, player.z); openPanel('🧭 Diário das regiões', b => {
@@ -23,12 +26,12 @@ export function openRegions(id = '') {
 }
 // v167: "níveis 20–26 · ▲ perigoso para você": a faixa da região (catálogo) contra o meu nível
 function dangerLine(r) { const th = regionThreat(r?.lv, online.me?.lv, online.cat); if (!th) return null; const p = mkEl('em', 'on-reglv', `${tr(lvRange(r.lv))} · `), b = mkEl('b', '', `${th.sym} ${tr(forYou(th))}`); b.style.color = th.color; p.append(b); return p; }
-function card(small, big, pct, r) { document.getElementById('onregion')?.remove(); const c = mkEl('div', 'on-region'); c.id = 'onregion'; c.append(mkEl('small', '', small), mkEl('b', '', big)); const dl = r && dangerLine(r); if (dl) c.append(dl); if (pct >= 0) { const bar = mkEl('span', 'on-jobbar'), f = mkEl('i'); f.style.width = `${pct}%`; bar.append(f); c.append(bar, mkEl('small', '', `${tr('Diário')} · ${pct}%`)); } document.body.append(c); cardT = 3.6; }
+function card(small, big, pct, r) { if (guiding()) { held = { a: [small, big, pct, r], t: 30 }; return; } held = null; document.getElementById('onregion')?.remove(); const c = mkEl('div', 'on-region'); c.id = 'onregion'; c.append(mkEl('small', '', small), mkEl('b', '', big)); const dl = r && dangerLine(r); if (dl) c.append(dl); if (pct >= 0) { const bar = mkEl('span', 'on-jobbar'), f = mkEl('i'); f.style.width = `${pct}%`; bar.append(f); c.append(bar, mkEl('small', '', `${tr('Diário')} · ${pct}%`)); } document.body.append(c); cardT = 3.6; }
 export function onPlace(name, rid) { const r = online.cat.regions?.find(x => x.id === rid); sound.perk(); feed(`📍 ${tr(name)}`); setTimeout(() => { if (online.on && r) card(tr('Lugar descoberto'), tr(name), pctOf(r)); }, 500); }
 export function onRegionDone(id, name, title) { sound.win(); toast(`🧭 ${tr(name)} · 100%`, `${tr('Título novo')}: ${tr(title)}`); }
 // entrou numa região diferente: o nome dela aparece uma vez, fora da luta
 export function tickRegions(dt) {
-  if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('onregion')?.remove(); if (!online.me?.reg || online.me.inst || online.dead) return; const id = regionOf(player.x, player.z); if (id === now) { waitT = 0; return; }
-  if (!now) { now = id; return; } if (document.body.classList.contains('in-fight') || document.querySelector('.on-ov') || (waitT += dt) < 1.5) return; now = id; waitT = 0; const r = online.cat.regions.find(x => x.id === id); if (r) card(r.icon, tr(r.name), pctOf(r), r);
+  if (cardT > 0 && (cardT -= dt) <= 0) document.getElementById('onregion')?.remove(); if (!online.me?.reg || online.me.inst || online.dead) return; if (held) { if ((held.t -= dt) <= 0) held = null; else if (!guiding() && !document.body.classList.contains('in-fight') && !document.querySelector('.on-ov')) card(...held.a); } /* lugar descoberto que esperava o guia sair (30 s no máximo) */ const id = regionOf(player.x, player.z); if (id === now) { waitT = 0; return; }
+  if (!now) { now = id; return; } if (document.body.classList.contains('in-fight') || document.querySelector('.on-ov') || guiding() || (waitT += dt) < 1.5) return; /* com o guia na tela a região nova fica pendente: o cartão sai quando ele fechar */ now = id; waitT = 0; const r = online.cat.regions.find(x => x.id === id); if (r) card(r.icon, tr(r.name), pctOf(r), r);
 }
-export const dropRegions = () => { now = ''; cardT = 0; document.getElementById('onregion')?.remove(); };
+export const dropRegions = () => { now = ''; cardT = 0; held = null; document.getElementById('onregion')?.remove(); };

@@ -149,7 +149,7 @@ public class WorldV171Tests
     [Fact] public void Na_virada_o_heroi_ganha_o_titulo_da_liga_cai_suave_e_so_uma_vez()
     {
         var z = new Zone(5) { Day = Data.SeasonEpoch + 3, Season = 1 }; var a = Add(z, 1); var b = Add(z, 2); var c = Add(z, 3);
-        a.C.Elo = 1300; a.C.ArenaW = 4; a.C.ArenaL = 1; b.C.Elo = 1300; b.C.ArenaW = 4; c.C.Elo = 700; c.C.ArenaL = 9; foreach (var p in new[] { a, b, c }) { z.Leave(p.Id); z.Join(p); } // b lutou pouco (4): fica sem título
+        a.C.Elo = 1300; a.C.ArenaW = 4; a.C.ArenaL = 1; b.C.Elo = 1300; b.C.ArenaW = 4; c.C.Elo = 700; c.C.ArenaW = Data.PodiumWins; /* v172: o pódio pede 3 vitórias */ c.C.ArenaL = 9; foreach (var p in new[] { a, b, c }) { z.Leave(p.Id); z.Join(p); } // b lutou pouco (4): fica sem título
         long ga = a.C.Gold; z.Day += 28; z.Season = Data.SeasonOf(z.Day); Assert.Equal(2, z.Season); z.Tick(.05); Assert.Equal(1300, a.C.Elo); // ninguém agenda nada: sem alguém olhar, nada vira
         foreach (var p in new[] { a, b, c }) { p.Ev.Clear(); Act(z, p, "arena", "top"); }
         Assert.Equal(1100, a.C.Elo); Assert.Equal(0, a.C.ArenaW + a.C.ArenaL); Assert.Equal(1, a.C.Deeds["liga_aco"]); Assert.True(Heard(a, "Aço Negro")); Assert.Equal(ga, a.C.Gold); // o prêmio é só o título

@@ -66,6 +66,6 @@ test('v171: os ajustes de X1 existem só no servidor e o cliente não manda resu
 test('v171: a marca de firmeza (parte 2) cabe no celular: frase curta na tela estreita', async () => {
   const { firmShort, firmText } = await import('../src/online/threat_calc.js'); const cat = { cc: { full: 2 } };
   assert.equal(firmShort(1, cat), 'Firmeza: metade'); assert.equal(firmShort(2, cat), 'Firmeza: resiste'); assert.ok(firmShort(1, cat).length < firmText(1, cat).length / 2);
-  const h = read('src/online/fight_hud.js'), css = read('src/style.css'); assert.match(h, /mkEl\('small', 'tmp'\)[^\n]*mkEl\('span', 'w', text\), mkEl\('span', 'n', tr\(firmShort\(f\.n, online\.cat\)\)\)/);
+  const h = read('src/online/fight_hud.js'), css = read('src/style.css'); assert.match(h, /tr\(firmShort\(f\.n, online\.cat\)\)[^\n]*mkEl\('small', 'tmp'\)[^\n]*mkEl\('span', 'w', text\), mkEl\('span', 'n', brief\)/); /* v172: a frase curta virou regra geral (EFFECTS[id][3]) */
   assert.match(css, /\n#onfx \.tmp \.n\{display:none\}/); assert.match(css, /\(max-width:640px\)\{#onfx \.tmp \.w\{display:none\}#onfx \.tmp \.n\{display:inline\}\}/);
 });

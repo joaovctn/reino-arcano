@@ -26,7 +26,7 @@ test('v170: o .cs tem a forma que o teste refez, e o servidor manda o que a tela
   assert.match(main, /risk = Data\.RiskCatalog\(\)/); assert.match(main, /mats = c\.Mats, risk = RiskRow\(p\), dur = /);
   assert.match(zone, /return new \{ area = c\.Risk, mats = c\.RiskMats, n = RiskCount\(c\.RiskMats\), gold = c\.RiskGold, fire = .*spoil = c\.Spoil is \{ \} s \? new \{ area = s\.Area, x = s\.X, z = s\.Z, left = Math\.Max\(0, s\.Until - Clock\), n = RiskCount\(s\.Mats\), mats = s\.Mats, gold = s\.Gold \} : null \};/);
   // os avisos que a tela trata, com os campos na ordem em que ela lê
-  for (const re of [/p\.Say\("risk", "in", a\.Id\)/, /p\.Say\("risk", left \? "out" : "kept", area, n, gold\)/, /p\.Say\("risk", "fell", area, n, gold, Data\.RiskSpoilSecs, why, lost \? 1 : 0\)/, /p\.Say\("risk", "took", s\.Area, n, s\.Gold\)/, /p\.Say\("risk", "gone"\)/, /p\.Say\("risk", "stash", Data\.RiskStashT\)/, /p\.Say\("risk", "stashno"\)/]) assert.match(zone, re);
+  for (const re of [/p\.Say\("risk", "in", a\.Id\)/, /p\.Say\("risk", left \? "out" : "kept", area, n, gold\)/, /p\.Say\("risk", "fell", area, n, gold, Data\.RiskSpoilSecs, why, lost \? 1 : 0\)/, /p\.Say\("risk", "took", s\.Area, n, gold, left\)/, /p\.Say\("risk", "gone"\)/, /p\.Say\("risk", "stash", Data\.RiskStashT\)/, /p\.Say\("risk", "stashno"\)/]) assert.match(zone, re);
   assert.match(read('src/online/world.js'), /else if \(k === 'risk'\) riskEvent\(a, b, c, by, ev\[5\], ev\[6\], ev\[7\]\);/);
   // as áreas: a do Pântano fica no Pântano; as do céu são ilhas inteiras, as mesmas que o jogo desenha
   assert.equal(regionOf(areas[0].x, areas[0].z), 'pantano'); assert.deepEqual([areas[0].x, areas[0].z, areas[0].r], [842, 728, 44]);

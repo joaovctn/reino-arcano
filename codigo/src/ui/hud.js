@@ -586,7 +586,7 @@ export function updateHud(dt, now) {
     const xneed = om ? om.need : xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, xpNow / xneed));
     $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`;
     if ($('xpstripfill')) $('xpstripfill').style.width = (xfrac * 100).toFixed(1) + '%';
-    if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${xpLv} · ${Math.floor(xpNow)} / ${xneed} XP` + (xneed > xpNow ? ` · ${tr('falta')} ${Math.ceil(xneed - xpNow)}` : ''); // v167: quanto falta, escrito
+    if ($('xpstriptxt')) { const left = xneed > xpNow ? tr(`falta ${Math.ceil(xneed - xpNow)}`) : '', full = `Nv ${xpLv} · ${Math.floor(xpNow)} / ${xneed} XP` + (left ? ` · ${left}` : ''), x = $('xpstriptxt'); if (x.textContent !== full) { x.textContent = full; x.dataset.short = left ? `XP · ${left}` : `Nv ${xpLv}`; } } // v167: quanto falta, escrito · v172: deitado no celular vai só a versão curta (a longa passava por baixo dos botões ✏️ e ARMA)
     if ($('uflv')) $('uflv').textContent = String(xpLv || 1);
     if ($('ufname')) {
       const gTag = meta.guild?.tag ? `[${meta.guild.tag}] ` : '';

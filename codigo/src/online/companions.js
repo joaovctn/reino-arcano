@@ -62,8 +62,9 @@ function follow(f, w, dt, t) {
 export function tickCompanions(dt, others) {
   const me = online.me, t = performance.now() / 1000; drawButton(me); if (!online.on || !S.playing) { for (const id of [...live.keys()]) free(id); return; }
   const keep = (id, kind, w) => { let f = live.get(id); if (f && f.kind !== kind) { free(id); f = null; } if (!kind || !(kind === 'corvo' || BODY[kind])) return; if (!f) { f = make(kind); live.set(id, f); } f.seen = t; w.v = f.px === undefined ? 0 : Math.hypot(w.x - f.px, w.z - f.pz) / Math.max(.001, dt); f.v = (f.v || 0) + (w.v - (f.v || 0)) * .2; w.v = f.v; f.px = w.x; f.pz = w.z; f.g.visible = w.show; if (w.show) follow(f, w, dt, t); else f.on = false; };
+  const pvp = me?.place === 'arena' || me?.place === 'vale';
   if (me) keep('me', me.pet, { x: player.x, y: groundY(player.x, player.z) + (player.jump || 0), z: player.z, yaw: player.yaw, show: !online.dead && !['arena', 'vale', 'casa'].includes(me.place) && !me.mount });
-  for (const o of others.values()) keep(o.id, o.pet, { x: o.g.position.x, y: o.g.position.y, z: o.g.position.z, yaw: o.g.rotation.y + Math.PI, show: o.g.visible && !o.horse && distXZ(o.g.position, player) < 45 }); for (const [id, f] of live) if (f.seen !== t) free(id);
+  for (const o of others.values()) keep(o.id, o.pet, { x: o.g.position.x, y: o.g.position.y, z: o.g.position.z, yaw: o.g.rotation.y + Math.PI, show: !pvp && o.g.visible && !o.horse && distXZ(o.g.position, player) < 45 }); /* v172: dentro de arena/Vale (pvp) ninguém leva companheiro: nem o meu nem o do rival */ for (const [id, f] of live) if (f.seen !== t) free(id);
 }
 // ---------- botão: toque = ataque; segurar = trocar de companheiro ----------
 export function petAttack() {

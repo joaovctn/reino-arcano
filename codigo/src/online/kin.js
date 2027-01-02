@@ -38,6 +38,6 @@ export function onKin(ev, e, posOf) {
   else if (what === 'escapou') { if (a === me) popNumber(mine(), 'ESCAPOU!', '#86efac'); }
   else if (what === 'furia') { kinSet(e, 'furia', a, now); popNumber(top(e), 'FÚRIA!', BRUTE); if (distXZ(e.pos, player) < 14) hint('matilha', '🐺 A matilha se enfurece quando um cai. Derrube dois juntos e ela se abala'); }
   else if (what === 'abalo') { kinSet(e, 'abalo', a, now); popNumber(top(e), 'ABALADO', '#93c5fd'); }
-  else if (what === 'aberta') { kinSet(e, 'aberta', a, now); if (distXZ(e.pos, player) < 9) popNumber(top(e), 'guarda aberta', GOLD); }
+  else if (what === 'aberta') { kinSet(e, 'aberta', a, now); if (distXZ(e.pos, player) < 9 && now - (e.kinOpenAt || 0) > 1400) { e.kinOpenAt = now; popNumber(top(e), 'guarda aberta', GOLD); } } // v172: dois avisos seguidos do mesmo escudeiro empilhavam o texto no mesmo lugar
   else if (what === 'cansado') { kinSet(e, 'cansado', a, now); popNumber(top(e), 'sem fôlego!', '#cbd5e1'); }
 }

@@ -2,7 +2,7 @@
 // @imports-begin
 import * as THREE from 'three';
 import { online } from './state.js';
-import { deathNote, entryCard, keptText, lootText, mmss, riskAction, riskArea, riskAreas, riskBag, riskChip, riskOn, spoilNear, spoilOf } from './risk_calc.js';
+import { deathNote, entryCard, keptText, leftText, lootText, mmss, riskAction, riskArea, riskAreas, riskBag, riskChip, riskOn, spoilNear, spoilOf } from './risk_calc.js';
 import { fxLabel } from './fight_hud.js';
 import { tr } from '../ui/i18n.js';
 import { sound } from '../core/audio.js';
@@ -14,15 +14,17 @@ import { groundY } from '../world/buildings.js';
 import { S, player } from '../state.js';
 import { ownCamp } from './camp.js';
 import { MOBILE } from '../config.js';
+import { guideUp } from './guide.js';
 // @imports-end
 // Aqui ficam o aviso de entrada, o texto permanente ao lado do ⚠️ na fileira de efeitos, o espólio no mundo e nos mapas,
 // e o botão de pegar/guardar. A leitura e os textos estão em risk_calc.js.
 const act = (...a) => online.act('Act', 'risk', a.map(String));
 let fell = null, lastMe = null, meAt = 0, marker = null, btn = null, stash = null, cardEl = null, cardT = 0, wait = null;
-const busy = () => document.body.classList.contains('in-fight') || !!document.querySelector('.on-ov');
+const busy = () => document.body.classList.contains('in-fight') || !!document.querySelector('.on-ov') || guideUp(); // v172: com o guia na tela vale a faixa de uma linha, não o cartão
 const bagNow = () => riskBag(online.me, online.cat), spoilNow = () => online.on && !online.me?.inst ? spoilOf(online.me, meAt, performance.now()) : null;
 // o texto que fica ao lado do ⚠️ enquanto a incursão está aberta: "em risco: 12 materiais · 340 ouro"
 fxLabel.risco = () => riskChip(bagNow(), tr);
+fxLabel.riscofora = () => [tr('saia da luta para guardar'), tr('saia da luta para guardar')]; // v172: saiu a pé no meio da luta: a sacola continua em risco até a luta acabar
 
 // ---------- avisos do servidor ----------
 function entryWarn(id) {
@@ -40,7 +42,7 @@ function showCard(c) {
 }
 export function riskEvent(what, a, b, c, d, e, f) {
   if (what === 'in') entryWarn(a);
-  else if (what === 'out' || what === 'kept' || what === 'took') { stash = null; const t = keptText(what, b, c, tr); if (t && (b || c)) { banner(t, 3.4); (what === 'took' ? sound.pickup : sound.perk)?.(); } }
+  else if (what === 'out' || what === 'kept' || what === 'took') { stash = null; const t = keptText(what, b, c, tr), rest = what === 'took' ? leftText(d, tr) : ''; if (t && (b || c)) { banner(rest ? `${t} ${rest}` : t, rest ? 5 : 3.4); (what === 'took' ? sound.pickup : sound.perk)?.(); } else if (rest) banner(rest, 4); } // v172: o que não coube continua no espólio, e o aviso diz
   else if (what === 'fell') { stash = null; fell = { n: b, gold: c, secs: d, why: e, lost: !!f, at: performance.now() }; if (e !== 'dead') banner(`⚠️ ${tr('Você saiu da terra de risco sem ser a pé: o que estava em risco ficou no chão.')}`, 4.5); }
   else if (what === 'gone') { banner(`⌛ ${tr('O tempo acabou: seu espólio sumiu.')}`, 3.4); sound.crumble?.(); }
   else if (what === 'stash') { const now = performance.now(); stash = { at: now, end: now + a * 1000 }; }
@@ -77,6 +79,9 @@ function markerAt(s) {
 function nearAct() { const s = spoilNow(), cat = online.cat; return riskAction({ spoil: s, near: spoilNear(s, player.x, player.z, cat), bag: bagNow(), fire: ownCamp(), fireR: cat?.risk?.fireR ?? 6, dead: online.dead }); }
 /** Tecla de interagir / toque no botão. true = havia o que fazer aqui. */
 export function riskNearest() { if (!online.on || online.dead) return false; const w = nearAct(); if (!w) return false; if (w === 'take') act('take'); else if (!stash) act('stash'); return true; }
+// as duas listas são VIVAS (o navegador mantém): guardadas uma vez, nunca mais se consulta o DOM por seletor a cada quadro
+const gathers = document.getElementsByClassName('on-gather'), ovs = document.getElementsByClassName('on-ov');
+function otherPrompt() { for (let i = 0; i < gathers.length; i++) { const g = gathers[i]; if (g !== btn && !g.hidden) return true; } return false; }
 function makeBtn() { const b = mkEl('button', 'on-gather on-riskbtn'); b.type = 'button'; b.id = 'onriskbtn'; b.hidden = true; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); riskNearest(); }); document.body.append(b); return b; }
 
 export function tickRisk(dt) {
@@ -86,7 +91,8 @@ export function tickRisk(dt) {
   if (wait) { if (busy() || (wait.t -= dt) <= 0) { banner(`⚠️ ${tr('Terra de risco')}: ${tr(wait.c.rule)}`, 4.5); wait = null; } else if (!document.body.classList.contains('bannering')) showCard(wait.c); }
   const s = spoilNow(); if (s) markerAt(s); else if (marker) marker.g.visible = false;
   if (stash && performance.now() > stash.end + 1500) stash = null; // o servidor não respondeu: o botão volta ao normal
-  const w = S.paused ? null : nearAct(), other = document.querySelector('.on-gather:not(.on-riskbtn):not([hidden])'); btn ??= makeBtn(); const show = !!w && !other && !document.querySelector('.on-ov'); if (btn.hidden === show) btn.hidden = !show;
+  const w = S.paused ? null : nearAct(); if (!w) { if (btn && !btn.hidden) btn.hidden = true; return; } // v172: sem espólio por perto nem o que guardar (quase sempre), o quadro acaba aqui, sem tocar no DOM
+  btn ??= makeBtn(); const show = !otherPrompt() && !ovs.length; if (btn.hidden === show) btn.hidden = !show;
   if (show) { const key = MOBILE ? '' : ' [E]', t = w === 'take' ? `💰 ${tr('Pegar espólio')}${key}` : stash ? `🔥 ${tr('Guardando')}… ${Math.min(100, Math.round((performance.now() - stash.at) / (stash.end - stash.at) * 100))}%` : `🔥 ${tr('Guardar na fogueira')}${key}`; if (btn.textContent !== t) btn.textContent = t; }
 }
 export function dropRisk() { fell = null; stash = null; lastMe = null; wait = null; cardT = 0; cardEl?.remove(); cardEl = null; if (btn) btn.hidden = true; if (marker) { scene.remove(marker.g); marker.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); }); marker = null; } }

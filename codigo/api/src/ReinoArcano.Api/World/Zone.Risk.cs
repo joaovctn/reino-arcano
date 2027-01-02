@@ -30,8 +30,11 @@ public partial class Zone
         if (Dist(p.X, p.Z, area.X, area.Z) <= area.R + Data.RiskHyst) { p.RiskX = p.X; p.RiskZ = p.Z; StashTick(p); return; }
         if (Aloft(p)) return; // planando fora da ilha: decide quando pousar (ou quando cair de volta no poleiro)
         if (Dist(p.X, p.Z, px, pz) > Data.RiskJump) { RiskSpill(p, p.RiskX, p.RiskZ, "tele"); return; } // sumiu de lá num salto que pernas não dão
+        if (RiskFight(p)) return; // v172: saiu a pé NO MEIO da luta: a sacola continua em risco (cair aqui fora ainda deixa espólio) até a luta acabar com ele fora da área
         RiskBank(p, true);
     }
+    /// <summary>Fora da área com a incursão ainda aberta: só acontece em luta (v172). A fileira de efeitos avisa "saia da luta para guardar".</summary>
+    private static bool RiskOutside(Player p) { if (!RiskOpen(p)) return false; var a = Data.RiskById[p.C.Risk]; return Dist(p.X, p.Z, a.X, a.Z) > a.R + Data.RiskHyst; }
     private void RiskEnter(Player p, RiskArea a)
     {
         p.C.Risk = a.Id; p.RiskX = p.X; p.RiskZ = p.Z; p.StashAt = 0; p.Dirty = true;
@@ -64,6 +67,9 @@ public partial class Zone
     // ---------- sair do jogo e voltar ----------
     /// <summary>A conexão caiu: anota se foi no meio da luta. O herói fica protegido no lugar por AwayMax; se não voltar, RiskLeave decide com esta anotação.</summary>
     private void RiskVanish(Player p) => p.RiskFled = RiskFight(p);
+    /// <summary>v172: a conexão caiu NO MEIO DA LUTA com a incursão aberta: o corpo fica no mundo sem invulnerabilidade e sem cura até ele voltar (ou até o prazo).
+    /// Se cair, é queda normal: desgaste e espólio de 5 min, só do dono. Fora de luta (e fora de terra de risco) a proteção de queda de internet continua igual.</summary>
+    private static bool RiskBare(Player p) => p.AwayAt >= 0 && p.RiskFled && RiskOpen(p);
     /// <summary>Saiu do jogo (Zone.Leave, antes de guardar a posição). Fora de luta a sacola fica como está, em risco, para a volta.
     /// Em luta conta como queda: a sacola vira espólio ali e o herói volta no refúgio. Desconectar não salva material.</summary>
     private void RiskLeave(Player p)
@@ -89,9 +95,10 @@ public partial class Zone
         if (o is null || !SpoilFor(p, o) || o.C.Spoil is not { } s) return; if (Clock >= s.Until) { SpoilGone(o); return; }
         if (Dist(p.X, p.Z, s.X, s.Z) > Data.RiskTakeR) { p.Say("msg", "Chegue mais perto do espólio."); return; }
         // volta para a SACOLA: continua em risco até sair a pé ou guardar na fogueira. O espólio some ANTES de a sacola encher: pegar duas vezes não acha nada
-        var c = p.C; o.C.Spoil = null; if (c.Risk == "") { c.Risk = s.Area; p.RiskX = p.X; p.RiskZ = p.Z; }
-        int n = 0; foreach (var (k, v) in s.Mats) { var fit = Math.Min(v, Data.MatMax - c.Mats.GetValueOrDefault(k) - c.RiskMats.GetValueOrDefault(k)); if (fit <= 0) continue; c.RiskMats[k] = c.RiskMats.GetValueOrDefault(k) + fit; n += fit; }
-        c.RiskGold += s.Gold; p.Dirty = o.Dirty = true; p.Say("risk", "took", s.Area, n, s.Gold); SendMe(p); Checkpoint?.Invoke(p);
+        // v172: o que não cabe (teto de 999 por material, mochila + sacola) CONTINUA no espólio, com o mesmo prazo. Cada unidade sai do espólio na mesma linha em que entra na sacola: nunca nos dois
+        var c = p.C; if (c.Risk == "") { c.Risk = s.Area; p.RiskX = p.X; p.RiskZ = p.Z; }
+        int n = 0, left = 0; foreach (var (k, v) in s.Mats.ToArray()) { var fit = Math.Max(0, Math.Min(v, Data.MatMax - c.Mats.GetValueOrDefault(k) - c.RiskMats.GetValueOrDefault(k))); if (fit > 0) { c.RiskMats[k] = c.RiskMats.GetValueOrDefault(k) + fit; n += fit; } if (fit >= v) s.Mats.Remove(k); else { s.Mats[k] = v - fit; left += v - fit; } }
+        var gold = s.Gold; c.RiskGold += gold; s.Gold = 0; if (left == 0) o.C.Spoil = null; p.Dirty = o.Dirty = true; p.Say("risk", "took", s.Area, n, gold, left); SendMe(p); Checkpoint?.Invoke(p);
     }
     /// <summary>Guardar na fogueira: só ao lado da PRÓPRIA fogueira acesa, parado e fora de luta, pelo tempo inteiro. O pedido não diz onde nem o quê.</summary>
     private void StashStart(Player p)
@@ -114,6 +121,10 @@ public partial class Zone
     /// <summary>Este abate vale a regra da terra de risco? O monstro é de um acampamento de lá E o herói está com a incursão aberta naquela área
     /// (puxar o monstro para fora e matar de fora rende o de sempre, sem o material que só existe ali).</summary>
     private static RiskArea? RiskKill(Player p, Mob m) => m.Risk is not null && RiskOpen(p) && p.C.Risk == m.Risk ? Data.RiskById[m.Risk] : null;
+    /// <summary>v172: monstro de terra de risco abatido, e este vencedor só está na lista por ser do grupo: não está com a incursão aberta naquela área
+    /// e não causou a parte dele do dano. Fica com o XP (ajudar o grupo continua valendo) mas não com ouro nem material: quem não corre o risco não colhe.
+    /// Quem LUTOU de fora (puxou o monstro e bateu) continua recebendo o de sempre, sem o material que só existe ali.</summary>
+    private static bool RiskCarried(Player p, Mob m, bool prey) => m.Risk is not null && !(RiskOpen(p) && p.C.Risk == m.Risk) && m.Threat.GetValueOrDefault(p.Id) < m.MaxHp * (prey ? .03 : .10);
     /// <summary>Ouro de abate: com a incursão aberta vai para a sacola de risco, senão direto para a bolsa.</summary>
     private static void KillGold(Player p, long gold) { if (RiskOpen(p)) p.C.RiskGold += gold; else p.C.Gold += gold; }
     private object RiskRow(Player p)

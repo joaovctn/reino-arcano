@@ -76,7 +76,7 @@ export function updateRegions(dt, now) {
   region.k = hit ? hit.k : 0;
   if (cur !== region.cur) {
     region.cur = cur;
-    if (cur) { banner(`${cur.icon} ${cur.name}`, 3); track('region', cur.id); }
+    if (cur) { if (!online.on) banner(`${cur.icon} ${cur.name}`, 3); /* v172: com conta conectada quem anuncia a região é o cartão do online (online/regions.js): uma faixa só */ track('region', cur.id); }
   }
   // dentro da região o clima dela "puxa": troca para o clima da região e segura enquanto você estiver lá
   if (cur && weather.kind !== cur.weather) setWeather(cur.weather);

@@ -877,3 +877,20 @@ body:has(.on-gather:not([hidden])) .on-risk{display:none}/* o botão de coletar/
 /* no computador o botão de coletar/pegar ficava encostado na fileira de efeitos; com efeito na tela (o ⚠️ nunca sai lá dentro), ele sobe, como a placa "Falar com…" da v169 */
 @media (min-height:501px){body:has(#onfx .fx) .on-gather{transform:translate(-50%,-42px)}}
 .on-riskline{color:#fecaca}
+/* v172 (auditoria): mapa grande. O canvas do mapa herdava canvas{position:fixed;inset:0} do jogo e cobria a legenda; agora ele é um bloco comum dentro da caixa.
+   Em pé a legenda fica embaixo; deitado (celular e computador) fica AO LADO, rolável se não couber. */
+#bigmap .bm-box{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:96vw;max-height:100vh;box-sizing:border-box}
+#bigmap canvas{position:static;inset:auto;display:block;flex:none;width:min(82vmin,720px);height:min(82vmin,720px);border-radius:16px;box-shadow:0 0 40px #000;border:2px solid #6d5bd0;box-sizing:border-box}
+#bigmap .bm-leg{color:#ddd;font:13px/1.35 system-ui;max-width:min(82vmin,720px);text-align:center}
+@media (orientation:landscape){#bigmap .bm-box{flex-direction:row;gap:14px}#bigmap canvas{width:min(94vh,720px,62vw);height:min(94vh,720px,62vw)}#bigmap .bm-leg{flex:0 1 250px;min-width:150px;max-height:92vh;overflow:auto;text-align:left;font-size:12.5px;padding:6px 8px;border-radius:10px;background:#0b0d18cc;border:1px solid #ffffff1f}}
+@media (orientation:landscape) and (max-height:500px){#bigmap .bm-leg{font-size:11.5px;line-height:1.3}}
+/* v172: barra de XP deitada no celular: só a versão curta ("XP · falta N"), com teto de largura: a frase inteira passava por baixo dos botões ✏️ e ARMA */
+@media (orientation:landscape) and (max-height:500px){#xpstrip span{font-size:0!important;max-width:108px;overflow:hidden;white-space:nowrap}#xpstrip span::after{content:attr(data-short);font-size:9.5px}}
+/* v172: quanto a luta de arena vale hoje (lista de desafio e convite) · desgaste na tela de queda */
+small.on-worth{display:block;font-weight:700;opacity:1!important}small.on-worth.full{color:#86efac}small.on-worth.half{color:#fde047}small.on-worth.none{color:#fca5a5}.on-card small.on-worth{font-size:12px}
+.on-deadwear{color:#fbbf24;font-size:13px;margin:2px 0}
+/* v172: fileira de efeitos em tela pequena: o texto que aparece ao lado do ícone nunca passa da largura das barras (no Mago ele saía pela esquerda com o ícone junto) */
+@media (orientation:landscape) and (max-height:500px),(max-width:640px){#onfx .fx{max-width:100%;box-sizing:border-box;min-width:0}#onfx .fx small{min-width:0;overflow:hidden;text-overflow:ellipsis}}
+/* v172: em pé, a etiqueta do alvo lido ficava a uma altura fixa (bottom:236px) no meio da tela e caía em cima da barra de energia, da fileira de efeitos ou de um botão de técnica,
+   conforme a classe. Agora fica no alto, à direita, abaixo dos botões de câmera: lugar que nenhuma classe usa (a faixa de aviso, o chefe e o cartão de região já escondem a etiqueta). */
+@media (max-width:640px) and (orientation:portrait){#tgtframe.read{top:236px!important;bottom:auto!important;left:auto!important;right:10px!important;transform:none!important;max-width:min(230px,58vw)!important}}

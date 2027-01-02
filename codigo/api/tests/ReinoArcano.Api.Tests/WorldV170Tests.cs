@@ -238,8 +238,9 @@ public class WorldV170Tests
         var (z, p, m) = Inside(); Bag(p); p.C.Gold = 1000; p.HurtT = 1; double x = p.X, zz = p.Z; z.Leave(p.Id);
         Assert.Equal("", p.C.Risk); Assert.Empty(p.C.RiskMats); Assert.Equal(12, p.C.Spoil!.Mats["lodo"]); Assert.Equal(Math.Round(x, 1), p.C.Spoil.X); Assert.Equal(1000, p.C.Gold); Assert.Equal(0, Mat(p, "lodo"));
         Assert.Equal(Data.BogX, p.C.X); Assert.Equal(Data.BogZ, p.C.Z); // volta nas Palafitas, não em cima do espólio com os monstros zerados
-        // a conexão caiu em luta: fica protegido 45 s no lugar; se voltar, nada muda
-        var (z2, p2, m2) = Inside(8); Bag(p2); p2.FoughtT = z2.Now; z2.Vanish(p2); Run(z2, 20); z2.Back(p2); Run(z2, 1); Assert.Equal("ronda", p2.C.Risk); Assert.Equal(12, AtRisk(p2, "lodo")); Assert.Null(p2.C.Spoil);
+        // a conexão caiu em luta: o lugar fica guardado 45 s; se voltar vivo, a sacola está como estava. v172: nesse caso o corpo NÃO fica protegido nem se cura
+        // (aqui o monstro já caiu, então ninguém bate; o corpo apanhando e caindo está em WorldV172Tests)
+        var (z2, p2, m2) = Inside(8); m2.Hp = 0; Bag(p2); p2.FoughtT = z2.Now; p2.Hp = Math.Round(p2.C.MaxHp * .5); var half = p2.Hp; z2.Vanish(p2); Run(z2, 20); Assert.Equal(half, p2.Hp); Assert.True(p2.InvulnT <= 0); z2.Back(p2); Assert.True(p2.InvulnT <= 0); Run(z2, 1); Assert.Equal("ronda", p2.C.Risk); Assert.Equal(12, AtRisk(p2, "lodo")); Assert.Null(p2.C.Spoil);
         // caiu em luta e NÃO voltou: mesmo tendo passado os 45 s parado e "calmo", vale a hora em que sumiu
         p2.FoughtT = z2.Now; z2.Vanish(p2); Run(z2, Zone.AwayMax + 1); Assert.True(z2.AwayOver(p2)); z2.Leave(p2.Id); Assert.Equal(12, p2.C.Spoil!.Mats["lodo"]); Assert.Empty(p2.C.RiskMats); Assert.Equal(Data.BogX, p2.C.X);
         // a conexão caiu FORA de luta e não voltou: fica tudo como estava, em risco, no mesmo lugar

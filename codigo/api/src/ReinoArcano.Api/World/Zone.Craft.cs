@@ -60,8 +60,8 @@ public partial class Zone
         foreach (var (pid, thr) in m.Threat) // basta ter ajudado de verdade (2% do dano): é o chefe do reino, não de um grupo
         {
             if (thr < m.MaxHp * .02 || !Players.TryGetValue(pid, out var p)) continue; var g = 150 + p.C.Level * 25; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .25)); ClanScore(p, 8); Advance(p, "boss:mundial"); Deed(p, "mundial");
-            Loot(p, rng.NextDouble() < .35 ? Data.CryptLoot[rng.Next(Data.CryptLoot.Length)] : rng.Next(2) == 0 ? "arma_runica" : "couraca_aco"); AddMat(p, "pedra", 2); Core(p, "mundial"); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
+            Loot(p, rng.NextDouble() < .35 ? Data.CryptLoot[rng.Next(Data.CryptLoot.Length)] : rng.Next(2) == 0 ? "arma_runica" : "couraca_aco"); AddMat(p, "pedra", 2); if (m.Lv >= Data.TitanCoreLv) Core(p, "mundial"); /* v172: Titã que nasceu fraco (reino de nível baixo) não entrega o núcleo das receitas de nível 36+ */ p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
         }
     }
-    private object? TitanRow() => titan is null ? null : new { x = Math.Round(titan.X), z = Math.Round(titan.Z), hp = Math.Ceiling(titan.Hp / titan.MaxHp * 100), t = Math.Ceiling(titanT / 60) };
+    private object? TitanRow() => titan is null ? null : new { lv = titan.Lv, x = Math.Round(titan.X), z = Math.Round(titan.Z), hp = Math.Ceiling(titan.Hp / titan.MaxHp * 100), t = Math.Ceiling(titanT / 60) };
 }

@@ -8,8 +8,8 @@ import { sound } from '../core/audio.js';
 import { matsLine } from './craft.js';
 import { player } from '../state.js';
 import { tr } from '../ui/i18n.js';
-import { forjaOn } from './forja_calc.js';
-import { forjaOpenTop } from './forja.js';
+import { durOf, forjaOn } from './forja_calc.js';
+import { forjaOpenTop, wearOn } from './forja.js';
 import { openOnlineForge } from './realm.js';
 // @imports-end
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), item = id => online.cat.items[id], txt = (c, t) => mkEl('p', c, t);
@@ -38,8 +38,8 @@ export function openMarket() {
     if (tab !== 'meus') { const f = mkEl('div', 'on-pots'); for (const [k, t] of [['', 'Tudo'], ['Weapon', '⚔️'], ['Armor', '🛡️'], ['Gloves', '🧤'], ['Cloak', '🧥'], ['Legs', '👖'], ['Boots', '🥾']]) f.append(mkBtn(t, () => { slot = k; redrawPanel(); }, slot === k ? 'on-main' : '')); b.append(f); }
     const list = rows.filter(r => item(r[2]) && (tab === 'meus' ? r[5] || r[10] : (tab === 'leilao') === (r[8] >= 0) && (!slot || item(r[2]).slot === slot))); if (tab === 'leilao') list.sort((x, y) => x[8] - y[8]);
     if (!list.length) b.append(txt('on-empty', tab === 'leilao' ? 'Nenhum leilão aberto. Abra o primeiro em 💰 Vender.' : tab === 'meus' ? 'Você não tem anúncios nem lances.' : 'Nenhum anúncio ainda. Seja o primeiro.'));
-    for (const [id, who, it, plus, price, own, enc, by, end, bid, mine, bidder, buy, next] of list) {
-      const r = signed(withEnc(itemRow(item(it), plus), enc), by), t = r.firstChild; t.append(mkEl('small', '', `Vendedor: ${who}`)); const bs = mkEl('div', 'on-col');
+    for (const [id, who, it, plus, price, own, enc, by, end, bid, mine, bidder, buy, next, wear] of list) {
+      const r = wearOn(signed(withEnc(itemRow(item(it), plus), enc), by), wear), t = r.firstChild; /* v172: o anúncio diz a durabilidade (o servidor manda a % no fim da linha) */ t.append(mkEl('small', '', `Vendedor: ${who}`)); const bs = mkEl('div', 'on-col');
       if (end < 0) { const x = mkBtn(own ? 'Retirar' : `${price} 🪙`, () => act('market', own ? 'cancel' : 'buy', id), own ? '' : 'on-main'); x.disabled = !own && me.gold < price; bs.append(x); }
       else {
         const e = mkEl('small', 'on-end', `⏳ ${timeLeft(end)}`); e.dataset.end = end; t.append(e, mkEl('small', mine ? 'on-up' : '', bid ? mine ? `O maior lance é seu: ${bid} 🪙` : `Maior lance: ${bid} 🪙 de ${bidder}` : `Lance mínimo: ${price} 🪙`));
@@ -53,7 +53,7 @@ let selling = null;
 function sellTab(b, me) {
   if (!me.bag.length) { b.append(txt('on-empty', 'Sua mochila está vazia.')); return; }
   for (const [uid, id, plus, enc, , by, lock] of me.bag) { if (lock) continue;
-    const base = Math.max(1, Math.round(item(id).price * (1 + plus * .3))), r = signed(withEnc(itemRow(item(id), plus, mkBtn(selling === uid ? '▲' : 'Vender', () => { selling = selling === uid ? null : uid; if (selling) { sales.open = id; act('market', 'hist', id); } redrawPanel(); })), enc), by); b.append(r); if (selling !== uid) continue;
+    const base = Math.max(1, Math.round(item(id).price * (1 + plus * .3))), r = signed(withEnc(itemRow(item(id), plus, mkBtn(selling === uid ? '▲' : 'Vender', () => { selling = selling === uid ? null : uid; if (selling) { sales.open = id; act('market', 'hist', id); } redrawPanel(); })), enc), by); wearOn(r, durOf(me, uid)); b.append(r); if (selling !== uid) continue;
     const box = mkEl('div', 'on-sell'), p = field('number', 'Preço', base); box.append(histBox(id)); const one = mkEl('div', 'on-two'); one.append(p, mkBtn('🏷️ Preço fixo', () => { const v = Math.floor(+p.value); if (v > 0) { act('market', 'sell', uid, v); selling = null; } }, 'on-main')); box.append(mkEl('b', '', 'Venda direta'), one);
     const min = field('number', 'Lance mínimo', Math.max(1, Math.round(base * .5))), buy = field('number', 'Arremate (opcional)'), h = pick((online.cat.aucH || [1, 6, 24]).map(x => [x, `${x} h`]), 6), two = mkEl('div', 'on-two'); two.append(min, h, buy); box.append(mkEl('b', '', 'Leilão'), two, mkBtn('🔨 Abrir leilão', () => { const m = Math.floor(+min.value), y = Math.floor(+buy.value) || 0; if (m > 0 && (!y || y >= m)) { act('market', 'auction', uid, m, h.value, y); selling = null; tab = 'leilao'; } }, 'on-main'), mkEl('small', '', 'Abrir custa 2% do lance mínimo. Sem lance, o item volta para você.')); b.append(box);
   }

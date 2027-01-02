@@ -80,7 +80,7 @@ public partial class Zone
     {
         if (p.C.Level - m.Lv > 6 && !big) return; // caçar bicho fraco demais não impressiona ninguém
         foreach (var f in Data.Factions) if (f.Foes.Contains(m.S.Id)) Respect(p, f.Id, (1 + m.Lv / 5) * (big ? 15 : m.Camp.Id == "presa" ? 8 : 1) * (p.C.Fac == f.Id ? 2 : 1));
-        if (p.C.FacMob == m.S.Id && !m.Boss && p.C.FacN < Data.FacNeed && ++p.C.FacN == Data.FacNeed) p.Say("msg", "Tarefa da facção cumprida! Volte a um lugar seguro para receber.");
+        if (p.C.FacMob == m.S.Id && !m.Boss && p.C.FacN < Data.FacNeedOf(m.S.Id) && ++p.C.FacN == Data.FacNeedOf(m.S.Id)) p.Say("msg", "Tarefa da facção cumprida! Volte a um lugar seguro para receber.");
     }
     private void FacAct(Player p, string what, string arg)
     {
@@ -97,9 +97,9 @@ public partial class Zone
                 if (c.FacMob == "")
                 {
                     if (c.FacDone >= Data.FacTasks) { p.Say("msg", "Sem tarefas novas hoje. Volte amanhã."); return; } var foes = mine.Foes.Select(id => Data.MobById[id]).ToArray(); var fit = foes.Where(m => m.Lv <= c.Level + 2 && c.Level - m.Lv <= 6).ToArray(); if (fit.Length == 0) fit = [foes.OrderBy(m => Math.Abs(m.Lv - c.Level)).First()];
-                    c.FacMob = fit[rng.Next(fit.Length)].Id; c.FacN = 0; p.Say("msg", $"Tarefa aceita: {Data.FacNeed} × {Data.MobById[c.FacMob].Name}.");
+                    c.FacMob = fit[rng.Next(fit.Length)].Id; c.FacN = 0; p.Say("msg", $"Tarefa aceita: {Data.FacNeedOf(c.FacMob)} × {Data.MobById[c.FacMob].Name}{(Data.RiskOnly.Contains(c.FacMob) ? " (terra de risco)" : "")}.");
                 }
-                else if (c.FacN >= Data.FacNeed) { var g = 80 + c.Level * 20; c.FacMob = ""; c.FacN = 0; c.FacDone++; c.Gold += g; AddMat(p, "essencia", 2); p.Say("gold", g, 0); Respect(p, c.Fac, Data.FacTaskRep); GiveXp(p, (int)(Data.XpNeed(c.Level) * .06)); }
+                else if (c.FacN >= Data.FacNeedOf(c.FacMob)) { var g = 80 + c.Level * 20; c.FacMob = ""; c.FacN = 0; c.FacDone++; c.Gold += g; AddMat(p, "essencia", 2); p.Say("gold", g, 0); Respect(p, c.Fac, Data.FacTaskRep); GiveXp(p, (int)(Data.XpNeed(c.Level) * .06)); }
                 else return; break;
             case "buy":
                 if (Data.Factions.FirstOrDefault(x => x.ItemA == arg || x.ItemB == arg) is not { } sh || c.Fac != sh.Id) return; var top = sh.ItemB == arg; var price = top ? Data.FacPriceB : Data.FacPriceA;

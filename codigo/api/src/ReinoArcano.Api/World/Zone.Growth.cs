@@ -90,7 +90,7 @@ public partial class Zone
             case "market": MarketAct(p, A(0), A(1), N(2), N(3), N(4)); break;
             case "clan": ClanAct(p, A(0), A(1), A(2), A(3)); break;
             case "crypt": CryptAct(p, A(0), A(1)); break;
-            case "who": p.Say("who", Players.Values.Where(o => o != p && o.Brain is null).Take(60).Select(o => new object[] { o.Id, o.Name, o.C.Cls, o.C.Level, o.Party is null ? 0 : 1, ClanOf(o.Account)?.Tag ?? "" }).ToArray()); break;
+            case "who": p.Say("who", Players.Values.Where(o => o != p && o.Brain is null).Take(60).Select(o => new object[] { o.Id, o.Name, o.C.Cls, o.C.Level, o.Party is null ? 0 : 1, ClanOf(o.Account)?.Tag ?? "", WorthK(p, o) }).ToArray()); break; // v172: o último campo é quanto um duelo contra ele vale hoje (Zone.WorthK)
             case "rank": p.Say("ranks", Docs.Ranks.OrderByDescending(r => r.Born).ThenByDescending(r => r.Lv).ThenByDescending(r => r.Bosses).Take(20).Select(r => new { r.Name, r.Cls, r.Lv, r.Bosses, r.Born }).ToArray(), Docs.Clans.OrderByDescending(c => c.Score).Take(12).Select(c => new { c.Tag, c.Name, c.Color, c.Score, n = c.Members.Count }).ToArray(), Docs.Ranks.Where(r => r.Season == Season && r.W + r.L > 0).OrderByDescending(r => r.Elo).Take(20).Select(r => new { r.Name, r.Cls, r.Elo, r.W, r.L }).ToArray(), Docs.Podium.Select(r => new object[] { r.Place, r.Name, r.Cls, r.Elo }).ToArray()); break;
         }
     }
@@ -132,7 +132,7 @@ public partial class Zone
         {
             if (c.BountyDone >= Data.BountiesPerDay) { p.Say("msg", "Sem contratos novos hoje. Volte amanhã."); return; }
             var fit = Data.Near(c.Level, 6, 2);
-            c.BountyMob = fit[rng.Next(fit.Length)].Id; c.BountyN = 0; c.BountyCount = 12; p.Say("msg", $"Contrato aceito: 12 × {Data.MobById[c.BountyMob].Name}.");
+            c.BountyMob = fit[rng.Next(fit.Length)].Id; c.BountyN = 0; c.BountyCount = Data.RiskNeed(c.BountyMob, 12); p.Say("msg", $"Contrato aceito: {c.BountyCount} × {Data.MobById[c.BountyMob].Name}{(Data.RiskOnly.Contains(c.BountyMob) ? " (terra de risco)" : "")}.");
         }
         p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }

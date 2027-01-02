@@ -43,7 +43,7 @@ test('v168: nível, barra e próximo marco saem da tabela do servidor', () => {
   assert.equal(mstNext('axe_2h', 45, cat).at, 50); assert.equal(mstNext('axe_2h', 50, cat), null); assert.deepEqual(mstNext('armor', 1, cat), { at: 10, text: '−1% de dano recebido' }); assert.equal(mstNext('armor', 50, cat), null);
   // de 5 em 5, do 5 ao 50, todo nível redondo é marco de alguma coisa: nunca passam 5 níveis sem novidade
   for (let lv = 0; lv < 50; lv += 5) assert.equal(mstNext('bow', lv, cat).at, lv + 5);
-  assert.deepEqual(mstOwned('bow', 4, cat), []); assert.deepEqual(mstOwned('bow', 50, cat), [['golpe básico', '+4%'], ['dano', '+7%'], ['crítico', '+3%'], ['recarga', '−2%']]); assert.deepEqual(mstOwned('armor', 35, cat), [['dano recebido', '−3%']]); assert.deepEqual(mstOwned('bow', 20, cat)[2], ['crítico', '+1,5%']);
+  assert.deepEqual(mstOwned('bow', 4, cat), []); assert.deepEqual(mstOwned('bow', 50, cat), [['golpe básico', '+4%'], ['dano', '+7%'], ['crítico', '+3%'], ['recarga', '−2%']]); assert.deepEqual(mstOwned('armor', 35, cat), [['dano recebido', '−3%']]); assert.deepEqual(mstOwned('bow', 20, cat)[2], ['crítico', '+1.5%']); // v172: o número sai com ponto; a tela troca por vírgula em português (maestria.js)
   assert.equal(mstUpText('bow', 10, cat), '+2% de dano das técnicas e golpes'); assert.equal(mstUpText('bow', 11, cat), ''); assert.equal(mstUpText('bow', 15, cat), ''); assert.equal(mstUpText('armor', 20, cat), '−1% de dano recebido');
 });
 const me = (over = {}) => ({ cls: 'warrior', stance: 'axe_2h', lv: 14, gold: 0, eq: { Weapon: [], Armor: [], Cloak: [], Gloves: [] }, mst: { xp: { axe_2h: T(16), sword_1h: T(31), armor: T(12) }, pick: { 'sword_1h:15': 'b' } }, ...over });
@@ -61,15 +61,15 @@ test('v168: a tela mostra o tipo em uso primeiro, todos os da classe lado a lado
 });
 test('v168: recarga e custo no botão seguem a variação escolhida, só com aquele tipo na mão', () => {
   const m = me({ stance: 'sword_1h', mst: { xp: { sword_1h: T(45) }, pick: { 'sword_1h:15': 'a', 'sword_1h:45': 'a' } } });
-  assert.deepEqual(mstTune(m, cat, 'heavy_cleave'), { cd: 1.2, cost: 1, buffT: 0, name: 'Peso' }); assert.deepEqual(mstTune(m, cat, 'war_flame_blade'), { cd: .88, cost: 1.3, buffT: 0, name: 'Gana' });
-  assert.equal(mstTune(m, cat, 'heroic_charge'), null); assert.equal(mstTune(m, cat, 'whirlwind'), null); // marco 30 sem escolha; técnica sem variação neste tipo
+  const mk = 1 - .02; /* v172: maestria 45 já tem o marco 25, "técnicas recarregam 2% mais rápido": o botão passou a espelhar */ assert.deepEqual(mstTune(m, cat, 'heavy_cleave'), { cd: 1.2 * mk, cost: 1, buffT: 0, name: 'Peso' }); assert.deepEqual(mstTune(m, cat, 'war_flame_blade'), { cd: .88 * mk, cost: 1.3, buffT: 0, name: 'Gana' });
+  const bare = { cd: mk, cost: 1, buffT: 0, name: '' }; assert.deepEqual(mstTune(m, cat, 'heroic_charge'), bare); assert.deepEqual(mstTune(m, cat, 'whirlwind'), bare); assert.equal(mstTune({ ...m, pvp: 20 }, cat, 'whirlwind'), null); assert.equal(mstTune({ ...m, pvp: 20 }, cat, 'heavy_cleave').cd, 1.2); /* v172: sem variação sobra só o marco de recarga; em partida (me.pvp) nem ele */ // marco 30 sem escolha; técnica sem variação neste tipo
   assert.equal(mstTune({ ...m, stance: 'axe_2h' }, cat, 'heavy_cleave'), null); assert.equal(mstTune({ ...m, mst: { xp: { sword_1h: T(14) }, pick: m.mst.pick } }, cat, 'heavy_cleave'), null); // outra arma na mão · nível perdido não vale
   assert.equal(mstTune(m, {}, 'heavy_cleave'), null); assert.equal(mstTune(null, cat, 'heavy_cleave'), null); assert.equal(mstTune({ stance: 'sword_1h' }, cat, 'heavy_cleave'), null);
   const sh = me({ stance: 'sword_shield', mst: { xp: { sword_shield: T(15) }, pick: { 'sword_shield:15': 'a' } } }); assert.deepEqual(mstTune(sh, cat, 'shield_wall'), { cd: 1.25, cost: 1, buffT: 1, name: 'Fôlego' });
   // junta com o caminho da técnica no formato que o jogo já lê (online.tech)
   assert.equal(mstMerge(null, null), null); const path = { key: 'b', cd: .6, cost: 1, buffT: 0, master: true }; assert.equal(mstMerge(path, null), path);
   assert.deepEqual(mstMerge(null, { cd: 1.2, cost: 1.3, buffT: 1 }), { key: '', master: false, cd: 1.2, cost: 1.3, buffT: 1 }); assert.deepEqual(mstMerge(path, { cd: 1.2, cost: 1.3, buffT: 1 }), { key: 'b', master: true, cd: .72, cost: 1.3, buffT: 1 });
-  const w = read('src/online/world.js'); assert.match(w, /online\.tech = id => \{[^\n]*mstMerge\([^\n]*mstTune\(me, online\.cat, id\)\)/); assert.match(w, /else if \(k === 'mst'\) mstEvent\(a, b, c\);/);
+  const w = read('src/online/world.js'); assert.match(w, /function techOf\(me, id\) \{[^\n]*mstMerge\([^\n]*mstTune\(me, online\.cat, id\)\)/); assert.match(w, /online\.tech = id => \{[^\n]*techMemo\.get\(id\)[^\n]*techOf\(me, id\)/); /* v172: a conta mora em techOf e online.tech guarda o resultado por ficha */ assert.match(w, /else if \(k === 'mst'\) mstEvent\(a, b, c\);/);
   // o servidor aplica no mesmo ponto dos caminhos, e o golpe básico nunca recebe molde que mude a cadência (quem manda nela é o tipo de arma)
   assert.match(read(W + 'Zone.cs'), /s = Tuned\(p\.C, Legendary\(Mastered\(Evolved\(s, path\), ms\), LegendFor\(p, s\.Id\)\)\);/);
   for (const list of Object.values(vars)) for (const v of list) if (v.skill.startsWith('basic_')) for (const k of [v.a, v.b]) assert.ok(mods[k].cd === 1 && mods[k].cost === 1, `${v.skill}: ${k}`);

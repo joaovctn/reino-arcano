@@ -38,7 +38,7 @@ public partial class Zone
         {
             if (p.C.Bag.FirstOrDefault(b => b.Uid == what) is not { } it) return; if (it.Lock) { p.Say("msg", "Tire o cadeado do item antes de enviar."); return; }
             if (box.Items.Count >= GiftBox) { p.Say("msg", $"O correio de {name} está cheio."); return; }
-            p.C.Bag.Remove(it); box.Items.Add(it); sent = Data.Items.TryGetValue(it.Id, out var d) ? d.Name : it.Id;
+            p.C.Bag.Remove(it); box.Items.Add(it); sent = (Data.Items.TryGetValue(it.Id, out var d) ? d.Name : it.Id) + (Data.Broken(it) ? " (QUEBRADA)" : it.Wear > 0 ? $" (durabilidade {DurPct(it)}%)" : ""); // v172: quem recebe sabe o estado da peça
         }
         if (ByAccount(acc) is { } o) { ClaimMail(o); o.Say("msg", $"🎁 {p.Name} enviou {sent}."); Settle(o); }
         else { if (!Docs.Letters.TryGetValue(acc, out var l)) Docs.Letters[acc] = l = []; if (l.Count < 20) l.Add(new Letter { From = p.Account, Name = p.Name, Text = $"🎁 Enviei {sent} pelo correio." }); }

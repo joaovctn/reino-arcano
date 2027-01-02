@@ -50,9 +50,16 @@ public static partial class Data
     private static Dictionary<string, int[]>? riskLv;
     /// <summary>Faixa de nível de cada terra de risco: os monstros comuns que moram nela.</summary>
     public static Dictionary<string, int[]> RiskLv => riskLv ??= RiskAreas.ToDictionary(a => a.Id, a => { var l = Camps.Where(c => RiskOfCamp(c) == a).Select(c => c.Lv > 0 ? c.Lv : MobById[c.Mob].Lv).ToArray(); return l.Length == 0 ? [1, 1] : new[] { l.Min(), l.Max() }; });
+    // ---------- v172: missões que pedem monstro que SÓ existe em terra de risco ----------
+    // Desde a v170 os Guardas Sem Rosto, as Serpes das Alturas e os monstros da Ilha do Coro Mudo moram todos dentro de um círculo de risco, mais duros.
+    // A força deles não mudou aqui; o que muda é o PEDIDO: toda contagem de abates dessas espécies cai em 1/3 (sobra 2/3, arredondado para cima) e o texto diz que é terra de risco.
+    private static HashSet<string>? riskOnly;
+    public static HashSet<string> RiskOnly => riskOnly ??= [.. Camps.Where(c => c.BossName is null && c.Mob != Dummy).GroupBy(c => c.Mob).Where(g => g.All(c => RiskOfCamp(c) is not null)).Select(g => g.Key)];
+    /// <summary>Quantos abates pedir desta espécie: n, ou 2/3 de n (para cima) se ela só existe em terra de risco.</summary>
+    public static int RiskNeed(string mob, int n) => RiskOnly.Contains(mob) ? (n * 2 + 2) / 3 : n;
     public static object RiskCatalog() => new
     {
         hyst = RiskHyst, takeR = RiskTakeR, fireR = Zone.CampR, stashT = RiskStashT, fireCd = RiskFireCd, spoilSecs = RiskSpoilSecs, matChance = RiskMatChance, onlyChance = RiskOnlyChance, hpK = RiskHpK, dmgK = RiskDmgK, need = TopRisk,
-        areas = RiskAreas.Select(a => new { a.Id, a.Name, a.Region, a.X, a.Z, a.R, a.Mat, lv = RiskLv[a.Id] }),
+        areas = RiskAreas.Select(a => new { a.Id, a.Name, a.Region, a.X, a.Z, a.R, a.Mat, lv = RiskLv[a.Id] }), only = RiskOnly,
     };
 }

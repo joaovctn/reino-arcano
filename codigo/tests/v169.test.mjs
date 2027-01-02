@@ -32,7 +32,7 @@ test('v169: o .cs tem a forma que o teste refez, e o servidor manda o que a tela
   assert.match(data, /main = TopMain, second = TopSecond, core = TopCore, minLv = TopMinLv, chance = MatChance, loot = TopLootMats,/); assert.match(data, /fams = TopFams\.Select\(f => new \{ f\.Id, f\.Weapon, f\.Armor, f\.Main, f\.Second, f\.Core(?:, f\.Risk)? \}\)/);
   assert.match(data, /dur = new \{ max = DurMax, death = DurDeath, low = DurLow, freeLv = DurFreeLv, brokenK = DurBrokenK, rate = RepairRate, topStep = DurTopStep \}/);
   assert.match(data, /from = m\.From\.Select\(s => new object\?\[\] \{ s, MobById\[s\]\.Name, LvOfMob\(s\)\[0\], LvOfMob\(s\)\[1\], RegionOfMob\(s\) \}\), boss = m\.Boss, bossName = .*bossLv = .*bossAt = .*hint = m\.Hint, risk = m\.Risk/);
-  assert.match(main, /forja = Data\.ForjaCatalog\(\)/); assert.match(main, /r\.Pts, r\.Top \}\)/); assert.match(main, /dur = c\.Eq\.Values\.Concat\(c\.Bag\)\.Where\(b => b\.Wear > 0\)\.ToDictionary\(b => b\.Uid, DurPct\), fix = RepairBill\(c\)/);
+  assert.match(main, /forja = Data\.ForjaCatalog\(\)/); assert.match(main, /r\.Pts, r\.Top \}\)/); assert.match(main, /dur = DurRows\(c\), fix = RepairBill\(c\)/);
   assert.match(main, /Item = Data\.IsTop\(q\.Item\) \? null : q\.Item, mats = Data\.QuestBundle\(q\.Item\) is \{ \} qb \? new object\[\] \{ qb\.Mat, qb\.N \} : null/);
   assert.match(zone, /return \[gold, n, mats\];/); assert.match(zone, /p\.Say\("dur", "broke", b\.Id, 0\)/); assert.match(zone, /p\.Say\("dur", "low", b\.Id, DurPct\(b\)\)/); assert.match(zone, /p\.Say\("repair", done, spent, skip\)/);
   // os ganchos das partes 5 e 6 estão onde a spec pediu

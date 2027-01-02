@@ -26,14 +26,16 @@ public static partial class Data
 {
     public const int PvpLv = 20;
     /// <summary>Os atributos "de partida" do herói: dependem SÓ da classe. Nível, peças, encantamentos, joias, conjuntos, talentos e renascimento ficam de fora.</summary>
-    public static PvpFit Leveled(Character c)
-    {
-        var d = Classes[c.Cls]; return new(PvpLv, Math.Round((100 + (PvpLv - 1) * 16) * d.HpMul), (13 + (PvpLv - 1) * 4) * d.DmgMul, d.Def + (PvpLv - 1) * 1.2);
-    }
+    public static PvpFit Leveled(Character c) => (fits ??= Classes.ToDictionary(k => k.Key, k => new PvpFit(PvpLv, Math.Round((100 + (PvpLv - 1) * 16) * k.Value.HpMul), (13 + (PvpLv - 1) * 4) * k.Value.DmgMul, k.Value.Def + (PvpLv - 1) * 1.2)))[c.Cls];
+    private static Dictionary<string, PvpFit>? fits; // v172: uma ficha por classe, montada uma vez (MaxHp/Atk/Armor leem isto por lutador a cada passo da partida)
 
     // ---------- temporada ----------
     public const int SeasonDays = 28, SeasonEpoch = 20819, SeasonMin = 5, SeasonOld = 100000; // SeasonEpoch: 1º de janeiro de 2027 (dia corrido UTC) · SeasonOld: acima disto o carimbo ainda é do calendário antigo (ano*100 + mês)
     public const int EloStart = 1000, EloFloor = 100, EloK = 32, EloKeep = 3; // EloKeep: na virada guarda 1/3 da distância até EloStart
+    public const int PodiumWins = 3; // v172: o pódio pede, além das SeasonMin lutas, pelo menos isto de vitórias (cinco derrotas numa temporada vazia não fazem um campeão)
+    private static long SeasonOrd(int s) => s == 0 ? long.MinValue : s >= SeasonOld ? s - (long)int.MaxValue : s; // 0 = nunca carimbado · carimbo do calendário antigo (ano*100 + mês) vem antes de qualquer temporada nova
+    /// <summary>"now" é uma temporada DEPOIS de "stamp"? A virada (do herói, do pódio, do balanço) só acontece para a frente: relógio que recua não rebaixa nem zera de novo.</summary>
+    public static bool SeasonAfter(int now, int stamp) => SeasonOrd(now) > SeasonOrd(stamp);
     public static int SeasonOf(int day) => (int)Math.Floor((day - SeasonEpoch) / (double)SeasonDays) + 1;
     /// <summary>Dias que faltam para a temporada virar (de SeasonDays até 1).</summary>
     public static int SeasonLeft(int day) => SeasonDays - (((day - SeasonEpoch) % SeasonDays) + SeasonDays) % SeasonDays;

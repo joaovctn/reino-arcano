@@ -34,7 +34,7 @@ public static partial class Data
             [new("Colha 30 ervas para o rastro", "mat:erva", 30), new("Derrube 40 Bruxas do Brejo", "hag", 40), new("Vença Morvane, a Primeira Bruxa, 3 vezes", "boss:morvane", 3), new("Chegue ao andar 15 do Abismo", "abyss", 15), new("Dome o Cervo no lugar marcado", "boss:doma_stag", 1)],
             518, 479, "wild_stag", "Cervo do Véu", ["espinhosa", "veloz"], 18, "Ele tocou sua mão com o focinho. Estava quente."),
         new("dragon", "Dizem que ele perdeu o cavaleiro na queda do céu e queima quem tenta ocupar o lugar.",
-            [new("Vença 12 caçadas de elite", "hunt", 12), new("Derrube 40 Serpes das Alturas", "high_wyvern", 40), new("Chegue ao andar 25 do Abismo", "abyss", 25), new("Vença Glacius, Titã de Borealis, 5 vezes", "boss:glacius", 5), new("Dome o Dragão no lugar marcado", "boss:doma_dragon", 1)],
+            [new("Vença 12 caçadas de elite", "hunt", 12), new("Derrube 27 Serpes das Alturas (terra de risco)", "high_wyvern", 27), new("Chegue ao andar 25 do Abismo", "abyss", 25), new("Vença Glacius, Titã de Borealis, 5 vezes", "boss:glacius", 5), new("Dome o Dragão no lugar marcado", "boss:doma_dragon", 1)],
             -437, 519, "wild_dragon", "Vharok, o Sem Cavaleiro", ["blindada", "explosiva"], 22, "Vharok dobrou a asa até o chão. É a escada. Suba."),
     }.ToDictionary(q => q.Id);
     private static Species[] RideMobs =>

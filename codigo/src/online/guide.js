@@ -11,6 +11,8 @@ import { sound } from '../core/audio.js';
 const KEY = 'reino-guia'; let el = null, at = -1, s = null, lit = null, last = null, shown = -1, asked = false, endT = 0, checkT = 0;
 const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } }, save = v => { try { localStorage.setItem(KEY, v); } catch { /* sem armazenamento: vale até fechar */ } };
 const fresh = () => ({ walked: 0, turned: 0, basics: 0, skills: 0, dodges: 0, kills: 0, foe: 999, quest: -1, need: 1, done: 0, worn: 0, tree: 0, slots: 0 });
+/** O cartão do guia está na tela agora? (o cartão de região e o de terra de risco esperam ele sair: caíam em cima, nas três orientações) */
+export const guideUp = () => !!el && !el.hidden;
 export function startGuide(from = 0) { s = fresh(); at = from; shown = -1; last = null; }
 export function stopGuide(done) { save(done ? 'fim' : 'fechou'); at = -1; unlight(); el?.remove(); el = null; }
 function unlight() { for (const e of lit || []) e.classList.remove('guide-hl'); lit = null; }

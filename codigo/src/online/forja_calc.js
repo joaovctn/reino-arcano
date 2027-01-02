@@ -21,6 +21,14 @@ export function fixBill(me, cat) {
   const [gold = 0, n = 0, mats = {}] = me?.fix || [], need = Object.entries(mats).map(([k, q]) => ({ id: k, n: q, have: me?.mats?.[k] || 0, icon: cat?.mats?.[k]?.icon || '', name: cat?.mats?.[k]?.name || k }));
   return { gold, n, need, ok: n > 0 && (me?.gold || 0) >= gold && need.every(m => m.have >= m.n), poor: (me?.gold || 0) < gold, lack: need.filter(m => m.have < m.n) };
 }
+// o título do conserto: quebradas e gastas SEPARADAS (v172: a quebrada era contada de novo entre as gastas)
+// quantas peças quebradas há ao todo, vestidas ou na mochila (me.dur traz as duas; a conta do conserto também)
+export const brokenAll = me => Object.values(me?.dur || {}).filter(p => p <= 0).length;
+export const fixHead = (n, w) => ({ broke: Math.min(w?.broke || 0, n || 0), worn: Math.max(0, (n || 0) - (w?.broke || 0)) });
+// queda fora de partida, a partir do nível de proteção e com peça vestida: quanto cada peça vestida acabou de perder, em % (0 = esta queda não gasta)
+export function deathWear(me, cat) { const d = cat?.forja?.dur; if (!d || !me || me.pvp || me.place === 'arena' || me.place === 'vale' || (me.lv || 1) < d.freeLv || !Object.keys(me.eq || {}).length) return 0; return Math.round(d.death / d.max * 100); }
+// núcleo do Titã: só cai quando o Titã nasceu neste nível ou acima (0 = servidor antigo, sem a regra)
+export const titanCoreLv = cat => cat?.forja?.titanCoreLv || 0;
 export const fixText = bill => [`${bill.gold} 🪙`, ...bill.need.map(m => `${m.n} ${m.icon}`)].join(' + ');
 
 // ---------- de onde vem cada material ----------

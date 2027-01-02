@@ -45,7 +45,7 @@ public partial class Zone
         var m = new Match { Inst = ++instSeq, Teams = [a, b], Vale = true, Flames = [.. Data.Flames.Select(f => new Flame { X = ArenaX + f.X, Z = ArenaZ + f.Z })], T = 6 }; matches[m.Inst] = m;
         for (int t = 0; t < 2; t++) foreach (var p in m.Teams[t])
         {
-            CancelTrade(p); Mount(p, false); p.GatherT = 0; p.Ready.Clear(); CalmBuffs(p); p.Windows.Clear(); Embody(m, p, t); p.Say("vale", "start", t);
+            CancelTrade(p); Mount(p, false); p.GatherT = 0; Unburden(p); Embody(m, p, t); p.Say("vale", "start", t);
         }
         return m;
     }

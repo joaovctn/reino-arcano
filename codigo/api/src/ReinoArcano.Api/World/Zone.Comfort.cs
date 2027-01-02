@@ -27,7 +27,7 @@ public partial class Zone
     public void Back(Player p)
     {
         if (!Players.ContainsKey(p.Id)) { Join(p); return; }
-        p.AwayAt = -1; if (MatchOf(p) is null) p.InvulnT = 3; p.Budget = MoveCap; p.Ev.Clear(); p.FxSent = null; p.MeterSeen = 0; p.KnownP.Clear(); p.KnownM.Clear(); p.Ver++; SendMe(p); TellCity(p); if (p.Dead) p.Say("dead", "");
+        var bare = RiskBare(p); p.AwayAt = -1; p.RiskFled = false; if (MatchOf(p) is null && !bare) p.InvulnT = 3; /* v172: quem caiu em luta na terra de risco volta sem os 3 s de proteção */ p.Budget = MoveCap; p.Ev.Clear(); p.FxSent = null; p.MeterSeen = 0; p.KnownP.Clear(); p.KnownM.Clear(); p.Ver++; SendMe(p); TellCity(p); if (p.Dead) p.Say("dead", "");
         foreach (var o in p.Party?.Members ?? []) if (o != p) o.Say("sys", $"📶 {p.Name} voltou.");
     }
     public bool AwayOver(Player p) => p.AwayAt >= 0 && Now - p.AwayAt > (MatchOf(p) is null ? AwayMax : AwayDuel);
@@ -41,6 +41,8 @@ public partial class Zone
     }
 
     // ---------- conjuntos salvos ----------
+    /// <summary>Em luta: bateu ou apanhou nos últimos 6 s. A MESMA regra para trocar de conjunto e para vestir/tirar uma peça (v172).</summary>
+    private bool Fighting(Player p) => p.HurtT < 6 || Now - p.FoughtT < 6;
     private void KitAct(Player p, string what, int n, string name)
     {
         var c = p.C; if (n < 0 || n >= Data.KitMax || n > c.Kits.Count) return;
@@ -52,7 +54,7 @@ public partial class Zone
         else if (what == "drop") { if (n < c.Kits.Count) c.Kits.RemoveAt(n); }
         else if (what == "use")
         {
-            if (n >= c.Kits.Count || p.Dead || p.Trade is not null) return; if (MatchOf(p) is not null || Now - p.FoughtT < 6) { p.Say("msg", "Não dá para trocar de conjunto no meio da luta."); return; }
+            if (n >= c.Kits.Count || p.Dead || p.Trade is not null) return; if (MatchOf(p) is not null || Fighting(p)) { p.Say("msg", "Não dá para trocar de conjunto no meio da luta."); return; }
             var k = c.Kits[n]; var lost = 0;
             foreach (var (slot, uid) in k.Eq)
             {

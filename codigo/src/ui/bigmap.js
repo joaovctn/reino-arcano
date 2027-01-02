@@ -35,7 +35,7 @@ export function toggleBigMap() {
   if (!el) {
     el = document.createElement('div'); el.id = 'bigmap'; document.body.appendChild(el);
     el.style.cssText = 'position:fixed;inset:0;z-index:72;display:grid;place-items:center;background:#05030fd9';
-    el.innerHTML = '<div style="display:block;text-align:center;max-width:94vw"><canvas width="720" height="720" style="display:block;margin:0 auto;width:min(82vmin,720px);height:min(82vmin,720px);border-radius:16px;box-shadow:0 0 40px #000;border:2px solid #6d5bd0"></canvas><div style="color:#ddd;font:13px system-ui;margin-top:8px;max-width:min(82vmin,720px);margin-left:auto;margin-right:auto">🔵 você · ◆ Santuário Antigo · 🏰 acampamento (vermelho: inimigo, azul: seu) · 👑 chefe da região · ⚔ bando · ★ objetivo · 🐾 caçada · 🚩 seu destino · ⚠️ círculo vermelho: terra de risco · 💰 seu espólio. Toque no mapa para marcar; toque fora dele ou M para fechar</div></div>';
+    el.innerHTML = '<div class="bm-box"><canvas width="720" height="720" style="position:static"></canvas><div class="bm-leg">🔵 você · ◆ Santuário Antigo · 🏰 acampamento (vermelho: inimigo, azul: seu) · 👑 chefe da região · ⚔ bando · ★ objetivo · 🐾 caçada · 🚩 seu destino · ⚠️ círculo vermelho: terra de risco · 💰 seu espólio. Toque no mapa para marcar; toque fora dele ou M para fechar</div></div>';
     // toque no mapa: se caiu perto de um portal liberado, viaja; senão fecha o mapa (como antes)
     el.onclick = e => {
       if (inSky(player.x)) { el.hidden = true; return; }

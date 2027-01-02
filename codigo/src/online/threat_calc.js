@@ -18,8 +18,9 @@ export function threatMul(d, cat) { const t = rule(cat); return t.mul[Math.max(0
 export function threatOf(mobLv, myLv, cat) { const d = (mobLv || 1) - (myLv || 1), tier = threatTier(d, cat); return { ...THREAT_TIERS[tier], tier, d, mul: threatMul(d, cat), skull: tier === 4 }; }
 // "XP e ouro ×0,49" · "+20% de XP e ouro" · "" quando é cheio
 export function rewardText(mul) { if (mul > 1.001) return `+${Math.round((mul - 1) * 100)}% de XP e ouro`; if (mul < .999) return `${Math.round(mul * 100)}% do XP e do ouro`; return ''; }
-// região: julgada pelo meio da faixa (a maior parte do que mora lá); a faixa inteira aparece escrita ao lado
-export function regionThreat(lv, myLv, cat) { if (!lv || lv.length < 2) return null; return threatOf(Math.round((lv[0] + lv[1]) / 2), myLv, cat); }
+// região: julgada pelo nível MAIS BAIXO da faixa (v172: julgada pelo meio, a região onde o jogador nasce dizia "perigoso para você"). Quem está dentro da faixa
+// lê "no seu nível"; quem já passou dela é julgado pelo nível mais ALTO (só é "fraco demais" se a região inteira for). A faixa inteira aparece escrita ao lado.
+export function regionThreat(lv, myLv, cat) { if (!lv || lv.length < 2) return null; const my = myLv || 1; return threatOf(my < lv[0] ? lv[0] : my > lv[1] ? lv[1] : my, my, cat); }
 // "perigoso para você" · "no seu nível" (este já diz de quem é)
 export const forYou = th => th.tier === 2 ? th.label : th.label + ' para você';
 export const lvRange = lv => lv[0] === lv[1] ? `nível ${lv[0]}` : `níveis ${lv[0]}–${lv[1]}`;

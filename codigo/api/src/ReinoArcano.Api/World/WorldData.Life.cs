@@ -14,8 +14,9 @@ public static partial class Data
     ];
     public const int FindGap = 6; // diferença máxima de nível num grupo montado pelo quadro
 
-    public static readonly int[] FacAt = [250, 900, 2200, 4500]; public const int FacLv = 5, FacSwap = 500, FacTasks = 3, FacNeed = 10, FacTaskRep = 150, FacPriceA = 1200, FacPriceB = 3500;
+    public static readonly int[] FacAt = [250, 900, 2200, 4500]; public const int FacLv = 5, FacSwap = 500, FacTasks = 3, FacNeed = 10, /* abates por tarefa; para espécie que só existe em terra de risco vale FacNeedOf (v172) */ FacTaskRep = 150, FacPriceA = 1200, FacPriceB = 3500;
     public static int FacRank(int rep) => FacAt.Count(n => rep >= n);
+    public static int FacNeedOf(string mob) => RiskNeed(mob, FacNeed);
     private static Item[] FacItems =>
     [
         new("fac_manto_vigilia", "Manto da Vigília", "🛡️", Slot.Cloak, 3, 3, 8, 4, 14, 60, 600, "#2b3f6b", "#2b3f6b", "#c89b3c", "king", "+8% de crítico"),

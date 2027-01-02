@@ -20,8 +20,8 @@ export function mstNext(track, lv, cat) {
   return list.filter(m => m.at > lv).sort((a, b) => a.at - b.at)[0] || null;
 }
 const PCT = { dmg: 'dano', basic: 'golpe básico', crit: 'crítico', cd: 'recarga', taken: 'dano recebido' }, DOWN = { cd: 1, taken: 1 };
-const pct = v => String(Math.round(v * 1000) / 10).replace('.', ',');
-// o que os marcos já deram, somado: [['dano', '+4%'], ['crítico', '+1,5%']]
+const pct = v => String(Math.round(v * 1000) / 10);
+// o que os marcos já deram, somado: [['dano', '+4%'], ['crítico', '+1.5%']]. O número sai com ponto; quem desenha troca por vírgula em português (maestria.js)
 export function mstOwned(track, lv, cat) {
   const sum = {}; for (const m of marksOf(track, cat)) if (lv >= m.at) sum[m.key] = (sum[m.key] || 0) + m.v;
   return Object.entries(sum).map(([k, v]) => [PCT[k] || k, `${DOWN[k] ? '−' : '+'}${pct(v)}%`]);
@@ -44,10 +44,13 @@ export function mstCards(me, cat) {
 export function mstPending(me, cat) { let n = 0; for (const c of mstCards(me, cat)) for (const k of c.choices) if (k.open && !k.picked) n++; return n; }
 // a variação que vale AGORA para esta técnica (tipo de arma na mão, marco alcançado, opção escolhida): { cd, cost, buffT, name } ou null.
 // É a mesma conferência de Data.MstModOf: serve para o botão mostrar a recarga e o custo que o servidor vai cobrar.
+// v172: entra também o marco "técnicas recarregam 2% mais rápido" (chave cd), que o servidor aplica em TODA técnica fora de partida (Zone.Cast: 1 - MstNum(p, "cd")):
+// sem ele o botão liberava 2% depois do servidor. Em partida (me.pvp) o bônus numérico não vale, lá e aqui.
 export function mstTune(me, cat, skill) {
   const r = rule(cat), arm = me?.stance, pick = me?.mst?.pick; if (!r || !arm || !pick) return null; const lv = mstLevel(me.mst.xp?.[arm], cat);
-  for (const v of r.vars[arm] || []) { const k = pick[`${arm}:${v.at}`]; if (v.skill === skill && k && lv >= v.at) { const d = r.mods[v[k]]; return d ? { cd: d.cd ?? 1, cost: d.cost ?? 1, buffT: d.buffT || 0, name: d.name } : null; } }
-  return null;
+  let mark = 1; if (!me.pvp) for (const m of r.marks || []) if (m.key === 'cd' && lv >= m.at) mark -= m.v;
+  for (const v of r.vars[arm] || []) { const k = pick[`${arm}:${v.at}`]; if (v.skill === skill && k && lv >= v.at) { const d = r.mods[v[k]]; if (!d) break; return { cd: (d.cd ?? 1) * mark, cost: d.cost ?? 1, buffT: d.buffT || 0, name: d.name }; } }
+  return mark < 1 ? { cd: mark, cost: 1, buffT: 0, name: '' } : null;
 }
 // junta o caminho da técnica (ou nada) com a variação de maestria: o formato é o de online.tech, que o resto do jogo já lê
 export function mstMerge(tech, tune) { if (!tune) return tech; const t = tech || { key: '', master: false }; return { ...t, cd: (t.cd || 1) * tune.cd, cost: (t.cost || 1) * tune.cost, buffT: (t.buffT || 0) + tune.buffT }; }

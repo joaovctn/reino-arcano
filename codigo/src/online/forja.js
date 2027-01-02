@@ -2,7 +2,7 @@
 // @imports-begin
 import { online } from './state.js';
 import { player } from '../state.js';
-import { durOf, durState, fixBill, fixText, forjaOn, topRows, topShown, whereParts, wornState } from './forja_calc.js';
+import { brokenAll, durOf, durState, fixBill, fixHead, fixText, forjaOn, titanCoreLv, topRows, topShown, whereParts, wornState } from './forja_calc.js';
 import { feed, itemRow, mkBtn, mkEl, redrawPanel } from './ui.js';
 import { tr } from '../ui/i18n.js';
 import { matsLine } from './craft.js';
@@ -16,7 +16,7 @@ let tab = 'top', showAll = false, opened = null;
 function repairBox(b) {
   const me = online.me, cat = online.cat, bill = fixBill(me, cat), w = wornState(me, cat), box = mkEl('div', `fj-fix${w.broke ? ' broke' : w.low ? ' low' : ''}`), d = cat.forja.dur, t = mkEl('div', 'on-it');
   if (!bill.n) t.append(mkEl('b', '', '🔧 Equipamento inteiro'));
-  else t.append(mkEl('b', '', w.broke ? `💥 ${w.broke} ${tr(w.broke === 1 ? 'peça quebrada' : 'peças quebradas')} · ${bill.n} ${tr(bill.n === 1 ? 'peça gasta' : 'peças gastas')}` : `🔧 ${bill.n} ${tr(bill.n === 1 ? 'peça gasta' : 'peças gastas')}${w.worst < 100 ? ` · ${tr('a pior está em')} ${w.worst}%` : ''}`));
+  else { const h = fixHead(bill.n, { broke: brokenAll(me) }); t.append(mkEl('b', '', h.broke ? `💥 ${h.broke} ${tr(h.broke === 1 ? 'peça quebrada' : 'peças quebradas')}${h.worn ? ` · ${h.worn} ${tr(h.worn === 1 ? 'peça gasta' : 'peças gastas')}` : ''}` : `🔧 ${h.worn} ${tr(h.worn === 1 ? 'peça gasta' : 'peças gastas')}${w.worst < 100 ? ` · ${tr('a pior está em')} ${w.worst}%` : ''}`)); }
   t.append(mkEl('small', '', `${tr('Morrer gasta')} ${Math.round(d.death / d.max * 100)}% ${tr('de cada peça vestida. Peça quebrada continua vestida, mas vale metade até consertar.')} ${tr('Abaixo do nível')} ${d.freeLv}${tr(', na arena e no Vale nada gasta.')}`));
   box.append(t);
   if (bill.n) {
@@ -27,8 +27,9 @@ function repairBox(b) {
   b.append(box);
 }
 function whereBox(c) {
-  const box = mkEl('div', 'fj-where'); box.append(mkEl('b', '', `${c.icon} ${tr(c.name)} · ${c.miss > 0 ? `${tr('falta')} ${c.miss}` : tr('pronto')}${c.risk ? ` · ⚠️ ${tr('só em terra de risco')}` : ''}`));
+  const box = mkEl('div', 'fj-where'); box.append(mkEl('b', '', `${c.icon} ${tr(c.name)} · ${c.miss > 0 ? tr(`falta ${c.miss}`) : tr('pronto')}${c.risk ? ` · ⚠️ ${tr('só em terra de risco')}` : ''}`));
   for (const w of c.where) { const [sym, name, lv, place] = whereParts(w), l = mkEl('small', '', `${sym} ${[name.startsWith('Chefe: ') ? `${tr('Chefe')}: ${tr(name.slice(7))}` : tr(name), tr(lv), tr(place)].filter(Boolean).join(' · ')}`); l.style.color = w.color; box.append(l); }
+  if (c.id === 'nucleo_tita' && titanCoreLv(online.cat)) box.append(mkEl('small', 'fj-warn', `${tr('Só cai quando o Titã nasce no nível')} ${titanCoreLv(online.cat)} ${tr('ou mais (ele acompanha o nível de quem está no reino).')}`));
   if (c.risk) box.append(mkEl('small', 'fj-warn', 'Só cai lá dentro, com a incursão aberta. O que você apanha lá fica em risco até sair a pé ou guardar na sua fogueira.'));
   return box;
 }
@@ -66,6 +67,9 @@ export function repairEvent(n, gold, skip) {
   banner(`🔧 ${n} ${tr(n === 1 ? 'peça consertada' : 'peças consertadas')} · −${gold} 🪙`, 3); sound.shieldWall(); if (skip) feed(`🔧 ${skip} ${tr(skip === 1 ? 'peça ficou sem conserto: faltou ouro ou material' : 'peças ficaram sem conserto: faltou ouro ou material')}`); redrawPanel();
 }
 // ficha da peça na mochila: a linha de durabilidade (só aparece quando a peça está gasta)
+/** v172: a mesma etiqueta a partir da % (anúncio do mercado, oferta de troca): "durabilidade N%", ou "QUEBRADA" em vermelho. Peça inteira: nada. */
+export function wearTag(p) { if (p === undefined || p === null || p >= 100) return null; return mkEl('small', `it-dur ${durState(p, online.cat)}`, p <= 0 ? `💥 ${tr('QUEBRADA')} · ${tr('vale metade até consertar')}` : `🔧 ${tr('durabilidade')} ${p}%`); }
+export const wearOn = (row, p) => { const t = wearTag(p); if (t) row.firstChild.append(t); return row; };
 export function durTag(uid) { const me = online.me, p = durOf(me, uid); if (p >= 100) return null; return mkEl('small', `it-dur ${durState(p, online.cat)}`, p <= 0 ? `💥 ${tr('Quebrada: vale metade até consertar')}` : `🔧 ${tr('Durabilidade')} ${p}%`); }
 // presente pelo correio: os materiais de monstro e os núcleos que eu carrego
 export function giftMats(b, send) {

@@ -22,6 +22,9 @@ public partial class Zone
     private bool WearFree(Player p) => p.Brain is not null || p.Echo is not null || p.C.Level < Data.DurFreeLv || MatchOf(p) is not null;
     /// <summary>Durabilidade em % para a tela (só vai para o jogo a de peça gasta: Me.dur, por Uid). 0 só quando quebrou.</summary>
     private static int DurPct(BagItem b) => (Data.DurLeft(b) * 100 + Data.DurMax - 1) / Data.DurMax;
+    private static int WearPct(int wear) => DurPct(new BagItem { Wear = wear });
+    /// <summary>Me.dur. Com laço e não ToDictionary: Uid repetido (dado antigo ou corrompido) não pode lançar dentro da foto do mundo (v172). Vestida vem primeiro e ganha.</summary>
+    private static Dictionary<string, int> DurRows(Character c) { var d = new Dictionary<string, int>(); foreach (var b in c.Eq.Values) if (b.Wear > 0) d.TryAdd(b.Uid ?? "", DurPct(b)); foreach (var b in c.Bag) if (b.Wear > 0) d.TryAdd(b.Uid ?? "", DurPct(b)); return d; }
 
     // ---------- de onde vêm os materiais ----------
     /// <summary>Monstro comum do mundo aberto deixa o material da família dele; o chefe da região deixa o núcleo. Chamado para cada vencedor do abate.</summary>

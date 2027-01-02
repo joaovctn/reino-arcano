@@ -40,7 +40,7 @@ test('v167: a placa do monstro usa a cor e o símbolo do perigo sem perder os í
 });
 test('v167: a região é julgada pelo meio da faixa e cada uma tem lugar no mapa', () => {
   assert.equal(lvRange([21, 28]), 'níveis 21–28'); assert.equal(lvRange([5, 5]), 'nível 5');
-  assert.equal(regionThreat([21, 28], 12).sym, '☠'); assert.equal(regionThreat([21, 28], 24).sym, '◆'); assert.equal(regionThreat([21, 28], 60).sym, '○'); assert.equal(regionThreat([1, 10], 9).sym, '◆'); assert.equal(regionThreat([12, 15], 10).sym, '▲');
+  assert.equal(regionThreat([21, 28], 12).sym, '☠'); assert.equal(regionThreat([21, 28], 24).sym, '◆'); assert.equal(regionThreat([21, 28], 60).sym, '○'); assert.equal(regionThreat([1, 10], 9).sym, '◆'); assert.equal(regionThreat([12, 15], 10).sym, '◆'); assert.equal(regionThreat([12, 15], 9).sym, '▲'); assert.equal(regionThreat([1, 10], 1).sym, '◆'); assert.equal(regionThreat([36, 107], 50).sym, '◆'); assert.equal(regionThreat([36, 107], 30).sym, '☠'); /* v172: julga pelo nível mais baixo; dentro da faixa é "no seu nível"; acima dela, pelo mais alto */
   assert.equal(regionThreat(null, 10), null); assert.equal(regionThreat([3], 10), null);
   const ids = [...read(W + 'Zone.Regions.cs').match(/Regions => regions \?\?=\s*\[(.*?)\];/s)[1].matchAll(/new\("(\w+)"/g)].map(m => m[1]); assert.equal(ids.length, 5);
   for (const id of ids) if (id !== 'ceu') { const at = REGION_SPOT[id]; assert.ok(at, id); assert.equal(regionOf(at[0], at[1]), id, `o rótulo de ${id} cai dentro dela`); }

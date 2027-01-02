@@ -38,13 +38,13 @@ export function openFactions(first = '') {
       const bar = mkEl('div', 'on-facbar'), fill = mkEl('span'); fill.style.width = q.k * 100 + '%'; bar.append(fill); box.append(mkEl('small', '', `${tr(FAC_RANKS[q.r])} · ${rep}${q.next ? ` / ${q.next}` : ''}`), bar, mkEl('small', '', `${tr('Inimigos')}: ${f.foes.map(id => tr(cat.mobs.find(m => m.id === id).name)).join(', ')}`), mkEl('small', '', `${tr('Pontos da semana')}: ${war.pts[f.id] || 0}${(war.pts[f.id] || 0) === top && war.pts[f.id] ? ' 👑' : ''}`));
       if (!mine) { const low = me.lv < cat.facLv, x = mkBtn(low ? `Nv ${cat.facLv}` : F.id ? `Jurar lealdade · ${cat.facSwap} 🪙` : 'Jurar lealdade', () => { if (F.id && !x.dataset.sure) { x.dataset.sure = 1; x.textContent = 'Confirmar?'; return; } act('fac', 'pledge', f.id); }); x.disabled = low || F.id && me.gold < cat.facSwap; box.append(x); }
       else {
-        const m = cat.mobs.find(o => o.id === F.mob), done = m && F.n >= cat.facNeed, t = mkBtn(done ? 'Receber' : m ? `${tr(m.name)} · ${F.n}/${cat.facNeed}` : F.left > 0 ? `${tr('Pegar tarefa')} (${F.left})` : 'Sem tarefas novas hoje. Volte amanhã.', () => act('fac', 'task'), done ? 'on-main' : ''); t.disabled = m ? !done : F.left <= 0; box.append(t);
+        const m = cat.mobs.find(o => o.id === F.mob), done = m && F.n >= (F.need || cat.facNeed), t = mkBtn(done ? 'Receber' : m ? `${tr(m.name)} · ${F.n}/${F.need || cat.facNeed}` : F.left > 0 ? `${tr('Pegar tarefa')} (${F.left})` : 'Sem tarefas novas hoje. Volte amanhã.', () => act('fac', 'task'), done ? 'on-main' : ''); t.disabled = m ? !done : F.left <= 0; box.append(t);
         [[f.itemA, 2, cat.facPrice[0]], [f.itemB, 4, cat.facPrice[1]]].forEach(([id, need, price]) => { const x = mkBtn(q.r < need ? tr(FAC_RANKS[need]) : `${price} 🪙`, () => act('fac', 'buy', id)); x.disabled = q.r < need || me.gold < price; box.append(itemRow(cat.items[id], 0, x)); });
       } b.append(box);
     }
   }, shut); open = 'fac'; askT = 4;
 }
-export function facLine() { const F = online.me?.fac; if (!F?.mob) return ''; const m = online.cat.mobs.find(o => o.id === F.mob); return `⚔️ ${tr(m.name)}: ${F.n >= online.cat.facNeed ? '✅' : `${F.n} / ${online.cat.facNeed}`}`; }
+export function facLine() { const F = online.me?.fac; if (!F?.mob) return ''; const m = online.cat.mobs.find(o => o.id === F.mob); const need = F.need || online.cat.facNeed; /* v172: o servidor manda quanto ESTA tarefa pede (menos, para monstro que só existe em terra de risco) */ return `⚔️ ${tr(m.name)}: ${F.n >= need ? '✅' : `${F.n} / ${need}`}`; }
 
 // ---------- baú da conta ----------
 export function onBank(items, gold, size, grow) { bank = { items, gold, size, grow }; redrawPanel(); }

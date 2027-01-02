@@ -239,7 +239,7 @@ public class WorldV168Tests
     [Fact] public void Vitoria_paga_na_arena_rende_maestria_e_a_sexta_do_dia_nao()
     {
         var z = new Zone(5); var a = Add(z, 1, "warrior", 20); var b = Add(z, 2, "warrior", 20);
-        void Win() { Act(z, a, "arena", "queue"); Act(z, b, "arena", "queue"); Assert.True(a.Inst != 0); Act(z, b, "arena", "leave"); Run(z, 6, a, b); Assert.Equal(0, a.Inst); }
+        void Win() { Act(z, a, "arena", "queue"); Act(z, b, "arena", "queue"); Assert.True(a.Inst != 0); for (int i = 0; i < 4000 && a.Inst != 0; i++) { b.Hp = 0; b.Dead = true; a.Hp = a.C.MaxHp; z.Tick(.05); } Assert.Equal(0, a.Inst); } // v172: vitória LUTADA (o rival cai nas duas rodadas); abandono antes de qualquer dano não paga mais (WorldV172Tests)
         Win(); Assert.Equal(Data.MstArenaWin, Pts(a, "sword_1h")); Assert.Equal(0, b.C.Mst.Count); // quem perde (ou desiste) não ganha
         for (int i = 0; i < 6; i++) Win(); Assert.Equal(Data.MstArenaWin * 5, Pts(a, "sword_1h")); // só as vitórias que pagam (5 por dia): combinar resultado não vira fazenda de maestria
     }

@@ -56,6 +56,7 @@ public class Character
         c.Bag = (c.Bag ?? []).Where(i => i is not null && Data.Items.ContainsKey(i.Id ?? "")).Take(Data.BagSize).ToList();
         c.Eq = (c.Eq ?? []).Where(e => e.Value is not null && Data.Items.TryGetValue(e.Value.Id ?? "", out var it) && it.Slot.ToString() == e.Key).ToDictionary(e => e.Key, e => e.Value);
         foreach (var b in c.Bag.Concat(c.Eq.Values)) { b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length); b.Wear = Math.Clamp(b.Wear, 0, Data.DurMax); b.Enc = Enchants.Clean(Data.Items[b.Id], b.Enc); if (b.Gem is not null && (World.Gems.Parse(b.Gem) is null || !World.Gems.Fits(Data.Items[b.Id]))) b.Gem = null; }
+        { var seen = new HashSet<string>(); foreach (var b in c.Eq.Values.Concat(c.Bag)) if (string.IsNullOrEmpty(b.Uid) || !seen.Add(b.Uid)) { b.Uid = Guid.NewGuid().ToString("N")[..12]; seen.Add(b.Uid); } } // v172: Uid vazio ou repetido (dado antigo/corrompido) ganha um novo: vestir, vender e a foto do mundo contam com Uid único
         c.Gems = (c.Gems ?? []).Where(u => World.Gems.Parse(u.Key) is not null && u.Value > 0).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 999)); c.Ward = (c.Ward ?? []).Where(i => Data.Items.ContainsKey(i ?? "")).Distinct().ToList();
         c.Look = (c.Look ?? []).Where(u => u.Key == "Helm" && u.Value == "off" || c.Ward.Contains(u.Value) && Data.Items[u.Value].Slot.ToString() == u.Key).ToDictionary(u => u.Key, u => u.Value);
         c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));

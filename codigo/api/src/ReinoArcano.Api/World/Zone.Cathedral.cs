@@ -68,9 +68,9 @@ public partial class Zone
     public const int SeasonMin = Data.SeasonMin;
     private void TurnSeason()
     {
-        if (Season == 0 || Docs.ArenaSeason == Season) return; var old = Docs.ArenaSeason; Docs.ArenaSeason = Season; if (old == 0) return;
+        if (Season == 0 || !Data.SeasonAfter(Season, Docs.ArenaSeason)) return; /* v172: só anda para a frente */ var old = Docs.ArenaSeason; Docs.ArenaSeason = Season; if (old == 0) return;
         if (old >= Data.SeasonOld && Season < Data.SeasonOld) { foreach (var r in Docs.Ranks) if (r.Season == old) r.Season = Season; return; } // troca de calendário (mês → 28 dias): o placar em curso continua, ninguém é premiado nem rebaixado por isso
-        BalTurn(); var top = Docs.Ranks.Where(r => r.Season == old && r.W + r.L >= SeasonMin).OrderByDescending(r => r.Elo).ThenByDescending(r => r.W).DistinctBy(r => r.Acc).Take(3).ToArray();
+        BalTurn(); var top = Docs.Ranks.Where(r => r.Season == old && r.W + r.L >= SeasonMin && r.W >= Data.PodiumWins).OrderByDescending(r => r.Elo).ThenByDescending(r => r.W).DistinctBy(r => r.Acc).Take(3).ToArray();
         Docs.Podium = top.Select((r, i) => new PodiumRow { Acc = r.Acc, Name = r.Name, Cls = r.Cls, Elo = r.Elo, Place = i + 1, Season = old }).ToList(); if (top.Length == 0) return;
         for (int i = 0; i < top.Length; i++)
         {

@@ -10,6 +10,8 @@ export const seasonLeft = (now, s = SEASON) => s.days - mod(dayOf(now) - s.epoch
 export const seasonNo = (now, s = SEASON) => Math.floor((dayOf(now) - s.epoch) / s.days) + 1;
 /** Quanto vale a próxima luta contra a mesma conta hoje, em texto: as primeiras valem cheio, as seguintes metade, depois nada. */
 export function repeatNote(s = SEASON) { const r = s.repeat || [], full = r.filter(v => v >= 1).length; return { total: r.length, full, half: r.length - full }; }
+/** v172: quanto uma luta contra ESTE adversário vale hoje, dito ANTES (o servidor manda: 1 cheio · entre 0 e 1 metade · 0 já lutaram demais · -1 amistosa · -2/ausente = não informado). */
+export function worthNote(k) { if (k === undefined || k === null || k <= -2) return null; return k >= 1 ? { id: 'full', text: 'vale pontos cheios' } : k > 0 ? { id: 'half', text: 'vale metade' } : k === 0 ? { id: 'none', text: 'hoje não vale pontos (já lutaram demais)' } : { id: 'none', text: 'amistosa: não vale pontos' }; }
 /** Taxa de vitória para a tela: o servidor manda -1 quando a amostra é pequena. */
 export const pctText = v => v == null || v < 0 ? null : Math.round(v) + '%';
 export const CLS_LABEL = { warrior: 'Guerreiro', archer: 'Arqueiro', mage: 'Mago', dark_mage: 'Mago das Trevas' };

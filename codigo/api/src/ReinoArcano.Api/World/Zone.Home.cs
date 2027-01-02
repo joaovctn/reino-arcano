@@ -68,7 +68,7 @@ public partial class Zone
         {
             b.Paid = s; var gold = s * 250; p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p, "essencia", 5); if (ByAccount(b.Master) is { } m) { m.C.Gold += gold * 2; m.Say("gold", gold * 2, 0); AddMat(m, "essencia", 8); m.Dirty = true; SendMe(m); if (s < Data.GradLv) m.Say("bond", "step", p.Id, s); } else Box(b.Master).Gold += gold * 2; if (s < Data.GradLv) p.Say("bond", "step", p.Id, s);
         }
-        if (p.C.Level < Data.GradLv) return; Docs.Bonds.Remove(p.Account); GiveItem(p, "lamina_vazia"); if (ByAccount(b.Master) is { } t) { Deed(t, "formou"); t.Say("bond", "grad", p.Id, p.Name, 1); SendMe(t); } else Docs.Formed[b.Master] = Docs.Formed.GetValueOrDefault(b.Master) + 1; p.Say("bond", "grad", p.Id, b.MasterName, 0); foreach (var q in Players.Values) q.Say("sys", $"{p.Name} se formou com {b.MasterName}!"); Settle(p);
+        if (p.C.Level < Data.GradLv) return; Docs.Bonds.Remove(p.Account); GiveItem(p, Data.GradGift); if (ByAccount(b.Master) is { } t) { Deed(t, "formou"); t.Say("bond", "grad", p.Id, p.Name, 1); SendMe(t); } else Docs.Formed[b.Master] = Docs.Formed.GetValueOrDefault(b.Master) + 1; p.Say("bond", "grad", p.Id, b.MasterName, 0); foreach (var q in Players.Values) q.Say("sys", $"{p.Name} se formou com {b.MasterName}!"); Settle(p);
     }
     private void Formed(Player p) { if (!Docs.Formed.Remove(p.Account, out var n)) return; for (int i = 0; i < n; i++) Deed(p, "formou"); p.Say("msg", "Um aprendiz seu se formou enquanto você estava fora. O prêmio está com você."); Settle(p); }
 }

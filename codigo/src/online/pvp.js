@@ -16,7 +16,7 @@ const divOf = id => divs().find(d => d[3] === id) || divs()[1], armName = (cls, 
 /** O que o servidor manda: "leveled" ao entrar numa partida, "top" e "bal" quando um painel pede. */
 export function onPvp(what, a, b, c, d) {
   if (what === 'leveled') {
-    leveled = a | 0; feed(`⚖️ ${tr('Poder nivelado')}: ${tr('aqui nível e equipamento não contam. Valem a classe, a arma, os caminhos e as variações que você escolheu.')}`);
+    leveled = a | 0; feed(innerWidth < 700 ? `⚖️ ${tr('Poder nivelado')}` : `⚖️ ${tr('Poder nivelado')}: ${tr('aqui nível e equipamento não contam. Valem a classe, a arma, os caminhos e as variações que você escolheu.')}`); // v172: em tela estreita (em pé) a frase inteira tomava 8 linhas do registro; a explicação completa está no painel da Arena
     if (b === 0) feed(`🤝 ${tr('Vocês já se enfrentaram demais hoje: esta partida não vale pontos.')}`); else if (b > 0 && b < 1) feed(`🤝 ${tr('Luta repetida contra o mesmo adversário: hoje ela vale metade dos pontos.')}`);
   } else if (what === 'top') { board = boardView(a, b, c); board.pod = d || []; redrawPanel(); } else if (what === 'bal') { bal = balView(a, b, c, d); redrawPanel(); }
 }

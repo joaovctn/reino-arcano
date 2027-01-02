@@ -57,7 +57,7 @@ public static partial class Data
         new("ventre", "O que os sapos engoliram", "Os sapos do lodo comem o que o pântano devolve. Abra 10 deles: um traz no ventre um anel com o selo do rei.", "bogtoad", 10, 21000, 7000, Chapter: 6, MinLv: 21),
         new("bruxas", "Quem ferve a água", "As bruxas do brejo sabem por que a cidade afundou. Elas não contam. Derrube 10 e escute o que dizem ao cair.", "hag", 10, 24000, 7500, "veu_brejo", 6, 22),
         new("raiz", "A Raiz Afogada", "Embaixo da capital, uma hidra guarda o que sobrou dos nomes. Corte as cabeças e queime os tocos: o que não queima, volta.", "run:raiz", 1, 30000, 9000, Chapter: 6, MinLv: 23),
-        new("guarda", "Os que ainda montam guarda", "Eles não têm rosto porque ninguém lembra deles. Derrube 12 e abra o caminho do trono.", "kingsguard", 12, 36000, 9500, "manopla_real", 6, 25),
+        new("guarda", "Os que ainda montam guarda", "Eles não têm rosto porque ninguém lembra deles. Derrube 8 na Ronda dos Afogados (terra de risco) e abra o caminho do trono.", "kingsguard", 8, 36000, 9500, "manopla_real", 6, 25),
         new("trono", "O Rei Sem Nome", "Ele afundou a própria cidade para que ninguém contasse o que fez. Depois apagou o próprio nome. Entre na sala do trono e faça ele lembrar.", "run:trono", 1, 48000, 14000, "manto_real", 6, 26),
         new("nomes", "O livro molhado", "Você trouxe o livro do rei. Nele está o nome de cada pessoa que ele deixou afundar, e o de quem em Valdória ajudou a fechar os portões. O livro é seu. O que você faz com ele, a cidade não esquece.", "choice:nomes", 1, 20000, 5000, Chapter: 6, MinLv: 26),
     ];
