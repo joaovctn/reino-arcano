@@ -458,6 +458,12 @@ body.bannering #tgtframe.read,body.hasboss #tgtframe.read,body:has(#onregion) #t
 /* celular deitado: embaixo da bússola, entre a coluna de missões (até 238 px) e os botões de câmera (a 282 px da direita). Em tela estreita não cabe a dica da família: fica nível, cor e recompensa */
 @media (max-height:500px){#tgtframe.read{top:48px!important;bottom:auto!important;left:46%!important;min-width:0!important;max-width:min(280px,33vw)!important;padding:3px 9px 4px!important}#tgtframe.read .tg-hp{display:none}#tgtframe.read b{font-size:11.5px}}
 @media (max-height:500px) and (max-width:760px){#tgtframe.read .tg-kin{display:none}}
+/* v168.1: a ficha cobria o meio da tela (reclamação do dono: "quase não tô vendo o jogo"). Lendo um monstro, vira uma etiqueta de uma linha:
+   nível com a cor do perigo + a família. O nome já está em cima do monstro, e a dica de como responder fica no bestiário e no aviso da primeira vez. */
+#tgtframe.read{display:flex!important;align-items:center;gap:7px;width:max-content!important;min-width:0!important;max-width:60vw!important;padding:2px 8px!important;background:#0b0b1299!important;border:1px solid #ffffff22!important;border-radius:999px!important;box-shadow:none!important;backdrop-filter:none!important;transform:translateX(-50%)!important;left:50%!important}
+#tgtframe.read[style*="display: none"]{display:none!important}
+#tgtframe.read>div{display:contents!important}#tgtframe.read>div>b,#tgtframe.read .tg-hp,#tgtframe.read .tg-read{display:none!important}
+#tgtframe.read .tg-lv{font-size:11px;padding:0 5px;background:none;border:0}#tgtframe.read .tg-kin{margin:0;font-size:0;line-height:1;white-space:nowrap}#tgtframe.read .tg-kin b{font-size:11px;font-weight:600}
 @media (max-width:640px) and (orientation:portrait){#tgtframe.read{top:auto!important;bottom:236px;max-width:min(300px,74vw)!important;min-width:0!important;padding:4px 9px 5px!important}#tgtframe.read .tg-hp{display:none}}
 body.hastarget #banner{top:142px}body.hastarget #bookcard{visibility:hidden}body.hasboss.hastarget #tgtframe{top:146px!important}body.hasboss.hastarget #banner{top:104px}
 @media (max-width:640px) and (orientation:portrait){#tgtframe{top:182px!important;left:10px!important;transform:none!important;max-width:62vw!important}body.hastarget #banner{top:262px}body.hasboss.hastarget #tgtframe{top:312px!important}body.hasboss.hastarget #raiddps{top:388px!important}body.hasboss.hastarget #banner{top:272px}
