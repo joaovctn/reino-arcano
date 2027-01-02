@@ -13,7 +13,7 @@ public partial class Zone
     private bool Parried(Player p, Mob m, string how)
     {
         if (Now > p.ParryT || !CanParry(how)) return false; p.ParryAt = Math.Min(p.ParryAt, Now + .35); p.Riposte = Now + RiposteT; p.Mp = Math.Min(100, p.Mp + 12); p.Stam = Math.Min(100, p.Stam + 20); p.FoughtT = Now; Deed(p, "parry"); Trial(p, "parry");
-        Near(p.X, p.Z, p.Inst, o => o.Say("parry", p.Id, m.Id, how == "tiro" ? 1 : 0)); if (!m.Alive) return true;
+        Near(p.X, p.Z, p.Inst, o => o.Say("parry", p.Id, m.Id, how == "tiro" ? 1 : 0)); if (!m.Alive) return true; OpenGap(p, m);
         if (how == "tiro") { Strike(p, m, p.C.Atk * 1.4, 0, "aparo"); return true; } // devolve o tiro
         if (m.Boss) { m.SlowT = Math.Max(m.SlowT, 2); m.AtkCd += .8; } else { m.StunT = Math.Max(m.StunT, m.Affix is null ? 1.4 : .8); m.WindT = 0; }
         m.Fx["expose"] = (Now + 3, p.Id, p.C.Cls, 0, Now + 99); Unbalance(p, m, 25); return true;

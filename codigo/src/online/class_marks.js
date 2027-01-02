@@ -12,8 +12,9 @@ import { online } from './state.js';
 import { decal } from '../fx/classfx.js';
 import { scene } from '../core/engine.js';
 import { softTarget } from '../magic/class_skills.js';
-import { hasEffect } from './fight_hud.js';
+import { effectN, hasEffect } from './fight_hud.js';
 import { eyesDrop, eyesOf, setEyeGlow } from './looks.js';
+import { impetoK, impetoRate } from './feel_calc.js';
 // @imports-end
 // Guerreiro: o ferro que esquenta. Só desenho: nenhuma regra muda aqui.
 const _p = new THREE.Vector3(), _s = new THREE.Vector3(), now = () => performance.now() / 1000;
@@ -166,6 +167,7 @@ export function marksEvent(k, a, b, c, d, e, others, mobs) {
   else if (a === 'chain' && foe && d === 'guiada') rains.push({ foe, t: 0 });
   // v173: o chão que racha em brasa nas sequências do Guerreiro passou para online/feel.js (feelChain), que agora dá cara às 12 sequências
 }
+const IMP_C = { warrior: [[1.9, .8, .2], [.4, .05, 0]], archer: [[.6, 1.7, .7], [.08, .3, .1]], mage: [[.7, 1.2, 2], [.08, .15, .45]], dark_mage: [[1.3, .5, 1.9], [.22, 0, .4]] }; // v174: cor do ímpeto por classe (fraca de propósito: é enfeite, não clarão)
 export function marksFrame(dt) {
   const cls = online.me?.cls, dead = online.dead; if (dead && (heat.v || orbs.length || over)) { heat = { v: 0, at: 0 }; orbs = []; over = 0; } // caiu: o ferro esfria e as brasas apagam
   if (cls === 'archer' || aimOn) steady(cls === 'archer' && !dead && hasEffect('firme'), dt);
@@ -175,6 +177,7 @@ export function marksFrame(dt) {
   for (const [id, o] of traps) { if (o.snap >= 0) { o.snap += dt; const u = Math.min(1, o.snap / .12); for (const m of o.g.children) if (m !== o.rope) { m.scale.y = .22 + .78 * u; m.rotation.x *= 1 - u * .6; m.rotation.z *= 1 - u * .6; } o.rope.scale.setScalar(2.5 - 1.9 * u); o.rope.position.y = .05 + .7 * u; if (o.snap > 1.4) untrap(id); } else if (now() > o.until) untrap(id); }
   for (let i = rains.length - 1; i >= 0; i--) { const o = rains[i]; o.t += dt; if (o.t > 1.3 || !o.foe?.pos) { rains.splice(i, 1); continue; } o.next = (o.next ?? 0) - dt; if (o.next <= 0) { o.next = .11; const p = o.foe.pos, x = p.x + rv(1.5), z = p.z + rv(1.5); streak(_sa.set(x + 1.6, p.y + 11, z + .4), _sb.set(x, p.y + .1, z), .05, .28); sparks(V(x, p.y + .15, z), 3, [3, 2.6, 1.2], 3, .2); } /* cada flecha é um risco do céu até o pé do monstro, onde ele estiver agora */ }
   if (cls === 'warrior' || mineMk.ember) embers(mineMk, heroAvatar(), cls === 'warrior' && !dead ? heatNow(heat, now()) : 0, dt);
+  const imp = dead ? 0 : effectN('impeto'); if (imp > 0 && Math.random() < dt * impetoRate(imp)) { const c = IMP_C[cls] || IMP_C.warrior, k = impetoK(imp), a = Math.random() * 6.283, r = rand(.3, .55); glow.add(player.x + Math.cos(a) * r, groundY(player.x, player.z) + rand(.25, 1.5), player.z + Math.sin(a) * r, 0, rand(.6, 1.2 + k), 0, rand(.35, .6), .045 + .035 * k, .012, c[0], c[1], .4 + .35 * k, .5, 0); } // v174: ímpeto: o brilho da classe sobe do herói, mais forte a cada ponto (pool de partículas, cores fixas)
   if (steam > 0) { steam -= dt; if (!dead && Math.random() < dt * 26) glow.add(player.x + rv(.35), groundY(player.x, player.z) + rand(.9, 1.8), player.z + rv(.35), rv(.25), rand(.8, 1.8), rv(.25), rand(.7, 1.3), .1, .5, [.42, .42, .46], [.1, .1, .12], .55, .6, 0); } // vapor: a armadura esfria fumegando
   for (let i = domes.length - 1; i >= 0; i--) { const o = domes[i]; o.t += dt; const u = o.t / .5; if (u >= 1) { scene.remove(o.m); o.m.material.dispose(); domes.splice(i, 1); continue; } o.m.scale.setScalar(.6 + 1 * Math.min(1, u * 3)); o.m.material.uniforms.k.value = 1 - u * u; }
 }

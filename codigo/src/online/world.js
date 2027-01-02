@@ -118,7 +118,7 @@ import { durEvent, repairEvent } from './forja.js';
 import { questMats } from './forja_calc.js';
 import { dropRisk, riskEvent, tickRisk } from './risk.js';
 import { leveledNote, onPvp } from './pvp.js';
-import { feelChain, feelFrame, feelHit, feelKill, feelNow, feelRecoil, feelReset, feelWarm, hitNumber, traitShow } from './feel.js';
+import { feelChain, feelFrame, feelGap, feelHit, feelKill, feelNow, feelRecoil, feelReset, feelWarm, hitNumber, traitShow } from './feel.js';
 import { elemOfSkill, lifeMax, modTrait, pathTrait } from './feel_calc.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
@@ -278,6 +278,7 @@ function event(ev) {
   else if (k === 'leap' && e) { const [, , lx, lz, r, wind, air, up] = ev, p = V(lx, groundY(lx, lz), lz); e.hop = { t: -(DELAY / 1000), wind, air, up }; decal('mark', p, r, wind + air + .1, '#ff6a2a'); sound.mobSwing(e, e.pos); later(wind + air, () => { dust(p, 8, 1.8, 3); decal('crack', p, r * .9, 1.2, '#7a4a2a'); }); }
   else if (k === 'shot' && e) { const [, , x, z, fly, kind] = ev; warnShot(e, x, z, fly); enemyShot(e, V(x, groundY(x, z) + 1.2, z), fly, kind); }
   else if (k === 'kin') onKin(ev, e, id => others.get(id)?.g.position);
+  else if (k === 'gap') { if (e) feelGap(e, b, c, b === online.pid); } // v174: brecha aberta (c = ms) ou gasta (c = 0)
   else if (k === 'mcast' && e) { kinSet(e, 'cura', b, performance.now()); popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), '✚ curando…', '#86efac'); decal('rune', V(e.pos.x, 0, e.pos.z), 1.8, b, '#3ddc7a'); }
   else if (k === 'mheal' && e) { const h = mobs.get(b); if (h) { popNumber(h.pos.clone().add(V(0, h.height + .5, 0)), `+${c}`, '#4ade80'); for (let i = 0; i < 14; i++) { const p = e.pos.clone().lerp(h.pos, i / 14); glow.add(p.x, p.y + 1.4, p.z, 0, .8, 0, .6, .5, .08, [.8, 3.4, 1.3], [.1, .8, .3], 1, 0, 0); } sound.heal(e.pos); } }
   else if (k === 'mcut' && e) { kinClear(e); popNumber(e.pos.clone().add(V(0, e.height + .5, 0)), 'cura interrompida!', '#fde047'); }

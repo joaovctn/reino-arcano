@@ -4,7 +4,7 @@ import { online } from './state.js';
 import { mkEl, openPanel } from './ui.js';
 import { toast } from '../meta/achievements.js';
 import { sound } from '../core/audio.js';
-import { KINS, kinsOfMob } from './kin_calc.js';
+import { GAP_TIP, KINS, kinsOfMob } from './kin_calc.js';
 // @imports-end
 const BONUS = ['', '+2%', '+4%', '+6%', '+10%'];
 // três trechos por criatura: abrem no 1º, no 2º e no 3º marco
@@ -50,7 +50,7 @@ export function openBeasts() {
   if (!online.me) return; openPanel('📖 Bestiário', b => {
     const at = online.cat.beastAt || [], seen = online.me.beast || {}, all = Object.keys(LORE).filter(mobOf), got = all.filter(id => seen[id]);
     b.append(mkEl('p', 'on-sum', `${got.length} de ${all.length} criaturas conhecidas. Cada marco dá mais dano contra ela, para sempre.`));
-    if (online.cat.mobs.some(m => m.kin?.length)) { const box = mkEl('details', 'on-kinbox'); box.append(mkEl('summary', '', '⚔️ Como cada família luta (e como responder)')); for (const k of Object.keys(KINS)) box.append(kinRow(k)); b.append(box); }
+    if (online.cat.mobs.some(m => m.kin?.length)) { const box = mkEl('details', 'on-kinbox'); box.append(mkEl('summary', '', '⚔️ Como cada família luta (e como responder)')); for (const k of Object.keys(KINS)) box.append(kinRow(k)); const tip = mkEl('p', 'on-kin', GAP_TIP); tip.style.borderColor = '#f0abfc'; box.append(tip); b.append(box); }
     for (const id of all) {
       const n = seen[id] || 0, r = beastRank(n, at), [icon, ...txt] = LORE[id], [name, lv] = mobOf(id), row = mkEl('div', `on-item on-beast${n ? '' : ' off'}`), t = mkEl('div', 'on-it');
       t.append(mkEl('b', '', n ? `${icon} ${name}` : '❔ ???'), mkEl('small', '', `Nível ${lv} · ${n} abatidos${r ? ` · ${BONUS[r]} de dano contra ela` : ''}`)); { const tags = n ? kinTags(id) : null; if (tags) t.append(tags); } for (let i = 0; i < Math.min(3, r); i++) t.append(mkEl('p', 'on-lore', txt[i]));

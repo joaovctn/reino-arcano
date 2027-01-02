@@ -17,22 +17,25 @@ export const EFFECTS = {
   lanca: ['🐎', 'Lança em riste', 1], riposte: ['⚔️', 'Contragolpe pronto', 1], almas: ['👻', 'Almas: mais dano', 1], stun: ['💫', 'Atordoado', 0], slow: ['🐌', 'Mais lento', 0], firmeza: ['🧱', 'Firmeza: o próximo atordoamento ou prisão dura metade', 1],
   gasto: ['🔧', 'Equipamento gasto: conserte na Forja', 0], quebrado: ['💥', 'Peça quebrada: vale metade até consertar na Forja', 0],
   risco: ['⚠️', 'Terra de risco: o que você apanhar aqui fica em risco até sair a pé', 0], espolio: ['💰', 'Seu espólio está no chão: volte e pegue antes de o tempo acabar', 0],
-  riscofora: ['⚔️', 'Saia da luta para guardar o que está em risco', 0]
+  riscofora: ['⚔️', 'Saia da luta para guardar o que está em risco', 0],
+  impeto: ['⚡', 'Ímpeto: vigor, mana e maestria rendem +2% por ponto (até 5)', 1]
 };
 // v172: a frase curta do celular (a longa saía pela esquerda da tela no Mago, com o ícone junto). Efeito sem entrada aqui mostra a frase inteira, cortada com reticências se não couber
-export const FX_SHORT = { gasto: 'Equipamento gasto', quebrado: 'Peça quebrada: vale metade', espolio: 'Espólio no chão: volte e pegue', vinganca: 'Vingança pronta', firme: 'Mira firme', sobrecarga: 'Sobrecarga pronta', circulo: 'Círculo arcano', exercito: 'Exército de pé', perfeita: 'Esquiva perfeita' };
+export const FX_SHORT = { gasto: 'Equipamento gasto', quebrado: 'Peça quebrada: vale metade', espolio: 'Espólio no chão: volte e pegue', vinganca: 'Vingança pronta', firme: 'Mira firme', sobrecarga: 'Sobrecarga pronta', circulo: 'Círculo arcano', exercito: 'Exército de pé', perfeita: 'Esquiva perfeita', impeto: 'Ímpeto' };
 // v170: efeito com um texto que FICA ao lado do ícone (id → função que devolve [tela larga, celular] ou null). Quem registra é o dono do efeito (risk.js).
 export const fxLabel = {};
 function keepLabel(f) { const t = fxLabel[f.id]?.(); if (!t) { f.keep?.remove(); f.keep = null; f.keepT = ''; return; } const k = t.join('|'); if (f.keepT === k && f.keep?.isConnected) return; f.keepT = k; f.keep ??= mkEl('small', 'keep'); f.keep.replaceChildren(mkEl('span', 'w', t[0]), mkEl('span', 'n', t[1])); if (!f.keep.isConnected) f.el.append(f.keep); }
 const look = id => { if (EFFECTS[id]) return EFFECTS[id]; const e = online.cat?.elixirs?.find(x => x.id === id); return e ? [e.icon, tr(e.text), 1] : null; };
 let fx = [], strip = null;
+/** Quantas cargas o efeito tem agora (0 = não tem). Sem criar nada: é chamada por quadro. */
+export const effectN = id => { const now = performance.now(); for (const f of fx) if (f.id === id && f.end > now) return f.n || 0; return 0; };
 export const hasEffect = id => { const now = performance.now(); for (const f of fx) if (f.id === id && f.end > now) return true; return false; };
 export function onEffects(rows) {
   const now = performance.now(), was = new Map(fx.map(f => [f.id, f])); fx = rows.map(([id, left, n]) => { const o = was.get(id), aura = left < 0, end = aura ? Infinity : now + left * 1000, full = aura ? 1 : o && end <= o.end + 400 ? o.full : left * 1000; /* left -1: aura, vale até o servidor tirar da lista, sem contagem */ return { id, n, end, aura, full: Math.max(1, full), at: o ? o.at : now, look: look(id) }; }).filter(f => f.look); draw();
 }
 function draw() {
   if (!strip) { strip = mkEl('div'); strip.id = 'onfx'; document.getElementById('bars').append(strip); } strip.replaceChildren();
-  for (const f of fx) { const [ic, t0, good] = f.look, text = f.id === 'firmeza' ? tr(firmText(f.n, online.cat)) : t0, c = mkEl('span', `fx${good ? '' : ' bad'}`), i = mkEl('i', '', ic); f.el = c; f.num = mkEl('b', '', ''); c.append(i, f.num); if (f.n > 1) c.append(mkEl('em', '', `×${f.n}`)); c.dataset.fx = f.id; f.keep = null; if (fxLabel[f.id]) keepLabel(f); else if (performance.now() - f.at < 1700) { const brief = f.id === 'firmeza' ? tr(firmShort(f.n, online.cat)) : FX_SHORT[f.id] ? tr(FX_SHORT[f.id]) : '', t = brief ? mkEl('small', 'tmp') : mkEl('small', '', text); if (brief) t.append(mkEl('span', 'w', text), mkEl('span', 'n', brief)); /* v171: frase curta no celular */ c.append(t); setTimeout(() => t.remove(), Math.max(50, 1700 - (performance.now() - f.at))); } strip.append(c); }
+  for (const f of fx) { const [ic, t0, good] = f.look, text = f.id === 'firmeza' ? tr(firmText(f.n, online.cat)) : t0, c = mkEl('span', `fx${good ? '' : ' bad'}`), i = mkEl('i', '', ic); f.el = c; f.num = mkEl('b', '', ''); c.append(i, f.num); if (f.n > 1 || f.id === 'impeto' && f.n > 0) c.append(mkEl('em', '', `×${f.n}`)); /* v174: o ímpeto mostra o número desde o 1 */ c.dataset.fx = f.id; f.keep = null; if (fxLabel[f.id]) keepLabel(f); else if (performance.now() - f.at < 1700) { const brief = f.id === 'firmeza' ? tr(firmShort(f.n, online.cat)) : FX_SHORT[f.id] ? tr(FX_SHORT[f.id]) : '', t = brief ? mkEl('small', 'tmp') : mkEl('small', '', text); if (brief) t.append(mkEl('span', 'w', text), mkEl('span', 'n', brief)); /* v171: frase curta no celular */ c.append(t); setTimeout(() => t.remove(), Math.max(50, 1700 - (performance.now() - f.at))); } strip.append(c); }
 }
 const short = s => s >= 60 ? `${Math.ceil(s / 60)}m` : s >= 9.95 ? `${Math.ceil(s)}` : s.toFixed(1);
 function tickEffects(now) {

@@ -190,5 +190,5 @@ test('v173: leve — um ponto só, piscinas montadas uma vez, nada criado nem de
 
 test('v173: o ponto único aceita a "brecha" da parte C sem mudar nada aqui', () => {
   const p = feelPlan('gap', hitForce({ dmg: 60, maxHp: 1000, gap: true })); assert.ok(p.stop > 0, 'brecha aproveitada pausa'); assert.ok(p.tier >= 1); assert.equal(numStyle('gap', 1).tail, '!!'); assert.ok(KIND_RANK.gap > KIND_RANK.chain);
-  const feel = read('src/online/feel.js'); assert.match(feel, /gap = e\.gapT > now && e\.gapBy === \(who\.id \?\? 0\)/, 'basta o evento "gap" marcar e.gapT / e.gapBy no monstro'); assert.match(feel, /'hit' \| 'crit' \| 'back' \| 'chain' \| 'gap' \(brecha\) \| 'kill' \| 'resist' \| 'dot'/);
+  const feel = read('src/online/feel.js'); assert.match(feel, /gap = e\.gapHitT > now && e\.gapBy === \(who\.id \?\? 0\)/, 'v174: o evento "gap" marca e.gapT / e.gapBy (janela) e, ao gastar, e.gapHitT: só o golpe que o servidor confirmou sai como brecha'); assert.match(feel, /'hit' \| 'crit' \| 'back' \| 'chain' \| 'gap' \(brecha\) \| 'kill' \| 'resist' \| 'dot'/);
 });

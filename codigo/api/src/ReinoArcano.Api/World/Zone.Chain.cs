@@ -34,7 +34,7 @@ public partial class Zone
                 if (nth == 0)
                 {
                     switch (c.Fx) { case "stun": if (!m.Boss) m.StunT = Math.Max(m.StunT, 1.2); else m.SlowT = Math.Max(m.SlowT, 2); break; case "slow": m.SlowT = Math.Max(m.SlowT, 3); break; case "heal": Heal(p, p.C.MaxHp * .04); break; case null: break; default: Mark(p, m, c.Fx); break; }
-                    if (Now - p.ChainTold > .4) { p.ChainTold = Now; Near(m.X, m.Z, m.Inst, o => o.Say("sign", "chain", m.Id, p.Id, c.Id)); } m.ChainFired = Now; m.ChainT = Math.Min(m.ChainT, Now - 3.5); // sobra 1,5 s para os golpes desta mesma técnica; a próxima já não conta
+                    if (Now - p.ChainTold > .4) { p.ChainTold = Now; Near(m.X, m.Z, m.Inst, o => o.Say("sign", "chain", m.Id, p.Id, c.Id)); } if (ImpOk(p, m)) ImpUp(p); /* v174: sequência fechada sobe o ímpeto (um ponto por segundo, no máximo) */ m.ChainFired = Now; m.ChainT = Math.Min(m.ChainT, Now - 3.5); // sobra 1,5 s para os golpes desta mesma técnica; a próxima já não conta
                 }
                 break;
             }

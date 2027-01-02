@@ -29,3 +29,6 @@ export function kinBadge(e, now) {
   for (const k of ['errou', 'furia', 'abalo', 'cansado']) if (m[k] > now) { const [icon, color] = MOOD[k]; return { icon, color, frac: -1 }; } // "aberta" aparece no lugar do escudo, no nome
   return null;
 }
+
+// v174: uma linha no bestiário (os números são os de Zone.Gap.cs)
+export const GAP_TIP = 'Brecha e ímpeto: cada resposta certa abre uma brecha de 3 s, e a sua próxima técnica naquele monstro sai crítica e 50% mais forte. Brecha aproveitada, sequência fechada e abate sem apanhar sobem o ímpeto (⚡ até 5): +2% de vigor, mana e maestria por ponto. Apanhar forte ou 8 s sem lutar derruba.';

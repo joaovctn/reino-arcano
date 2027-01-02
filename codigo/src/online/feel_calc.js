@@ -143,3 +143,10 @@ export function pathTrait(p) {
 }
 /** A prévia parada (tela de técnicas e de maestria): o fundo da pastilha, em CSS. */
 export const traitCss = t => t ? `radial-gradient(circle at 35% 35%, ${t.color}, ${t.color}55 55%, #0000 72%)` : '';
+
+// v174 — brecha e ímpeto. Espelho de Zone.Gap.cs (o teste v174 lê o .cs e compara): só para texto e brilho; a conta é do servidor.
+export const GAP = { ms: 3000, mul: 1.5, every: 4 }, IMPETO = { max: 5, step: .02, idle: 8 }, GAP_HIT_MS = 600;
+/** 0..1: quanto o brilho de classe do herói cresce com o ímpeto. */
+export const impetoK = n => Math.max(0, Math.min(IMPETO.max, Math.floor(+n || 0))) / IMPETO.max;
+/** Quantas faíscas de classe por segundo em volta do herói (0 sem ímpeto). */
+export const impetoRate = n => { const k = impetoK(n); return k > 0 ? 2 + 12 * k : 0; };

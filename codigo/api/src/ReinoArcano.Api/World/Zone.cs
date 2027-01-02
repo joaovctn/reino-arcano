@@ -43,6 +43,7 @@ public class Player(int id, int account, string name, Character c)
     public readonly List<object[]> Ev = [];
     public readonly Dictionary<int, int> KnownP = []; public readonly HashSet<int> KnownM = [];
     public bool MeChanged = true; public int ShotN; public double LX = c.X, LZ = c.Z, Vx, Vz, Turn, LeapAt, ParryT = -9, ParryAt, PetAt, SoarAt, SoarTold, PuzAt = -9, ShotAt = -9, Riposte = -9, PingAt, StubbornAt; public Fight? Fight;
+    public int Imp; public double ImpAt = -9, ImpFrac; public bool ImpHurt; /* v174: ímpeto (0–5, não persiste), quando subiu por último, a sobra do bônus de maestria e se apanhou desde o último abate */
     public bool Safe => X * X + Z * Z < Data.SafeR * Data.SafeR || Inst == 0 && Data.InHaven(X, Z); public double GestAt, ChargeAt, ShellAt; public readonly List<double> KinTok = []; /* fichas de ataque: especiais sendo preparados contra ele (Zone.Families.cs) */ public readonly Dictionary<string, int> Bless = []; public string[] Offer = []; public Training? Train; public PuzzleRun? Puz; public (double X, double Z) Perch;
     public void Say(params object[] e) { if (Ev.Count < 400) Ev.Add(e); }
 }
@@ -69,6 +70,7 @@ public class Mob
     public string? Aura; public double AuraT, ReactAt; // elemento no corpo e a próxima reação (Zone.React.cs)
     public Player? Body; // arena: este "monstro" é um jogador
     public string? Risk; /* v170: acampamento em terra de risco (id da área) */ public string? Kin; public bool Heavy; public int KinOn; public readonly Dictionary<int, (string Arm, double Dmg)> ArmBy = []; /* v168: com que tipo de arma cada jogador causou a maior parte do dano (Zone.Maestria.cs) */ public double KinCd = Data.BruteFirst, HeavyAt, ZoneT, ZoneX, ZoneZ, ZoneCd = Data.ZoneFirst, FuryT = -9, GuardDownT = -9, TiredT = -9, OpenT = -9, Fled; // a assinatura da família (Zone.Families.cs); Kin nulo = monstro sem assinatura
+    public int GapBy; public double GapT = -9, GapAt = -99; /* v174: brecha aberta (para quem, até quando) e quando abriu a última (teto de uma a cada 4 s por monstro) */
     public double Reach => 1.9 + S.Radius * Scale;
 }
 
@@ -215,10 +217,11 @@ public partial class Zone
         var stance = Data.ArmOf(p.C).Dmg;
         var crit = rng.NextDouble() < p.C.Def.Crit + (p.C.Has("king") ? .08 : 0) + (p.Buffs.GetValueOrDefault("eagle") > Now ? .45 : 0) + Enc(p, "precisao") + Gem(p, "topazio") + SetV(p, "crit") + CritOf(p) + MstNum(p, "crit") || p.ShotN == 3 && s.Id == "basic_arrow" && Spec(p, "atirador");
         if (Steady(p, s, nth) && m.Body is null) crit = true; // mira firme
+        var gap = TakeGap(p, m, s, nth); if (gap) crit = true; // v174: brecha aberta por ele neste monstro: a técnica sai crítica e ampliada
         var dmg = p.C.Atk * s.Mult * stance * SignMul(p, m, s, fx, nth) * ChainMul(p, m, s, nth) * (m.Body is null ? 1 + (Data.Rank(p.C.Uses.GetValueOrDefault(s.Id)) - 1) * .05 : 1) * (.92 + rng.NextDouble() * .16) * (crit ? 1.8 : 1);
         var path = PathOf(p, s.Id); var ms = MasterOf(p, s.Id); var leg = LegendFor(p, s.Id);
         dmg *= Taken(m) * KinOpen(m) * (Active(p, "rage") ? 1.2 : 1) * Elx(p, "elx_forca", 1.12) * (Active(p, "oath") ? 1.25 : 1) * (p.SoulsT > Now ? 1 + .04 * p.Souls : 1) * (nth > 0 ? (ms?.Fade ?? 1) * (leg is { Echo: > 0 } ? leg.Echo : 1) : 1);
-        if (p.Riposte > Now && m.Body is null) { p.Riposte = -9; dmg *= RiposteMul; crit = true; p.Say("riposte", m.Id); } // contragolpe depois de aparar
+        if (p.Riposte > Now && m.Body is null) { p.Riposte = -9; if (!gap) dmg *= RiposteMul; crit = true; p.Say("riposte", m.Id); } /* contragolpe depois de aparar */ if (gap) dmg *= Data.GapMul; // v174: os dois no mesmo golpe não se multiplicam: vale a brecha (crítico x1,25), que é maior
         if (Has(m, "blindada") && !m.Fx.ContainsKey("expose")) dmg *= .7;
         if (ms is { Exec: true } && m.Hp < m.MaxHp * .35) dmg *= m.Body is null ? 2 : 1.3;
         if (m.Body is null) dmg *= Mastery(p, m, s) * MstDmg(p, s) * Data.Hunt(p.C.Cls) * Data.BeastMul(p.C.Beast.GetValueOrDefault(m.S.Id)); if (m.S.Id != Data.Dummy) dmg = Combo(p, m, s, dmg); if (!m.Alive) return; dmg = React(p, m, s, fx, dmg); if (!m.Alive) return; dmg = Guard(p, m, s, dmg, out var mark);
@@ -248,7 +251,7 @@ public partial class Zone
         m.Threat[p.Id] = m.Threat.GetValueOrDefault(p.Id) + dmg * (p.C.Stance == "sword_shield" && p.C.Cls == "warrior" ? 1.6 : 1) * (Spec(p, "guardiao") ? 2 : 1);
         Near(m.X, m.Z, m.Inst, o => o.Say("dmg", m.Id, dmg, kind, p.Id));
         if (Has(m, "espinhosa") && kind is not (2 or 3 or 4) && !p.Safe && p.InvulnT <= 0) Wound(p, Math.Min(dmg * .08, p.C.MaxHp * .04), m, "espinhos");
-        if (!m.Alive) { SpecKill(m); Die(m); } else if (m.Boss) Phases(m);
+        if (!m.Alive) { SpecKill(m); Die(m); ImpKill(p, m); } else if (m.Boss) Phases(m);
     }
 
     private void Die(Mob m)
@@ -389,9 +392,9 @@ public partial class Zone
         foreach (var p in Players.Values)
         {
             DurSync(p); if (p.Echo is not null) { TickEcho(p, dt); continue; } TickRisk(p, dt);
-            if (p.AwayAt >= 0) { HoldStill(p); if (MatchOf(p) is null && !RiskBare(p)) p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 60 : MoveCap, p.Budget + (p.Mounted ? MountRate * (Data.MountOf(p.C)?.Speed ?? 1.7) : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
-            TickTraining(p); TickCamp(p, dt); if (p.Dead) continue; TickLift(p, dt); TickBond(p, dt); TickSign(p, dt); TickArmy(p, dt); TickRec(p); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
-            p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * dt);
+            if (p.AwayAt >= 0) { HoldStill(p); if (MatchOf(p) is null && !RiskBare(p)) p.InvulnT = Math.Max(p.InvulnT, 1); } Track(p, dt); if (p.StunT > 0) { p.StunT -= dt; continue; } p.Budget = Math.Min(p.Mounted ? 60 : MoveCap, p.Budget + (p.Mounted ? MountRate * (Data.MountOf(p.C)?.Speed ?? 1.7) : MoveRate) * (p.SlowT > 0 ? .65 : 1) * dt); p.Stam = Math.Min(100, p.Stam + 14 * (p.C.Has("swift") ? 1.4 : 1) * (1 + Tal(p, "folego")) * ImpRes(p) * dt); p.InvulnT -= dt; p.SlowT -= dt; p.HurtT += dt; if (p.Moving > 0) p.Moving--;
+            TickTraining(p); TickCamp(p, dt); TickImp(p); if (p.Dead) continue; TickLift(p, dt); TickBond(p, dt); TickSign(p, dt); TickArmy(p, dt); TickRec(p); Scout(p); if (p.LanceUntil >= Now) TickLance(p);
+            p.Mp = Math.Min(100, p.Mp + (p.Safe ? 20 : 9) * p.C.Def.Regen * (1 + BlessV(p, "folego") + Gem(p, "safira")) * ImpRes(p) * dt);
             if (p.Hp < p.C.MaxHp && (p.Safe || p.HurtT > 8) && !RiskBare(p) && !Rule(p.Inst, "jejum") && !Rule(p.Inst, "sangria")) p.Hp = Math.Min(p.C.MaxHp, p.Hp + p.C.MaxHp * (p.Safe ? .12 : .03) * dt);
         }
         searches = 0; TickSky(dt); TickShots(dt); TickHunt(dt); TickRift(dt); TickDeeds(dt); TickSeeks(dt); TickSecrets(dt); TickTales(dt); TickRides(dt); TickEvents(dt); TickCraft(dt); TickArena(dt); TickValeQueue(); TickNight(dt); TickGrudges(dt); TickPets(); TickSoar(); TickProps(); TickCaravan(dt); TickAuctions(dt);
@@ -442,7 +445,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     }
     private static string NameOf(Mob m) => m.Body?.Name ?? m.Title ?? m.Camp.BossName ?? (m.Job is null ? m.S.Name : $"{m.S.Name} {Tactics.Jobs[m.Job].Name}");
     // com assinatura, quem cortou o canto é premiado e a próxima cura demora o tempo inteiro
-    private void Silence(Mob m, Player? by = null) { var kin = m.Kin is not null && !KinOff && by is not null; m.CastT = 0; m.CastOn = null; m.JobT = Tactics.HealCd * (kin ? 1 : .6); Near(m.X, m.Z, m.Inst, o => o.Say("mcut", m.Id)); if (kin) { Kin(m, "cortou", by!.Id, 0); CutPrize(by); } }
+    private void Silence(Mob m, Player? by = null) { var kin = m.Kin is not null && !KinOff && by is not null; m.CastT = 0; m.CastOn = null; m.JobT = Tactics.HealCd * (kin ? 1 : .6); Near(m.X, m.Z, m.Inst, o => o.Say("mcut", m.Id)); if (kin) { Kin(m, "cortou", by!.Id, 0); CutPrize(by); OpenGap(by, m); } }
     private void Wander(Mob m, double dt)
     {
         if ((m.Think -= dt) <= 0) { m.Think = 3 + rng.NextDouble() * 5; var a = rng.NextDouble() * Math.Tau; var r = m.Boss ? 5 : 9 * rng.NextDouble(); m.GoalX = m.HomeX + Math.Cos(a) * r; m.GoalZ = m.HomeZ + Math.Sin(a) * r; }
@@ -489,7 +492,7 @@ if (m.Slam is { } cs) { foreach (var p in Players.Values.ToArray()) if (p.Inst =
     }
     private void Wound(Player p, double dmg, Mob m, string how)
     {
-        dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; Venge(p, dmg); if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg); Tally(p, 0, dmg);
+        dmg = Math.Max(1, Math.Round(dmg)); p.Hp -= dmg; p.HurtT = 0; ImpHit(p, dmg); Venge(p, dmg); if (p.C.Cls == "warrior") p.Mp = Math.Min(100, p.Mp + 8); p.Say("hurt", dmg, m.Id); Suffered(p, NameOf(m), how, dmg); Tally(p, 0, dmg);
         if (p.Hp > 0 || Stubborn(p)) return;
         Deaths++; p.Hp = 0; p.Dead = true; p.LiftT = 0; p.Lifting = 0; p.BondV = 0; p.StunT = 0; p.Venge = 0; p.Elems.Clear(); /* caiu: a Vingança e as brasas do Mago zeram junto com os efeitos (antes o valor ficava guardado sem o aviso na tela) */ p.Windows.Clear(); CalmBuffs(p); foreach (var o in Mobs) o.Threat.Remove(p.Id);
         WearDeath(p); RiskFell(p); /* v170: antes do aviso de queda, para a tela de "Você caiu" já saber do espólio */ Report(p, "dead", NameOf(m)); p.Say("dead", NameOf(m)); Grow(m, p); Near(p.X, p.Z, p.Inst, o => { if (o != p) o.Say("fall", p.Id); });

@@ -77,7 +77,7 @@ public partial class Zone
     private double Guard(Player p, Mob m, Skill s, double dmg, out int mark)
     {
         mark = 0; if (m.Job != "escudeiro" || m.Broken || m.StunT > 0 || GuardOpen(m)) return dmg; var heavy = m.Kin is not null && !KinOff && Big(s) ? 2 : 1; // com assinatura, o golpe forte racha o escudo em dobro
-        if (Math.Abs(Math.IEEERemainder(Math.Atan2(p.X - m.X, p.Z - m.Z) - m.Yaw, Math.Tau)) >= Tactics.GuardFront) { mark = 7; return dmg * Tactics.GuardBack; }
+        if (Math.Abs(Math.IEEERemainder(Math.Atan2(p.X - m.X, p.Z - m.Z) - m.Yaw, Math.Tau)) >= Tactics.GuardFront) { mark = 7; if (m.Kin is not null && !KinOff) OpenGap(p, m); return dmg * Tactics.GuardBack; }
         if (Data.Piercers.Contains(s.Id)) { m.GuardHit += dmg; if (m.GuardHit >= m.MaxHp * Tactics.GuardBreak) { m.Broken = true; m.StunT = Math.Max(m.StunT, Tactics.GuardStun); Near(m.X, m.Z, m.Inst, o => o.Say("break", m.Id)); } return dmg; } // ponta de flecha e lança passam pelo escudo e ainda o racham
         var k = s.Targets >= 9 || Data.FromAbove.Contains(s.Id) ? Tactics.GuardArea : Tactics.GuardBlock; mark = 6; m.GuardHit += dmg * (1 - k) * heavy; if (m.GuardHit < m.MaxHp * Tactics.GuardBreak) return dmg * k;
         m.Broken = true; m.StunT = Math.Max(m.StunT, Tactics.GuardStun); Near(m.X, m.Z, m.Inst, o => o.Say("break", m.Id)); return dmg * k;

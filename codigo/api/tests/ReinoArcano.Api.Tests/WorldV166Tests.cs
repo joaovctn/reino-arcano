@@ -221,9 +221,9 @@ public class WorldV166Tests
 
     // ---------- equilíbrio ----------
     // herói parado batendo contra um bando misto: apanha bem mais do que antes (a meta é +40% a +80%)
-    internal static (double Taken, double Secs) Brawl(bool off, int seed, string camp, int lv, bool smart = false)
+    internal static (double Taken, double Secs) Brawl(bool off, int seed, string camp, int lv, bool smart = false, bool gapOff = false)
     {
-        var z = new Zone(seed) { SkyFixed = "clear", KinOff = off }; var c = Character.FromJson(null, "warrior"); c.Level = lv; foreach (var k in Data.Skills.Keys) c.Uses[k] = 1_000_000; var p = new Player(1, 1, "Heroi", c); z.Join(p); p.InvulnT = 0;
+        var z = new Zone(seed) { SkyFixed = "clear", KinOff = off, GapOff = gapOff }; var c = Character.FromJson(null, "warrior"); c.Level = lv; foreach (var k in Data.Skills.Keys) c.Uses[k] = 1_000_000; var p = new Player(1, 1, "Heroi", c); z.Join(p); p.InvulnT = 0;
         var l = z.Mobs.Where(m => m.Camp.Id == camp).Take(5).ToList(); foreach (var o in z.Mobs) if (!l.Contains(o)) { o.Hp = 0; o.RespawnT = 1e9; }
         for (int i = 0; i < l.Count; i++) { var a = i * Math.Tau / l.Count; l[i].X = l[i].HomeX = CX + Math.Sin(a) * 3; l[i].Z = l[i].HomeZ = CZ + Math.Cos(a) * 3; l[i].Threat[1] = 5; l[i].LeapCd = 1e9; l[i].RespawnT = 1e9; }
         p.X = p.LX = CX; p.Z = p.LZ = CZ; double taken = 0, t = 0, away = -1; Mob? first = null; var rings = new List<(double X, double Z, double R, double Until)>();

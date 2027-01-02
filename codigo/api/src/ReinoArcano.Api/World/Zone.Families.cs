@@ -79,7 +79,7 @@ public partial class Zone
         }
         m.KinOn = 0; if (hit || aim is null || !m.Alive) return;
         // errou o alvo: fica aberto, e quem saiu da frente recupera o fôlego do passo
-        m.Fx["expose"] = (Now + Data.BruteOpen, aim.Id, aim.C.Cls, 0, Now + 99); m.OpenT = Now + Data.BruteOpen; m.AtkCd = Math.Max(m.AtkCd, Data.BruteRest); aim.Stam = Math.Min(100, aim.Stam + Data.BruteStam); Kin(m, "errou", Data.BruteOpen, aim.Id);
+        m.Fx["expose"] = (Now + Data.BruteOpen, aim.Id, aim.C.Cls, 0, Now + 99); m.OpenT = Now + Data.BruteOpen; m.AtkCd = Math.Max(m.AtkCd, Data.BruteRest); aim.Stam = Math.Min(100, aim.Stam + Data.BruteStam); Kin(m, "errou", Data.BruteOpen, aim.Id); OpenGap(aim, m);
     }
 
     // ---------- matilha ----------
@@ -99,7 +99,7 @@ public partial class Zone
         foreach (var o in Mobs)
         {
             if (o == m || !o.Alive || o.Camp != m.Camp || o.Kin != "matilha" || o.State is not (2 or 3) || Dist(o.X, o.Z, m.X, m.Z) > Data.PackFuryR) continue;
-            if (swept) { o.FuryT = -9; o.SlowT = Math.Max(o.SlowT, Data.PackShaken); Kin(o, "abalo", Data.PackShaken); }
+            if (swept) { o.FuryT = -9; o.SlowT = Math.Max(o.SlowT, Data.PackShaken); Kin(o, "abalo", Data.PackShaken); OpenGap(by, o); }
             else { o.FuryT = Now + Data.PackFury; Kin(o, "furia", Data.PackFury); }
         }
     }
@@ -120,7 +120,7 @@ public partial class Zone
     }
     private void CutZone(Mob m, Player? by)
     {
-        if (m.ZoneT <= 0) return; m.ZoneT = 0; m.KinOn = 0; if (m.State == 3) m.State = 2; m.AtkCd = Math.Max(m.AtkCd, Data.ZoneRest); Kin(m, "cortou", by?.Id ?? 0, 1); CutPrize(by);
+        if (m.ZoneT <= 0) return; m.ZoneT = 0; m.KinOn = 0; if (m.State == 3) m.State = 2; m.AtkCd = Math.Max(m.AtkCd, Data.ZoneRest); Kin(m, "cortou", by?.Id ?? 0, 1); CutPrize(by); OpenGap(by, m);
     }
     private void CutPrize(Player? by) { if (by is null || by.Dead) return; by.Mp = Math.Min(100, by.Mp + Data.CutMp); by.Stam = Math.Min(100, by.Stam + Data.CutStam); }
 

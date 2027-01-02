@@ -1,7 +1,7 @@
 // v173: "o golpe sentido". UM ponto (hitImpact) recebe cada acerto CONFIRMADO pelo servidor e decide, pela força (feel_calc.js),
 // @imports-begin
 import * as THREE from 'three';
-import { CHAIN_LOOK, JOLT_T, RECOIL_T, SIGNATURE, chordFreqs, feelLevel, feelPlan, groupGrow, hdr, hitForce, joltAt, newGate, numGroup, numStyle, recoilAt, signOf, soundPlan, stopGate, wordGate } from './feel_calc.js';
+import { CHAIN_LOOK, GAP_HIT_MS, JOLT_T, RECOIL_T, SIGNATURE, chordFreqs, feelLevel, feelPlan, groupGrow, hdr, hitForce, joltAt, newGate, numGroup, numStyle, recoilAt, signOf, soundPlan, stopGate, wordGate } from './feel_calc.js';
 import { settings } from '../core/settings.js';
 import { dust, flashLight, glow, smk } from '../fx/particles.js';
 import { rand, rv } from '../core/math.js';
@@ -200,7 +200,8 @@ export function feelWord(text, css, x, y, z, who = 0, first = false) {
 }
 /** Acerto confirmado pelo servidor (evento "dmg"). c: 0 comum, 1 crítico, 6 aparado pelo escudo, 7 pelas costas. who: { cls, from, elem, accent }. */
 export function feelHit(e, dmg, c, mine, who = NONE) {
-  const now = performance.now(), chain = e.chainT > now && e.chainBy === (who.id ?? 0) && (!who.skill || who.skill === e.chainThen), /* só os golpes da técnica que fechou a sequência; um básico logo depois é golpe comum */ gap = e.gapT > now && e.gapBy === (who.id ?? 0), kind = c === 6 ? 'resist' : gap ? 'gap' : chain ? 'chain' : c === 7 ? 'back' : c ? 'crit' : 'hit', boss = !!(e.boss || e.worldBoss);
+  const now = performance.now(), chain = e.chainT > now && e.chainBy === (who.id ?? 0) && (!who.skill || who.skill === e.chainThen), /* só os golpes da técnica que fechou a sequência; um básico logo depois é golpe comum */ gap = e.gapHitT > now && e.gapBy === (who.id ?? 0), /* v174: o servidor avisa (gap … 0) logo antes do golpe que gastou a brecha */ kind = c === 6 ? 'resist' : gap ? 'gap' : chain ? 'chain' : c === 7 ? 'back' : c ? 'crit' : 'hit', boss = !!(e.boss || e.worldBoss);
+  if (gap) e.gapHitT = 0;
   const force = hitForce({ dmg, maxHp: e.realMax || 0, crit: c === 1, chain, back: c === 7, gap, boss, resist: c === 6 }), fx = who.from ? who.from.x : player.x, fz = who.from ? who.from.z : player.z;
   let dx = e.pos.x - fx, dz = e.pos.z - fz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; _b.set(e.pos.x, e.pos.y + (e.height || 1.6) * .55, e.pos.z); jd.x = dx; jd.z = dz;
   if (c === 6) burst(_b.x, _b.y, _b.z, -dx, -dz, 5, PARRY, 4, .4); // o escudeiro aparou
@@ -250,17 +251,32 @@ export function traitShow(t, x, y, z, dx, dz) {
 
 /** A cada quadro. dt: tempo do jogo (anda devagar na pausa de impacto); a câmera assenta pelo relógio de verdade, mesmo durante a pausa. */
 let lastT = 0;
+/**
+ * v174 — a brecha (evento "gap" do servidor). ms > 0: abriu para `by` neste monstro (palavra + brilho no alvo enquanto a janela durar);
+ * ms == 0: o próximo "dmg" dele é o golpe que gastou. Só partículas do pool e a palavra flutuante: nada é criado aqui.
+ */
+let gapFoe = null; const GAP_C0 = [3.2, 1.5, 3.6], GAP_C1 = [.5, .08, .6];
+export function feelGap(e, by, ms, mine) {
+  const now = performance.now(); e.gapBy = by;
+  if (!(ms > 0)) { e.gapT = 0; e.gapHitT = now + GAP_HIT_MS; if (gapFoe === e) gapFoe = null; return; }
+  e.gapT = now + ms; e.gapHitT = 0; if (!mine) return; gapFoe = e; feelWord(`${tr('BRECHA')}!`, '#f0abfc', e.pos.x, e.pos.y + (e.height || 1.6) + 1.75, e.pos.z, by);
+}
+function tickGap(dt, now) {
+  const e = gapFoe; if (!(e.gapT > now) || !e.pos || e.dead) { gapFoe = null; return; } if (Math.random() >= dt * 24) return;
+  const a = Math.random() * 6.283, r = (e.radius || .6) * 1.15; glow.add(e.pos.x + Math.cos(a) * r, e.pos.y + rand(.15, e.height || 1.6), e.pos.z + Math.sin(a) * r, 0, rand(.7, 1.7), 0, rand(.3, .55), .17, .03, GAP_C0, GAP_C1, .9, .6, 0);
+}
+export const gapOpenOn = () => gapFoe;
 export function feelFrame(dt) {
   const nowT = performance.now(), real = Math.min(.05, Math.max(0, (nowT - lastT) / 1000)); lastT = nowT;
   if (jolt.t < JOLT_T) { jolt.t += real; const k = joltAt(jolt.t, jolt.a); S.joltX = jolt.x * k; S.joltZ = jolt.z * k; } else if (S.joltX || S.joltZ) S.joltX = S.joltZ = 0;
   if (!built) return; if (warmN > 0) { warmTick(); return; } // aquecendo: as malhas ficam à mostra (longe, minúsculas) por 4 quadros para a placa montar os programas
-  tickRings(dt); tickBites(dt); tickWisps(dt); tickArrows(dt);
+  tickRings(dt); tickBites(dt); tickWisps(dt); tickArrows(dt); if (gapFoe) tickGap(dt, nowT);
 }
 /** O recuo do alvo (chamado por world.js em cada monstro): devolve quantos metros ele está deslocado agora, na direção (e.rcX, e.rcZ). */
 export function feelRecoil(e, dt) { if (!(e.rcA > 0)) return 0; e.rcT += dt; if (e.rcT >= RECOIL_T) { e.rcA = 0; return 0; } return recoilAt(e.rcT, e.rcA); }
 /** Saiu do mundo: nada fica aceso. As piscinas continuam montadas (ninguém descarta material). */
 export function feelReset() {
   for (const o of rings) o.life = 0; for (const o of bites) o.t = 9; if (built) for (const m of [ringM, biteM]) { m.count = 0; m.visible = false; } for (const o of wisps) o.on = false; for (const o of stuck) { o.life = 0; o.e = null; } if (arrowM) for (const m of arrowM) { m.count = 0; m.visible = false; }
-  groups.clear(); words.clear(); jolt.t = 9; S.joltX = S.joltZ = 0; gate.at = gate.win = -1e9; gate.n = 0; if (root.parent) scene.remove(root); if (warmN > 0) warmN = 0;
+  gapFoe = null; groups.clear(); words.clear(); jolt.t = 9; S.joltX = S.joltZ = 0; gate.at = gate.win = -1e9; gate.n = 0; if (root.parent) scene.remove(root); if (warmN > 0) warmN = 0;
 }
 export const feelState = () => ({ ...tally, level: feelNow(), built, warm: warmN, ringsOn: rings.filter(o => o.life > 0).length, bitesOn: bites.filter(o => o.t < o.life).length, wispsOn: wisps.filter(o => o.on).length, arrowsOn: stuck.filter(o => o.life > 0).length, groups: groups.size, jolt: +(Math.hypot(S.joltX || 0, S.joltZ || 0)).toFixed(3), pool: { rings: rings.length, bites: bites.length, wisps: wisps.length, arrows: stuck.length }, inScene: !!root.parent });
