@@ -111,6 +111,7 @@ import { marksDrop, marksEvent, marksFrame, marksHit, marksHurt, marksOthers, ma
 import { warmSup2 } from '../magic/supreme2.js';
 import { isPrep, kinClear, kinOf, kinSet } from './kin_calc.js';
 import { kinGone, onKin } from './kin.js';
+import { noteHit } from '../ui/target.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -231,7 +232,7 @@ function event(ev) {
     e.flinch = e.worldBoss ? .35 : 1; blow(e, by, c);
     if (c === 6) { e.flash = .5; sparks(e.pos.clone().add(V(0, e.height * .55, 0)), 5, [4, 4, 3], 4); } // o escudeiro aparou
     if (c === 6 || c === 7) { popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, 0)), c === 6 ? `🛡️ ${b}` : `${b} pelas costas!`, c === 6 ? '#93c5fd' : '#fde047'); if (c === 7) { e.flash = 1; sound.mobHit(e, e.pos, true); } return; }
-    e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) { marksHit(e); const w = Math.min(1, b / Math.max(1, (e.maxHp || e.hpMax || b * 20) * .12)); S.hitStop = Math.max(S.hitStop || 0, (c ? .06 : .035) + .06 * w); if (w > .5) S.shake = Math.max(S.shake, .3 * w); } // golpe que arranca um pedaço da vida pesa mais
+    e.flash = 1; e.hitT = .22; const mine = by === online.pid; sound.mobHit(e, e.pos, !!c); if (mine) { marksHit(e); noteHit(e); const w = Math.min(1, b / Math.max(1, (e.maxHp || e.hpMax || b * 20) * .12)); S.hitStop = Math.max(S.hitStop || 0, (c ? .06 : .035) + .06 * w); if (w > .5) S.shake = Math.max(S.shake, .3 * w); } // golpe que arranca um pedaço da vida pesa mais
     if (mine || distXZ(e.pos, player) < 30) popNumber(e.pos.clone().add(V(rv(.5), e.height + .3, rv(.3))), c ? `${b}!` : String(b), mine ? (c ? '#facc15' : '#ffd36b') : '#9fb3c8');
   } else if (k === 'die' && e) { if (distXZ(e.pos, player) < 30) guideKill(); if ((e.boss || e.worldBoss) && distXZ(e.pos, player) < 45) { S.hitStop = Math.max(S.hitStop || 0, .6); S.shake = Math.max(S.shake, .9); triggerFovPunch?.(5); } kinGone(e); killMob(e); } // o último golpe no chefe passa devagar
   else if (k === 'hurt') { marksHurt(a); stats.hurtT = .6; S.hurtK = Math.min(1, .22 + a / Math.max(1, stats.maxHp) * 3.2); /* golpe leve, borda leve: a tela não fica vermelha à toa */ stats.lastHurt = performance.now(); S.shake = Math.max(S.shake, .5); if (isShieldWallActive()) sound.block(); else sound.hurt(); const m = mobs.get(b); if (m) S.hurtFrom = Math.atan2(m.pos.x - player.x, m.pos.z - player.z); popNumber(V(player.x, groundY(player.x, player.z) + 2.3, player.z), `-${a}`, '#f87171'); }
@@ -296,6 +297,7 @@ function event(ev) {
   else if (k === 'slow') { player.slowT = Math.max(player.slowT || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'lento', '#93c5fd'); }
   else if (k === 'ach') onAch(a, b); else if (k === 'abyss') onAbyss(a, b, c, by, ev[5]); else if (k === 'rift') onRift(a, b, c);
   else if (k === 'charge') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position.clone(); if (p) chargeFx(p); }
+  else if (k === 'resist') { const mine = b === online.pid, at = mine ? V(player.x, groundY(player.x, player.z) + 2.6, player.z) : e ? e.pos.clone().add(V(0, (e.height || 1.9) + .6, 0)) : null; if (at) popNumber(at, 'RESISTIU', mine ? '#86efac' : '#cbd5e1'); if (mine) sound.shield?.(); } // v167: controle em sequência entre jogadores (Zone.Daze)
   else if (k === 'stun') { player.rooted = Math.max(player.rooted || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'atordoado', '#fde68a'); S.shake = Math.max(S.shake, .6); }
   else if (k === 'seal') { const p = V(a, 0, b); decal('rune', p, 3.4, 1.4, '#4ade80'); sound.perk(); }
   else if (k === 'share') { const p = V(a, groundY(a, b), b); decal('mark', p, c, by + .2, '#ffb020'); dome(p, c, by, '#ffb020'); banner(ev[5] ? '☄️ Golpe pesado! Saia do círculo ou role!' : '☄️ Golpe dividido! Juntem-se no círculo!', by); sound.warCry(); later(by, () => { decal('crack', p, c, 4, '#ff5a1a'); shockRing(p, [4, 1.6, .5], 1, c * 1.4, .6, .3); dust(p, 20, 5, 4); sound.groundSlam(p); S.shake = Math.max(S.shake, 1.2); }); }

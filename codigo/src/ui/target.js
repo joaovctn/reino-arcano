@@ -8,7 +8,7 @@ import { sound } from '../core/audio.js';
 import { meta, saveMeta } from '../meta/talents.js';
 import { banner } from './hud.js';
 import { learn } from '../meta/book.js';
-import { S } from '../state.js';
+import { S, player } from '../state.js';
 import { groundY } from '../world/buildings.js';
 import { BEASTS } from '../meta/bestiary.js';
 import { targetDifficulty } from '../meta/mmo_core.js';
@@ -16,7 +16,11 @@ import { classUsesTargetLock } from '../meta/l2_combat_calc.js';
 import { battle } from '../enemies/battle.js';
 import { poiseBar } from '../online/poise.js';
 import { mageHands } from '../magic/spells.js';
-import { view } from '../core/util.js';
+import { distXZ, view } from '../core/util.js';
+import { online } from '../online/state.js';
+import { FOCUS_RANGE, pickFocus, rewardText, threatOf } from '../online/threat_calc.js';
+import { KINS, kinOf } from '../online/kin_calc.js';
+import { tr } from './i18n.js';
 // @imports-end
 //
 // COMO TRAVAR (exclusivo do Arqueiro)
@@ -78,15 +82,37 @@ function ensureUI() {
   frame.onclick = () => { tgt.e = null; }; // tocar no quadro solta o alvo (celular)
   document.body.appendChild(frame);
 }
+// v167: ficha do alvo para TODAS as classes no mundo online: o monstro que acertei há pouco ou o que está no meio da tela.
+// É só leitura (não trava a mira nem muda para onde a técnica vai): nível e cor do perigo para mim, quanto ele rende e como a família dele luta.
+let lastHit = null, focusE = null, focusAt = 0;
+export function noteHit(e) { if (e && !e.rival && !e.dummy) lastHit = { e, t: performance.now() }; }
+function focusMob(now) {
+  if (now - focusAt < 160) return alive(focusE) ? focusE : null; focusAt = now; focusE = null;
+  if (!online.on || online.dead || online.arena || online.vale) return null;
+  const list = [], ref = Math.min(view.w, view.h);
+  for (const e of enemies) {
+    if (!alive(e) || !e.online || e.rival || e.dummy || e.cloak || e === battle.boss) continue; const dist = distXZ(e.pos, player); if (dist > FOCUS_RANGE) continue;
+    const q = toScreen(e.pos.clone().setY(e.pos.y + (e.height || 2) * .5)); if (q.front) list.push({ e, dist, px: Math.hypot(q.x - view.w / 2, q.y - view.h / 2) / ref * 400 });
+  }
+  const h = lastHit && alive(lastHit.e) && lastHit.e.online && lastHit.e !== battle.boss ? { e: lastHit.e, t: lastHit.t, dist: distXZ(lastHit.e.pos, player) } : null;
+  return focusE = pickFocus(list, h, now);
+}
+// a ficha de um monstro do mundo online: a mesma para o alvo travado do Arqueiro e para o alvo "lido" das outras classes
+function foeSheet(e, ic, name, hp) {
+  const mLv = levelOf(e), th = threatOf(mLv, online.me?.lv || 1, online.cat), K = KINS[kinOf(e.job || e.kin)], pay = rewardText(th.mul), calm = e.passive && !e.aggroed;
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${name}</b><span class="tg-lv" style="border-color:${th.color};color:${th.color}">${th.sym} Nv ${mLv}</span></div>
+    <div class="tg-hp"><i style="width:${(hp * 100).toFixed(1)}%"></i></div>${poiseBar(e)}
+    <p class="tg-read"><b style="color:${th.color}">${th.sym} ${tr(th.label)}</b>${calm ? ' · ' + tr('manso até apanhar') : ''}${pay ? ' · ' + tr(pay) : ''}</p>${e.brokenT > 0 ? `<p class="tg-kin">⚔️ ${tr('Sem postura: use sua técnica mais forte')}</p>` : K ? `<p class="tg-kin"><b style="color:${K.color}">${K.icon} ${tr(K.name)}</b> · ${tr(K.answer)}</p>` : ''}`;
+}
 export function updateTarget(dt, now) {
   ensureUI();
-  const e = S.playing ? lockedTarget() : null, showF = !!e && e !== battle.boss && !document.querySelector('.overlay:not([hidden])'); document.body.classList.toggle('hastarget', showF); // o chefe já tem a barra dele
-  ring.visible = !!e; frame.style.display = showF ? 'block' : 'none';
+  const lock = S.playing ? lockedTarget() : null, e = lock || (S.playing ? focusMob(now) : null), showF = !!e && e !== battle.boss && !document.querySelector('.overlay:not([hidden])') && !(e !== lock && document.querySelector('.on-ov')); document.body.classList.toggle('hastarget', showF && e === lock); // o chefe já tem a barra dele. A ficha só de leitura não empurra nada: ela some enquanto há faixa de aviso ou barra de chefe (style.css)
+  ring.visible = !!lock; frame.style.display = showF ? 'block' : 'none'; frame.classList.toggle('read', showF && e !== lock); // só lendo: não pega toque
   frame.style.top = document.getElementById('duelhud')?.hidden === false ? '98px' : '62px'; // no duelo, o placar ocupa o topo
   if (!e) return;
-  const r = Math.max(1, (e.radius || 1) * 1.3);
-  ring.position.set(e.pos.x, groundY(e.pos.x, e.pos.z) + .08, e.pos.z); ring.scale.setScalar(r); ring.rotation.y = now / 700;
+  if (lock) { const r = Math.max(1, (e.radius || 1) * 1.3); ring.position.set(e.pos.x, groundY(e.pos.x, e.pos.z) + .08, e.pos.z); ring.scale.setScalar(r); ring.rotation.y = now / 700; }
   const b = BEASTS[e.type] || ['👾', e.type, '', ''], ic = e.icon ?? b[0], tip = e.tip ?? (mageHands() ? b[3] : ''), hp = Math.max(0, e.hp / (e.maxHp || 1));
+  if (e.online && online.on && !e.rival) { const html = foeSheet(e, e.icon ?? (BEASTS[e.type] ? b[0] : '👾'), (e.worldBoss ? '👑 ' : '') + tr(e.mmoName || e.label || b[1]), hp); if (frame._h !== html) { frame.innerHTML = html; frame._h = html; } return; }
   const mLv = levelOf(e), diff = targetDifficulty(mLv, meta.lvl?.level || 1);
   const name = (e.raidGroupBoss ? '☠️ [RAIDE] ' : e.raidGroupMob ? '⚔️ [GRUPO] ' : e.worldBoss ? '👑 ' : e.elite ? '⭐ ' : '') + (e.mmoName || e.nemesisName || e.label || b[1]);
   const hpCur = Math.ceil(Math.max(0, e.hp)), hpMax = Math.ceil(e.maxHp || 1);

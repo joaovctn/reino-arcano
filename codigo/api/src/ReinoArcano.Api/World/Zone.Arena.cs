@@ -60,7 +60,7 @@ public partial class Zone
         m.State = 0; m.T = 4;
         for (int t = 0; t < 2; t++) for (int i = 0; i < m.Teams[t].Count; i++)
         {
-            var p = m.Teams[t][i]; p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.X = ArenaX + (i - (m.Teams[t].Count - 1) / 2.0) * 5; p.Z = ArenaZ + (t == 0 ? -13 : 13); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = 0; p.StunT = p.SlowT = p.SlowImm = p.StunImm = 0; p.SoulsT = 0;
+            var p = m.Teams[t][i]; p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.X = ArenaX + (i - (m.Teams[t].Count - 1) / 2.0) * 5; p.Z = ArenaZ + (t == 0 ? -13 : 13); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = 0; p.StunT = p.SlowT = p.SlowImm = p.StunImm = 0; CcReset(p); p.SoulsT = 0;
             p.Ready.Clear(); CalmBuffs(p); p.Windows.Clear(); var b = m.Body[p]; b.Hp = b.MaxHp; b.Fx.Clear(); b.X = p.X; b.Z = p.Z; p.Say("fix", p.X, p.Z, p.Yaw); p.Say("arena", "round", m.Round); SendMe(p);
         }
     }
@@ -111,8 +111,16 @@ public partial class Zone
         t.Hp -= dmg; t.HurtT = 0; if (t.C.Cls == "warrior") t.Mp = Math.Min(100, t.Mp + 8); t.Say("hurt", dmg, mt.Body[p].Id); Dealt(p, by, dmg); Suffered(t, p.Name, by, dmg); Near(m.X, m.Z, m.Inst, o => { if (o != t) o.Say("dmg", m.Id, dmg, kind, p.Id); });
         if (t.Hp > 0) return; t.Hp = 0; t.Dead = true; t.StunT = 0; t.Windows.Clear(); t.Buffs.Clear(); m.Hp = 0; m.Fx.Clear(); if (mt.Vale) { mt.Kills[p] = mt.Kills.GetValueOrDefault(p) + 1; mt.Falls[t] = mt.Falls.GetValueOrDefault(t) + 1; foreach (var o in mt.Teams[0].Concat(mt.Teams[1])) o.Say("vale", "kill", p.Name, t.Name, mt.Teams[0].Contains(p) == mt.Teams[0].Contains(o) ? 1 : 0); } t.Say("dead", p.Name, mt.Vale ? 2 : 1); Near(t.X, t.Z, t.Inst, o => { if (o != t) o.Say("fall", t.Id); });
     }
-    // atordoar jogador: curto e com imunidade depois, para ninguém ficar preso até morrer
-    private void Daze(Mob m, double s) { if (m.Body is not { } t || s <= 0 || t.Dead || t.InvulnT > 0 || Now < t.StunImm) return; t.StunT = Math.Min(.9, s * .5); t.StunImm = Now + 5; t.Budget = 0; t.Say("stun", Math.Round(t.StunT, 2)); }
+    // atordoar, prender ou congelar JOGADOR (arena, Vale, desafio: bot conta igual, como alvo e como autor). É o ÚNICO caminho: quem criar
+    // controle novo entre jogadores chama isto. Curto (metade do da técnica, 0,9 s no máximo) e, em sequência, cada um vale metade do anterior;
+    // do terceiro em diante o alvo resiste até a janela fechar (WorldData.Threat.cs). Entrou no lugar da imunidade fixa de 5 s.
+    private void Daze(Mob m, double s, Player? by = null)
+    {
+        if (m.Body is not { } t || s <= 0 || t.Dead || t.InvulnT > 0) return; if (Now >= t.CcUntil) t.CcN = 0;
+        var d = Data.CcTime(s, t.CcN); if (d <= 0) { Near(m.X, m.Z, m.Inst, o => { if (o == t || o == by) o.Say("resist", m.Id, t.Id, Math.Round(t.CcUntil - Now, 1)); }); return; } // "RESISTIU" para os dois
+        t.CcN++; t.StunT = Math.Max(t.StunT, d); t.CcUntil = Now + t.StunT + Data.CcWindow; t.Budget = 0; t.Say("stun", Math.Round(d, 2));
+    }
+    private static void CcReset(Player p) { p.CcN = 0; p.CcUntil = -9; }
     // lentidão em jogador: 1,5 s no máximo, e 3 s livres depois. Antes ela só valia em monstro, e Arqueiro e Mago pagavam por um efeito que não existia
     private void Hobble(Mob m, double s) { if (m.Body is not { } t || t.Dead || t.InvulnT > 0 || Now < t.SlowImm) return; t.SlowT = Math.Min(1.5, s * .5); t.SlowImm = Now + t.SlowT + 3; t.Say("slow", Math.Round(t.SlowT, 2)); }
     private static double Dulled(Mob me) => me.Fx.Count == 0 ? 1 : (me.Fx.ContainsKey("weak") ? .85 : 1) * (me.Fx.ContainsKey("curse") ? .93 : 1); // fraqueza e maldição em quem ataca: metade do que fazem num monstro

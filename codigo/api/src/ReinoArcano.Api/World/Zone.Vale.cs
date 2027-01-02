@@ -49,7 +49,7 @@ public partial class Zone
         }
         return m;
     }
-    private void Stand(Match m, Player p, int t) { var i = m.Teams[t].IndexOf(p); p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.StunT = p.SlowT = 0; p.InvulnT = 3; p.X = ArenaX + (i - 1.5) * 4; p.Z = ArenaZ + (t == 0 ? -50 : 50); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = MoveCap; p.Windows.Clear(); m.Body[p].Fx.Clear(); p.Say("fix", p.X, p.Z, p.Yaw); SendMe(p); }
+    private void Stand(Match m, Player p, int t) { var i = m.Teams[t].IndexOf(p); p.Dead = false; p.Hp = p.C.MaxHp; p.Mp = 100; p.Stam = 100; p.StunT = p.SlowT = 0; CcReset(p); p.InvulnT = 3; p.X = ArenaX + (i - 1.5) * 4; p.Z = ArenaZ + (t == 0 ? -50 : 50); p.Yaw = t == 0 ? Math.PI : 0; p.Budget = MoveCap; p.Windows.Clear(); m.Body[p].Fx.Clear(); p.Say("fix", p.X, p.Z, p.Yaw); SendMe(p); }
     private void TickVale(Match m, double dt)
     {
         var all = m.Teams[0].Concat(m.Teams[1]).ToArray(); m.T -= dt;

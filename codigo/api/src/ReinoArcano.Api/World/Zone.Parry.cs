@@ -42,7 +42,7 @@ public partial class Zone
             var mate = Players.GetValueOrDefault(f.By); m.Fx.Remove(c.Fx); m.ComboT = Now + 1.5; Near(m.X, m.Z, m.Inst, o => o.Say("combo", m.Id, c.Name, c.Fx, p.Name, mate?.Name ?? ""));
             if (c.Kind == "espalha") // metade do golpe em quem estiver a 7 m, e o fogo passa adiante
                 foreach (var o in Mobs.ToArray()) if (o != m && o.Alive && o.Body is null && o.Inst == m.Inst && Dist(o.X, o.Z, m.X, m.Z) < 7) { if (c.Fx == "burn") Mark(p, o, "burn"); Strike(p, o, dmg * .5, 1, "combo"); }
-            if (c.Kind == "atordoa") { if (m.Body is not null) Daze(m, 1); else if (!m.Boss) m.StunT = Math.Max(m.StunT, m.Affix is null ? 2 : 1); else m.SlowT = Math.Max(m.SlowT, 2); }
+            if (c.Kind == "atordoa") { if (m.Body is not null) Daze(m, 1, p); else if (!m.Boss) m.StunT = Math.Max(m.StunT, m.Affix is null ? 2 : 1); else m.SlowT = Math.Max(m.SlowT, 2); }
             if (c.Kind == "cura") { Heal(p, p.C.MaxHp * .10); if (mate is not null && mate.Inst == p.Inst) Heal(mate, mate.C.MaxHp * .10); }
             if (m.Body is null) { Unbalance(p, m, 14); Learn(p, c); if (mate is not null) { Learn(mate, c); Chain(p, mate, m); } }
             return dmg * c.Mult;

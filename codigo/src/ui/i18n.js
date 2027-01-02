@@ -105,6 +105,10 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^\+(\d+)% de XP e ouro$/, '+$1% XP and gold'],
+  [/^(\d+)% do XP e do ouro$/, '$1% of the XP and gold'],
+  [/^níveis (\d+)–(\d+)$/, 'levels $1–$2'],
+  [/^nível (\d+)$/, 'level $1'],
   [/Enigma: acerte os pilares (.*?) com o elemento de cada um/, 'Puzzle: hit the pillars $1 with the element of each one'], [/Enigma: acerte os pilares (.*?) com qualquer golpe/, 'Puzzle: hit the pillars $1 with any attack'],
   [/^(.+) foi silenciado\. Você não vê mais o que essa pessoa escreve nem recebe convite dela\.$/, '$1 was muted. You no longer see what they write or get invites from them.'],
   [/^(.+) domou uma montaria lendária: (.+)!$/, '$1 tamed a legendary mount: $2!'],

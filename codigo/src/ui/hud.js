@@ -102,6 +102,7 @@ import { view } from '../core/util.js';
 import { startPerfReport } from './perf_report.js';
 import { startBench } from './perf_bench.js';
 import { KINS, guardDown, kinBadge } from '../online/kin_calc.js';
+import { threatOf } from '../online/threat_calc.js';
 // @imports-end
 import { MOBILE, LEVELS, level, cycleQuality, qAuto } from '../config.js';
 import { S, player, stats } from '../state.js';
@@ -583,7 +584,7 @@ export function updateHud(dt, now) {
     const xneed = om ? om.need : xpNeed(lvl.level), xfrac = Math.max(0, Math.min(1, xpNow / xneed));
     $('xp').style.width = xfrac * 100 + '%'; $('xplab').textContent = `⭐ Nível ${lvl.level} · ${lvl.statPoints ?? 0} ponto(s) de status`;
     if ($('xpstripfill')) $('xpstripfill').style.width = (xfrac * 100).toFixed(1) + '%';
-    if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${xpLv} · ${Math.floor(xpNow)} / ${xneed} XP`;
+    if ($('xpstriptxt')) $('xpstriptxt').textContent = `Nv ${xpLv} · ${Math.floor(xpNow)} / ${xneed} XP` + (xneed > xpNow ? ` · ${tr('falta')} ${Math.ceil(xneed - xpNow)}` : ''); // v167: quanto falta, escrito
     if ($('uflv')) $('uflv').textContent = String(xpLv || 1);
     if ($('ufname')) {
       const gTag = meta.guild?.tag ? `[${meta.guild.tag}] ` : '';
@@ -755,17 +756,17 @@ function drawOverlay(dt) {
       const topS = toScreen(e.pos.clone().setY(e.pos.y + e.height + 0.55));
       if (topS.front) {
         const mLv = e.mobLevel || Math.max(1, Math.round(Math.sqrt((e.maxHp || 10) / 2)));
-        const diff = targetDifficulty(mLv, myLv);
+        const diff = e.online && !e.rival ? threatOf(mLv, myLv, online.cat) : targetDifficulty(mLv, myLv), sym = diff.sym && !(e.passive && !e.aggroed) ? diff.sym + ' ' : ''; // v167: cor e símbolo pelo nível dele contra o meu (online/threat_calc.js)
         const label = e.mmoName || e.eliteName || e.nemesisName || e.label || e.type;
         const prefix = e.raidGroupBoss ? '☠️ [RAIDE] ' : (e.raidGroupMob ? '⚔️ [GRUPO] ' : (e.worldBoss ? '👑 ' : (e.passive && !e.aggroed ? '🐾 ' : '')));
-        const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : e.grudge ? '😈 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : guardDown(e, kinNow) ? '🔓' : jobI.icon) + ' ' : KINS[e.kin] ? KINS[e.kin].icon + ' ' : ''}[Nv ${mLv}] ${label}`;
+        const jobI = JOBS[e.job], tag = `${isMarked(e) ? '🎯 ' : ''}${e.prey ? '🐾 ' : e.grudge ? '😈 ' : ''}${prefix}${jobI ? (e.shieldBroken ? '💔' : guardDown(e, kinNow) ? '🔓' : jobI.icon) + ' ' : KINS[e.kin] ? KINS[e.kin].icon + ' ' : ''}${sym}[Nv ${mLv}] ${label}`;
         g2d.font = (e.worldBoss || e.raidGroupBoss) ? 'bold 13px Georgia,serif' : 'bold 11px system-ui';
         const tw = Math.min(220, g2d.measureText(tag).width + 10);
         const named = freePlate(plates, topS.x - tw / 2, topS.y - 20, tw, 15); // num bando, o nome de quem está mais perto ganha o lugar; os outros ficam com o ícone e a barra
         g2d.fillStyle = e.raidGroupBoss ? 'rgba(40,6,14,0.82)' : 'rgba(10,12,18,0.68)';
         if (named) g2d.fillRect(topS.x - tw / 2, topS.y - 20, tw, 15);
-        g2d.fillStyle = e.raidGroupBoss ? '#f87171' : (e.raidGroupMob ? '#fb923c' : (e.worldBoss ? '#facc15' : (jobI ? jobI.color : e.passive && !e.aggroed ? '#e2e8f0' : diff.color)));
-        if (named) g2d.fillText(tag, topS.x, topS.y - 9); else if (jobI && freePlate(plates, topS.x - 8, topS.y - 20, 16, 15)) g2d.fillText(jobI.icon, topS.x, topS.y - 9);
+        g2d.fillStyle = e.raidGroupBoss ? '#f87171' : (e.raidGroupMob ? '#fb923c' : (e.worldBoss && !diff.sym ? '#facc15' : (jobI && !diff.sym ? jobI.color : e.passive && !e.aggroed ? '#e2e8f0' : diff.color))); /* online: a cor do nome é o perigo; a função no bando fica no ícone */
+        if (named) g2d.fillText(tag, topS.x, topS.y - 9); else if (jobI && freePlate(plates, topS.x - 8, topS.y - 20, 16, 15)) { g2d.fillStyle = jobI.color; g2d.fillText(jobI.icon, topS.x, topS.y - 9); }
         plate = topS;
         // Barra de vida compacta
         const bw = e.raidGroupBoss ? 96 : (e.worldBoss ? 78 : (e.raidGroupMob ? 64 : 52)), bh = (e.worldBoss || e.raidGroupBoss) ? 6 : 4;
