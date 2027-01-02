@@ -33,6 +33,7 @@ public partial class Zone
         if (p.Dead || p.Trade is not null || MatchOf(p) is not null || !Pal(p.Account, acc) || !Pal(acc, p.Account)) return; var name = Docs.Friends[p.Account][acc];
         var box = Box(acc); string sent;
         if (what.StartsWith("gold:")) { if (!long.TryParse(what[5..], out var g) || g <= 0) return; g = Math.Min(g, p.C.Gold); if (g <= 0) return; p.C.Gold -= g; box.Gold += g; sent = $"{g} de ouro"; }
+        else if (what.StartsWith("mat:")) { if (GiftMat(p, box, name, what) is not { } txt) return; sent = txt; } // v169
         else
         {
             if (p.C.Bag.FirstOrDefault(b => b.Uid == what) is not { } it) return; if (it.Lock) { p.Say("msg", "Tire o cadeado do item antes de enviar."); return; }

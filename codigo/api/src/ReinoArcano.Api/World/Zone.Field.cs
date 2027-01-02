@@ -130,7 +130,7 @@ public partial class Zone
         var c = cart!; cart = null; Purge(m => m.Camp.Id == "emboscada"); foreach (var o in Players.Values) o.Say("cart", won ? "win" : "lose"); if (!won || c.Work.Count == 0) return; var top = c.Work.Values.Max(); var rank = c.Work.OrderByDescending(w => w.Value).Select(w => w.Key).ToList();
         foreach (var (id, w) in c.Work) if (Players.TryGetValue(id, out var p) && w >= 12)
         {
-            var k = .5 + .5 * w / top + c.Hp / 400; var g = (int)Math.Round((220 + p.C.Level * 42) * k); p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .22 * k)); foreach (var mat in new[] { "ferro", "madeira" }) AddMat(p.C, mat, (int)Math.Ceiling(5 * k)); AddMat(p.C, "essencia", (int)Math.Ceiling(4 * k)); ClanScore(p, 4); Deed(p, "caravana");
+            var k = .5 + .5 * w / top + c.Hp / 400; var g = (int)Math.Round((220 + p.C.Level * 42) * k); p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .22 * k)); foreach (var mat in new[] { "ferro", "madeira" }) AddMat(p, mat, (int)Math.Ceiling(5 * k)); AddMat(p, "essencia", (int)Math.Ceiling(4 * k)); ClanScore(p, 4); Deed(p, "caravana");
             p.Say("cart", "prize", rank.IndexOf(id) + 1, rank.Count, Math.Ceiling(c.Hp)); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
         }
     }

@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace ReinoArcano.Api.World;
 
 // O personagem que vale: nível, ouro e mochila moram aqui, no servidor. O navegador só mostra.
-public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } public string? Gem { get; set; } public string? By { get; set; } public bool Lock { get; set; } } // Enc: "forca:2" (encantamento e grau)
+public class BagItem { public string Uid { get; set; } = ""; public string Id { get; set; } = ""; public int Plus { get; set; } public List<string>? Enc { get; set; } public string? Gem { get; set; } public string? By { get; set; } public bool Lock { get; set; } public int Wear { get; set; } } // Enc: "forca:2" (encantamento e grau)
 
 public class Character
 {
@@ -26,7 +26,7 @@ public class Character
     public int Bosses { get; set; }
     public Dictionary<string, int> Uses { get; set; } = [];      // técnica → acertos (vira nível da técnica)
     public Dictionary<string, string> Path { get; set; } = [];   // técnica → "a" ou "b"
-    public Dictionary<string, int> Mats { get; set; } = [];      // materiais: ferro, erva, madeira, pedra
+    public Dictionary<string, int> Mats { get; set; } = [];      // materiais: ferro, erva, madeira, pedra, essência e (v169) os de monstro e os núcleos de chefe
     public Dictionary<string, int> Prof { get; set; } = [];      // quantas vezes colheu de cada um
     public int Elo { get; set; } = 1000; public int ArenaW { get; set; } public int ArenaL { get; set; } public int Season { get; set; }
     public int ArenaDay { get; set; } public int ArenaPaid { get; set; }
@@ -53,7 +53,7 @@ public class Character
         c.HpPots = Math.Clamp(c.HpPots, 0, Data.MaxPotions); c.MpPots = Math.Clamp(c.MpPots, 0, Data.MaxPotions);
         c.Bag = (c.Bag ?? []).Where(i => i is not null && Data.Items.ContainsKey(i.Id ?? "")).Take(Data.BagSize).ToList();
         c.Eq = (c.Eq ?? []).Where(e => e.Value is not null && Data.Items.TryGetValue(e.Value.Id ?? "", out var it) && it.Slot.ToString() == e.Key).ToDictionary(e => e.Key, e => e.Value);
-        foreach (var b in c.Bag.Concat(c.Eq.Values)) { b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length); b.Enc = Enchants.Clean(Data.Items[b.Id], b.Enc); if (b.Gem is not null && (World.Gems.Parse(b.Gem) is null || !World.Gems.Fits(Data.Items[b.Id]))) b.Gem = null; }
+        foreach (var b in c.Bag.Concat(c.Eq.Values)) { b.Plus = Math.Clamp(b.Plus, 0, Data.ForgeOdds.Length); b.Wear = Math.Clamp(b.Wear, 0, Data.DurMax); b.Enc = Enchants.Clean(Data.Items[b.Id], b.Enc); if (b.Gem is not null && (World.Gems.Parse(b.Gem) is null || !World.Gems.Fits(Data.Items[b.Id]))) b.Gem = null; }
         c.Gems = (c.Gems ?? []).Where(u => World.Gems.Parse(u.Key) is not null && u.Value > 0).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 1, 999)); c.Ward = (c.Ward ?? []).Where(i => Data.Items.ContainsKey(i ?? "")).Distinct().ToList();
         c.Look = (c.Look ?? []).Where(u => u.Key == "Helm" && u.Value == "off" || c.Ward.Contains(u.Value) && Data.Items[u.Value].Slot.ToString() == u.Key).ToDictionary(u => u.Key, u => u.Value);
         c.Uses = (c.Uses ?? []).Where(u => Data.Skills.ContainsKey(u.Key)).ToDictionary(u => u.Key, u => Math.Clamp(u.Value, 0, 100_000));
@@ -81,7 +81,10 @@ public class Character
         return c;
     }
 
-    private IEnumerable<(Item I, double K, int P)> Worn => Eq.Values.Select(b => (Data.Items[b.Id], 1 + b.Plus * .08, b.Plus)); // forja: +8% por nível
+    /// <summary>v169: luta de poder nivelado (arena, Vale): o desgaste não conta. Quem liga e desliga é Zone.DurSync; não vai para o banco.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Pristine { get; set; }
+    // forja: +8% por nível · v169: peça quebrada vale metade. É o ÚNICO lugar em que os atributos de item entram na conta do herói.
+    private IEnumerable<(Item I, double K, int P)> Worn => Eq.Values.Select(b => (Data.Items[b.Id], (1 + b.Plus * .08) * (Pristine ? 1 : Data.DurK(b)), b.Plus));
     public bool Has(string perk) => Eq.Values.Any(b => Data.Items[b.Id].Perk == perk);
     public ClassDef Def => Data.Classes[Cls];
     public double MaxHp => Math.Round(((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K))) * (1 + Enchants.Sum(Eq.Values, "vigor") + World.Gems.Sum(Eq.Values, "esmeralda") + SetB("hp") + Tal.GetValueOrDefault("carne") * .01) * Data.RebornK(this));

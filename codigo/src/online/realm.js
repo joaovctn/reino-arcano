@@ -38,6 +38,7 @@ import { toggleBigMap } from '../ui/bigmap.js';
 import { notesList } from './notes.js';
 import { mstOn, mstPending } from './maestria_calc.js';
 import { openMaestria } from './maestria.js';
+import { forjaHead, giftMats } from './forja.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -69,6 +70,7 @@ const el0 = t => mkEl('p', 'on-sum', t);
 // ---------- forja ----------
 export function openOnlineForge() {
   if (!online.me) return; openPanel('⚒️ Forja', b => {
+    if (forjaHead(b)) return; /* v169: conserto e receitas de topo (forja.js); na aba das receitas o resto não é desenhado */
     const me = online.me, all = [...Object.values(me.eq), ...me.bag]; b.append(el0(`🪙 ${me.gold} · Cada nível soma 8% aos atributos. Se falhar, você perde só o ouro.`), el0(`✨ ${me.mats.essencia || 0} de essência. Ela vem de reciclar itens e das caçadas, e serve para encantar.`)); const gems = me.mats.pedra || 0; if (!gems) useStone = false; const sw = mkBtn(`${useStone ? '✅' : '⬜'} Usar pedra de forja (+20%) · 🔶 ${gems}`, () => { useStone = !useStone; redrawPanel(); }); sw.disabled = !gems; b.append(sw); if (!all.length) b.append(mkEl('p', 'on-empty', 'Você ainda não tem equipamento.'));
     for (const [uid, id, plus, enc] of all) { const i = item(id), base = online.cat.forge[plus], odds = base === undefined ? base : Math.min(1, base + (useStone ? .2 : 0)), cost = Math.ceil((30 + Math.floor(i.price / 6)) * (plus + 1) * (online.city?.[1] === 'a' ? .8 : 1) * (fateOf() === 'b' ? .8 : 1)), x = mkBtn(odds === undefined ? 'Máximo' : `+${plus + 1} · ${Math.round(odds * 100)}% · ${cost} 🪙`, () => act('forge', uid, useStone && base < 1 ? 1 : 0)); x.disabled = odds === undefined || me.gold < cost; const r = withEnc(itemRow(i, plus), enc), w = mkEl('div', 'on-forge'), room = i.rar >= 4 ? 3 : i.rar >= 2 ? 2 : 1, has = enc?.length || 0, ess = 3 + i.rar * 2 + has * 2, eg = 60 * (i.rar + 1), poor = (me.mats.essencia || 0) < ess || me.gold < eg; w.append(x);
       if (has < room) { const n = mkBtn(`✨ Encantar · ${ess} ✨ ${eg} 🪙`, () => act('enchant', uid, -1)); n.disabled = poor; w.append(n); } else enc.forEach((e, at) => { const n = mkBtn(`Refazer ${enchantDefs()[e.split(':')[0]]?.icon || ''} · ${ess} ✨ ${eg} 🪙`, () => act('enchant', uid, at)); n.disabled = poor; w.append(n); });
@@ -183,6 +185,7 @@ function openGift(acc, name) {
     const g = input('number', 'Ouro', 9), wrap = mkEl('div', 'on-tell'); wrap.append(g, mkBtn('Enviar ouro', () => { const n = Math.floor(+g.value); if (n > 0) { act('gift', acc, 'gold:' + n); closePanel(); } })); b.append(wrap);
     if (!me.bag.length) b.append(mkEl('p', 'on-empty', 'Sua mochila está vazia.'));
     for (const row of me.bag) { const i = item(row[1]); if (!i) continue; const x = mkBtn(row[6] ? '🔒' : 'Enviar', () => { act('gift', acc, row[0]); closePanel(); }); x.disabled = !!row[6]; b.append(line(`${i.icon} ${i.name}${row[2] ? ' +' + row[2] : ''}`, '', x)); }
+    giftMats(b, what => { act('gift', acc, what); closePanel(); });
   });
 }
 export function openFriends() {

@@ -846,3 +846,17 @@ body:not(.desktop) #quickmore em{display:-webkit-box;-webkit-line-clamp:2;-webki
 .on-ov .mst-opt.on{border-color:#facc15;background:#3a2c0e;opacity:1}.mst-ch.wait .mst-opt{border-color:#facc15aa}
 @media (max-height:500px){.on-box.on-mst{max-height:96dvh}.on-mst .on-head{padding:6px 12px}.on-mst .on-body{padding:6px 10px 10px}.mst-card{flex-basis:222px;padding:8px}}
 @media (max-width:520px){.mst-card{flex-basis:min(236px,78vw)}}
+/* v169: Forja (conserto e receitas de topo) e durabilidade */
+.on-box.on-fj{width:min(760px,100%);box-sizing:border-box}.on-fj .on-body>p.on-empty{margin:2px 0 4px;font-size:12px;line-height:1.3;text-align:left}
+.fj-fix{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px 11px;margin:0 0 8px;border-radius:10px;background:#0b0c13;border:1px solid #2c2f3f}.fj-fix.low{border-color:#fbbf2499}.fj-fix.broke{border-color:#f87171;background:#1a0d0f}
+.fj-fix .on-it{flex:1 1 240px}.fj-fix .on-it small{white-space:normal;line-height:1.3}.on-ov .fj-fix .fj-fixbtn{flex:0 1 auto;min-height:44px;white-space:normal;font-weight:700}.fj-warn{color:#fbbf24!important;opacity:1!important}
+.fj-rec{padding:6px 10px 8px;margin:6px 0;border-radius:10px;background:#0b0c13;border:1px solid #2c2f3f}.fj-rec.ok{border-color:#4ade8099}.fj-rec.far{opacity:.82}.fj-rec .on-item{border:0;padding:3px 0}
+.fj-chips{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.fj-chips span{padding:3px 8px;border-radius:12px;font:700 12px system-ui;background:#141726;border:1px solid #2c3046;white-space:nowrap}.fj-chips .ok{color:#86efac;border-color:#4ade8055}.fj-chips .no{color:#fca5a5;border-color:#f8717166}
+.on-ov .fj-chips .fj-more{margin-left:auto;min-height:34px;padding:4px 10px;font-size:12px}.fj-wheres{display:grid;gap:6px;margin-top:7px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))}
+.fj-where{display:grid;gap:2px;align-content:start;padding:6px 8px;border-radius:8px;background:#141726}.fj-where b{font-size:12.5px;color:#fde68a}.fj-where small{font-size:11.5px;line-height:1.3}
+.on-ov .fj-all,.on-ov .fj-go{display:block;width:100%;margin:6px 0}.on-ov .on-input.fj-n{width:74px;flex:0 0 74px}
+.it>.it-dur{left:50%;bottom:2px;transform:translateX(-50%);font-size:10px!important}.on-ov button.it.dur-low{border-color:#fbbf24}.on-ov button.it.dur-broke{border-color:#f87171}.it.dur-broke .it-pic{filter:grayscale(.6) brightness(.7)}
+small.it-dur.low{color:#fbbf24;opacity:1!important}small.it-dur.broke{color:#f87171;opacity:1!important;font-weight:700}small.it-dur.ok{color:#cbd5e1}.it-mats{word-spacing:2px}
+@media (max-height:500px){.on-fj .on-head{padding:6px 12px}.on-fj .on-body{padding:6px 10px 10px}.fj-fix{padding:5px 9px;margin-bottom:5px}.fj-fix .on-it small{font-size:10.5px}.on-fj .on-tabs button{min-height:34px}.fj-rec{padding:4px 8px 6px;margin:4px 0}}
+/* v169: no computador a placa "Falar com…" ficava em cima da fileira de efeitos (#onfx); com o aviso de equipamento gasto, que não tem tempo para acabar, isso passou a aparecer na praça. Com efeito na tela, a placa sobe. */
+@media (min-height:501px){body:has(#onfx .fx) #npcprompt{transform:translate(-50%,-42px)}}

@@ -48,6 +48,7 @@ public partial class Zone
     /// <summary>Item que cai de monstro, baú ou masmorra: às vezes vem com a calça ou a bota da mesma família.</summary>
     private void Loot(Player p, string id, List<string>? enc = null)
     {
+        if (Data.IsTop(id)) { TopBits(p, id, Data.TopLootMats); return; } // v169: peça de topo não cai pronta por NENHUM caminho de sorteio: vira um punhado do material dela
         GiveItem(p, id, enc); if (!Data.LegsWith.TryGetValue(id, out var two) || rng.NextDouble() >= Data.LegChance || p.C.Bag.Count >= Data.BagSize) return;
         var extra = two[rng.Next(2)]; GiveItem(p, extra, enc is null ? null : [Enchants.Roll(Data.Items[extra], [], rng)]);
     }

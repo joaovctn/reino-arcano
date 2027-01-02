@@ -47,7 +47,7 @@ public partial class Zone
             if (p.Dead || p.Inst != 0 || p.X * p.X + p.Z * p.Z < 80 * 80 || p.C.Secrets.Count >= Data.Secrets.Length) continue;
             foreach (var s in Data.Secrets) if (Dist(p.X, p.Z, s.X, s.Z) < 5 && !p.C.Secrets.Contains(s.Id))
                 {
-                    p.C.Secrets.Add(s.Id); var g = 100 + p.C.Level * 20; p.C.Gold += g; AddMat(p.C, "essencia", 3); p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .08)); p.Say("secret", s.Id); if (p.C.Secrets.Count == Data.Secrets.Length) { AddMat(p.C, "essencia", 25); p.Say("msg", "Você encontrou todos os segredos do reino: +25 de essência."); }
+                    p.C.Secrets.Add(s.Id); var g = 100 + p.C.Level * 20; p.C.Gold += g; AddMat(p, "essencia", 3); p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .08)); p.Say("secret", s.Id); if (p.C.Secrets.Count == Data.Secrets.Length) { AddMat(p, "essencia", 25); p.Say("msg", "Você encontrou todos os segredos do reino: +25 de essência."); }
                     p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p); break;
                 }
         }

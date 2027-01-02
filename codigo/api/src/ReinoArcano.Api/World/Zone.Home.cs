@@ -66,7 +66,7 @@ public partial class Zone
         if (BondOf(p) is not { } b) return; var near = MasterNear(p); if (near is not null) for (int l = from + 1; l <= p.C.Level; l++) { b.Levels++; var g = 60 * l; near.C.Gold += g; near.Say("gold", g, 0); GiveXp(near, (int)(Data.XpNeed(near.C.Level) * Data.MasterXp)); near.Say("bond", "level", p.Id, l); near.Dirty = true; SendMe(near); }
         foreach (var s in Data.BondSteps) if (p.C.Level >= s && b.Paid < s)
         {
-            b.Paid = s; var gold = s * 250; p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p.C, "essencia", 5); if (ByAccount(b.Master) is { } m) { m.C.Gold += gold * 2; m.Say("gold", gold * 2, 0); AddMat(m.C, "essencia", 8); m.Dirty = true; SendMe(m); if (s < Data.GradLv) m.Say("bond", "step", p.Id, s); } else Box(b.Master).Gold += gold * 2; if (s < Data.GradLv) p.Say("bond", "step", p.Id, s);
+            b.Paid = s; var gold = s * 250; p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p, "essencia", 5); if (ByAccount(b.Master) is { } m) { m.C.Gold += gold * 2; m.Say("gold", gold * 2, 0); AddMat(m, "essencia", 8); m.Dirty = true; SendMe(m); if (s < Data.GradLv) m.Say("bond", "step", p.Id, s); } else Box(b.Master).Gold += gold * 2; if (s < Data.GradLv) p.Say("bond", "step", p.Id, s);
         }
         if (p.C.Level < Data.GradLv) return; Docs.Bonds.Remove(p.Account); GiveItem(p, "lamina_vazia"); if (ByAccount(b.Master) is { } t) { Deed(t, "formou"); t.Say("bond", "grad", p.Id, p.Name, 1); SendMe(t); } else Docs.Formed[b.Master] = Docs.Formed.GetValueOrDefault(b.Master) + 1; p.Say("bond", "grad", p.Id, b.MasterName, 0); foreach (var q in Players.Values) q.Say("sys", $"{p.Name} se formou com {b.MasterName}!"); Settle(p);
     }

@@ -114,6 +114,8 @@ import { kinGone, onKin } from './kin.js';
 import { noteHit } from '../ui/target.js';
 import { mstMerge, mstTune } from './maestria_calc.js';
 import { mstEvent } from './maestria.js';
+import { durEvent, repairEvent } from './forja.js';
+import { questMats } from './forja_calc.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -299,6 +301,7 @@ function event(ev) {
   else if (k === 'slow') { player.slowT = Math.max(player.slowT || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'lento', '#93c5fd'); }
   else if (k === 'ach') onAch(a, b); else if (k === 'abyss') onAbyss(a, b, c, by, ev[5]); else if (k === 'rift') onRift(a, b, c);
   else if (k === 'charge') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position.clone(); if (p) chargeFx(p); }
+  else if (k === 'dur') durEvent(a, b, c); else if (k === 'repair') repairEvent(a, b, c); /* v169: desgaste e conserto (Zone.Forja.cs) */
   else if (k === 'mst') mstEvent(a, b, c); // v168: subiu de maestria (Zone.MstGain)
   else if (k === 'resist') { const mine = b === online.pid, at = mine ? V(player.x, groundY(player.x, player.z) + 2.6, player.z) : e ? e.pos.clone().add(V(0, (e.height || 1.9) + .6, 0)) : null; if (at) popNumber(at, 'RESISTIU', mine ? '#86efac' : '#cbd5e1'); if (mine) sound.shield?.(); } // v167: controle em sequência entre jogadores (Zone.Daze)
   else if (k === 'stun') { player.rooted = Math.max(player.rooted || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'atordoado', '#fde68a'); S.shake = Math.max(S.shake, .6); }
@@ -335,7 +338,7 @@ function enemyShot(e, to, fly, kind) { // flecha do atirador ou centelha do cura
 function tickFoeShots(dt) { for (let i = foeShots.length - 1; i >= 0; i--) { const s = foeShots[i]; s.t += dt; const u = Math.min(1, s.t / s.fly); s.m.position.lerpVectors(s.from, s.to, u); s.m.position.y += Math.sin(u * Math.PI) * .5; if (u >= 1) { freeShot(s.m); foeShots.splice(i, 1); } } }
 function questEvent(what, id) {
   const q = online.cat.quests[id]; if (!q) return; online.tell = what === 'done' ? id : null; if (online.tell) redrawPanel(); // o desfecho aparece no painel do Varek até a próxima missão ser aceita
-  if (what === 'start') { banner(`📜 Missão aceita: ${q.name}`, 3); sound.perk(); } else if (what === 'ready') { banner(`✅ ${q.name}: toque em 📜 e receba o prêmio`, 3.6); sound.win(); } else { toast(`🏆 ${q.name}`, `+${q.xp} XP · +${q.gold} 🪙${q.item ? ' · ' + itemName(q.item) : ''}`); sound.win(); }
+  if (what === 'start') { banner(`📜 Missão aceita: ${q.name}`, 3); sound.perk(); } else if (what === 'ready') { banner(`✅ ${q.name}: toque em 📜 e receba o prêmio`, 3.6); sound.win(); } else { toast(`🏆 ${q.name}`, `+${q.xp} XP · +${q.gold} 🪙${q.item ? ' · ' + itemName(q.item) : ''}${q.mats ? ' · ' + questMats(q, online.cat) : ''}`); sound.win(); }
 }
 
 // ---------- os outros jogadores ----------

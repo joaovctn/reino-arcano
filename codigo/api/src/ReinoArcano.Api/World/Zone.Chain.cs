@@ -66,6 +66,6 @@ public partial class Zone
     private void PartBroke(Player p, Mob m, int which)
     {
         m.StunT = Math.Max(m.StunT, PartStun); m.CastOn = null; m.CastT = 0; Near(m.X, m.Z, m.Inst, o => o.Say("part", m.Id, which, p.Id));
-        foreach (var id in m.Threat.Keys.ToArray()) if (Players.TryGetValue(id, out var o) && o.Brain is null && o.Inst == m.Inst) { AddMat(o.C, "essencia", 1); o.Say("gather", "done", "essencia", 1); } // quem está na luta leva um pedaço
+        foreach (var id in m.Threat.Keys.ToArray()) if (Players.TryGetValue(id, out var o) && o.Brain is null && o.Inst == m.Inst) { AddMat(o, "essencia", 1); o.Say("gather", "done", "essencia", 1); } // quem está na luta leva um pedaço
     }
 }

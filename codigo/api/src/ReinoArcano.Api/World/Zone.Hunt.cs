@@ -36,7 +36,7 @@ public partial class Zone
     private object? HuntRow() => hunt is not { Prey.Alive: true } h ? null : new { name = h.Prey.Title, sp = h.Prey.S.Id, lv = h.Prey.Lv, x = Math.Round(h.Seen ? h.Prey.X : h.Prey.HomeX + h.OffX), z = Math.Round(h.Seen ? h.Prey.Z : h.Prey.HomeZ + h.OffZ), r = h.Seen ? 0 : HuntR, af = h.Prey.Affix, hp = Math.Ceiling(h.Prey.Hp / h.Prey.MaxHp * 100), t = Math.Ceiling(Math.Max(0, h.T) / 60) };
     private void PreyReward(Player p, Mob m)
     {
-        p.C.Hunts++; Trial(p, "hunt"); ClanScore(p, 4); var n = 4 + rng.Next(3); AddMat(p.C, "essencia", n); p.Say("gather", "done", "essencia", n);
+        p.C.Hunts++; Trial(p, "hunt"); ClanScore(p, 4); var n = 4 + rng.Next(3); AddMat(p, "essencia", n); p.Say("gather", "done", "essencia", n);
         string[] pool = m.Lv >= 36 ? Data.SkyLoot(m.Lv) : m.Lv >= 17 ? ["arma_gelo", "couraca_troll", "luvas_basalto", "manto_nevasca"] : m.Lv >= 11 && rng.NextDouble() < .35 ? Data.CryptLoot : m.Lv >= 8 ? ["arma_runica", "couraca_aco", "manoplas"] : m.Lv >= 5 ? ["manoplas", "arma_ferro", "gibao_couro"] : ["arma_ferro", "gibao_couro", "manto_lobo"];
         var id = m.Lv >= 17 && rng.NextDouble() < .10 ? Data.LegendOfBoss[p.C.Cls] : pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); // presa sempre deixa um item já encantado
         Report(p, "boss", m.Title!);

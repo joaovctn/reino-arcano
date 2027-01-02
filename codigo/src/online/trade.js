@@ -8,6 +8,9 @@ import { sound } from '../core/audio.js';
 import { matsLine } from './craft.js';
 import { player } from '../state.js';
 import { tr } from '../ui/i18n.js';
+import { forjaOn } from './forja_calc.js';
+import { forjaOpenTop } from './forja.js';
+import { openOnlineForge } from './realm.js';
 // @imports-end
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), item = id => online.cat.items[id], txt = (c, t) => mkEl('p', c, t);
 const field = (type, ph, val = '') => { const i = mkEl('input', 'on-input'); i.type = type; i.placeholder = ph; i.value = val; if (type === 'number') { i.min = 0; i.inputMode = 'numeric'; } i.onkeydown = e => e.stopPropagation(); return i; };
@@ -64,7 +67,8 @@ export function openWorkshop() {
   if (!online.me) return; openPanel('🛠️ Oficina', b => {
     const me = online.me, cat = online.cat, at = cat.jobAt || [], jobs = cat.jobs || [], tabs = mkEl('div', 'on-tabs'); for (const j of jobs) tabs.append(mkBtn(`${j.icon} ${tr(j.name)}`, () => { bench = j.id; redrawPanel(); }, bench === j.id ? 'on' : '')); b.append(tabs, txt('on-sum', `${matsLine()}  🪙 ${me.gold}`)); const J = jobs.find(j => j.id === bench), pts = me.jobs?.[bench] || 0, lv = jobLv(pts, at), from = lv > 1 ? at[lv - 2] : 0, to = at[lv - 1];
     if (J) { const h = mkEl('div', 'on-job'), bar = mkEl('i', 'on-jobbar'), f = mkEl('i'); f.style.width = `${to ? (pts - from) / (to - from) * 100 : 100}%`; bar.append(f); h.append(mkEl('b', '', `${tr(J.name)} · nível ${lv}`), mkEl('small', '', J.text), bar, mkEl('small', '', to ? `${pts - from} / ${to - from} para o nível ${lv + 1}` : 'Mestre: nível máximo')); b.append(h); }
-    for (const r of cat.recipes.filter(r => (r.job || 'ferreiro') === bench).sort((x, y) => x.need - y.need)) {
+    if (bench === 'ferreiro' && forjaOn(cat)) b.append(mkBtn('🔨 Receitas de topo: na Forja', () => { forjaOpenTop(); openOnlineForge(); }, 'fj-go'));
+    for (const r of cat.recipes.filter(r => !r.top && (r.job || 'ferreiro') === bench).sort((x, y) => x.need - y.need)) {
       const it = r.item && item(r.item), low = lv < r.need, cost = Object.entries(r.cost).map(([k, n]) => `${cat.mats[k].icon} ${me.mats[k] || 0}/${n}`).join('  ') + (r.gold ? `  🪙 ${r.gold}` : ''), ok = !low && me.gold >= r.gold && Object.entries(r.cost).every(([k, n]) => (me.mats[k] || 0) >= n), x = mkBtn(low ? `🔒 Nível ${r.need}` : 'Fazer', () => act('craft', r.id), ok ? 'on-main' : ''); x.disabled = !ok; let row;
       if (it) row = itemRow(it, 0, x); else { row = mkEl('div', 'on-item'); const t = mkEl('div', 'on-it'), e = cat.elixirs?.find(q => q.id === r.id); t.append(mkEl('b', '', `${r.icon} ${tr(r.name)}`)); if (e) t.append(mkEl('small', '', `${tr(e.text)} · você tem ${me.elix?.[r.id] || 0}`)); if (r.id.startsWith('gema')) t.append(mkEl('small', '', 'uma gema sorteada entre as seis')); row.append(t, x); } row.firstChild.append(mkEl('small', '', `${cost}  ·  +${r.pts} ⭐`)); if (low) row.classList.add('off'); b.append(row);
     }

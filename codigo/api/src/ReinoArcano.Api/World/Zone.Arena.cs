@@ -50,7 +50,7 @@ public partial class Zone
         queue.RemoveAll(q => q.Any(m => a.Contains(m) || b.Contains(m))); foreach (var p in a.Concat(b)) DropValeQ(p); var m = new Match { Inst = ++instSeq, Teams = [a.ToList(), b.ToList()], Names = [string.Join(", ", a.Select(p => p.Name)), string.Join(", ", b.Select(p => p.Name))], TeamElo = [a.Average(Elo), b.Average(Elo)] }; matches[m.Inst] = m;
         foreach (var p in a.Concat(b))
         {
-            CancelTrade(p); Mount(p, false); p.GatherT = 0; p.Inst = m.Inst; p.Ver++;
+            CancelTrade(p); Mount(p, false); p.GatherT = 0; p.Inst = m.Inst; DurSync(p); p.Ver++;
             var body = new Mob { Id = ++seq, S = Fighter, Camp = new Camp("arena", ArenaX, ArenaZ, 1, "rival", 1, 9999), Lv = p.C.Level, MaxHp = 1000, Hp = 1000, Dmg = 0, Temp = true, Inst = m.Inst, Body = p }; Mobs.Add(body); byId[body.Id] = body; m.Body[p] = body;
         }
         Round(m);

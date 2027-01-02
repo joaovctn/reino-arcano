@@ -22,7 +22,7 @@ public record MasterDef(string Skill, string Name, string Text, double Mult = 1,
 public record ClassDef(string Id, double HpMul, double DmgMul, double Def, double Crit, double Regen, double Leech);
 
 public record Node(double X, double Z, string Kind);
-public record Recipe(string Id, string Name, string Icon, Dictionary<string, int> Cost, int Gold, string? Item = null) { public string Job { get; init; } = ""; public int Need { get; init; } = 1; public int Pts { get; init; } = 1; }
+public record Recipe(string Id, string Name, string Icon, Dictionary<string, int> Cost, int Gold, string? Item = null) { public string Job { get; init; } = ""; public int Need { get; init; } = 1; public int Pts { get; init; } = 1; public bool Top { get; init; } } // Top: receita de topo (WorldData.Forja.cs)
 
 public static partial class Data
 {
@@ -87,14 +87,14 @@ public static partial class Data
 
     // coleta e fabricação
     public const int MatMax = 999;
-    public static readonly Dictionary<string, (string Name, string Icon)> Mats = new() { ["ferro"] = ("minério", "🪨"), ["erva"] = ("ervas", "🌿"), ["madeira"] = ("madeira", "🪵"), ["pedra"] = ("pedra de forja", "🔶"), ["essencia"] = ("essência", "✨") };
+    public static readonly Dictionary<string, (string Name, string Icon)> Mats = new Dictionary<string, (string Name, string Icon)> { ["ferro"] = ("minério", "🪨"), ["erva"] = ("ervas", "🌿"), ["madeira"] = ("madeira", "🪵"), ["pedra"] = ("pedra de forja", "🔶"), ["essencia"] = ("essência", "✨") }.Concat(MatDefs.Select(m => KeyValuePair.Create(m.Id, (m.Name, m.Icon)))).ToDictionary(m => m.Key, m => m.Value); // v169: mais os materiais de monstro e os núcleos (WorldData.Forja.cs)
     public static readonly Node[] Nodes =
     [
         new(68, 38, "ferro"), new(-74, 48, "erva"), new(84, -42, "ferro"), new(-68, -66, "erva"), new(42, 95, "erva"), new(-48, 108, "ferro"), new(74, 74, "madeira"), new(-88, -20, "madeira"), new(-30, 82, "madeira"), new(56, -78, "madeira"),
         new(148, 65, "erva"), new(175, -55, "ferro"), new(-155, 75, "ferro"), new(-165, -85, "erva"), new(120, 165, "ferro"), new(-110, 175, "erva"), new(140, 105, "madeira"), new(-140, -120, "madeira"), new(-60, 160, "madeira"),
         new(-240, -220, "ferro"), new(-280, -180, "erva"), new(260, -240, "ferro"), new(295, -195, "erva"), new(240, 262, "ferro"), new(210, -170, "madeira"), new(-230, -130, "madeira"),
     ];
-    public static readonly Recipe[] Recipes =
+    private static Recipe[] BaseRecipes => // v169: a lista completa (com as receitas de topo) é Data.Recipes, em WorldData.Forja.cs
     [
         new("hp", "2 Poções de Vida", "🧪", new() { ["erva"] = 3 }, 0) { Job = "alquimista" }, new("mp", "2 Poções de Mana", "💧", new() { ["erva"] = 2, ["madeira"] = 1 }, 0) { Job = "alquimista" },
         new("pedra", "Pedra de Forja", "🔶", new() { ["ferro"] = 6, ["madeira"] = 3 }, 40) { Job = "ferreiro", Pts = 2 }, new("manto_folhas", "", "", new() { ["erva"] = 12, ["madeira"] = 6 }, 80, "manto_folhas") { Job = "joalheiro", Pts = 4 },
@@ -141,7 +141,8 @@ public static partial class Data
     }.Concat(FrostItems).Concat(SwampItems).Concat(SkyItems).Concat(SkyLegendItems).Concat(CarcassItems).Concat(NightItems).Concat(RuinItems).Concat(JobItems).Concat(RaidItems).Concat(CathedralItems).Concat(FacItems).Concat(LegItems).ToDictionary(i => i.Id);
 
     // o que cada espécie pode deixar cair (chance por morte, para cada jogador que ajudou)
-    public static readonly (string Mob, string Item, double P)[] Drops =
+    public static readonly (string Mob, string Item, double P)[] Drops = AllDrops.Where(d => !IsTop(d.Item)).ToArray(); // v169: arma e couraça de topo não caem mais prontas (WorldData.Forja.cs)
+    private static (string Mob, string Item, double P)[] AllDrops =>
     [
         ("wolf", "manto_lobo", .07), ("boar", "arma_ferro", .06), ("acid_slime", "gibao_couro", .05), ("goblin", "arma_ferro", .06), ("goblin", "gibao_couro", .05),
         ("bandit", "manoplas", .05), ("skeleton", "manoplas", .06), ("skeleton", "arma_runica", .025), ("spider", "couraca_aco", .025), ("orc", "arma_runica", .04), ("cursed_knight", "couraca_aco", .05),

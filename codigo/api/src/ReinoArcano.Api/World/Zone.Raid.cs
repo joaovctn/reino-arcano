@@ -65,7 +65,7 @@ public partial class Zone
         if (m != r.Core || r.Done) return; r.Done = true; r.Stage = 3; r.EndT = 45; r.Shell = 0; r.ShareT = 0; Purge(q => q.Inst == r.Inst && q != m); var week = WeekOf(Day); var mins = Math.Round(r.T);
         foreach (var p in Players.Values.Where(p => p.Inst == r.Inst).ToArray())
         {
-            var gold = (400 + p.C.Level * 90) * (r.Real ? 2 : 1); p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * (r.Real ? .6 : .25))); AddMat(p.C, "essencia", r.Real ? 15 : 6); p.Say("gather", "done", "essencia", r.Real ? 15 : 6); ClanScore(p, r.Real ? 25 : 8);
+            var gold = (400 + p.C.Level * 90) * (r.Real ? 2 : 1); p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * (r.Real ? .6 : .25))); AddMat(p, "essencia", r.Real ? 15 : 6); p.Say("gather", "done", "essencia", r.Real ? 15 : 6); ClanScore(p, r.Real ? 25 : 8);
             if (r.Real) { Deed(p, "raide"); if (p.C.RaidWeek != week) { p.C.RaidWeek = week; Loot(p, Data.RaidLoot[rng.Next(4)]); var gem = Gems.Roll(rng, 1); AddGem(p.C, gem); p.Say("gem", gem); if (rng.NextDouble() < .25) GiveItem(p, Data.LegendOfKing[p.C.Cls]); } else if (rng.NextDouble() < .35) Loot(p, Data.RaidLoot[rng.Next(4)]); } // o baú cheio é um por semana
             else if (rng.NextDouble() < .2) Loot(p, Data.RaidLoot[rng.Next(4)]);
             p.Say("crypt", "win", mins); SendMe(p); Checkpoint?.Invoke(p);

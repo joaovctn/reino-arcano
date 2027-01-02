@@ -20,12 +20,11 @@ public partial class Zone
             if (p.Dead || p.Inst != 0 || p.HurtT < .3 || nodeT[p.GatherN] > 0 || Dist(p.X, p.Z, n.X, n.Z) > 5.5) { p.GatherT = 0; p.Say("gather", "stop"); continue; } // apanhou, saiu ou outro chegou antes
             if ((p.GatherT -= dt) > 0) continue; p.GatherT = 0; nodeT[p.GatherN] = 55 + rng.NextDouble() * 30;
             var c = p.C; var lv = Data.Rank(c.Prof.GetValueOrDefault(n.Kind)); var got = 1 + (rng.NextDouble() < .15 + lv * .15 ? 1 : 0) + (lv >= 4 && rng.NextDouble() < .3 ? 1 : 0);
-            c.Prof[n.Kind] = c.Prof.GetValueOrDefault(n.Kind) + 1; AddMat(c, n.Kind, got); Advance(p, "mat:" + n.Kind, got); Trial(p, "mat:" + n.Kind, got); p.Say("gather", "done", n.Kind, got); if (Data.RankAt.Contains(c.Prof[n.Kind])) p.Say("msg", $"Você ficou melhor em colher {Data.Mats[n.Kind].Name}: nível {lv + 1}.");
+            c.Prof[n.Kind] = c.Prof.GetValueOrDefault(n.Kind) + 1; AddMat(p, n.Kind, got); Advance(p, "mat:" + n.Kind, got); Trial(p, "mat:" + n.Kind, got); p.Say("gather", "done", n.Kind, got); if (Data.RankAt.Contains(c.Prof[n.Kind])) p.Say("msg", $"Você ficou melhor em colher {Data.Mats[n.Kind].Name}: nível {lv + 1}.");
             GiveXp(p, 6 + c.Level * 3); p.Dirty = true; SendMe(p);
         }
         TickTitan(dt);
     }
-    private static void AddMat(Character c, string k, int n) => c.Mats[k] = Math.Min(Data.MatMax, c.Mats.GetValueOrDefault(k) + n);
     private int[] NodesDown() => Enumerable.Range(0, nodeT.Length).Where(i => nodeT[i] > 0).ToArray();
     private void Craft(Player p, string id)
     {
@@ -36,7 +35,7 @@ public partial class Zone
         if (r.Item is not null && c.Bag.Count >= Data.BagSize) { p.Say("full"); return; } if (id == "hp" && c.HpPots + 2 > Data.MaxPotions || id == "mp" && c.MpPots + 2 > Data.MaxPotions) { p.Say("msg", "Você já carrega poções demais."); return; }
         if (r.Item is null && id is not ("hp" or "mp" or "gema1" or "gema2") && !id.StartsWith("elx_") && c.Mats.GetValueOrDefault(id) >= Data.MatMax) { p.Say("msg", "Você já carrega o máximo desse material."); return; }
         c.Gold -= r.Gold; foreach (var (k, v) in r.Cost) c.Mats[k] -= v;
-        var good = JobLvOf(c, r.Job) >= 5 ? 3 : 2; if (r.Item is not null) MakeItem(p, r); else if (id == "hp") c.HpPots = Math.Min(Data.MaxPotions, c.HpPots + good); else if (id == "mp") c.MpPots = Math.Min(Data.MaxPotions, c.MpPots + good); else if (id.StartsWith("elx_")) c.Elix[id] = c.Elix.GetValueOrDefault(id) + 1; else if (id.StartsWith("gema")) { var kinds = Gems.All.Keys.ToArray(); var gem = $"{kinds[rng.Next(kinds.Length)]}:{(id == "gema2" ? 2 : 1)}"; AddGem(c, gem); p.Say("gem", gem); } else AddMat(c, id, 1);
+        var good = JobLvOf(c, r.Job) >= 5 ? 3 : 2; if (r.Item is not null) MakeItem(p, r); else if (id == "hp") c.HpPots = Math.Min(Data.MaxPotions, c.HpPots + good); else if (id == "mp") c.MpPots = Math.Min(Data.MaxPotions, c.MpPots + good); else if (id.StartsWith("elx_")) c.Elix[id] = c.Elix.GetValueOrDefault(id) + 1; else if (id.StartsWith("gema")) { var kinds = Gems.All.Keys.ToArray(); var gem = $"{kinds[rng.Next(kinds.Length)]}:{(id == "gema2" ? 2 : 1)}"; AddGem(c, gem); p.Say("gem", gem); } else AddMat(p, id, 1);
         Learned(p, r);
         p.Say("craft", id); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }
@@ -61,7 +60,7 @@ public partial class Zone
         foreach (var (pid, thr) in m.Threat) // basta ter ajudado de verdade (2% do dano): é o chefe do reino, não de um grupo
         {
             if (thr < m.MaxHp * .02 || !Players.TryGetValue(pid, out var p)) continue; var g = 150 + p.C.Level * 25; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .25)); ClanScore(p, 8); Advance(p, "boss:mundial"); Deed(p, "mundial");
-            Loot(p, rng.NextDouble() < .35 ? Data.CryptLoot[rng.Next(Data.CryptLoot.Length)] : rng.Next(2) == 0 ? "arma_runica" : "couraca_aco"); AddMat(p.C, "pedra", 2); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
+            Loot(p, rng.NextDouble() < .35 ? Data.CryptLoot[rng.Next(Data.CryptLoot.Length)] : rng.Next(2) == 0 ? "arma_runica" : "couraca_aco"); AddMat(p, "pedra", 2); Core(p, "mundial"); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
         }
     }
     private object? TitanRow() => titan is null ? null : new { x = Math.Round(titan.X), z = Math.Round(titan.Z), hp = Math.Ceiling(titan.Hp / titan.MaxHp * 100), t = Math.Ceiling(titanT / 60) };

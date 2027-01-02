@@ -48,4 +48,5 @@ export function onGather(what, a, b) {
   busy = 0; if (what !== 'done') return; const m = online.cat.mats[a]; popNumber(V(player.x, groundY(player.x, player.z) + 2.4, player.z), `+${b} ${m.icon}`, '#fde68a'); sound.perk();
 }
 export function onCraft(id) { const r = online.cat.recipes.find(x => x.id === id); if (!r) return; banner(`🛠️ Você fez: ${r.name || online.cat.items[r.item].name}`, 2.4); sound.shieldWall(); }
-export const matsLine = () => Object.entries(online.cat.mats).map(([k, m]) => `${m.icon} ${online.me.mats[k] || 0}`).join('  ');
+// sem lista: os materiais de coleta de sempre. Com lista (v169, materiais de monstro e núcleos): só os que eu carrego
+export const matsLine = keys => keys ? keys.filter(k => online.me.mats[k] > 0).map(k => `${online.cat.mats[k].icon} ${online.me.mats[k]}`).join('  ') : Object.entries(online.cat.mats).filter(([k]) => !online.cat.forja?.src?.[k]).map(([k, m]) => `${m.icon} ${online.me.mats[k] || 0}`).join('  ');

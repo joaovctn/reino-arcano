@@ -13,7 +13,7 @@ public partial class Zone
         else if (c.Tale == 3 && what is "a" or "b" && c.Tale == 3) { c.TaleSide = what; c.Tale = 4; c.TaleN = 0; p.Say("tale", "step", SideOf(t, c).Step.Text); }
         else if (c.Tale == 4 && c.TaleN >= SideOf(t, c).Step.Count)
         {
-            var s = SideOf(t, c); c.Tale = 5; GiveXp(p, 6000); c.Gold += 2000; p.Say("gold", 2000, 0); AddMat(c, "essencia", 20); c.Title = s.Title; p.Ver++; p.Say("tale", "end", t.Name, s.End); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"{p.Name} terminou uma história: {t.Name}.");
+            var s = SideOf(t, c); c.Tale = 5; GiveXp(p, 6000); c.Gold += 2000; p.Say("gold", 2000, 0); AddMat(p, "essencia", 20); c.Title = s.Title; p.Ver++; p.Say("tale", "end", t.Name, s.End); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"{p.Name} terminou uma história: {t.Name}.");
         }
         else return;
         p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);

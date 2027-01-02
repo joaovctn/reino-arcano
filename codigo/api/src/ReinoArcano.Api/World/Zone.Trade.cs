@@ -48,7 +48,7 @@ public partial class Zone
     public long? ClockFixed; public long Clock => ClockFixed ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds(); private double auctionT;
     private void Pay(int acc, long gold) { if (gold <= 0) return; if (ByAccount(acc) is { } p) { p.C.Gold += gold; Settle(p); } else Box(acc).Gold += gold; }
     private void Deliver(int acc, BagItem b) { if (ByAccount(acc) is { } p && p.C.Bag.Count < Data.BagSize) { p.C.Bag.Add(b); Remember(p.C); Settle(p); } else { Box(acc).Items.Add(b); if (ByAccount(acc) is { } full) full.Say("msg", "Sua mochila está cheia: o item espera no correio."); } }
-    private static BagItem FromListing(Listing l) => new() { Uid = Uid(), Id = l.Item, Plus = l.Plus, Enc = Enchants.Clean(Data.Items[l.Item], l.Enc), By = l.By };
+    private static BagItem FromListing(Listing l) => new() { Uid = Uid(), Id = l.Item, Plus = l.Plus, Wear = Math.Clamp(l.Wear, 0, Data.DurMax), Enc = Enchants.Clean(Data.Items[l.Item], l.Enc), By = l.By };
     private void Sold(Listing l, long price) { if (!Docs.Sales.TryGetValue(l.Item, out var s)) Docs.Sales[l.Item] = s = []; s.Add(new Sale { Day = Day, Price = price, Plus = l.Plus }); if (s.Count > Data.SalesKept) s.RemoveRange(0, s.Count - Data.SalesKept); }
     private void AuctionAct(Player p, string what, string arg, long price, int hours, long buy)
     {
@@ -56,7 +56,7 @@ public partial class Zone
         {
             var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000 || !Data.AuctionHours.Contains(hours) || buy != 0 && (buy < price || buy > 5_000_000) || Held(p, b)) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
             var fee = Math.Max(5, (long)Math.Ceiling(price * Data.AuctionFee)); if (p.C.Gold < fee) { p.Say("msg", "Ouro insuficiente."); return; } p.C.Gold -= fee; KeepGem(p, b); p.C.Bag.Remove(b);
-            Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, By = b.By, Price = price, Buy = buy, End = Clock + hours * 3600L, Day = Day }); Settle(p); return;
+            Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Wear = b.Wear, Enc = b.Enc, By = b.By, Price = price, Buy = buy, End = Clock + hours * 3600L, Day = Day }); Settle(p); return;
         }
         if (Docs.Market.FirstOrDefault(x => x.End > 0 && x.Id.ToString() == arg) is not { } l || l.End <= Clock) { p.Say("msg", "Este leilão já acabou."); return; }
         if (l.Acc == p.Account) return; if (l.Buy > 0 && price >= l.Buy) price = l.Buy; else if (price < NextBid(l)) { p.Say("msg", $"O próximo lance é de pelo menos {NextBid(l)}."); return; }
@@ -114,7 +114,7 @@ public partial class Zone
                 if (c.HallLv < 1) { p.Say("msg", "O clã ainda não ergueu a sede."); return; } if (p.Dead || p.Trade is not null || p.Inst != 0 && p.HomeIn == 0 || p.HomeIn == -c.Id) return; if (p.Inst == 0 && !p.Safe) { p.Say("msg", "A porta fica na praça de Valdória."); return; }
                 c.Hall.Name = c.Name; if (!homes.TryGetValue(-c.Id, out var inst)) homes[-c.Id] = inst = ++instSeq; var tier = Data.HomeTiers[c.Hall.Tier]; Mount(p, false); if (p.HomeIn != 0) GoOut(p); p.Inst = inst; p.HomeIn = -c.Id; p.X = p.LX = ArenaX; p.Z = p.LZ = ArenaZ + tier.D * .3; p.Yaw = 0; p.Budget = MoveCap; p.InvulnT = 3; p.Ver++; p.Say("fix", Math.Round(p.X, 2), Math.Round(p.Z, 2), 0.0); p.Say("hall", "in", c.HallLv, c.Name); SendMe(p); break;
             case "prize":
-                if (p.Dead || c.HallLv < 1 || c.Hunt < Data.HallGoal(c.Members.Count) || !c.Paid.Add(p.Account)) return; var g = (int)Math.Round((400 + p.C.Level * 70) * (1 + c.HallLv * .2)); p.C.Gold += g; p.Say("gold", g, 0); AddMat(p.C, "essencia", 6 + c.HallLv * 2); p.Say("hall", "prize", c.HallLv, c.Name); Settle(p); break;
+                if (p.Dead || c.HallLv < 1 || c.Hunt < Data.HallGoal(c.Members.Count) || !c.Paid.Add(p.Account)) return; var g = (int)Math.Round((400 + p.C.Level * 70) * (1 + c.HallLv * .2)); p.C.Gold += g; p.Say("gold", g, 0); AddMat(p, "essencia", 6 + c.HallLv * 2); p.Say("hall", "prize", c.HallLv, c.Name); Settle(p); break;
         }
         ClanInfo(p);
     }

@@ -13,7 +13,7 @@ public partial class Zone
     // prêmio do heroico: o dobro de ouro, essência e, na primeira vez do dia em cada masmorra, uma peça já encantada
     private void HeroReward(Player p, Run r, int gold, string[] pool)
     {
-        p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p.C, "essencia", 5); AddMat(p.C, "pedra", 1); Deed(p, "heroi"); Deed(p, "hero_" + r.Kind); Advance(p, "run:heroica");
+        p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p, "essencia", 5); AddMat(p, "pedra", 1); Deed(p, "heroi"); Deed(p, "hero_" + r.Kind); Advance(p, "run:heroica");
         if (p.C.HeroDay != Day) { p.C.HeroDay = Day; p.C.HeroDone = []; } if (p.C.HeroDone.Contains(r.Kind)) return; p.C.HeroDone.Add(r.Kind);
         var id = rng.NextDouble() < .06 ? Data.LegendOfBoss[p.C.Cls] : pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]);
     }

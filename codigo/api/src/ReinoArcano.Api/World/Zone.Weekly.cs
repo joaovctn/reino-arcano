@@ -42,7 +42,7 @@ public partial class Zone
         foreach (var p in team)
         {
             var row = board.FirstOrDefault(x => x.Acc == p.Account); var best = row is null || secs < row.Secs; if (row is null) board.Add(row = new WeekRow { Acc = p.Account, Secs = int.MaxValue }); if (best) { row.Secs = secs; row.Name = p.Name; row.Cls = p.C.Cls; row.Team = r.Size; }
-            var first = p.C.WeekDone != WeekOf(Day); p.C.WeekDone = WeekOf(Day); var gold = (150 + p.C.Level * 40) * (first ? 3 : 1); p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * (first ? .35 : .12))); AddMat(p.C, "essencia", first ? 8 : 2); if (first) { var pool = PreyPool(p.C.Level); var id = pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); }
+            var first = p.C.WeekDone != WeekOf(Day); p.C.WeekDone = WeekOf(Day); var gold = (150 + p.C.Level * 40) * (first ? 3 : 1); p.C.Gold += gold; p.Say("gold", gold, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * (first ? .35 : .12))); AddMat(p, "essencia", first ? 8 : 2); if (first) { var pool = PreyPool(p.C.Level); var id = pool[rng.Next(pool.Length)]; Loot(p, id, [Enchants.Roll(Data.Items[id], [], rng)]); }
             var place = board.OrderBy(x => x.Secs).ToList().FindIndex(x => x.Acc == p.Account) + 1; p.Say("week", "win", secs, best ? 1 : 0, place); Settle(p);
         }
         if (board.Count > 150) board.RemoveAll(x => !board.OrderBy(y => y.Secs).Take(100).Contains(x));

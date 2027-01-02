@@ -48,6 +48,6 @@ public partial class Zone
     private void RegionPrize(Player p, string id)
     {
         var r = Data.Regions.FirstOrDefault(x => x.Id == id); if (r is null || p.Dead || p.C.Deeds.ContainsKey("reg_" + id) || !Data.RegionGoals[id].All(g => Data.GoalDone(p.C, g.Id))) return;
-        p.C.Deeds["reg_" + id] = 1; p.C.Gold += r.Gold; AddMat(p.C, "essencia", 20); AddGem(p.C, r.Gem); p.Say("gold", r.Gold, 0); p.Say("gem", r.Gem); p.Say("region", id, r.Name, r.TitleName); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"🧭 {p.Name} conhece cada canto: {r.Name}!"); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
+        p.C.Deeds["reg_" + id] = 1; p.C.Gold += r.Gold; AddMat(p, "essencia", 20); AddGem(p.C, r.Gem); p.Say("gold", r.Gold, 0); p.Say("gem", r.Gem); p.Say("region", id, r.Name, r.TitleName); foreach (var o in Players.Values) if (o != p) o.Say("sys", $"🧭 {p.Name} conhece cada canto: {r.Name}!"); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
     }
 }

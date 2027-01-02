@@ -27,6 +27,7 @@ import { toggleMeter } from './fight_hud.js';
 import { bountyLine, openTracker, shownRow, starOn } from './tracker.js';
 import { openChat, sayTo } from './chat.js';
 import { campBack } from './camp.js';
+import { questMats } from './forja_calc.js';
 // @imports-end
 // Tudo que vem de outro jogador entra como texto puro (textContent), nunca como HTML; o resto é do catálogo do servidor.
 export const RAR = ['#cbd5e1', '#cbd5e1', '#86efac', '#7dd3fc', '#f0abfc', '#ffb35a'], SLOT = { Weapon: 'Arma', Armor: 'Armadura', Gloves: 'Luvas', Cloak: 'Capa', Legs: 'Calça', Boots: 'Botas' };
@@ -91,7 +92,7 @@ export function openOnlineQuest() {
     if (past.length) setTimeout(() => { if (!b.isConnected || b.querySelector('.on-past')) return; const x = mkBtn('📖 O que já aconteceu', openChronicle, 'on-past'); b.append(x); });
     if (!q) { b.append(mkEl('p', 'on-sum', 'Você fez mais por Valdória do que um exército. Descanse, herói.')); drawTrial(b); drawTale(b); drawBounty(b); return; }
     const d = online.cat.quests[q.id], ch = online.cat.choices?.[q.mob.split(':')[1]], ask = q.mob.startsWith('choice:') && ch;
-    if (d.chapter) b.append(mkEl('p', 'on-chap', `Capítulo ${d.chapter} · ${online.cat.chapters?.[d.chapter - 1] || ''}`)); b.append(mkEl('h4', '', d.name), mkEl('p', '', d.text), mkEl('p', 'on-sum', `Prêmio: ${d.xp} XP · ${d.gold} 🪙${d.item ? ' · ' + online.cat.items[d.item].icon + ' ' + online.cat.items[d.item].name : ''}`));
+    if (d.chapter) b.append(mkEl('p', 'on-chap', `Capítulo ${d.chapter} · ${online.cat.chapters?.[d.chapter - 1] || ''}`)); b.append(mkEl('h4', '', d.name), mkEl('p', '', d.text), mkEl('p', 'on-sum', `Prêmio: ${d.xp} XP · ${d.gold} 🪙${d.item ? ' · ' + online.cat.items[d.item].icon + ' ' + online.cat.items[d.item].name : ''}${d.mats ? ' · ' + questMats(d, online.cat) : ''}`));
     if (q.n < 0) { const low = online.me.lv < (d.minLv || 1); if (low && online.goal?.text) b.append(mkEl('p', 'on-sum', online.goal.text)); const x = mkBtn(low ? `Começa no nível ${d.minLv}` : 'Aceitar missão', () => online.act('Quest'), 'on-main'); x.disabled = low; b.append(x); }
     else if (q.n >= q.count) b.append(mkBtn('Receber prêmio', () => online.act('Quest'), 'on-main'));
     else if (ask) { const key = q.mob.slice(7), row = mkEl('div', 'on-paths'); for (const [k, name, text] of [['a', ch.a, ch.aText], ['b', ch.b, ch.bText]]) { const x = mkBtn('', () => { if (x.dataset.sure) online.act('Act', 'choose', [key, k]); else { x.dataset.sure = 1; x.append(mkEl('small', 'on-perk', 'Toque de novo para confirmar. Não dá para voltar atrás.')); } }, 'on-path'); x.append(mkEl('b', '', name), mkEl('small', '', text)); row.append(x); } b.append(row, mkEl('p', 'on-empty', key === 'nomes' ? 'Esta escolha é só sua. Ela muda como a cidade trata você, para sempre.' : 'A cidade segue a maioria dos heróis do reino.')); }

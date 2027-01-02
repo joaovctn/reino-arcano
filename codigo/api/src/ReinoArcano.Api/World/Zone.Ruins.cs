@@ -56,7 +56,7 @@ public partial class Zone
     {
         p.Puz = null; var first = p.C.Deeds.GetValueOrDefault("puz_" + z.Id) == 0; p.Say("puz", z.Id, "done", Array.Empty<int>(), 0, first ? 1 : 0); if (!first) return;
         if (z.Id == "observatorio" && !GiveItem(p, "manto_vento")) return; // mochila cheia: resolve de novo depois de abrir espaço
-        Deed(p, "puz_" + z.Id); var gold = 400 + z.Lv * 120; p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p.C, "essencia", 5); p.Say("gather", "done", "essencia", 5); GiveXp(p, (int)(Data.XpNeed(Math.Min(p.C.Level, z.Lv + 6)) * .25)); p.Hp = Math.Min(p.Hp, p.C.MaxHp); SendMe(p); Checkpoint?.Invoke(p);
+        Deed(p, "puz_" + z.Id); var gold = 400 + z.Lv * 120; p.C.Gold += gold; p.Say("gold", gold, 0); AddMat(p, "essencia", 5); p.Say("gather", "done", "essencia", 5); GiveXp(p, (int)(Data.XpNeed(Math.Min(p.C.Level, z.Lv + 6)) * .25)); p.Hp = Math.Min(p.Hp, p.C.MaxHp); SendMe(p); Checkpoint?.Invoke(p);
     }
 
     // ---------- cidade viva ----------

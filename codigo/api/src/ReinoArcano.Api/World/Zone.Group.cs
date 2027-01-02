@@ -16,6 +16,7 @@ public partial class Zone
         foreach (var (k, end) in p.Buffs) if (end > Now) now.Add((k, Auras.Contains(k) ? AuraEnd : end, 0)); // a aura vale enquanto a condição durar: vai uma vez só, sem contagem (antes era reenviada a cada 0,35 s e piscava na tela)
         if (p.LanceUntil > Now) now.Add(("lanca", p.LanceUntil, 0)); if (p.Riposte > Now) now.Add(("riposte", p.Riposte, 0)); if (p.SoulsT > Now && p.Souls > 0) now.Add(("almas", p.SoulsT, p.Souls));
         if (p.StunT > .05) now.Add(("stun", Now + p.StunT, 0)); if (p.SlowT > .05) now.Add(("slow", Now + p.SlowT, 0)); if (p.CcN > 0 && p.CcUntil > Now && MatchOf(p) is not null) now.Add(("firmeza", p.CcUntil, p.CcN)); // v167: resistência a controle, enquanto a janela vale
+        if (DurFlag(p) is { } worn) now.Add((worn, AuraEnd, 0)); // v169: só aparece com peça vestida abaixo de 25% (ou quebrada)
         if (p.FxSent is { } was && was.Count == now.Count && now.All(e => was.Any(w => w.Id == e.Id && w.N == e.N && Math.Abs(w.End - e.End) < .35))) return null;
         p.FxSent = now; return now.OrderBy(e => e.End).Select(e => new object[] { e.Id, e.End >= AuraEnd ? -1 : Math.Round(e.End - Now, 1), e.N }).ToArray();
     }

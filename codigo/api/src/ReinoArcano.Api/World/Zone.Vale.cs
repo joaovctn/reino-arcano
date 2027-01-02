@@ -75,13 +75,13 @@ public partial class Zone
         for (int t = 0; t < 2; t++) foreach (var p in m.Teams[t])
         {
             if (p.Brain is not null) continue; if (p.C.ValeDay != Day) { p.C.ValeDay = Day; p.C.ValePaid = 0; } var full = p.C.ValePaid++ < 5; var k = (t == win ? 1 : .4) * (full ? 1 : .15); // as cinco primeiras do dia pagam cheio
-            var g = (int)((150 + p.C.Level * 26) * k); p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .09 * k)); if (t == win) { Deed(p, "vale"); if (full) { AddMat(p.C, "essencia", 2); p.Say("gather", "done", "essencia", 2); } ClanScore(p, 3); } if (p.Dead) { p.Dead = false; p.Hp = p.C.MaxHp; }
+            var g = (int)((150 + p.C.Level * 26) * k); p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .09 * k)); if (t == win) { Deed(p, "vale"); if (full) { AddMat(p, "essencia", 2); p.Say("gather", "done", "essencia", 2); } ClanScore(p, 3); } if (p.Dead) { p.Dead = false; p.Hp = p.C.MaxHp; }
             p.Say("vale", "end", t == win ? 1 : 0, Math.Floor(m.Score[t]), Math.Floor(m.Score[1 - t]), rows, t); p.Dirty = true; SendMe(p); Checkpoint?.Invoke(p);
         }
     }
     // quem sai no meio não deixa o time com um a menos: um mercenário assume o lugar
     private void ValeQuit(Player p, Match m) { var side = m.Teams[0].Contains(p) ? 0 : 1; foreach (var t in m.Teams) t.Remove(p); if (m.Body.Remove(p, out var b)) { b.Hp = 0; Purge(x => x == b); } m.Back.Remove(p); if (m.Body.Keys.All(o => o.Brain is not null)) { EndMatch(m); return; } if (m.State > 1) return; var sub = Mercenary(p.C.Level, p.C.Cls, [.. m.Body.Keys.Select(o => o.Name)]); m.Teams[side].Add(sub); Embody(m, sub, side); foreach (var o in m.Body.Keys) o.Say("msg", $"{p.Name} saiu. {sub.Name} entrou no lugar."); }
-    private void Embody(Match m, Player p, int t) { p.Inst = m.Inst; p.Ver++; var body = new Mob { Id = ++seq, S = Fighter, Camp = new Camp("arena", ArenaX, ArenaZ, 1, "rival", 1, 9999), Lv = p.C.Level, MaxHp = 1000, Hp = 1000, Dmg = 0, Temp = true, Inst = m.Inst, Body = p }; Mobs.Add(body); byId[body.Id] = body; m.Body[p] = body; Stand(m, p, t); }
+    private void Embody(Match m, Player p, int t) { p.Inst = m.Inst; DurSync(p); p.Ver++; var body = new Mob { Id = ++seq, S = Fighter, Camp = new Camp("arena", ArenaX, ArenaZ, 1, "rival", 1, 9999), Lv = p.C.Level, MaxHp = 1000, Hp = 1000, Dmg = 0, Temp = true, Inst = m.Inst, Body = p }; Mobs.Add(body); byId[body.Id] = body; m.Body[p] = body; Stand(m, p, t); }
     private object? ValeRow(Player p)
     {
         if (MatchOf(p) is not { Vale: true } m) return null; var t = m.Teams[0].Contains(p) ? 0 : 1; var s = t == 0 ? -1 : 1;

@@ -4,11 +4,11 @@ namespace ReinoArcano.Api.World;
 
 public class Party { public List<Player> Members = []; public int ChainN; public double ChainT, ReadyT = -99; public readonly Dictionary<int, bool> Ready = []; public readonly Meter Meter = new(); }
 public class Trade { public required Player A, B; public List<string> ItemsA = [], ItemsB = []; public long GoldA, GoldB; public bool OkA, OkB; }
-public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public List<string>? Enc { get; set; } public int Plus { get; set; } public long Price { get; set; } public int Day { get; set; } public string? By { get; set; } public long End { get; set; } public long Bid { get; set; } public int BidAcc { get; set; } public string BidName { get; set; } = ""; public long Buy { get; set; } } // End > 0: é leilão, e Price vira o lance mínimo
+public class Listing { public int Id { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Item { get; set; } = ""; public List<string>? Enc { get; set; } public int Plus { get; set; } public int Wear { get; set; } public long Price { get; set; } public int Day { get; set; } public string? By { get; set; } public long End { get; set; } public long Bid { get; set; } public int BidAcc { get; set; } public string BidName { get; set; } = ""; public long Buy { get; set; } } // End > 0: é leilão, e Price vira o lance mínimo
 public class Clan { public int Id { get; set; } public string Tag { get; set; } = ""; public string Name { get; set; } = ""; public string Color { get; set; } = "#c89b3c"; public int Owner { get; set; } public Dictionary<int, string> Members { get; set; } = []; public long Score { get; set; }
     public int HallLv { get; set; } public Homestead Hall { get; set; } = new(); public long Fund { get; set; } public Dictionary<string, int> Mats { get; set; } = []; public Dictionary<int, long> Gave { get; set; } = []; public int Week { get; set; } public int Hunt { get; set; } public HashSet<int> Paid { get; set; } = []; } // sede, cofre e meta da semana
 public class RankRow { public int Born { get; set; } public int Acc { get; set; } public string Name { get; set; } = ""; public string Cls { get; set; } = ""; public int Lv { get; set; } public int Bosses { get; set; } public int Elo { get; set; } = 1000; public int W { get; set; } public int L { get; set; } public int Season { get; set; } }
-public class MailBox { public long Gold { get; set; } public List<BagItem> Items { get; set; } = []; }
+public class MailBox { public long Gold { get; set; } public List<BagItem> Items { get; set; } = []; public Dictionary<string, int> Mats { get; set; } = []; } // Mats: materiais enviados por amigo (v169)
 // O que é do reino, e não de um jogador só. Vai para o banco junto com os personagens, na mesma transação.
 public class WorldDocs
 {
@@ -92,7 +92,8 @@ public partial class Zone
         if (!Docs.Mail.TryGetValue(p.Account, out var m)) return; var got = m.Gold > 0;
         if (m.Gold > 0) { p.C.Gold += m.Gold; p.Say("msg", $"Seu correio trouxe {m.Gold} de ouro."); m.Gold = 0; }
         while (m.Items.Count > 0 && p.C.Bag.Count < Data.BagSize) { p.C.Bag.Add(m.Items[0]); m.Items.RemoveAt(0); got = true; }
-        if (m.Items.Count == 0) Docs.Mail.Remove(p.Account); if (got) Settle(p);
+        if (ClaimMats(p, m)) got = true; // v169
+        if (m.Items.Count == 0 && m.Mats.Count == 0) Docs.Mail.Remove(p.Account); if (got) Settle(p);
     }
     private static string Uid() => Guid.NewGuid().ToString("N")[..12];
     private void MarketAct(Player p, string what, string arg, int price, int hours = 0, int buyNow = 0)
@@ -101,7 +102,7 @@ public partial class Zone
         if (what == "sell")
         {
             var b = p.C.Bag.FirstOrDefault(i => i.Uid == arg); if (b is null || price is < 1 or > 1_000_000 || Held(p, b)) return; if (Docs.Market.Count(l => l.Acc == p.Account) >= Data.MarketPerPlayer) { p.Say("msg", $"Você já tem {Data.MarketPerPlayer} anúncios."); return; }
-            KeepGem(p, b); p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Enc = b.Enc, By = b.By, Price = price, Day = Day }); Settle(p);
+            KeepGem(p, b); p.C.Bag.Remove(b); Docs.Market.Add(new Listing { Id = ++Docs.Seq, Acc = p.Account, Name = p.Name, Item = b.Id, Plus = b.Plus, Wear = b.Wear, Enc = b.Enc, By = b.By, Price = price, Day = Day }); Settle(p);
         }
         else if (what is "auction" or "bid") AuctionAct(p, what, arg, price, hours, buyNow);
         else if (what is "buy" or "cancel")

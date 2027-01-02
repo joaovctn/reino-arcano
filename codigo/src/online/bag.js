@@ -21,6 +21,9 @@ import { V } from '../core/util.js';
 import { groundY } from '../world/buildings.js';
 import { beam, shockRing } from '../fx/spellfx.js';
 import { openArsenal } from '../ui/arsenal.js';
+import { durOf, durState, forjaOn } from './forja_calc.js';
+import { durTag } from './forja.js';
+import { matsLine } from './craft.js';
 // @imports-end
 // Aqui só se mostra e se pede: quem confere dono, preço, espaço e cadeado é o servidor.
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String)), SLOTS = ['Weapon', 'Armor', 'Gloves', 'Cloak', 'Legs', 'Boots'];
@@ -30,7 +33,7 @@ const rows = () => [...Object.values(online.me.eq), ...online.me.bag], near = ()
 function tile(row, on, fn) {
   const i = online.cat.items[row[1]], me = online.me, x = mkBtn('', fn, `it r${i.rar}${on ? ' on' : ''}${me.lv < i.lv ? ' low' : ''}`), p = itemPic(i, me);  x.append(p); x.setAttribute('aria-label', tr(i.name)); // desenho nosso, sem texto de fora
   if (row[2]) x.append(mkEl('i', 'it-plus', `+${row[2]}`)); if (row[6]) x.append(mkEl('i', 'it-lock', '🔒')); if (row[4]) x.append(mkEl('i', 'it-gem', '💎')); if (row[3]?.length) x.append(mkEl('i', 'it-enc', '✨'.repeat(row[3].length)));
-  if (!worn(row[0]) && me.lv >= i.lv && gain(me, row, online.cat) > .4) x.append(mkEl('i', 'it-up', '▲')); return x;
+  if (!worn(row[0]) && me.lv >= i.lv && gain(me, row, online.cat) > .4) x.append(mkEl('i', 'it-up', '▲')); const ds = durState(durOf(me, row[0]), online.cat); if (ds !== 'ok') { x.classList.add('dur-' + ds); x.append(mkEl('i', 'it-dur', ds === 'broke' ? '💥' : '🔧')); } return x;
 }
 const worn = uid => Object.values(online.me.eq).some(e => e[0] === uid);
 const filters = (now, set) => { const t = mkEl('div', 'on-tabs it-tabs'); for (const k of ['', ...SLOTS]) t.append(mkBtn(k ? SLOT_NAME[k] : 'Tudo', () => { set(k); redrawPanel(); }, now === k ? 'on' : '')); return t; };
@@ -38,7 +41,7 @@ const filters = (now, set) => { const t = mkEl('div', 'on-tabs it-tabs'); for (c
 function sheet(row) {
   const me = online.me, [uid, id, plus, enc, gem, by, lock] = row, i = online.cat.items[id], on = worn(uid), d = mkEl('div', `it-sheet r${i.rar}`), head = mkEl('div', 'it-head'), t = mkEl('div', 'on-it'); const pic = itemPic(i, me); 
   t.append(mkEl('b', '', `${tr(i.name)}${plus ? ` +${plus}` : ''}`), mkEl('small', 'it-rar', `${tr(RARITY_NAME[i.rar] || RARITY_NAME[1])} · ${tr(SLOT_NAME[i.slot])}`), mkEl('small', '', itemStat(i))); if (i.perk) t.append(mkEl('small', 'on-perk', `✦ ${tr(i.perk)}`)); head.append(pic, t); d.append(head);
-  const more = mkEl('div', 'on-it'); if (!on) more.append(gainTag(row)); if (enc?.length) more.append(...enc.map(e => mkEl('small', 'on-enc', enchantText(e, enchantDefs())))); const g = gemTag(row); if (g) more.append(g); if (by) more.append(mkEl('small', 'on-by', `✍️ Feito por ${by}`)); d.append(more);
+  const more = mkEl('div', 'on-it'); if (!on) more.append(gainTag(row)); if (enc?.length) more.append(...enc.map(e => mkEl('small', 'on-enc', enchantText(e, enchantDefs())))); const g = gemTag(row); if (g) more.append(g); if (by) more.append(mkEl('small', 'on-by', `✍️ Feito por ${by}`)); const dt = durTag(uid); if (dt) more.append(dt); d.append(more);
   const w = mkEl('div', 'on-pots'), e = mkBtn(on ? 'Tirar' : me.lv >= i.lv ? 'Vestir' : `Abre no nível ${i.lv}`, () => online.act('Equip', uid), on ? '' : 'on-main'); e.disabled = !on && me.lv < i.lv; w.append(e);
   if (row.length > 6) w.append(mkBtn(lock ? '🔒 Abrir cadeado' : '🔓 Pôr cadeado', () => act('lock', uid)));
   if (!on && near()) { const s = mkBtn(`Vender · ${sellGold(i, plus)} 🪙`, () => { if ((i.rar >= 3 || plus) && !s.dataset.sure) { s.dataset.sure = 1; s.textContent = tr('Confirmar a venda'); return; } online.act('Sell', uid); }); s.disabled = !!lock; w.append(s); } d.append(w); return d;
@@ -48,7 +51,7 @@ export function openOnlineBag() {
   openPanel('🎒 Mochila', b => {
     const me = online.me, cat = online.cat, all = rows(); b.parentElement.classList.add('on-bagbox'); let sel = all.find(r => r[0] === pick); const wrap = mkEl('div', 'it-wrap'), left = mkEl('div', 'it-left'), right = mkEl('div', 'it-right');
     const doll = mkEl('div', 'it-doll'); if (shot) doll.append(shot); for (const s of SLOTS) { const r = me.eq[s], cell = r ? tile(r, r[0] === pick, () => choose(r[0])) : mkEl('div', 'it none', ''); if (!r) cell.append(mkEl('small', '', SLOT_NAME[s])); cell.classList.add('s-' + s); doll.append(cell); } left.append(doll);
-    left.append(mkEl('p', 'on-sum it-stats', `⚔️ ${me.atk}  🛡️ ${me.def}  ❤️ ${me.hpMax}  🪙 ${me.gold}`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 ×${me.pots[1]}`, () => online.act('Potion', 'mp')), ...(me.eq.Armor ? [mkBtn(me.look?.Helm ? '🪖 Mostrar elmo' : '🪖 Esconder elmo', () => act('look', 'Helm', me.look?.Helm ? '' : 'off'))] : []), mkBtn('⚔️ Arsenal', openArsenal), mkBtn('💎 Gemas', openGems), mkBtn('👗 Aparência', openLooks), mkBtn('🎽 Conjuntos', openKits), mkBtn(`📚 Coleção ${me.ward.length}/${Object.keys(cat.items).length}`, openAlbum)); left.append(pots); elixirRow(left);
+    left.append(mkEl('p', 'on-sum it-stats', `⚔️ ${me.atk}  🛡️ ${me.def}  ❤️ ${me.hpMax}  🪙 ${me.gold}`)); const pots = mkEl('div', 'on-pots'); pots.append(mkBtn(`🧪 ×${me.pots[0]}`, () => online.act('Potion', 'hp')), mkBtn(`💧 ×${me.pots[1]}`, () => online.act('Potion', 'mp')), ...(me.eq.Armor ? [mkBtn(me.look?.Helm ? '🪖 Mostrar elmo' : '🪖 Esconder elmo', () => act('look', 'Helm', me.look?.Helm ? '' : 'off'))] : []), mkBtn('⚔️ Arsenal', openArsenal), mkBtn('💎 Gemas', openGems), mkBtn('👗 Aparência', openLooks), mkBtn('🎽 Conjuntos', openKits), mkBtn(`📚 Coleção ${me.ward.length}/${Object.keys(cat.items).length}`, openAlbum)); left.append(pots); elixirRow(left); const ml = forjaOn(cat) ? matsLine(Object.keys(cat.forja.src)) : ''; if (ml) left.append(mkEl('p', 'on-empty it-mats', `${tr('Materiais')}: ${ml}`));
     right.append(filters(kind, k => { kind = k; })); const list = sortBag(me.bag, cat).filter(r => !kind || cat.items[r[1]].slot === kind), grid = mkEl('div', 'it-grid'); if (!sel) bagTools(right); for (const r of list) grid.append(tile(r, r[0] === pick, () => choose(r[0]))); if (!kind) for (let n = me.bag.length; n < cat.bag; n++) grid.append(mkEl('div', 'it void')); right.append(grid);
     if (!me.bag.length) right.append(mkEl('p', 'on-empty', 'Cace monstros ou cumpra missões para conseguir equipamento.')); if (sel) right.prepend(sheet(sel)); else right.append(mkEl('p', 'on-empty', `${me.bag.length} de ${cat.bag} espaços · toque numa peça para ver o que ela muda`)); const ses = sessionLine(); if (ses) left.append(mkEl('p', 'on-empty', ses)); const sets = mkEl('div'); drawSets(sets); wrap.append(left, right); b.append(wrap, sets);
   });

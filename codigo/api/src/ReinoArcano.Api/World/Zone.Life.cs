@@ -99,7 +99,7 @@ public partial class Zone
                     if (c.FacDone >= Data.FacTasks) { p.Say("msg", "Sem tarefas novas hoje. Volte amanhã."); return; } var foes = mine.Foes.Select(id => Data.MobById[id]).ToArray(); var fit = foes.Where(m => m.Lv <= c.Level + 2 && c.Level - m.Lv <= 6).ToArray(); if (fit.Length == 0) fit = [foes.OrderBy(m => Math.Abs(m.Lv - c.Level)).First()];
                     c.FacMob = fit[rng.Next(fit.Length)].Id; c.FacN = 0; p.Say("msg", $"Tarefa aceita: {Data.FacNeed} × {Data.MobById[c.FacMob].Name}.");
                 }
-                else if (c.FacN >= Data.FacNeed) { var g = 80 + c.Level * 20; c.FacMob = ""; c.FacN = 0; c.FacDone++; c.Gold += g; AddMat(c, "essencia", 2); p.Say("gold", g, 0); Respect(p, c.Fac, Data.FacTaskRep); GiveXp(p, (int)(Data.XpNeed(c.Level) * .06)); }
+                else if (c.FacN >= Data.FacNeed) { var g = 80 + c.Level * 20; c.FacMob = ""; c.FacN = 0; c.FacDone++; c.Gold += g; AddMat(p, "essencia", 2); p.Say("gold", g, 0); Respect(p, c.Fac, Data.FacTaskRep); GiveXp(p, (int)(Data.XpNeed(c.Level) * .06)); }
                 else return; break;
             case "buy":
                 if (Data.Factions.FirstOrDefault(x => x.ItemA == arg || x.ItemB == arg) is not { } sh || c.Fac != sh.Id) return; var top = sh.ItemB == arg; var price = top ? Data.FacPriceB : Data.FacPriceA;
