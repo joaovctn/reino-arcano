@@ -204,7 +204,7 @@ public class WorldService(IHubContext<WorldHub> hub, CharacterSaver saver, ILogg
                 {
                     for (int i = 0; i < 3000 && inbox.Reader.TryRead(out var a); i++) try { a(); } catch (Exception e) { log.LogError(e, "Pedido de jogador falhou"); health.Error("pedido", e); }
                     foreach (var s in byConn.Values) ApplyMove(s);
-                    var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays; zone.Season = utc.Year * 100 + utc.Month;
+                    var utc = DateTime.UtcNow; zone.Day = (int)(utc - DateTime.UnixEpoch).TotalDays; zone.Season = Data.SeasonOf(zone.Day); // v171: temporada de 28 dias pelo relógio; quem vira é o primeiro que aparecer depois da data (Zone.TurnSeason, Zone.Elo)
                     if (utc.Minute is 0 or 30 && utc.Hour * 60 + utc.Minute != lastInv) { lastInv = utc.Hour * 60 + utc.Minute; zone.StartInvasion(); }
                     if (utc.Minute is 15 or 45 && utc.Hour * 60 + utc.Minute != lastTitan) { lastTitan = utc.Hour * 60 + utc.Minute; zone.StartTitan(); } // e, no meio do caminho, o chefe do reino // a cada meia hora, os tambores
                     if (utc.Minute is 7 or 37 && utc.Hour * 60 + utc.Minute != lastCart) { lastCart = utc.Hour * 60 + utc.Minute; zone.StartCaravan(); }

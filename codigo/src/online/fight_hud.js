@@ -7,7 +7,7 @@ import { battle } from '../enemies/battle.js';
 import { MECHS } from '../enemies/tactics_calc.js';
 import { banner } from '../ui/hud.js';
 import { sound } from '../core/audio.js';
-import { firmText } from './threat_calc.js';
+import { firmShort, firmText } from './threat_calc.js';
 // @imports-end
 const act = (...a) => online.act('Act', a[0], a.slice(1).map(String));
 // ---------- efeitos ativos ----------
@@ -29,7 +29,7 @@ export function onEffects(rows) {
 }
 function draw() {
   if (!strip) { strip = mkEl('div'); strip.id = 'onfx'; document.getElementById('bars').append(strip); } strip.replaceChildren();
-  for (const f of fx) { const [ic, t0, good] = f.look, text = f.id === 'firmeza' ? tr(firmText(f.n, online.cat)) : t0, c = mkEl('span', `fx${good ? '' : ' bad'}`), i = mkEl('i', '', ic); f.el = c; f.num = mkEl('b', '', ''); c.append(i, f.num); if (f.n > 1) c.append(mkEl('em', '', `×${f.n}`)); c.dataset.fx = f.id; f.keep = null; if (fxLabel[f.id]) keepLabel(f); else if (performance.now() - f.at < 1700) { const t = mkEl('small', '', text); c.append(t); setTimeout(() => t.remove(), Math.max(50, 1700 - (performance.now() - f.at))); } strip.append(c); }
+  for (const f of fx) { const [ic, t0, good] = f.look, text = f.id === 'firmeza' ? tr(firmText(f.n, online.cat)) : t0, c = mkEl('span', `fx${good ? '' : ' bad'}`), i = mkEl('i', '', ic); f.el = c; f.num = mkEl('b', '', ''); c.append(i, f.num); if (f.n > 1) c.append(mkEl('em', '', `×${f.n}`)); c.dataset.fx = f.id; f.keep = null; if (fxLabel[f.id]) keepLabel(f); else if (performance.now() - f.at < 1700) { const t = f.id === 'firmeza' ? mkEl('small', 'tmp') : mkEl('small', '', text); if (f.id === 'firmeza') t.append(mkEl('span', 'w', text), mkEl('span', 'n', tr(firmShort(f.n, online.cat)))); /* v171: frase curta no celular */ c.append(t); setTimeout(() => t.remove(), Math.max(50, 1700 - (performance.now() - f.at))); } strip.append(c); }
 }
 const short = s => s >= 60 ? `${Math.ceil(s / 60)}m` : s >= 9.95 ? `${Math.ceil(s)}` : s.toFixed(1);
 function tickEffects(now) {

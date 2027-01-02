@@ -63,17 +63,19 @@ public partial class Zone
         else if (r.Stage == 1 && r.Lit) { r.Stage = 2; r.GateZ = 1e9; r.CastT = 10; Tell(r, "furnace", "open"); r.Bell = Spawn("troll", cx, cz + 99, r.Lv + 1, r.Inst, Scale(r.Lv, "troll") * 24 * r.HpK, Scale(r.Lv, "troll") * 1.2, 1.55, r.Boss, "sineiro"); }
     }
 
-    // ---------- temporada da arena: fecha na virada do mês, premia o pódio e recomeça ----------
-    public const int SeasonMin = 5; public static readonly int[] SeasonPrize = [2500, 1500, 1000];
+    // ---------- temporada da arena: fecha sozinha quando alguém aparece depois da data (28 dias, Data.SeasonOf), dá o título ao pódio e recomeça ----------
+    // v171: o prêmio é SÓ de aparência (título). O ouro do pódio saiu: com o poder nivelado, ele era a única coisa que combinar resultado ainda rendia.
+    public const int SeasonMin = Data.SeasonMin;
     private void TurnSeason()
     {
         if (Season == 0 || Docs.ArenaSeason == Season) return; var old = Docs.ArenaSeason; Docs.ArenaSeason = Season; if (old == 0) return;
-        var top = Docs.Ranks.Where(r => r.Season == old && r.W + r.L >= SeasonMin).OrderByDescending(r => r.Elo).ThenByDescending(r => r.W).DistinctBy(r => r.Acc).Take(SeasonPrize.Length).ToArray();
+        if (old >= Data.SeasonOld && Season < Data.SeasonOld) { foreach (var r in Docs.Ranks) if (r.Season == old) r.Season = Season; return; } // troca de calendário (mês → 28 dias): o placar em curso continua, ninguém é premiado nem rebaixado por isso
+        BalTurn(); var top = Docs.Ranks.Where(r => r.Season == old && r.W + r.L >= SeasonMin).OrderByDescending(r => r.Elo).ThenByDescending(r => r.W).DistinctBy(r => r.Acc).Take(3).ToArray();
         Docs.Podium = top.Select((r, i) => new PodiumRow { Acc = r.Acc, Name = r.Name, Cls = r.Cls, Elo = r.Elo, Place = i + 1, Season = old }).ToList(); if (top.Length == 0) return;
         for (int i = 0; i < top.Length; i++)
         {
-            if (!Docs.Letters.TryGetValue(top[i].Acc, out var box)) Docs.Letters[top[i].Acc] = box = []; box.Add(new Letter { Name = "Reino", Text = $"A temporada da arena acabou e você ficou em {i + 1}º, com {top[i].Elo} pontos. Prêmio: {SeasonPrize[i]} de ouro e um título." });
-            if (ByAccount(top[i].Acc) is { } o) { o.C.Gold += SeasonPrize[i]; Laurel(o); ReadLetters(o); Settle(o); } else Box(top[i].Acc).Gold += SeasonPrize[i];
+            if (!Docs.Letters.TryGetValue(top[i].Acc, out var box)) Docs.Letters[top[i].Acc] = box = []; box.Add(new Letter { Name = "Reino", Text = $"A temporada da arena acabou e você ficou em {i + 1}º, com {top[i].Elo} pontos. Prêmio: o título {(i == 0 ? "Campeão da Arena" : "Sangue no Pódio")}." });
+            if (ByAccount(top[i].Acc) is { } o) { Laurel(o); ReadLetters(o); Settle(o); }
         }
         foreach (var o in Players.Values) o.Say("sys", $"{top[0].Name} é o campeão da temporada da arena. Uma nova começou!");
     }

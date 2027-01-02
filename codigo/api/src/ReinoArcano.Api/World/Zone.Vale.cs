@@ -81,7 +81,7 @@ public partial class Zone
     }
     // quem sai no meio não deixa o time com um a menos: um mercenário assume o lugar
     private void ValeQuit(Player p, Match m) { var side = m.Teams[0].Contains(p) ? 0 : 1; foreach (var t in m.Teams) t.Remove(p); if (m.Body.Remove(p, out var b)) { b.Hp = 0; Purge(x => x == b); } m.Back.Remove(p); if (m.Body.Keys.All(o => o.Brain is not null)) { EndMatch(m); return; } if (m.State > 1) return; var sub = Mercenary(p.C.Level, p.C.Cls, [.. m.Body.Keys.Select(o => o.Name)]); m.Teams[side].Add(sub); Embody(m, sub, side); foreach (var o in m.Body.Keys) o.Say("msg", $"{p.Name} saiu. {sub.Name} entrou no lugar."); }
-    private void Embody(Match m, Player p, int t) { p.Inst = m.Inst; DurSync(p); p.Ver++; var body = new Mob { Id = ++seq, S = Fighter, Camp = new Camp("arena", ArenaX, ArenaZ, 1, "rival", 1, 9999), Lv = p.C.Level, MaxHp = 1000, Hp = 1000, Dmg = 0, Temp = true, Inst = m.Inst, Body = p }; Mobs.Add(body); byId[body.Id] = body; m.Body[p] = body; Stand(m, p, t); }
+    private void Embody(Match m, Player p, int t) { p.Inst = m.Inst; p.HoldSk = ""; DurSync(p); p.Ver++; p.Say("pvp", "leveled", Data.PvpLv, -1); var body = new Mob { Id = ++seq, S = Fighter, Camp = new Camp("arena", ArenaX, ArenaZ, 1, "rival", 1, 9999), Lv = Data.PvpLv, MaxHp = 1000, Hp = 1000, Dmg = 0, Temp = true, Inst = m.Inst, Body = p }; Mobs.Add(body); byId[body.Id] = body; m.Body[p] = body; Stand(m, p, t); }
     private object? ValeRow(Player p)
     {
         if (MatchOf(p) is not { Vale: true } m) return null; var t = m.Teams[0].Contains(p) ? 0 : 1; var s = t == 0 ? -1 : 1;

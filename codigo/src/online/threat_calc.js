@@ -32,4 +32,6 @@ export function pickFocus(list, hit, now) {
   let best = null, bd = FOCUS_AIM_PX; for (const c of list) if (c.px < bd && c.dist < FOCUS_RANGE) { best = c.e; bd = c.px; } return best;
 }
 // resistência a controle (PvP): o texto do efeito, pelo número de controles que já pegaram na janela
+/** v171: a mesma marca, curta, para o celular: a frase inteira (354 px) saía pela esquerda da tela em pé. */
+export const firmShort = (n, cat) => n >= (cat?.cc?.full ?? 2) ? 'Firmeza: resiste' : 'Firmeza: metade';
 export const firmText = (n, cat) => n >= (cat?.cc?.full ?? 2) ? 'Firmeza: você resiste a atordoamento e prisão' : 'Firmeza: o próximo atordoamento ou prisão dura metade';

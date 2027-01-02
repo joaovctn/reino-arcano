@@ -5,9 +5,13 @@ public partial class Zone
 {
     public int Day { get; set; } // dia corrido (UTC), informado pelo serviço: a simulação não olha o relógio
 
-    public static PathDef? PathOf(Player p, string skill) => p.C.Path.TryGetValue(skill, out var k) && Data.Paths.TryGetValue(skill, out var ps) ? ps.FirstOrDefault(x => x.Key == k) : null;
+    // v171: em partida nivelada (Character.Pristine) ninguém fica sem caminho nem sem forma mestre por ter usado pouco a técnica: quem ainda não
+    // escolheu luta com o caminho PvpPath, e todo caminho já vale na forma mestre. Medido: sem isto o Guerreiro iniciante vencia 7% das lutas.
+    public const string PvpPath = "a";
+    public static string? PathKey(Character c, string skill) => c.Path.TryGetValue(skill, out var k) ? k : c.Pristine && Data.Paths.ContainsKey(skill) ? PvpPath : null;
+    public static PathDef? PathOf(Player p, string skill) => PathKey(p.C, skill) is { } k && Data.Paths.TryGetValue(skill, out var ps) ? ps.FirstOrDefault(x => x.Key == k) : null;
     // forma mestre: nível 4 da técnica e um caminho escolhido
-    public static MasterDef? MasterOf(Player p, string skill) => p.C.Path.ContainsKey(skill) && Data.Rank(p.C.Uses.GetValueOrDefault(skill)) >= Data.MasterRank ? Data.Masters.GetValueOrDefault(skill) : null;
+    public static MasterDef? MasterOf(Player p, string skill) => PathKey(p.C, skill) is not null && (p.C.Pristine || Data.Rank(p.C.Uses.GetValueOrDefault(skill)) >= Data.MasterRank) ? Data.Masters.GetValueOrDefault(skill) : null;
     public static Skill Mastered(Skill s, MasterDef? m) => m is null ? s : s with { Mult = s.Mult * m.Mult, Ticks = s.Ticks + m.Ticks, Targets = s.Targets + m.Targets, Window = s.Window + m.Window };
     // a técnica com o caminho aplicado. É uma cópia: a tabela original nunca muda
     public static Skill Evolved(Skill s, PathDef? d) => d is null ? s : s with
@@ -98,7 +102,7 @@ public partial class Zone
     }
     private void Choose(Player p, string skill, string key)
     {
-        if (!Data.Paths.TryGetValue(skill, out var ps) || Data.Skills[skill].Cls != p.C.Cls || ps.All(x => x.Key != key)) return;
+        if (!Data.Paths.TryGetValue(skill, out var ps) || Data.Skills[skill].Cls != p.C.Cls || ps.All(x => x.Key != key)) return; if (MatchOf(p) is not null) { p.Say("msg", "Não dá para trocar de caminho no meio da partida."); return; }
         if (Data.Rank(p.C.Uses.GetValueOrDefault(skill)) < 2) { p.Say("msg", $"Acerte {Data.RankAt[0]} vezes com esta técnica para abrir os caminhos."); return; }
         if (p.C.Path.GetValueOrDefault(skill) == key) return;
         if (p.C.Path.ContainsKey(skill)) { if (p.C.Gold < Data.PathSwapPrice) { p.Say("msg", $"Trocar de caminho custa {Data.PathSwapPrice} de ouro."); return; } p.C.Gold -= Data.PathSwapPrice; }

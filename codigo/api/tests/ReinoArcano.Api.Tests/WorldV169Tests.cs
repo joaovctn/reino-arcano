@@ -235,7 +235,7 @@ public class WorldV169Tests
         var whole = Character.FromJson(a.C.ToJson(), "warrior"); foreach (var x in whole.Eq.Values) x.Wear = 0; double atk = whole.Atk, hp = whole.MaxHp;
         Assert.True(a.C.Atk < atk); Assert.Equal(Data.DurBrokenK, z.DurK(a, w));
         Act(z, a, "arena", "queue"); Act(z, b, "arena", "queue"); Assert.True(a.Inst != 0 && a.Inst == b.Inst);
-        Assert.Equal(1.0, z.DurK(a, w)); Assert.Equal(atk, a.C.Atk); Assert.Equal(hp, a.C.MaxHp); Run(z, 4.5, a, b); Assert.Equal(atk, a.C.Atk); // dentro da partida o desgaste é ignorado
+        Assert.Equal(1.0, z.DurK(a, w)); Assert.Equal(Data.Leveled(a.C).Atk, a.C.Atk); Assert.Equal(Data.Leveled(a.C).Hp, a.C.MaxHp); Run(z, 4.5, a, b); Assert.Equal(Data.Leveled(a.C).Atk, a.C.Atk); Assert.True(atk > 0 && hp > 0); // dentro da partida o desgaste é ignorado (v171: e a peça inteira também: o poder é nivelado)
         // cai na partida: nada gasta
         var body = z.Mobs.First(m => m.Body == a); for (int i = 0; i < 400 && !a.Dead; i++) { b.Ready.Clear(); b.Windows.Clear(); b.Mp = 100; b.StunT = 0; z.Handle(b, new CastCmd("meteor", 0)); z.Handle(b, new HitCmd([body.Id])); z.Tick(.05); }
         Assert.True(a.Dead); Assert.Equal(Data.DurMax, w.Wear); Assert.Equal(400, arm.Wear); Assert.Equal(500, b.C.Eq["Weapon"].Wear); Assert.Empty(Ev(a, "dur"));

@@ -105,6 +105,10 @@ const EN = {
 };
 // textos com números: [modelo em português, troca em inglês]
 const RULES = [
+  [/^([+-]\d+) de pontuação na arena \(luta repetida: vale menos\)\. Total: (\d+)\.$/, '$1 arena rating (repeated fight: worth less). Total: $2.'],
+  [/^([+-]\d+) de pontuação na arena\. Total: (\d+)\.$/, '$1 arena rating. Total: $2.'],
+  [/^A temporada acabou e você terminou na liga (.+)\. Título novo: (.+)\.$/, 'The season is over and you finished in the $1 league. New title: $2.'],
+  [/^A temporada da arena acabou e você ficou em (\d+)º, com (\d+) pontos\. Prêmio: o título (.+)\.$/, 'The arena season is over and you finished #$1, with $2 points. Prize: the title $3.'],
   [/^Esta escolha abre no nível (\d+) de maestria\.$/, 'This choice opens at mastery level $1.'],
   [/^Trocar de variação custa (\d+) de ouro\.$/, 'Swapping the variation costs $1 gold.'],
   [/^\+(\d+)% de XP e ouro$/, '+$1% XP and gold'],

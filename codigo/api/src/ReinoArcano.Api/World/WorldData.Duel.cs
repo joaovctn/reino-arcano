@@ -17,6 +17,15 @@ public static partial class Data
     // confronto direto: quanto a primeira classe tira a mais (ou a menos) da segunda. O outro lado recebe o inverso
     public static readonly Dictionary<string, double> DuelVs = new() { ["mage>warrior"] = 1.16, ["dark_mage>mage"] = 0.87 };
     public static double DuelAgainst(string a, string b) => DuelVs.TryGetValue(a + ">" + b, out var v) ? v : DuelVs.TryGetValue(b + ">" + a, out v) ? 1 / v : 1;
+    // v171: o caminho escolhido também pesa no X1. Medido com os robôs (BalanceTests, montagens "a" e "b"): o Guerreiro só com caminhos "a" vencia 31% das lutas
+    // e só com "b" vencia 74%; a média dos dois dava 50% e escondia o buraco. Cada classe tem um ajuste para as técnicas no caminho "a" e outro para as no "b".
+    public static readonly Dictionary<string, double[]> DuelPath = new() { ["mage"] = [0.92, 1.09], ["warrior"] = [1.17, 0.85], ["archer"] = [0.93, 1.08], ["dark_mage"] = [1, 1] };
+    public static double DuelPathMul(string cls, string? key) => key is null ? 1 : DuelPath[cls][key == "a" ? 0 : 1];
+    // v171: o tipo de arma também pesa. No X1 só o Dmg da arma entrava na conta (o Taken não), e os tipos abrem por nível: com Duas Espadas o Guerreiro
+    // vencia 63% e com a Espada de começo 42%. Ajuste de cada tipo, medido com os robôs (ferramenta "fita"). Quem não está aqui vale 1: são os tipos de
+    // golpe básico curto em classe de longe (facas, lâmina arcana, foice, athame) e os do Mago, que os robôs não sabem jogar; o painel "Balanço da temporada" mede esses com gente.
+    public static readonly Dictionary<string, double> DuelArm = new() { ["sword_1h"] = 1.05, ["dual_sword"] = 0.88, ["sword_shield"] = 0.92, ["axe_2h"] = 0.95, ["spear"] = 0.97, ["greatsword"] = 0.96, ["hammer"] = 0.93, ["katana"] = 0.94, ["longbow"] = 0.96, ["crossbow"] = 0.97, ["skullstaff"] = 1.07 };
+    public static double DuelArmMul(string arm) => DuelArm.GetValueOrDefault(arm, 1);
     public static double DuelMul(string cls, int lv, string by)
     {
         var k = DuelK[cls]; var i = 0; while (i < DuelLv.Length - 2 && lv > DuelLv[i + 1]) i++;

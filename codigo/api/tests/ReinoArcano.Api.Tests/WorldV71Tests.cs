@@ -16,7 +16,7 @@ public class WorldV71Tests
     [Fact]
     public void Duelo_abre_todas_as_tecnicas_e_a_lentidao_vale_em_jogador()
     {
-        var (z, a) = New(1, "archer"); var (_, b) = New(1, "warrior", 2, z); a.C.Level = 1; z.Handle(a, new CastCmd("arrow_rain", 0)); Assert.False(a.Ready.ContainsKey("arrow_rain")); // no mundo continua trancada
+        var (z, a) = New(1, "archer"); var (_, b) = New(1, "warrior", 2, z); a.C.Level = 1; a.C.Path["evasive_leap"] = "b"; /* v171: sem escolha, na partida valeria o caminho "a" (Gelo Negro, que prende em vez de só deixar lento) */ z.Handle(a, new CastCmd("arrow_rain", 0)); Assert.False(a.Ready.ContainsKey("arrow_rain")); // no mundo continua trancada
         Act(z, a, "arena", "ask", "2"); Act(z, b, "arena", "accept", "1"); Run(z, 4.5); a.X = b.X + 6; a.Z = b.Z; a.Ev.Clear(); z.Handle(a, new CastCmd("arrow_rain", 0)); Assert.True(a.Ready.ContainsKey("arrow_rain"));
         z.Handle(a, new CastCmd("evasive_leap", 0)); z.Handle(a, new HitCmd([z.Mobs.First(m => m.Body == b).Id])); Assert.True(b.SlowT is > 1 and <= 1.5); var was = b.SlowImm; Run(z, 2); Assert.True(b.SlowT <= 0 && z.Now < was);
     }

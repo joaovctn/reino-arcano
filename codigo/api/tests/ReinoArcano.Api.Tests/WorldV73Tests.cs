@@ -51,7 +51,7 @@ public class WorldV73Tests
     public void Temporada_fecha_premia_o_podio_e_so_uma_vez()
     {
         var z = new Zone(1) { Season = 202612 }; var a = Hero(z, 1, "warrior"); var b = Hero(z, 2, "mage"); Run(z, 2); a.C.Elo = 1200; a.C.ArenaW = 6; a.C.Season = 202612; b.C.Elo = 1300; b.C.ArenaW = 2; b.C.Season = 202612; // b jogou pouco: não concorre
-        z.Leave(a.Id); z.Leave(b.Id); z.Join(a); z.Join(b); var gold = a.C.Gold; z.Season = 202701; Run(z, 3); Assert.Equal(gold + Zone.SeasonPrize[0], a.C.Gold); Assert.Equal(1, a.C.Deeds["campeao"]); Assert.False(b.C.Deeds.ContainsKey("campeao")); Assert.Equal(1, z.Docs.Podium.Count);
+        z.Leave(a.Id); z.Leave(b.Id); z.Join(a); z.Join(b); var gold = a.C.Gold; z.Season = 202701; Run(z, 3); Assert.Equal(gold, a.C.Gold); /* v171: o prêmio da temporada é só o título; o ouro do pódio saiu */ Assert.Equal(1, a.C.Deeds["campeao"]); Assert.False(b.C.Deeds.ContainsKey("campeao")); Assert.Equal(1, z.Docs.Podium.Count);
         Run(z, 5); z.Leave(a.Id); z.Join(a); Assert.Equal(1, a.C.Deeds["campeao"]); Assert.Contains(Data.Titles.Where(t => t.Has(a.C)), t => t.Id == "campeao");
     }
     [Fact]

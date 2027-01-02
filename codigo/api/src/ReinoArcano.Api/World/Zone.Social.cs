@@ -21,6 +21,7 @@ public class WorldDocs
     public Dictionary<int, Dictionary<string, Ghost>> Ghosts { get; set; } = []; // lutas gravadas contra chefes (Zone.Ghost.cs)
     public Dictionary<int, Baton> Batons { get; set; } = []; // revezamento do Abismo (Zone.Abyss.cs)
     public List<Note> Notes { get; set; } = []; // recados fincados no mundo (Zone.Notes.cs)
+    public int BalSeason { get; set; } public Dictionary<string, double[]> Bal { get; set; } = []; public Dictionary<string, int[]> BalArms { get; set; } = []; // v171 balanço da temporada: por par de classes [partidas, vitórias da 1ª, segundos, vida tirada pela 1ª, pela 2ª, controle da 1ª, da 2ª] e por tipo de arma [partidas, vitórias]
     public Dictionary<string, int> Fallen { get; set; } = []; // quantas vezes o reino derrubou cada chefe: é o que faz a cidade crescer
     public string ToJson() => JsonSerializer.Serialize(this);
 }
@@ -129,7 +130,7 @@ public partial class Zone
         if (p.Brain is not null) return;
         TurnSeason(); // fecha a temporada velha antes de carimbar o mês novo nesta linha
         var r = Docs.Ranks.FirstOrDefault(x => x.Acc == p.Account && x.Cls == p.C.Cls); if (r is null) Docs.Ranks.Add(r = new RankRow { Acc = p.Account, Cls = p.C.Cls }); r.Name = p.Name; r.Lv = p.C.Level; r.Born = p.C.Reborn; r.Bosses = p.C.Bosses; Elo(p); r.Elo = p.C.Elo; r.W = p.C.ArenaW; r.L = p.C.ArenaL; r.Season = Season;
-        if (Docs.Ranks.Count > 200) Docs.Ranks = Docs.Ranks.OrderByDescending(x => x.Born).ThenByDescending(x => x.Lv).ThenByDescending(x => x.Bosses).Take(120).ToList();
+        if (Docs.Ranks.Count > 200) Docs.Ranks = Docs.Ranks.OrderByDescending(x => x.Season == Season && x.W + x.L > 0 ? 1 : 0).ThenByDescending(x => x.Born).ThenByDescending(x => x.Lv).ThenByDescending(x => x.Bosses).Take(120).ToList();
     }
     private void ClanAct(Player p, string what, string a, string b, string color)
     {

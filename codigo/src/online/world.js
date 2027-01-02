@@ -117,6 +117,7 @@ import { mstEvent } from './maestria.js';
 import { durEvent, repairEvent } from './forja.js';
 import { questMats } from './forja_calc.js';
 import { dropRisk, riskEvent, tickRisk } from './risk.js';
+import { leveledNote, onPvp } from './pvp.js';
 // @imports-end
 // QUEM MANDA EM QUÊ
 //   servidor → monstros, vida, mana, dano, ouro, itens, nível, missão e onde cada um está;
@@ -186,9 +187,9 @@ online.hit = (e, kind) => {
 };
 online.act = (m, ...a) => call(m, ...a);
 // caminho e forma mestre desta técnica: mudam a recarga, o custo e o desenho também na tela, não só no servidor
-online.tech = id => { const me = online.me, k = me?.path?.[id], p = k ? online.cat?.paths?.[id]?.find(x => x.key === k) : null; return mstMerge(p ? { ...p, master: techRank(me.uses[id], online.cat.rankAt) >= (online.cat.masterRank || 99) && !!online.cat.masters?.[id] } : null, mstTune(me, online.cat, id)); }; // v168: a variação de maestria do tipo de arma na mão entra na mesma conta (recarga, custo, duração)
+online.tech = id => { const me = online.me, k = me?.path?.[id], p = k ? online.cat?.paths?.[id]?.find(x => x.key === k) : null; return mstMerge(p ? { ...p, master: (!!me.pvp || techRank(me.uses[id], online.cat.rankAt) >= (online.cat.masterRank || 99)) && !!online.cat.masters?.[id] } : null, mstTune(me, online.cat, id)); }; // v168: a variação de maestria do tipo de arma na mão entra na mesma conta (recarga, custo, duração)
 online.legend = id => { const me = online.me; if (!me || me.place === 'arena') return null; for (const l of online.cat?.legends || []) if (l.skill === id && l.cls === me.cls && Object.values(me.eq).some(e => e[1] === l.perk)) return l; return null; };
-online.locked = id => { const me = online.me; if (me?.place === 'arena') return 0; /* no duelo as duas classes têm o kit inteiro */ const lv = online.cat?.open?.[id] || 1; return me && me.lv < lv && !(id in (me.uses || {})) ? lv : 0; }; // quem já usava a técnica continua com ela (mesma regra do servidor)
+online.locked = id => { const me = online.me; if (me?.pvp || me?.place === 'arena' || me?.place === 'vale') return 0; /* no duelo as duas classes têm o kit inteiro */ const lv = online.cat?.open?.[id] || 1; return me && me.lv < lv && !(id in (me.uses || {})) ? lv : 0; }; // quem já usava a técnica continua com ela (mesma regra do servidor)
 online.mobOf = id => mobs.get(id);
 online.say = m => banner(`🌐 ${m}`, 2.4);
 
@@ -298,7 +299,8 @@ function event(ev) {
   else if (k === 'trial') { const t = TRIALS[online.me?.cls]; if (a === 'done') { sound.win(); banner(`⚜️ ${b}: o juramento está cumprido`, 4); } else { sound.perk(); banner(`⚜️ ${t?.name || ''}: ${a === 'ready' ? 'volte ao Capitão Varek' : a === 'step' ? b : t?.steps[0][0]}`, 3.6); } }
   else if (k === 'phase') { if (e) { sound.roar(e.pos); dome(e.pos, 14, .8, b === 3 ? '#e0452a' : '#8a35e0', { burst: true }); S.shake = Math.max(S.shake, 1.2); } if (c !== 'krag') impact.darkT = Math.max(impact.darkT, b === 2 ? 14 : 5); banner(b === 3 ? '🔥 O chefe entrou em fúria!' : c === 'krag' ? '📯 Krag chama seus guerreiros!' : '🌑 As luzes se apagam… os mortos se erguem!', 3.4); }
   else if (k === 'inv') { banner({ start: '🥁 Tambores ao norte! Defendam o portão de Valdória!', next: `⚔️ Onda ${b} a caminho do portão!`, win: '🏰 Valdória resistiu! Os defensores foram recompensados.', lose: '🔥 O portão caiu… Reagrupem-se para a próxima.' }[a], 4.2); (a === 'win' ? sound.win : a === 'lose' ? sound.collapse : sound.warCry)(); }
-  else if (k === 'arena') { if (a === 'round') { banner(`⚔️ Rodada ${b}`, 2.4); sound.warCry(); clearClassEntities(); } else if (a === 'go') { banner('⚔️ LUTEM!', 1.4); sound.shieldWall(); } else { banner(a === 'end' ? b ? '🏆 Vitória na arena!' : 'Derrota na arena' : b ? '✅ Rodada vencida' : '❌ Rodada perdida', 3); (b ? sound.win : sound.crumble)(); } }
+  else if (k === 'pvp') onPvp(a, b, c, by, ev[5]);
+  else if (k === 'arena') { if (a === 'round') { banner(`⚔️ Rodada ${b}${leveledNote(b)}`, 2.4); sound.warCry(); clearClassEntities(); } else if (a === 'go') { banner('⚔️ LUTEM!', 1.4); sound.shieldWall(); } else { banner(a === 'end' ? b ? '🏆 Vitória na arena!' : 'Derrota na arena' : b ? '✅ Rodada vencida' : '❌ Rodada perdida', 3); (b ? sound.win : sound.crumble)(); } }
   else if (k === 'slow') { player.slowT = Math.max(player.slowT || 0, a); popNumber(V(player.x, groundY(player.x, player.z) + 2.6, player.z), 'lento', '#93c5fd'); }
   else if (k === 'ach') onAch(a, b); else if (k === 'abyss') onAbyss(a, b, c, by, ev[5]); else if (k === 'rift') onRift(a, b, c);
   else if (k === 'charge') { const p = a === online.pid ? V(player.x, groundY(player.x, player.z), player.z) : others.get(a)?.g.position.clone(); if (p) chargeFx(p); }

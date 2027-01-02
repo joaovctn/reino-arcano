@@ -71,7 +71,7 @@ public class WorldV167Tests
     // ---------- 2b: controle em sequência ----------
     private static (Zone Z, Player A, Player B, Mob Body) Arena(string ca = "warrior", string cb = "warrior")
     {
-        var z = new Zone(5); var a = Add(z, 1, ca); var b = Add(z, 2, cb); Act(z, a, "arena", "queue"); Act(z, b, "arena", "queue"); Assert.True(a.Inst != 0 && a.Inst == b.Inst); Run(z, 4.5, a, b);
+        var z = new Zone(5); var a = Add(z, 1, ca); var b = Add(z, 2, cb); a.C.Path["heroic_charge"] = "b"; /* v171: na partida quem não escolheu caminho luta com o "a" (Aríete, que atordoa mais); estes testes medem a Investida sem ele */ Act(z, a, "arena", "queue"); Act(z, b, "arena", "queue"); Assert.True(a.Inst != 0 && a.Inst == b.Inst); Run(z, 4.5, a, b);
         a.InvulnT = b.InvulnT = 0; a.X = a.LX = b.X + 2; a.Z = a.LZ = b.Z; return (z, a, b, z.Mobs.First(m => m.Body == b));
     }
     [Fact] public void Tres_controles_seguidos_em_jogador_inteiro_metade_resistiu()
@@ -120,7 +120,7 @@ public class WorldV167Tests
     }
     [Fact] public void Mercenario_do_Vale_conta_como_jogador_alvo_e_autor()
     {
-        var z = new Zone(5); var p = Add(z, 1); var mt = z.StartVale([p], []); Run(z, 6.5, p); Assert.Equal(1, mt.State); Assert.True(p.Inst != 0); Assert.True(mt.Teams[1].All(o => o.Brain is not null));
+        var z = new Zone(5); var p = Add(z, 1); p.C.Path["heroic_charge"] = "b"; var mt = z.StartVale([p], []); Run(z, 6.5, p); Assert.Equal(1, mt.State); Assert.True(p.Inst != 0); Assert.True(mt.Teams[1].All(o => o.Brain is not null));
         Player? foe = mt.Teams[1].First(o => !o.Dead); { var body = z.Mobs.First(m => m.Body == foe); foe.InvulnT = 0; foe.Hp = foe.C.MaxHp; p.Dead = false; p.Hp = p.C.MaxHp; p.X = p.LX = foe.X + 2; p.Z = p.LZ = foe.Z; Cast(z, p, body, "heroic_charge"); }
         Assert.NotNull(foe); Assert.Equal(.7, foe!.StunT, 6); var fb = z.Mobs.First(m => m.Body == foe);
         foe.InvulnT = 0; foe.StunT = 0; p.X = p.LX = foe.X + 2; p.Z = p.LZ = foe.Z; Cast(z, p, fb, "heroic_charge"); Assert.Equal(2, foe.CcN); Assert.Equal(.35, foe.StunT, 6);

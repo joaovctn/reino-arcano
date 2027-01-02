@@ -220,8 +220,8 @@ public class WorldV168Tests
         Act(z, a, "arena", "queue"); Act(z, b, "arena", "queue"); Assert.True(a.Inst != 0 && a.Inst == b.Inst); Run(z, 4.5, a, b);
         Assert.True(z.MstLeveled(a)); foreach (var k in new[] { "dmg", "basic", "crit", "cd", "taken" }) Assert.Equal(0, z.MstNum(a, k), 9);
         // a recarga dentro da partida é a da técnica, sem os 2%; a variação escolhida (peso: recarga ×1,2) continua lá
-        a.Ready.Clear(); a.Mp = 100; z.Handle(a, new CastCmd("heroic_charge", 0)); Assert.Equal(Data.Skills["heroic_charge"].Cd * .92, a.Ready["heroic_charge"] - z.Now, 4); // ×0,92 são as Manoplas do Vigia vestidas, não a maestria
-        a.Mp = 100; z.Handle(a, new CastCmd("heavy_cleave", 0)); Assert.Equal(Data.Skills["heavy_cleave"].Cd * 1.2 * .92, a.Ready["heavy_cleave"] - z.Now, 4); Assert.Equal(Data.Skills["heavy_cleave"].Mult * 1.2, a.Windows[^1].S.Mult, 6);
+        a.Ready.Clear(); a.Mp = 100; z.Handle(a, new CastCmd("heroic_charge", 0)); Assert.Equal(Data.Skills["heroic_charge"].Cd, a.Ready["heroic_charge"] - z.Now, 4); // v171: nem os 8% das Manoplas do Vigia vestidas contam na partida nivelada
+        a.Mp = 100; z.Handle(a, new CastCmd("heavy_cleave", 0)); Assert.Equal(Data.Skills["heavy_cleave"].Cd * 1.2, a.Ready["heavy_cleave"] - z.Now, 4); Assert.Equal(Data.Skills["heavy_cleave"].Mult * 1.45 * 1.2, a.Windows[^1].S.Mult, 6); /* v171: sem caminho escolhido, na partida vale o caminho "a" (Corte do Carrasco, ×1,45) */
         // e dentro da partida não se troca variação
         a.C.Gold = 99_999; a.Ev.Clear(); Act(z, a, "mst", "pick", "sword_1h", "15", "b"); Assert.Equal("a", a.C.MstPick["sword_1h:15"]); Assert.Equal(99_999, a.C.Gold);
     }

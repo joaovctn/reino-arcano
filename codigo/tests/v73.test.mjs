@@ -8,7 +8,7 @@ test('ligas da arena: sobem com a pontuação e dizem quanto falta', () => {
   assert.equal(leagueOf(1000).name, 'Bronze'); assert.equal(leagueOf(0).name, 'Pedra'); assert.deepEqual([leagueOf(5000).name, leagueOf(5000).next], ['Lenda', 0]); assert.equal(leagueOf(1059).next, 1060); assert.equal(leagueOf(1060).name, 'Prata');
   for (let i = 1; i < LEAGUES.length; i++) assert.ok(LEAGUES[i][0] > LEAGUES[i - 1][0]);
 });
-test('temporada: os dias que faltam seguem o mês em UTC', () => { assert.equal(seasonLeft(new Date('2026-12-25T12:00:00Z')), 7); assert.equal(seasonLeft(new Date('2026-12-31T23:59:00Z')), 1); assert.equal(seasonLeft(new Date('2027-01-01T00:00:00Z')), 31); });
+test('temporada: os dias que faltam seguem a temporada de 28 dias em UTC (v171; antes era o mês)', () => { assert.equal(seasonLeft(new Date('2027-01-22T12:00:00Z')), 7); assert.equal(seasonLeft(new Date('2027-01-28T23:59:00Z')), 1); assert.equal(seasonLeft(new Date('2027-01-01T00:00:00Z')), 28); assert.equal(seasonLeft(new Date('2027-01-29T00:00:00Z')), 28); });
 test('todo chefe do servidor tem entrada e música própria', () => {
   const show = read('src/online/boss_show.js'), music = read('src/core/music.js'), rows = [...show.matchAll(/\['([^']+)', '(\w+)', '[^']+', '#[0-9a-f]{6}'\]/g)].map(m => [m[1], m[2]]); assert.equal(rows.length, 7); for (const [, t] of rows) assert.match(music, new RegExp(`\\n  ${t}: \\{ chords`), t);
   for (const n of ['Krag, Rei Goblin', 'Malakor, Senhor da Cripta', 'O Guardião Esquecido', 'Vulkar, Coração da Fornalha', 'O Sineiro Afogado', 'Glacius, Titã de Borealis']) { assert.ok(fs.readdirSync(new URL('../' + W, import.meta.url)).some(f => read(W + f).includes(`"${n}"`)), n); assert.ok(rows.some(([k]) => n.startsWith(k)), n); }

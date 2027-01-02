@@ -30,6 +30,7 @@ public class Character
     public Dictionary<string, int> Prof { get; set; } = [];      // quantas vezes colheu de cada um
     public int Elo { get; set; } = 1000; public int ArenaW { get; set; } public int ArenaL { get; set; } public int Season { get; set; }
     public int ArenaDay { get; set; } public int ArenaPaid { get; set; }
+    public int ArenaFoeDay { get; set; } public Dictionary<int, int> ArenaFoes { get; set; } = []; // v171: quantas lutas que valeram ponto contra cada conta HOJE (anti-combinação; Data.RepeatK)
     public string BountyMob { get; set; } = ""; public int BountyN { get; set; } public int BountyCount { get; set; }
     public Dictionary<string, int> Gems { get; set; } = []; public List<string> Ward { get; set; } = []; public Dictionary<string, string> Look { get; set; } = []; // estojo de gemas, guarda-roupa e visual por lugar do corpo
     public Dictionary<string, int> Reacts { get; set; } = []; public Dictionary<string, int> Beast { get; set; } = []; // reações descobertas e abates por espécie
@@ -81,21 +82,23 @@ public class Character
         c.RiskMats = (c.RiskMats ?? []).Where(u => Data.Mats.ContainsKey(u.Key) && u.Value > 0).ToDictionary(u => u.Key, u => Math.Min(u.Value, Math.Max(0, Data.MatMax - c.Mats.GetValueOrDefault(u.Key)))); c.RiskGold = Math.Max(0, c.RiskGold); c.Risk ??= "";
         if (!Data.RiskById.ContainsKey(c.Risk)) { foreach (var (k, n) in c.RiskMats) c.Mats[k] = c.Mats.GetValueOrDefault(k) + n; c.Gold += c.RiskGold; c.RiskMats = []; c.RiskGold = 0; c.Risk = ""; }
         if (c.Spoil is { } sp) { sp.Mats = (sp.Mats ?? []).Where(u => Data.Mats.ContainsKey(u.Key) && u.Value > 0).ToDictionary(u => u.Key, u => Math.Min(u.Value, Data.MatMax)); sp.Gold = Math.Max(0, sp.Gold); if (!Data.RiskById.ContainsKey(sp.Area ?? "") || !double.IsFinite(sp.X) || !double.IsFinite(sp.Z) || sp.Mats.Count == 0 && sp.Gold == 0) c.Spoil = null; }
+        c.ArenaFoes = (c.ArenaFoes ?? []).Where(u => u.Value > 0).Take(Data.PvpFoesMax).ToDictionary(u => u.Key, u => Math.Min(u.Value, 99)); // v171
         c.Quest = Math.Clamp(c.Quest, 0, Data.Quests.Length);
         if (!double.IsFinite(c.X) || !double.IsFinite(c.Z) || Math.Abs(c.X) > Data.Edge || Math.Abs(c.Z) > Data.Edge) { c.X = Data.SpawnX; c.Z = Data.SpawnZ; }
         return c;
     }
 
-    /// <summary>v169: luta de poder nivelado (arena, Vale): o desgaste não conta. Quem liga e desliga é Zone.DurSync; não vai para o banco.</summary>
+    /// <summary>Luta de poder nivelado (arena, desafio, Vale). v169: o desgaste não conta. v171: nível, peças, encantamentos, joias, conjuntos, dons de peça,
+    /// talento de vida e renascimento também não: MaxHp, Atk e Armor devolvem Data.Leveled. Quem liga e desliga é Zone.DurSync; não vai para o banco.</summary>
     [System.Text.Json.Serialization.JsonIgnore] public bool Pristine { get; set; }
     // forja: +8% por nível · v169: peça quebrada vale metade. É o ÚNICO lugar em que os atributos de item entram na conta do herói.
     private IEnumerable<(Item I, double K, int P)> Worn => Eq.Values.Select(b => (Data.Items[b.Id], (1 + b.Plus * .08) * (Pristine ? 1 : Data.DurK(b)), b.Plus));
-    public bool Has(string perk) => Eq.Values.Any(b => Data.Items[b.Id].Perk == perk);
+    public bool Has(string perk) => !Pristine && Eq.Values.Any(b => Data.Items[b.Id].Perk == perk); // em partida nivelada nenhum dom de peça vale
     public ClassDef Def => Data.Classes[Cls];
-    public double MaxHp => Math.Round(((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K))) * (1 + Enchants.Sum(Eq.Values, "vigor") + World.Gems.Sum(Eq.Values, "esmeralda") + SetB("hp") + Tal.GetValueOrDefault("carne") * .01) * Data.RebornK(this));
-    public double Atk => (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul * (1 + Enchants.Sum(Eq.Values, "forca") + World.Gems.Sum(Eq.Values, "rubi") + SetB("atk")) * Data.RebornK(this);
-    public double Armor => Def.Def + ((Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K)) * (1 + Enchants.Sum(Eq.Values, "muralha") + World.Gems.Sum(Eq.Values, "diamante") + SetB("def"));
+    public double MaxHp => Pristine ? Data.Leveled(this).Hp : Math.Round(((100 + (Level - 1) * 16) * Def.HpMul + Math.Round(Worn.Sum(w => w.I.Hp * w.K))) * (1 + Enchants.Sum(Eq.Values, "vigor") + World.Gems.Sum(Eq.Values, "esmeralda") + SetB("hp") + Tal.GetValueOrDefault("carne") * .01) * Data.RebornK(this));
+    public double Atk => Pristine ? Data.Leveled(this).Atk : (13 + (Level - 1) * 4 + Worn.Sum(w => w.I.Atk * w.K + (w.I.Atk > 0 ? w.P : 0))) * Def.DmgMul * (1 + Enchants.Sum(Eq.Values, "forca") + World.Gems.Sum(Eq.Values, "rubi") + SetB("atk")) * Data.RebornK(this);
+    public double Armor => Pristine ? Data.Leveled(this).Armor : Def.Def + ((Level - 1) * 1.2 + Worn.Sum(w => w.I.Def * w.K)) * (1 + Enchants.Sum(Eq.Values, "muralha") + World.Gems.Sum(Eq.Values, "diamante") + SetB("def"));
     public int SetCount(SetDef s) => Eq.Values.Count(b => s.Items.Contains(b.Id));
-    public double SetB(string key) { double t = Data.Sigils(this, key) + Data.AlbumBonus(this, key); if (Eq.Count > 1) foreach (var s in Data.Sets) { var n = SetCount(s); if (n > 1) foreach (var q in s.Tiers) if (q.Key == key && n >= q.N) t += q.V; } return t; }
+    public double SetB(string key) { if (Pristine) return 0; double t = Data.Sigils(this, key) + Data.AlbumBonus(this, key); if (Eq.Count > 1) foreach (var s in Data.Sets) { var n = SetCount(s); if (n > 1) foreach (var q in s.Tiers) if (q.Key == key && n >= q.N) t += q.V; } return t; }
     public double TakenMul => 60 / (60 + Armor); // 60 de defesa = metade do dano; nunca chega a zero
 }

@@ -75,7 +75,7 @@ function results(won, mine, foe, rows, team) {
 export function openVale() {
   if (!online.me) return; openPanel('🔥 Vale das Três Chamas', b => {
     const me = online.me, v = online.cat.vale, low = me.lv < v.lv, town = !me.inst && Math.hypot(player.x, player.z) < 78; b.append(mkEl('p', '', 'Quatro contra quatro. Há três fogueiras no Vale: quem ficar dentro do círculo acende a do seu time. Cada chama acesa dá um ponto por segundo, cada rival derrubado dá três.'));
-    for (const t of [`Vence quem chegar a ${v.goal} pontos, ou quem tiver mais em 7 minutos.`, 'Quem cai volta em 8 segundos.', 'Como na arena, nível e equipamento quase não contam, e as supremas não valem.', 'Vá sozinho ou com até 4 do grupo. Se faltar gente, mercenários completam os times em 20 segundos.', 'As cinco primeiras batalhas do dia pagam cheio.']) b.append(mkEl('p', 'vale-li', t));
+    for (const t of [`Vence quem chegar a ${v.goal} pontos, ou quem tiver mais em 7 minutos.`, 'Quem cai volta em 8 segundos.', '⚖️ Poder nivelado, como na arena: nível e equipamento não contam, e as supremas não valem. O Vale não dá pontos de ranking.', 'Vá sozinho ou com até 4 do grupo. Se faltar gente, mercenários completam os times em 20 segundos.', 'As cinco primeiras batalhas do dia pagam cheio.']) b.append(mkEl('p', 'vale-li', t));
     const x = mkBtn(low ? `🔒 Nível ${v.lv}` : !town ? 'Vá até a praça de Valdória' : me.valeQ ? '⏳ Na fila · sair' : '🔥 Ir para a batalha', () => { online.act('Act', 'vale', ['queue']); closePanel(); }, 'on-main'); x.disabled = low || !town; b.append(x);
   });
 }

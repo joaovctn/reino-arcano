@@ -14,7 +14,7 @@ import { drawPlans, openTitles, travelButton } from './frost.js';
 import { openBank, openFactions, openFinder } from './social2.js';
 import { abyssLine, openAbyss, openAchs, openStable, riftLine } from './deeds.js';
 import { startGuide } from './guide.js';
-import { leagueOf, seasonLeft } from './season_calc.js';
+import { LEAGUES, SEASON, leagueOf, seasonLeft } from './season_calc.js';
 import { tr } from '../ui/i18n.js';
 import { openSkills } from './skill_board.js';
 import { openBeasts } from './bestiary.js';
@@ -39,6 +39,7 @@ import { notesList } from './notes.js';
 import { mstOn, mstPending } from './maestria_calc.js';
 import { openMaestria } from './maestria.js';
 import { forjaHead, giftMats } from './forja.js';
+import { openBalance, openSeason } from './pvp.js';
 // @imports-end
 // Cada painel só desenha o que o servidor mandou e pede ações por act(); nenhum deles muda ouro ou item sozinho.
 const act = (what, ...args) => online.act('Act', what, args.map(String)), item = id => online.cat.items[id], clsIcon = c => ({ mage: '🧙', warrior: '⚔️', archer: '🏹', dark_mage: '☠️' })[c] || '🧝';
@@ -126,7 +127,7 @@ export function openClan() {
   });
 }
 export function onRanks(p, c, a, pod) { ranks = { p, c, a: a || [], pod: pod || [] }; redrawPanel(); }
-export function openRanks() { if (!online.me) return; act('rank'); openPanel('🏆 Ranking do reino', b => { if (!ranks) return; b.append(mkEl('h4', '', 'Heróis')); ranks.p.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}${r.born ? ' ✦' + r.born : ''}`, `Nível ${r.lv} · ${r.bosses} chefes`))); b.append(mkEl('h4', '', '🏟️ Arena do mês'), mkEl('p', 'on-empty', `A temporada acaba em ${seasonLeft(new Date())} dia(s).`)); if (ranks.pod.length) b.append(el0(`👑 ${tr('Pódio da última temporada')}: ${ranks.pod.map(q => `${['🥇', '🥈', '🥉'][q[0] - 1]} ${q[1]}`).join('  ')}`)); if (!ranks.a.length) b.append(mkEl('p', 'on-empty', 'Ninguém lutou neste mês ainda.')); ranks.a.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `${leagueOf(r.elo).icon} ${tr(leagueOf(r.elo).name)} · ${r.elo} pontos · ${r.w} vitórias · ${r.l} derrotas`))); b.append(mkEl('h4', '', 'Clãs')); if (!ranks.c.length) b.append(mkEl('p', 'on-empty', 'Nenhum clã fundado ainda.')); ranks.c.forEach((r, i) => b.append(line(`${i + 1}º [${r.tag}] ${r.name}`, `${r.score} pontos · ${r.n} membros`))); }); }
+export function openRanks() { if (!online.me) return; act('rank'); openPanel('🏆 Ranking do reino', b => { if (!ranks) return; b.append(mkEl('h4', '', 'Heróis')); ranks.p.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}${r.born ? ' ✦' + r.born : ''}`, `Nível ${r.lv} · ${r.bosses} chefes`))); b.append(mkEl('h4', '', '🏟️ Arena da temporada'), mkEl('p', 'on-empty', `A temporada acaba em ${seasonLeft(new Date(), online.cat.pvp || SEASON)} dia(s).`)); if (ranks.pod.length) b.append(el0(`👑 ${tr('Pódio da última temporada')}: ${ranks.pod.map(q => `${['🥇', '🥈', '🥉'][q[0] - 1]} ${q[1]}`).join('  ')}`)); if (!ranks.a.length) b.append(mkEl('p', 'on-empty', 'Ninguém lutou nesta temporada ainda.')); ranks.a.forEach((r, i) => b.append(line(`${['🥇', '🥈', '🥉'][i] || i + 1 + 'º'} ${clsIcon(r.cls)} ${r.name}`, `${leagueOf(r.elo, online.cat.pvp?.div || LEAGUES).icon} ${tr(leagueOf(r.elo, online.cat.pvp?.div || LEAGUES).name)} · ${r.elo} pontos · ${r.w} vitórias · ${r.l} derrotas`))); b.append(mkEl('h4', '', 'Clãs')); if (!ranks.c.length) b.append(mkEl('p', 'on-empty', 'Nenhum clã fundado ainda.')); ranks.c.forEach((r, i) => b.append(line(`${i + 1}º [${r.tag}] ${r.name}`, `${r.score} pontos · ${r.n} membros`))); }); }
 
 // ---------- cripta e contratos ----------
 const AFFIX = { veloz: 'veloz', vampira: 'vampiro', espinhosa: 'espinhoso', blindada: 'blindado' };
@@ -149,7 +150,8 @@ export function openCrypt(only = '') {
 }
 export function openArena() {
   if (!online.me) return; act('who'); openPanel('🏟️ Arena', b => {
-    const me = online.me, L = leagueOf(me.elo ?? 1000), P = online.cat.seasonPrize; b.append(el0(`${L.icon} ${tr('Liga')} ${tr(L.name)}${L.next ? ` · ${tr('faltam')} ${L.next - (me.elo ?? 1000)} ${tr('para')} ${tr(L.up)}` : ''}`)); if (P) b.append(mkEl('p', 'on-empty', `A temporada acaba em ${seasonLeft(new Date())} dia(s). O pódio leva ${P.join(', ')} de ouro e um título. É preciso lutar ao menos ${online.cat.seasonMin} vezes.`)); b.append(el0(`🏆 ${me.elo ?? 1000} pontos · ${me.arena?.[0] || 0} vitórias · ${me.arena?.[1] || 0} derrotas neste mês`), mkEl('p', '', 'Melhor de três. No duelo as quatro classes têm todas as técnicas abertas, e nível e equipamento quase não contam. Poções não funcionam, e rolar na hora certa evita o golpe.'));
+    const me = online.me, P = online.cat.pvp || SEASON, L = leagueOf(me.elo ?? 1000, P.div || LEAGUES); b.append(el0(`${L.icon} ${tr('Liga')} ${tr(L.name)}${L.next ? ` · ${tr('faltam')} ${L.next - (me.elo ?? 1000)} ${tr('para')} ${tr(L.up)}` : ''}`)); b.append(mkEl('p', 'on-empty', `A temporada acaba em ${seasonLeft(new Date(), P)} dia(s). O prêmio é o título da liga em que você terminar (só aparência). É preciso lutar ao menos ${P.min} vezes.`)); b.append(el0(`🏆 ${me.elo ?? 1000} pontos · ${me.arena?.[0] || 0} vitórias · ${me.arena?.[1] || 0} derrotas nesta temporada`), mkEl('p', 'on-pvpnote', `⚖️ Poder nivelado: na arena todos lutam no nível ${P.lv}, sem bônus de peça, encantamento, joia, talento ou maestria. Decidem a classe, a arma, os caminhos e variações escolhidos, e a mão.`), mkEl('p', 'on-empty', 'Melhor de três, com todas as técnicas da classe abertas (menos as supremas). Poções não funcionam, e rolar na hora certa evita o golpe.'));
+    const two = mkEl('div', 'on-two on-pvpbtn'); two.append(mkBtn('🏆 Placar da temporada', openSeason), mkBtn('⚖️ Balanço da temporada', openBalance)); b.append(two);
     b.append(mkBtn(me.queued ? '⏳ Na fila · sair' : '⚔️ Entrar na fila', () => act('arena', 'queue'), 'on-main'), mkEl('p', 'on-empty', 'Sozinho ou com grupo de até 3. A fila junta times do mesmo tamanho.'), mkEl('h4', '', 'Desafiar alguém'));
     if (!whoRows.length) b.append(mkEl('p', 'on-empty', 'Ninguém mais por aqui. Chame um amigo!')); for (const w of whoRows) b.append(line(`${clsIcon(w[2])} ${w[1]}`, `Nível ${w[3]}`, mkBtn('👁️', () => act('inspect', w[0])), mkBtn('Desafiar', () => { act('arena', 'ask', w[0]); closePanel(); })));
   });
