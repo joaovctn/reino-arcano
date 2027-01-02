@@ -10,10 +10,11 @@ public partial class Zone
         if (!p.Dead || p.Inst != 0 || MatchOf(p) is not null) return; var price = NearPrice(p.C.Level);
         if (p.C.Gold < price) { p.Say("msg", "Ouro insuficiente."); return; }
         if (Data.RiskAt(p.X, p.Z, Data.RiskHyst + 60) is not null) { p.Say("msg", "Em terra de risco não dá para renascer perto: volte a pé, ou renasça na sua fogueira."); return; } // v170: senão o ouro compraria a volta para cima do espólio
+        var sky = Data.InSky(p.X);
         for (int ring = 0; ring < 4; ring++) for (int i = 0; i < 16; i++)
         {
             var a = (i + ring * .5) * Math.Tau / 16; double r = 45 + ring * 14, x = p.X + Math.Cos(a) * r, z = p.Z + Math.Sin(a) * r;
-            if (!Data.InSky(p.X) && (Math.Abs(x) > Data.Edge - 4 || Math.Abs(z) > Data.Edge - 4) || Walls.Blocked(x, z) || Mobs.Any(m => m.Alive && m.Inst == 0 && !m.S.Passive && Dist(m.X, m.Z, x, z) < 24)) continue;
+            if ((sky ? !Data.OnSky(x, z) : Math.Abs(x) > Data.Edge - 4 || Math.Abs(z) > Data.Edge - 4) || Walls.Blocked(x, z) || Mobs.Any(m => m.Alive && m.Inst == 0 && !m.S.Passive && Dist(m.X, m.Z, x, z) < 24)) continue;
             p.C.Gold -= price; p.Dead = false; p.X = p.LX = x; p.Z = p.LZ = z; p.Hp = p.C.MaxHp * .6; p.Mp = 60; p.InvulnT = 3; p.Budget = MoveCap; p.Dirty = true; p.Say("fix", p.X, p.Z); SendMe(p); Checkpoint?.Invoke(p); return;
         }
         p.Say("msg", "Não há lugar seguro por perto. Renasça em Valdória.");
@@ -24,7 +25,7 @@ public partial class Zone
     // foi feito fica guardado). É o que faz a dupla existir: um cai, o outro decide entre continuar batendo e ir buscar. Não vale em duelo nem arena.
     public const double LiftS = 3, LiftR = 4;
     private void LiftAct(Player p, int id, bool on) => p.Lifting = on && CanLift(p, id) is not null ? id : 0;
-    private Player? CanLift(Player p, int id) => !p.Dead && Players.TryGetValue(id, out var t) && t != p && t.Dead && t.Inst == p.Inst && MatchOf(t) is null && MatchOf(p) is null && Dist(p.X, p.Z, t.X, t.Z) <= LiftR ? t : null;
+    private Player? CanLift(Player p, int id) => p.Brain is null && p.AwayAt < 0 && !p.Dead && p.StunT <= 0 && !p.Mounted && Players.TryGetValue(id, out var t) && t != p && t.Dead && t.Inst == p.Inst && MatchOf(t) is null && MatchOf(p) is null && Dist(p.X, p.Z, t.X, t.Z) <= LiftR ? t : null;
     private void TickLift(Player p, double dt)
     {
         if (p.Lifting == 0) return; var t = CanLift(p, p.Lifting);

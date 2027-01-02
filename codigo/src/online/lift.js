@@ -29,4 +29,5 @@ export function liftEvent(k, a, b) {
   else if (k === 'lifted') { const box = document.querySelector('#ondeath .on-box'); if (!box) return; let l = document.getElementById('onlifted'); if (!l) { l = document.createElement('p'); l.id = 'onlifted'; box.prepend(l); } l.hidden = b < 0; l.textContent = `🤝 ${a} ${tr('está levantando você')} · ${Math.round(Math.max(0, b) * 100)}%`; l.style.setProperty('--f', Math.round(Math.max(0, b) * 100) + '%'); }
   else if (k === 'up') { document.getElementById('ondeath')?.remove(); banner(`🤝 ${a} ${tr('levantou você')}`, 2.6); sound.shield(); }
 }
+export function clearLift() { target = null; holding = false; paint(0); if (btn) btn.hidden = true; }
 export const liftState = () => ({ target: target?.id || 0, holding, frac, shown: !!btn && !btn.hidden });

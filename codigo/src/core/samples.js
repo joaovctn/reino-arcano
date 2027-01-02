@@ -39,7 +39,7 @@ export function humStart() {
   const c = SFX.ctx, S = has('carregando'); if (!S || !SFX.on || !c) return false; humStop(); const [at, dur] = PACK.carregando[1][0], s = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
   s.buffer = S.b; s.playbackRate.value = dur / 2.4; g.gain.setValueAtTime(.0001, t + .14); g.gain.exponentialRampToValueAtTime(MIX.carregando, t + .4); s.connect(g); g.connect(SFX.out); s.start(t + .14, S.at + at, dur); G.hum = { s, g }; return true; // esticado para durar os 2,4 s da carga máxima
 }
-export function humStop() { const h = G.hum; if (!h) return false; G.hum = null; const t = SFX.ctx.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(.0001, t, .03); h.s.stop(t + .2); return true; }
+export function humStop() { const h = G.hum; if (!h) return false; G.hum = null; const c = SFX.ctx; if (!c) return true; const t = c.currentTime; h.g.gain.cancelScheduledValues(t); h.g.gain.setTargetAtTime(.0001, t, .03); try { h.s.stop(t + .2); } catch {} return true; }
 
 // som contínuo (tornado, sopro de gelo): quem está ligado chama isto a cada quadro; parou de chamar (acabou, pausou, trocou de tela), ele some sozinho
 const loops = new Map(); let loopTimer = 0;
@@ -52,7 +52,8 @@ export function keepLoop(id, name, gain = 1) {
   L.t = n; L.g.gain.setTargetAtTime(v, c.currentTime, .09); return true;
 }
 function sweepLoops() {
-  const n = performance.now(), t = SFX.ctx.currentTime; for (const [id, L] of loops) if (n - L.t > 220 || !SFX.on) { loops.delete(id); L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(.0001, t, .12); L.s.stop(t + .8); }
+  const c = SFX.ctx; if (!c) { loops.clear(); clearInterval(loopTimer); loopTimer = 0; return; }
+  const n = performance.now(), t = c.currentTime; for (const [id, L] of loops) if (n - L.t > 220 || !SFX.on) { loops.delete(id); L.g.gain.cancelScheduledValues(t); L.g.gain.setTargetAtTime(.0001, t, .12); try { L.s.stop(t + .8); } catch {} }
   if (!loops.size) { clearInterval(loopTimer); loopTimer = 0; }
 }
 export const loopCount = () => loops.size;

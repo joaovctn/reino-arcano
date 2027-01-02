@@ -55,4 +55,5 @@ export function signFrame(now) {
   if (!rings.size) return; const t = now / 1000;
   for (const [key, o] of rings) { const left = o.until - performance.now() / 1000; if (left <= 0) { drop(key); continue; } o.m.material.opacity = Math.min(1, left) * (.6 + .25 * Math.sin(t * 4)); o.m.rotation.y = t * .4; }
 }
+export function clearSigns() { for (const key of [...rings.keys()]) drop(key); }
 export const signState = () => ({ rings: [...rings.keys()] });

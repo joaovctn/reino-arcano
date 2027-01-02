@@ -20,7 +20,7 @@ public partial class Zone
     private void AbyssOpen(Run r, Player[] team, Player? relay = null)
     {
         r.Left = AbyssStart; r.Floor = 0; r.Boss = ""; foreach (var p in team) { p.Bless.Clear(); p.Offer = []; if (p.Brain is null) r.Crew.Add((p.Account, p.Name)); }
-        if (relay is not null && BatonFor(relay) is { } b) { r.Relay = true; r.Floor = b.Floor - 1; r.Left += BatonTime; Docs.Batons.Remove(b.Acc); foreach (var p in team) p.Say("msg", $"🏁 Bastão de {b.Name}: a descida continua no andar {b.Floor}."); }
+        if (relay is not null && BatonFor(relay) is { } b) { r.Relay = true; r.Floor = b.Floor - 1; r.Left += BatonTime; Docs.Batons.Remove(b.Acc); Settle(relay); foreach (var p in team) p.Say("msg", $"🏁 Bastão de {b.Name}: a descida continua no andar {b.Floor}."); }
         AbyssNext(r);
     }
     private void LeaveBaton(Run r)

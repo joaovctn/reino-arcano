@@ -83,6 +83,7 @@ public partial class Zone
         Docs.Notes.RemoveAll(n => n.Acc == acc); Docs.Ghosts.Remove(acc); Docs.Batons.Remove(acc); Docs.Mail.Remove(acc); Docs.Homes.Remove(acc); Docs.Formed.Remove(acc); Docs.Letters.Remove(acc); Docs.Friends.Remove(acc); Docs.Muted.Remove(acc); Docs.Silenced.Remove(acc); Docs.Banned.Remove(acc); Docs.WeekCrown.Remove(acc); Docs.Bonds.Remove(acc);
         foreach (var f in Docs.Friends.Values) f.Remove(acc); foreach (var m in Docs.Muted.Values) m.Remove(acc); foreach (var b in Docs.Letters.Values) b.RemoveAll(l => l.From == acc); foreach (var k in Docs.Bonds.Where(b => b.Value.Master == acc).Select(b => b.Key).ToArray()) Docs.Bonds.Remove(k);
         Docs.Ranks.RemoveAll(r => r.Acc == acc); Docs.Podium.RemoveAll(r => r.Acc == acc); Docs.Abyss.RemoveAll(r => r.Acc == acc); if (Docs.AbyssKing?.Acc == acc) Docs.AbyssKing = null; Docs.WeekSolo.RemoveAll(r => r.Acc == acc); Docs.WeekTeam.RemoveAll(r => r.Acc == acc); Docs.Reports.RemoveAll(r => r.By == acc || r.Who == acc);
+        var accStr = acc.ToString(); foreach (var k in Docs.Foes.Keys.Where(k => k.StartsWith(accStr + ">") || k.EndsWith(">" + accStr)).ToArray()) Docs.Foes.Remove(k);
         foreach (var k in spoken.Where(s => s.Value.Acc == acc).Select(s => s.Key).ToArray()) spoken.Remove(k);
     }
 }

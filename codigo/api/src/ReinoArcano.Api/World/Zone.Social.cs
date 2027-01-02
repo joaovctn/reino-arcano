@@ -87,14 +87,15 @@ public partial class Zone
 
     // ---------- mercado: o vendedor não precisa estar online ----------
     private MailBox Box(int acc) => Docs.Mail.TryGetValue(acc, out var b) ? b : Docs.Mail[acc] = new MailBox();
-    private void ClaimMail(Player p)
+    private void ClaimMail(Player p) => ClaimMailBody(p, true);
+    private void ClaimMailBody(Player p, bool settle)
     {
         foreach (var l in Docs.Market.Where(l => l.End == 0 && l.Acc == p.Account && Day - l.Day > 7).ToArray()) { Docs.Market.Remove(l); Box(p.Account).Items.Add(FromListing(l)); } // uma semana sem comprador: volta para o dono
         if (!Docs.Mail.TryGetValue(p.Account, out var m)) return; var got = m.Gold > 0;
         if (m.Gold > 0) { p.C.Gold += m.Gold; p.Say("msg", $"Seu correio trouxe {m.Gold} de ouro."); m.Gold = 0; }
         while (m.Items.Count > 0 && p.C.Bag.Count < Data.BagSize) { p.C.Bag.Add(m.Items[0]); m.Items.RemoveAt(0); got = true; }
         if (ClaimMats(p, m)) got = true; // v169
-        if (m.Items.Count == 0 && m.Mats.Count == 0) Docs.Mail.Remove(p.Account); if (got) Settle(p);
+        if (m.Items.Count == 0 && m.Mats.Count == 0) Docs.Mail.Remove(p.Account); if (got && settle) Settle(p);
     }
     private static string Uid() => Guid.NewGuid().ToString("N")[..12];
     private void MarketAct(Player p, string what, string arg, int price, int hours = 0, int buyNow = 0)

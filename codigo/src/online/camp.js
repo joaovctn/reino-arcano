@@ -38,3 +38,4 @@ export function campBack() { let best = null, bd = 250; const now = performance.
 export const campState = () => ({ fires: [...fires.keys()], rows });
 /** A MINHA fogueira acesa (ou null), com a distância até mim: é nela que se guarda o que está em risco (risk.js). */
 export function ownCamp() { const now = performance.now() / 1000, r = rows.find(q => q.id === online.pid && q.until > now); return r ? { ...r, d: Math.hypot(r.x - player.x, r.z - player.z) } : null; }
+export function clearCamps() { for (const f of fires.values()) scene.remove(f.g); fires.clear(); rows = []; }

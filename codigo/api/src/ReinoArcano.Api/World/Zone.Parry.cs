@@ -67,7 +67,7 @@ public partial class Zone
     {
         if (Now < p.PingAt || kind is < 0 or > 3 || !double.IsFinite(x) || !double.IsFinite(z) || Math.Abs(x) > Data.Edge || Math.Abs(z) > Data.Edge) return; p.PingAt = Now + .8;
         if (kind == 3) { if (!byId.TryGetValue(mob, out var m) || !m.Alive || m.Inst != p.Inst || Dist(m.X, m.Z, p.X, p.Z) > Data.View || m.Body is not null) return; (x, z) = (m.X, m.Z); } else mob = 0;
-        // sem grupo formado, a dupla que luta lado a lado também vê: quem está a até 60 m recebe
-        foreach (var o in p.Party?.Members ?? Players.Values.Where(q => q == p || q.Brain is null && Dist(q.X, q.Z, p.X, p.Z) < 60).ToList()) if (o.Inst == p.Inst) o.Say("ping", p.Id, p.Name, kind, Math.Round(x, 1), Math.Round(z, 1), mob);
+        // sem grupo formado, a dupla que luta lado a lado também vê: quem está a até 60 m recebe (respeitando silenciados)
+        foreach (var o in p.Party?.Members ?? Players.Values.Where(q => q == p || q.Brain is null && !Muted(q.Account, p.Account) && Dist(q.X, q.Z, p.X, p.Z) < 60).ToList()) if (o.Inst == p.Inst) o.Say("ping", p.Id, p.Name, kind, Math.Round(x, 1), Math.Round(z, 1), mob);
     }
 }

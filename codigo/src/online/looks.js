@@ -80,4 +80,5 @@ export function eyesOf(st, a, on, dt, color = '#8a2be2') {
   if (Math.random() < dt * 7) { st.rig.g.children[Math.random() < .5 ? 1 : 3].getWorldPosition(_h); glow.add(_h.x, _h.y, _h.z, rv(.05), rand(.15, .4), rv(.05), rand(.3, .5), .05, .01, [2, .6, 3.4], [.2, 0, .5], 1, 1, 0); } // um fiapo de luz sobe de vez em quando
 }
 export function eyesDrop(st) { if (!st.rig) return; st.rig.g.removeFromParent(); st.rig.halo.dispose(); st.rig = null; }
+export function clearLooks() { ends.length = 0; for (const d of debris) scene.remove(d.m); debris.length = 0; broken.clear(); eyeAsk = null; eyesDrop(heroEyes); }
 export const looksState = () => ({ ends: ends.length, debris: debris.length, broken: [...broken] });

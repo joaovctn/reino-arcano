@@ -33,4 +33,5 @@ export function eloEvent(k, a, b, c, d, e) {
   else if (k === 'elo') { const p = V(b, groundY(b, c), c); if (distXZ(p, player) > 70) return; drawBond(a, p); const mine = d === online.pid || e === online.pid; S.shake = Math.max(S.shake, mine ? .7 : .4); sound.shockwave?.(); if (mine) banner(`🔗 ${tr(BOND_NAMES[a] || a)}`, 2.4); else popNumber(p.clone().setY(p.y + 3), `🔗 ${tr(BOND_NAMES[a] || a)}!`, '#fde047'); }
   else if (k === 'duo' && a) { popNumber(a.pos.clone().add(V(0, a.height + 2, 0)), `🔗 ${tr('GOLPE COMBINADO')}!`, '#fde047'); if (b === online.pid || c === online.pid) S.shake = Math.max(S.shake, .3); }
 }
+export function clearElo() { v = 0; mate = 0; mateName = ''; pair = ''; lifting = false; if (btn) { btn.hidden = true; btn.classList.remove('on'); } }
 export const eloState = () => ({ v, mate, pair, ready: ready(), shown: !!btn && !btn.hidden, text: btn?.textContent || '' });

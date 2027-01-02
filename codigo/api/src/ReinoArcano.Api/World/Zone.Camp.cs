@@ -12,7 +12,7 @@ public partial class Zone
         if (what == "back") { CampBackTo(p); return; }
         if (what != "light" || p.Dead || MatchOf(p) is not null) return; if (p.Inst != 0 || p.Safe) { p.Say("msg", "Fogueira só no mundo aberto, fora da cidade."); return; }
         if (Now < p.CampAt) { p.Say("msg", $"A lenha ainda não secou: {Math.Ceiling(p.CampAt - Now)} s."); return; } if (p.HurtT < CampCalm || Now - p.FoughtT < CampCalm) { p.Say("msg", "Não dá para acender no meio da luta."); return; }
-        if (Walls.Blocked(p.X, p.Z)) return; p.CampAt = Now + CampCd; p.CampX = Math.Round(p.X, 1); p.CampZ = Math.Round(p.Z, 1); p.CampUntil = Now + CampT;
+        if (Aloft(p) || Data.InSky(p.X) && !Data.OnSky(p.X, p.Z) || Walls.Blocked(p.X, p.Z)) return; p.CampAt = Now + CampCd; p.CampX = Math.Round(p.X, 1); p.CampZ = Math.Round(p.Z, 1); p.CampUntil = Now + CampT;
         p.Say("msg", "🔥 Fogueira acesa. Perto dela, fora de combate, vocês se recuperam; quem cair por perto pode renascer aqui."); foreach (var o in Players.Values) if (o.Inst == 0 && Dist(o.X, o.Z, p.X, p.Z) < Data.View + 60) CampsTo(o);
     }
     private void CampsTo(Player p) { p.CampTold = Now; p.Say("camps", Players.Values.Where(o => CampUp(o) && Dist(o.CampX, o.CampZ, p.X, p.Z) < Data.View + 80).Select(o => new object[] { o.Id, o.CampX, o.CampZ, Math.Round(o.CampUntil - Now), CampMine(p, o) ? 1 : 0 }).ToArray()); }
@@ -28,6 +28,6 @@ public partial class Zone
     private void CampBackTo(Player p)
     {
         if (!p.Dead || p.Inst != 0 || MatchOf(p) is not null || CampFor(p) is not { } o) return;
-        var side = Walls.Blocked(o.CampX + 1.6, o.CampZ) ? 0 : 1.6; /* ao lado do fogo, ou em cima dele quando o lado é parede */ p.Dead = false; p.X = p.LX = o.CampX + side; p.Z = p.LZ = o.CampZ; p.Hp = Math.Round(p.C.MaxHp * .5); p.Mp = 50; p.InvulnT = 3; p.HurtT = 99; p.Budget = MoveCap; p.Dirty = true; p.Say("fix", p.X, p.Z); SendMe(p); Checkpoint?.Invoke(p);
+        var side = Data.InSky(o.CampX) && !Data.OnSky(o.CampX + 1.6, o.CampZ) ? 0 : Walls.Blocked(o.CampX + 1.6, o.CampZ) ? 0 : 1.6; /* ao lado do fogo, ou em cima dele quando o lado é parede ou borda de ilha */ p.Dead = false; p.X = p.LX = o.CampX + side; p.Z = p.LZ = o.CampZ; p.Hp = Math.Round(p.C.MaxHp * .5); p.Mp = 50; p.InvulnT = 3; p.HurtT = 99; p.Budget = MoveCap; p.Dirty = true; p.Say("fix", p.X, p.Z); SendMe(p); Checkpoint?.Invoke(p);
     }
 }

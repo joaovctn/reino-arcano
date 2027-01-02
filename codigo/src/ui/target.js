@@ -97,10 +97,11 @@ function focusMob(now) {
   const h = lastHit && alive(lastHit.e) && lastHit.e.online && lastHit.e !== battle.boss ? { e: lastHit.e, t: lastHit.t, dist: distXZ(lastHit.e.pos, player) } : null;
   return focusE = pickFocus(list, h, now);
 }
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // a ficha de um monstro do mundo online: a mesma para o alvo travado do Arqueiro e para o alvo "lido" das outras classes
 function foeSheet(e, ic, name, hp) {
   const mLv = levelOf(e), th = threatOf(mLv, online.me?.lv || 1, online.cat), K = KINS[kinOf(e.job || e.kin)], pay = rewardText(th.mul), calm = e.passive && !e.aggroed;
-  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${name}</b><span class="tg-lv" style="border-color:${th.color};color:${th.color}">${th.sym} Nv ${mLv}</span></div>
+  return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${esc(name)}</b><span class="tg-lv" style="border-color:${th.color};color:${th.color}">${th.sym} Nv ${mLv}</span></div>
     <div class="tg-hp"><i style="width:${(hp * 100).toFixed(1)}%"></i></div>${poiseBar(e)}
     <p class="tg-read"><b style="color:${th.color}">${th.sym} ${tr(th.label)}</b>${calm ? ' · ' + tr('manso até apanhar') : ''}${pay ? ' · ' + tr(pay) : ''}</p>${e.brokenT > 0 ? `<p class="tg-kin">⚔️ ${tr('Sem postura: use sua técnica mais forte')}</p>` : K ? `<p class="tg-kin"><b style="color:${K.color}">${K.icon} ${tr(K.name)}</b> · ${tr(K.answer)}</p>` : ''}`;
 }
@@ -116,8 +117,8 @@ export function updateTarget(dt, now) {
   const mLv = levelOf(e), diff = targetDifficulty(mLv, meta.lvl?.level || 1);
   const name = (e.raidGroupBoss ? '☠️ [RAIDE] ' : e.raidGroupMob ? '⚔️ [GRUPO] ' : e.worldBoss ? '👑 ' : e.elite ? '⭐ ' : '') + (e.mmoName || e.nemesisName || e.label || b[1]);
   const hpCur = Math.ceil(Math.max(0, e.hp)), hpMax = Math.ceil(e.maxHp || 1);
-  const html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${name}</b><span style="padding:1px 6px;border-radius:4px;background:#0008;border:1px solid ${diff.color};color:${diff.color};font-weight:700">${diff.skull ? '💀 ' : ''}Nv ${mLv}</span></div>
+  const html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-family:Georgia,serif;letter-spacing:.3px">${ic} ${esc(name)}</b><span style="padding:1px 6px;border-radius:4px;background:#0008;border:1px solid ${diff.color};color:${diff.color};font-weight:700">${diff.skull ? '💀 ' : ''}Nv ${mLv}</span></div>
     <div style="position:relative;height:12px;margin:5px 0 3px;border-radius:3px;background:#000a;border:1px solid #ffffff1a;overflow:hidden"><i style="display:block;height:100%;width:${(hp * 100).toFixed(1)}%;background:linear-gradient(90deg,#7f1d1d,#dc2626)"></i><span style="position:absolute;inset:0;text-align:center;font:700 10px/12px system-ui;text-shadow:0 1px 2px #000">${hpCur} / ${hpMax}</span></div>
-    ${poiseBar(e)}<div style="opacity:.8;font-size:11px">${e.brokenT > 0 ? '⚔️ Sem postura: use sua técnica mais forte' : tip ? '💡 ' + tip : diff.label}</div>`;
+    ${poiseBar(e)}<div style="opacity:.8;font-size:11px">${e.brokenT > 0 ? '⚔️ Sem postura: use sua técnica mais forte' : tip ? '💡 ' + esc(tip) : diff.label}</div>`;
   if (frame._h !== html) { frame.innerHTML = html; frame._h = html; }
 }

@@ -30,18 +30,18 @@ public partial class Zone
     // ---------- presente pelo correio ----------
     private void Gift(Player p, int acc, string what)
     {
-        if (p.Dead || p.Trade is not null || MatchOf(p) is not null || !Pal(p.Account, acc) || !Pal(acc, p.Account)) return; var name = Docs.Friends[p.Account][acc];
-        var box = Box(acc); string sent;
-        if (what.StartsWith("gold:")) { if (!long.TryParse(what[5..], out var g) || g <= 0) return; g = Math.Min(g, p.C.Gold); if (g <= 0) return; p.C.Gold -= g; box.Gold += g; sent = $"{g} de ouro"; }
-        else if (what.StartsWith("mat:")) { if (GiftMat(p, box, name, what) is not { } txt) return; sent = txt; } // v169
+        if (p.Dead || p.Trade is not null || MatchOf(p) is not null || acc == p.Account || Muted(acc, p.Account) || !Pal(p.Account, acc) || !Pal(acc, p.Account)) return; var name = Docs.Friends[p.Account][acc];
+        var hadBox = Docs.Mail.ContainsKey(acc); var box = Box(acc); string sent;
+        if (what.StartsWith("gold:")) { if (!long.TryParse(what[5..], out var g) || g <= 0) { if (!hadBox) Docs.Mail.Remove(acc); return; } g = Math.Min(g, p.C.Gold); if (g <= 0) { if (!hadBox) Docs.Mail.Remove(acc); return; } p.C.Gold -= g; box.Gold += g; sent = $"{g} de ouro"; }
+        else if (what.StartsWith("mat:")) { if (GiftMat(p, box, name, what) is not { } txt) { if (!hadBox && box.Gold == 0 && box.Items.Count == 0 && box.Mats.Count == 0) Docs.Mail.Remove(acc); return; } sent = txt; } // v169
         else
         {
-            if (p.C.Bag.FirstOrDefault(b => b.Uid == what) is not { } it) return; if (it.Lock) { p.Say("msg", "Tire o cadeado do item antes de enviar."); return; }
+            if (p.C.Bag.FirstOrDefault(b => b.Uid == what) is not { } it) { if (!hadBox) Docs.Mail.Remove(acc); return; } if (it.Lock) { if (!hadBox) Docs.Mail.Remove(acc); p.Say("msg", "Tire o cadeado do item antes de enviar."); return; }
             if (box.Items.Count >= GiftBox) { p.Say("msg", $"O correio de {name} está cheio."); return; }
             p.C.Bag.Remove(it); box.Items.Add(it); sent = (Data.Items.TryGetValue(it.Id, out var d) ? d.Name : it.Id) + (Data.Broken(it) ? " (QUEBRADA)" : it.Wear > 0 ? $" (durabilidade {DurPct(it)}%)" : ""); // v172: quem recebe sabe o estado da peça
         }
-        if (ByAccount(acc) is { } o) { ClaimMail(o); o.Say("msg", $"🎁 {p.Name} enviou {sent}."); Settle(o); }
-        else { if (!Docs.Letters.TryGetValue(acc, out var l)) Docs.Letters[acc] = l = []; if (l.Count < 20) l.Add(new Letter { From = p.Account, Name = p.Name, Text = $"🎁 Enviei {sent} pelo correio." }); }
-        p.Say("msg", $"🎁 {sent} a caminho de {name}."); Settle(p);
+        p.Say("msg", $"🎁 {sent} a caminho de {name}.");
+        if (ByAccount(acc) is { } o) { ClaimMailBody(o, false); o.Say("msg", $"🎁 {p.Name} enviou {sent}."); Settle(p, o); } // atômico: remetente, destinatário e correio salvam no mesmo lote (sem janela de duplicação)
+        else { if (!Docs.Letters.TryGetValue(acc, out var l)) Docs.Letters[acc] = l = []; if (l.Count < 20) l.Add(new Letter { From = p.Account, Name = p.Name, Text = $"🎁 Enviei {sent} pelo correio." }); Settle(p); }
     }
 }

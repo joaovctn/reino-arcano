@@ -138,7 +138,9 @@ public partial class Zone
             if (p.C.ArenaPaid++ < 5) { var g = 40 + p.C.Level * 8; p.C.Gold += g; p.Say("gold", g, 0); GiveXp(p, (int)(Data.XpNeed(p.C.Level) * .05)); ClanScore(p, 2); MstGain(p, Data.ArmId(p.C), Data.MstArenaWin); } // só as 5 primeiras do dia pagam: combinar vitórias não vira fazenda
         }
         foreach (var p in l) Rate(m, p, gain, false); if (counted && !m.Quit) BalNote(m, win); // v172: abandono não entra nas médias do painel de balanço
-        foreach (var p in w.Concat(l)) { p.Dirty = true; RankUp(p); SendMe(p); Checkpoint?.Invoke(p); }
+        var all = w.Concat(l).Where(p => p.Brain is null).ToArray();
+        foreach (var p in all) RankUp(p);
+        if (all.Length > 0) Settle(all); // grava Docs.Foes, Docs.Bal, Docs.Ranks e os lutadores no mesmo lote
         foreach (var o in Players.Values) o.Say("sys", $"Arena: {m.Names[win]} venceu {m.Names[1 - win]} por {m.Wins[win]} a {m.Wins[1 - win]}.");
     }
     private void EndMatch(Match m) { matches.Remove(m.Inst); foreach (var p in m.Teams[0].Concat(m.Teams[1])) if (p.Brain is not null) Players.Remove(p.Id); else if (p.Inst == m.Inst) Home(p); foreach (var p in m.Body.Keys) p.StunT = 0; Purge(x => x.Inst == m.Inst); }
