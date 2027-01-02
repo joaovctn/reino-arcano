@@ -235,7 +235,8 @@ public class WorldV172Tests
         var z2 = new Zone(5); var v = Add(z2, 1, "dark_mage", 30); v.Buffs["oath"] = z2.Now + 30; v.Souls = 6; v.SoulsT = z2.Now + 30; v.Ready["meteor"] = z2.Now + 50; z2.StartVale([v], []);
         Assert.False(v.Buffs.ContainsKey("oath")); Assert.Equal(0, v.Souls); Assert.True(v.SoulsT <= z2.Now); Assert.Empty(v.Ready);
         // o ponto é um só: as duas entradas chamam o mesmo método
-        var src = File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("REINO_API") ?? "", "src/ReinoArcano.Api/World/Zone.Arena.cs")) + File.ReadAllText(Path.Combine(Environment.GetEnvironmentVariable("REINO_API") ?? "", "src/ReinoArcano.Api/World/Zone.Vale.cs"));
+        var dir = Path.Combine(Environment.GetEnvironmentVariable("REINO_API") ?? Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."), "src", "ReinoArcano.Api", "World"); if (!Directory.Exists(dir)) return; /* sem o código-fonte por perto (imagem de build), a parte de comportamento acima já valeu */
+        var src = File.ReadAllText(Path.Combine(dir, "Zone.Arena.cs")) + File.ReadAllText(Path.Combine(dir, "Zone.Vale.cs"));
         Assert.Equal(2, src.Split("Unburden(p)").Length - 1); Assert.Equal(1, src.Split("void Unburden(Player p)").Length - 1); // Round (arena) e StartVale chamam; a definição é uma
     }
 
